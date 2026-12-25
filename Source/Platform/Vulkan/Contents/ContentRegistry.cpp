@@ -48,7 +48,9 @@ class UnsupportedContent final : public ContentRasterizer {
 public:
     explicit UnsupportedContent(LayerContent &content)
         : content_(content) {
-        IPR_REPORT_ERROR("Vulkan", "content has no Vulkan implementation; content not drawn");
+        IPR_REPORT_ERROR(
+            "Vulkan", "content has no Vulkan implementation; content not drawn: ", typeid(content).name()
+        );
         content_.setPreparationState(RenderState::Failed);
     }
 
@@ -429,6 +431,10 @@ std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<ip
         if (factory.matches(*content)) {
             return factory.create(content);
         }
+    }
+    // Core's own images, such as the one a transition interpolates between two.
+    if (matchesContent<ipr::ImageContent>(*content)) {
+        return createBuiltInRasterizer<ipr::ImageContent, ImageContent>(content);
     }
     return std::make_shared<UnsupportedContent>(*content);
 }

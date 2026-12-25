@@ -19,6 +19,7 @@
 #include "Scene/GradientLayer.h"
 #include "Scene/LuminanceColorMapFilter.h"
 #include "Scene/ImageContent.h"
+#include "Scene/InterpolatedContent.h"
 #include "Scene/LayerOutput.h"
 #include "Scene/LuminanceCurveMapFilter.h"
 #include "Scene/MeshTransform.h"
@@ -451,6 +452,23 @@ void testImageContentDrawsFromAtlasAndStandaloneMipmaps() {
     contents = fixture.render();
     CHECK(nearRGBA(contents, 3, 3, {255, 0, 0, 255}));
     CHECK(nearRGBA(contents, 12, 3, {0, 255, 0, 255}));
+    requireNoValidationIssues(baseline);
+}
+
+// A transition between two images shows a content of its own type, which is an image too.
+void testInterpolatedImageIsDrawn() {
+    Fixture fixture;
+    const uint64_t baseline = fixture.device->validationIssueCount();
+    const auto image = std::make_shared<ImageContent>(std::make_shared<QuadrantImage>(32));
+    auto layer = Fixture::layer(Rect(16, 16, 32, 32));
+    layer->setContent(ipr::interpolateContents(
+        image, std::make_shared<ImageContent>(std::make_shared<QuadrantImage>(32)), 0.5
+    ));
+    CHECK(layer->content() != image);
+    fixture.root->addSublayer(layer);
+    const ReadbackContents contents = fixture.render();
+    CHECK(nearRGBA(contents, 22, 22, {255, 0, 0, 255}));
+    CHECK(nearRGBA(contents, 42, 42, {128, 128, 128, 128}));
     requireNoValidationIssues(baseline);
 }
 
@@ -1758,6 +1776,7 @@ int main() {
         {"PunchoutShadowLeavesTheLayerArea", testPunchoutShadowLeavesTheLayerArea},
         {"RotatedLayerIsProjected", testRotatedLayerIsProjected},
         {"ImageContentDrawsFromAtlasAndStandaloneMipmaps", testImageContentDrawsFromAtlasAndStandaloneMipmaps},
+        {"InterpolatedImageIsDrawn", testInterpolatedImageIsDrawn},
         {"FilledPathStrokeAndTranslucentAtlas", testFilledPathStrokeAndTranslucentAtlas},
         {"CornerMaskClipsSublayers", testCornerMaskClipsSublayers},
         {"BackdropInAMaskedCornerUnderProjection", testBackdropInAMaskedCornerUnderProjection},
