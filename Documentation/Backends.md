@@ -26,7 +26,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-## Vulkan (Android)
+## Vulkan (Android and Linux)
 
 - **Targets**: `IPRVulkanResources` (standalone Vulkan resource wrappers), `IPRVulkan` (executor and SPIR-V shader pipelines), `IPRAndroid` (Android logging and `Bitmap` interop).
 - **Requirements**: Android NDK 29+, CMake 3.22+, JDK 17+, Gradle 8.14+, Android SDK platform 36.
@@ -42,6 +42,14 @@ cmake -S . -B .build/android-arm64-debug \
 cmake --build .build/android-arm64-debug -j 8
 python3 Scripts/Android/run-native-tests.py .build/android-arm64-debug \
   --adb "$ANDROID_HOME/platform-tools/adb" --serial DEVICE_SERIAL
+```
+
+Elsewhere the backend builds with `-DIPR_VULKAN=ON` against the system's Vulkan headers, loader, and `glslc`, or the Vulkan SDK's. The host creates its window's `VkSurfaceKHR`: it passes the window system's extensions in `Device::Options::surfaceInstanceExtensions` and the surface to `WindowOutput::attachSurface`. The GPU suites run from the build tree:
+
+```sh
+cmake -S . -B build/vulkan -DIPR_VULKAN=ON -DBUILD_TESTING=ON
+cmake --build build/vulkan
+ctest --test-dir build/vulkan --output-on-failure
 ```
 
 See [Example/Android/README.md](../Example/Android/README.md) and [Tests/Vulkan/README.md](../Tests/Vulkan/README.md) for APK builds, validation layers, and standalone resource tests.

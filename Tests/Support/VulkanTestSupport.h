@@ -26,7 +26,8 @@ namespace iprtest {
 /// Shared Vulkan device for all test cases in a GPU test executable. Requests Khronos validation and
 /// synchronization validation whenever the layer is present in `VK_LAYER_PATH`.
 inline std::shared_ptr<ipr::vulkan::Device> sharedDevicePtr() {
-    static std::shared_ptr<ipr::vulkan::Device> device = [] {
+    // Never destroyed: at exit the validation layer's own statics may already be gone.
+    static auto &device = *new std::shared_ptr<ipr::vulkan::Device>([] {
         const char *required = std::getenv("IPR_REQUIRE_VALIDATION_LAYERS");
         const bool mustValidate = required && required[0] == '1';
         ipr::vulkan::Device::Options options;
@@ -44,7 +45,7 @@ inline std::shared_ptr<ipr::vulkan::Device> sharedDevicePtr() {
             }
         }
         return created;
-    }();
+    }());
     if (!device) {
         throw std::runtime_error("no Vulkan device");
     }

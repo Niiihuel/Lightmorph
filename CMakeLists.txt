@@ -212,11 +212,18 @@ if(BUILD_TESTING)
     endforeach()
 endif()
 
-# Android builds the Vulkan native resource layer and its platform services without adding
-# dependencies to IPRCore. The Vulkan backend (Documentation/Backends.md) is built on them.
+# The Vulkan native resource layer and the backend built on it (Documentation/Backends.md), without adding
+# dependencies to IPRCore. Android always builds them, with its platform services.
+set(IPR_VULKAN_DEFAULT OFF)
 if(ANDROID)
-    add_subdirectory(Source/Platform/Vulkan)
+    set(IPR_VULKAN_DEFAULT ON)
+endif()
+option(IPR_VULKAN "Build the Vulkan backend" ${IPR_VULKAN_DEFAULT})
+if(ANDROID)
     add_subdirectory(Source/Platform/Android)
+endif()
+if(IPR_VULKAN)
+    add_subdirectory(Source/Platform/Vulkan)
     if(BUILD_TESTING)
         find_program(IPR_GLSLC NAMES glslc HINTS
             "${ANDROID_NDK}/shader-tools/${ANDROID_HOST_TAG}"

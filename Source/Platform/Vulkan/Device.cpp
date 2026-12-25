@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <optional>
 
 #if defined(__ANDROID__)
 #include <vulkan/vulkan_android.h>
@@ -208,6 +209,14 @@ bool Device::initialize(const Options &options) {
             instanceExtensions.push_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
         }
         #endif
+        for (const std::string &name : options.surfaceInstanceExtensions) {
+            const bool requested = std::any_of(instanceExtensions.begin(), instanceExtensions.end(), [&](const char *other) {
+                return name == other;
+            });
+            if (!requested && hasExtension(availableInstanceExtensions, name.c_str())) {
+                instanceExtensions.push_back(name.c_str());
+            }
+        }
         #if defined( VK_EXT_surface_maintenance1 )
         const std::array<const char *, 3> maintenanceExtensions = {
             VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME,
@@ -221,7 +230,16 @@ bool Device::initialize(const Options &options) {
         );
         if (hasSurfaceMaintenance) {
             capabilities_.supportsSurfaceMaintenance = true;
-            instanceExtensions.insert(instanceExtensions.end(), maintenanceExtensions.begin(), maintenanceExtensions.end());
+            for (const char *name : maintenanceExtensions) {
+                const bool requested = std::any_of(
+                    options.surfaceInstanceExtensions.begin(),
+                    options.surfaceInstanceExtensions.end(),
+                    [&](const std::string &other) { return other == name; }
+                );
+                if (!requested) {
+                    instanceExtensions.push_back(name);
+                }
+            }
             if (hasExtension(availableInstanceExtensions, VK_KHR_EXTERNAL_FENCE_CAPABILITIES_EXTENSION_NAME)) {
                 instanceExtensions.push_back(VK_KHR_EXTERNAL_FENCE_CAPABILITIES_EXTENSION_NAME);
             }

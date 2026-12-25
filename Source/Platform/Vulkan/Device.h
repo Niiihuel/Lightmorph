@@ -53,6 +53,9 @@ public:
     struct Options {
         bool enablesValidation = false;
         bool enablesSurfaceExtensions = true;
+        /// The window system's instance extensions, such as those `SDL_Vulkan_GetInstanceExtensions` returns.
+        /// Android's are always requested.
+        std::vector<std::string> surfaceInstanceExtensions;
     };
 
     struct SubmissionOptions {

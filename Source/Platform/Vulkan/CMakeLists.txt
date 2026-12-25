@@ -3,9 +3,6 @@
 
 # The Vulkan native resource layer (Resources.cmake) and the Vulkan backend (IPRVulkan) that
 # executes Core's frame description on it.
-if(NOT ANDROID)
-    message(FATAL_ERROR "IPRVulkan currently requires the Android window system")
-endif()
 include("${CMAKE_CURRENT_LIST_DIR}/Resources.cmake")
 
 find_program(IPR_GLSLC NAMES glslc HINTS

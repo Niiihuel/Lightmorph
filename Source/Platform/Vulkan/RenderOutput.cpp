@@ -7,6 +7,7 @@
 #include "Vulkan/FrameEncoder.h"
 #include "Vulkan/PixelFormat.h"
 #include "Vulkan/Surface.h"
+#include <algorithm>
 #include <span>
 
 #if defined(__ANDROID__)
@@ -58,8 +59,6 @@ OffscreenOutput::OffscreenOutput(
     image_ = Image::create(device, descriptor);
 }
 
-#if defined(__ANDROID__)
-
 WindowOutput::WindowOutput(Device &device)
     : device_(device),
       rotateVert_(device.device()),
@@ -97,6 +96,7 @@ WindowOutput::~WindowOutput() {
     }
 }
 
+#if defined(__ANDROID__)
 bool WindowOutput::attachWindow(ANativeWindow *window) {
     if (window_ == window && surface_ != VK_NULL_HANDLE) {
         return true;
@@ -119,6 +119,37 @@ bool WindowOutput::attachWindow(ANativeWindow *window) {
         window_ = nullptr;
         return false;
     }
+    return attachCreatedSurface();
+}
+#else
+bool WindowOutput::attachSurface(VkSurfaceKHR surface, int32_t width, int32_t height) {
+    if (surface_ == surface && surface_ != VK_NULL_HANDLE) {
+        resize(width, height);
+        return true;
+    }
+    detachWindow();
+    if (surface == VK_NULL_HANDLE) {
+        return false;
+    }
+    surface_ = surface;
+    requestedWidth_ = width;
+    requestedHeight_ = height;
+    return attachCreatedSurface();
+}
+#endif
+
+VkExtent2D WindowOutput::windowSize() const {
+#if defined(__ANDROID__)
+    if (window_ != nullptr) {
+        const int32_t width = ANativeWindow_getWidth(window_);
+        const int32_t height = ANativeWindow_getHeight(window_);
+        return {static_cast<uint32_t>(std::max(width, 0)), static_cast<uint32_t>(std::max(height, 0))};
+    }
+#endif
+    return {static_cast<uint32_t>(std::max(requestedWidth_, 0)), static_cast<uint32_t>(std::max(requestedHeight_, 0))};
+}
+
+bool WindowOutput::attachCreatedSurface() {
     if (!device_.supportsSurface(surface_)) {
         gate_.report(DiagnosticLevel::Error, "VulkanSwapchain", "Selected queue family does not support presentation");
         detachWindow();
@@ -129,18 +160,20 @@ bool WindowOutput::attachWindow(ANativeWindow *window) {
 }
 
 void WindowOutput::detachWindow() {
-    const bool hadSurface = surface_ != VK_NULL_HANDLE || window_ != nullptr;
+    const bool hadSurface = surface_ != VK_NULL_HANDLE;
     device_.waitUntilIdle();
     collectRetiredSwapchains(true);
     destroySwapchainImmediate();
+#if defined(__ANDROID__)
     if (surface_ != VK_NULL_HANDLE) {
         vkDestroySurfaceKHR(device_.instance(), surface_, nullptr);
-        surface_ = VK_NULL_HANDLE;
     }
     if (window_ != nullptr) {
         ANativeWindow_release(window_);
         window_ = nullptr;
     }
+#endif
+    surface_ = VK_NULL_HANDLE;
     physicalExtent_ = {0, 0};
     windowExtent_ = {0, 0};
     requestedWidth_ = 0;
@@ -165,11 +198,12 @@ void WindowOutput::resize(int32_t width, int32_t height) {
 }
 
 bool WindowOutput::refreshSize(bool forceRecreate) {
-    if (surface_ == VK_NULL_HANDLE || window_ == nullptr) {
+    if (surface_ == VK_NULL_HANDLE) {
         return false;
     }
-    const int32_t width = ANativeWindow_getWidth(window_);
-    const int32_t height = ANativeWindow_getHeight(window_);
+    const VkExtent2D size = windowSize();
+    const int32_t width = static_cast<int32_t>(size.width);
+    const int32_t height = static_cast<int32_t>(size.height);
     if (width <= 0 || height <= 0) {
         return false;
     }
@@ -279,11 +313,12 @@ void WindowOutput::collectRetiredSwapchains(bool waitAll) {
 }
 
 bool WindowOutput::recreateSwapchain() {
-    if (surface_ == VK_NULL_HANDLE || window_ == nullptr) {
+    if (surface_ == VK_NULL_HANDLE) {
         return false;
     }
-    const int32_t width = requestedWidth_ > 0 ? requestedWidth_ : ANativeWindow_getWidth(window_);
-    const int32_t height = requestedHeight_ > 0 ? requestedHeight_ : ANativeWindow_getHeight(window_);
+    const VkExtent2D size = windowSize();
+    const int32_t width = requestedWidth_ > 0 ? requestedWidth_ : static_cast<int32_t>(size.width);
+    const int32_t height = requestedHeight_ > 0 ? requestedHeight_ : static_cast<int32_t>(size.height);
     if (width <= 0 || height <= 0) {
         return false;
     }
@@ -458,7 +493,7 @@ bool WindowOutput::recreateSwapchain() {
 }
 
 std::shared_ptr<Image> WindowOutput::acquireDrawable() {
-    if (surface_ == VK_NULL_HANDLE || window_ == nullptr) {
+    if (surface_ == VK_NULL_HANDLE) {
         return nullptr;
     }
 
@@ -857,7 +892,5 @@ bool WindowOutput::encodePreRotation(
     );
     return true;
 }
-
-#endif
 
 } // namespace ipr::vulkan

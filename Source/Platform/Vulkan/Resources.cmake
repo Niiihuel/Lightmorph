@@ -2,7 +2,7 @@
 # Copyright (c) 2026 ktiays. All rights reserved.
 
 # Concrete Vulkan resource execution, independent of scene models and Core scheduling.
-# Android supplies Vulkan headers and the loader. Host contract tests supply headers and
+# Android supplies Vulkan headers and the loader; elsewhere they come from the system or the Vulkan SDK. Host contract tests supply headers and
 # instrumented Vulkan entry points without requiring a driver.
 add_library(IPRVulkanResources STATIC
     "${CMAKE_CURRENT_LIST_DIR}/FrameCommands.cpp"
@@ -23,4 +23,7 @@ target_compile_definitions(IPRVulkanResources PRIVATE $<$<CONFIG:Debug>:IPR_DEBU
 set_target_properties(IPRVulkanResources PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 if(ANDROID)
     target_link_libraries(IPRVulkanResources PUBLIC vulkan)
+else()
+    find_package(Vulkan REQUIRED)
+    target_link_libraries(IPRVulkanResources PUBLIC Vulkan::Vulkan)
 endif()

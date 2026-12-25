@@ -22,7 +22,7 @@ struct ANativeWindow;
 
 namespace ipr::vulkan {
 
-/// Abstract destination for `LayerRenderer` frames: either an offscreen `Image` or an Android window swapchain.
+/// Abstract destination for `LayerRenderer` frames: either an offscreen `Image` or a window swapchain.
 class RenderOutput {
 public:
     virtual ~RenderOutput() = default;
@@ -84,9 +84,8 @@ private:
     std::shared_ptr<Image> image_;
 };
 
-#if defined(__ANDROID__)
-/// Android `ANativeWindow` swapchain output with display pre-rotation and presentation-fence or
-/// successor-reacquisition swapchain retirement.
+/// Window swapchain output (an Android `ANativeWindow`, or elsewhere the caller's `VkSurfaceKHR`) with display
+/// pre-rotation and presentation-fence or successor-reacquisition swapchain retirement.
 class WindowOutput final : public RenderOutput {
 public:
     explicit WindowOutput(Device &device);
@@ -95,11 +94,18 @@ public:
     WindowOutput(const WindowOutput &) = delete;
     WindowOutput &operator=(const WindowOutput &) = delete;
 
+#if defined(__ANDROID__)
     bool attachWindow(ANativeWindow *window);
+#else
+    /// Presents to `surface`, of `width` by `height` pixels. The caller keeps the surface and destroys it
+    /// after `detachWindow`. A surface has no size of its own to read back on every window system, so the
+    /// caller reports each change with `resize`.
+    bool attachSurface(VkSurfaceKHR surface, int32_t width, int32_t height);
+#endif
     void detachWindow();
     void resize(int32_t width, int32_t height);
     bool refreshSize(bool forceRecreate = false);
-    bool hasWindow() const { return window_ != nullptr; }
+    bool hasWindow() const { return surface_ != VK_NULL_HANDLE; }
 
     VkExtent2D pixelSize() const override { return windowExtent_; }
     VkFormat format() const override { return surfaceFormat_.format; }
@@ -133,6 +139,8 @@ private:
         VkPipeline pipeline = VK_NULL_HANDLE;
     };
 
+    VkExtent2D windowSize() const;
+    bool attachCreatedSurface();
     bool recreateSwapchain();
     void destroySwapchainImmediate();
     void collectRetiredSwapchains(bool waitAll);
@@ -140,7 +148,9 @@ private:
     const RotatePipeline *rotatePipelineForFormat(VkFormat format);
 
     Device &device_;
+#if defined(__ANDROID__)
     ANativeWindow *window_ = nullptr;
+#endif
     VkSurfaceKHR surface_ = VK_NULL_HANDLE;
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkSurfaceFormatKHR surfaceFormat_{VK_FORMAT_UNDEFINED, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
@@ -175,6 +185,5 @@ private:
     bool loggedFenceMode_ = false;
     DiagnosticGate gate_;
 };
-#endif
 
 } // namespace ipr::vulkan
