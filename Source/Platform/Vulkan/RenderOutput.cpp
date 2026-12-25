@@ -236,9 +236,13 @@ void WindowOutput::destroySwapchainImmediate() {
     VkDevice vkDevice = device_.device();
     swapchainImages_.clear();
     swapchainHandles_.clear();
-    for (VkFence fence : presentFences_) {
+    for (size_t index = 0; index < presentFences_.size(); ++index) {
+        const VkFence fence = presentFences_[index];
         if (fence != VK_NULL_HANDLE) {
-            vkWaitForFences(vkDevice, 1, &fence, VK_TRUE, UINT64_MAX);
+            // The fence of an image that was never presented never signals.
+            if (presentFenceArmed_[index]) {
+                vkWaitForFences(vkDevice, 1, &fence, VK_TRUE, UINT64_MAX);
+            }
             vkDestroyFence(vkDevice, fence, nullptr);
         }
     }
