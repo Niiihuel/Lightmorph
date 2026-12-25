@@ -346,7 +346,8 @@ bool Device::initialize(const Options &options) {
         std::optional<uint32_t> chosenFamily;
         const VkQueueFlags requiredFlags = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
         for (uint32_t index = 0; index < familyCount; ++index) {
-            if ((families[index].queueFlags & requiredFlags) == requiredFlags && families[index].queueCount > 0) {
+            if ((families[index].queueFlags & requiredFlags) == requiredFlags && families[index].queueCount > 0 &&
+                (!options.supportsPresentation || options.supportsPresentation(instance_, candidate, index))) {
                 chosenFamily = index;
                 break;
             }

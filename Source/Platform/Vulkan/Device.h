@@ -56,6 +56,9 @@ public:
         /// The window system's instance extensions, such as those `SDL_Vulkan_GetInstanceExtensions` returns.
         /// Android's are always requested.
         std::vector<std::string> surfaceInstanceExtensions;
+        /// Whether a queue family of a physical device can present to the host's windows. Devices without one
+        /// are not chosen; when empty, every graphics and compute queue family qualifies.
+        std::function<bool(VkInstance, VkPhysicalDevice, uint32_t queueFamilyIndex)> supportsPresentation;
     };
 
     struct SubmissionOptions {
