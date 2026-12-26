@@ -30,14 +30,14 @@ bool pixelBoundsIntersect(PixelBounds a, PixelBounds b) {
 
 } // namespace
 
-std::optional<PixelBounds> FrameBuilder::damageDrawClip(const PixelBounds &extent) const {
+std::optional<DamageRegion> FrameBuilder::damageDrawClip(const PixelBounds &extent) const {
     if (scene_.fullDamage()) {
         return std::nullopt;
     }
-    // Start with the bounding rectangle of the frame damage.
-    PixelBounds clip = intersectedPixelBounds(scene_.damage().boundingBox(), extent);
-    if (isEmptyPixelBounds(clip)) {
-        return PixelBounds{};
+    DamageRegion clip = scene_.damage();
+    clip.intersect(extent);
+    if (clip.isEmpty()) {
+        return clip;
     }
     if (const auto *update = scene_.backdropUpdate()) {
         for (const auto &record : update->records()) {
@@ -57,21 +57,23 @@ std::optional<PixelBounds> FrameBuilder::damageDrawClip(const PixelBounds &exten
                 continue;
             }
             for (const auto &rect : group.visibleRegion) {
-                clip = unitedPixelBounds(clip, rect);
+                clip.add(rect);
             }
             for (const auto &item : group.items) {
-                clip = unitedPixelBounds(clip, item.deviceRegion);
+                clip.add(item.deviceRegion);
                 if (item.node != noNode) {
-                    clip = unitedPixelBounds(clip, scene_.frameBounds(item.node));
+                    clip.add(scene_.frameBounds(item.node));
                 }
             }
         }
     }
-    return intersectedPixelBounds(clip, extent);
+    clip.intersect(extent);
+    clip.coalesce(DamageRegion::kMaxDrawnRects);
+    return clip;
 }
 
-PixelBounds FrameBuilder::damageSurfaceClip(const PixelBounds &copyClip, const PixelBounds &extent, double renderScale) const {
-    PixelBounds surfaceClip = copyClip;
+DamageRegion FrameBuilder::damageSurfaceClip(const DamageRegion &copyClip, const PixelBounds &extent, double renderScale) const {
+    DamageRegion surfaceClip = copyClip;
     if (const auto *update = scene_.backdropUpdate()) {
         for (const auto &record : update->records()) {
             if (!record.state || !record.state->group) {
@@ -91,8 +93,8 @@ PixelBounds FrameBuilder::damageSurfaceClip(const PixelBounds &copyClip, const P
             }
             if (inPlace) {
                 for (const auto &item : group.items) {
-                    if (pixelBoundsIntersect(item.deviceRegion, copyClip)) {
-                        surfaceClip = unitedPixelBounds(surfaceClip, item.deviceRegion.grownByAPixel());
+                    if (copyClip.intersects(item.deviceRegion)) {
+                        surfaceClip.add(item.deviceRegion.grownByAPixel());
                     }
                 }
                 continue;
@@ -121,11 +123,11 @@ PixelBounds FrameBuilder::damageSurfaceClip(const PixelBounds &copyClip, const P
                 return PixelBounds{rect.x - pad, rect.y - pad, rect.width + 2 * pad, rect.height + 2 * pad};
             };
             for (const auto &rect : group.visibleRegion) {
-                surfaceClip = unitedPixelBounds(surfaceClip, grow(rect));
+                surfaceClip.add(grow(rect));
             }
             for (const auto &item : group.items) {
                 const PixelBounds read = grow(item.deviceRegion);
-                surfaceClip = unitedPixelBounds(surfaceClip, read);
+                surfaceClip.add(read);
                 if (intersectedPixelBounds(read, extent) == read) {
                     continue;
                 }
@@ -133,28 +135,18 @@ PixelBounds FrameBuilder::damageSurfaceClip(const PixelBounds &copyClip, const P
                 // and with it the capture, depends on where all of the group meets that edge.
                 for (NodeID above = item.node; above != noNode; above = scene_.parentNode(above)) {
                     if (scene_.composition().nodes[above].projected) {
-                        surfaceClip = unitedPixelBounds(surfaceClip, grow(scene_.frameBounds(above)));
+                        surfaceClip.add(grow(scene_.frameBounds(above)));
                     }
                 }
             }
         }
     }
-    surfaceClip = intersectedPixelBounds(surfaceClip, extent);
-    if (isEmptyPixelBounds(surfaceClip)) {
-        return surfaceClip;
-    }
-    // Keep even pixel origins so 2x2 fragment quads (and screen-space derivatives such as
-    // `fwidth` in rounded-clip coverage) match the parity of a full-frame draw at (0, 0).
-    const int32_t alignedX = surfaceClip.x & ~1;
-    const int32_t alignedY = surfaceClip.y & ~1;
-    surfaceClip.width += surfaceClip.x - alignedX;
-    surfaceClip.height += surfaceClip.y - alignedY;
-    surfaceClip.x = alignedX;
-    surfaceClip.y = alignedY;
+    surfaceClip.intersect(extent);
+    surfaceClip.coalesce(DamageRegion::kMaxDrawnRects);
     return surfaceClip;
 }
 
-void FrameBuilder::cullNodesOutside(PixelBounds clip) {
+void FrameBuilder::cullNodesOutside(const DamageRegion &clip) {
     const auto &nodes = scene_.nodes();
     const auto &composition = scene_.composition().nodes;
     const size_t count = nodes.size();
@@ -167,7 +159,7 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
     if (const auto *update = scene_.backdropUpdate(); !drawClip_ && update) {
         for (const auto &record : update->records()) {
             if (!record.state || !record.state->group || record.state->group->items.size() < 2 ||
-                !pixelBoundsIntersect(record.state->deviceRect, clip)) {
+                !clip.intersects(record.state->deviceRect)) {
                 continue;
             }
             const auto &buffer = record.state->group->buffer;
@@ -203,7 +195,7 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
             drawsWhole[node] = true;
             continue;
         }
-        if (!pixelBoundsIntersect(scene_.frameBounds(node), clip) && !(drawClip_ && reachesRoundedCorner(node))) {
+        if (!clip.intersects(scene_.frameBounds(node)) && !(drawClip_ && reachesRoundedCorner(node))) {
             culledNodes_[node] = node != 0;
             continue;
         }
@@ -295,12 +287,12 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     if (retainedTarget && retainedFrameValid_ && retainedFrameGeneration_ == backend.frameTargetGeneration() &&
         retainedFrameExtent_ == extent) {
         drawClip_ = damageDrawClip(extent);
-        if (drawClip_ && *drawClip_ == extent) {
+        if (drawClip_ && drawClip_->covers(extent)) {
             drawClip_.reset();
         }
     }
     retainedFrameValid_ = false;
-    if (drawClip_ && isEmptyPixelBounds(*drawClip_)) {
+    if (drawClip_ && drawClip_->isEmpty()) {
         // Nothing changed: the retained target is presented as it is.
         if (metrics) {
             metrics->culledLayers = scene_.nodes().size();
@@ -318,13 +310,21 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         return result;
     }
     SurfaceRef damageSurface;
-    PixelBounds surfaceClip{};
+    DamageRegion surfaceClip;
+    // One surface holds the whole region, and what no rectangle of it covers stays clear.
+    PixelBounds surfaceBox{};
     if (drawClip_) {
         surfaceClip = damageSurfaceClip(*drawClip_, extent, root.renderScale);
+        surfaceBox = surfaceClip.boundingBox();
+        // Keep even pixel origins so 2x2 fragment quads (and screen-space derivatives such as
+        // `fwidth` in rounded-clip coverage) match the parity of a full-frame draw at (0, 0).
+        surfaceBox.width += surfaceBox.x & 1;
+        surfaceBox.height += surfaceBox.y & 1;
+        surfaceBox.x &= ~1;
+        surfaceBox.y &= ~1;
         const uint64_t extentArea = uint64_t(std::max(0, extent.width)) * uint64_t(std::max(0, extent.height));
-        const uint64_t surfaceArea = uint64_t(std::max(0, surfaceClip.width)) * uint64_t(std::max(0, surfaceClip.height));
-        if (surfaceArea * 4 < extentArea * 3) {
-            damageSurface = backend.acquireFrameSurface(static_cast<size_t>(surfaceClip.width), static_cast<size_t>(surfaceClip.height));
+        if (surfaceClip.rectArea() * 4 < extentArea * 3) {
+            damageSurface = backend.acquireFrameSurface(static_cast<size_t>(surfaceBox.width), static_cast<size_t>(surfaceBox.height));
         }
         if (!damageSurface) {
             drawClip_.reset();
@@ -334,7 +334,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     if (drawClip_) {
         cullNodesOutside(surfaceClip);
     } else if (extent == scene_.frameExtent()) {
-        cullNodesOutside(extent);
+        cullNodesOutside(DamageRegion(extent));
     }
 
     prepareContentResources(root, backend.contents());
@@ -349,8 +349,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     result.atlased = backend.clock();
 
     if (metrics) {
-        metrics->damageDrawnPixels = drawClip_ ? uint64_t(std::max(0, drawClip_->width)) * uint64_t(std::max(0, drawClip_->height))
-                                               : uint64_t(extent.width) * uint64_t(extent.height);
+        metrics->damageDrawnPixels = drawClip_ ? drawClip_->rectArea() : uint64_t(extent.width) * uint64_t(extent.height);
         metrics->culledLayers = (uint64_t)std::count(culledNodes_.begin(), culledNodes_.end(), true);
     }
 
@@ -400,7 +399,6 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         if (drawClip_) {
             target = damageSurface;
             const double scale = root.renderScale;
-            const PixelBounds clip = surfaceClip;
             std::erase_if(contents, [&](const std::shared_ptr<RenderContent> &entry) {
                 // A group drawn later makes its shadow then, and draws it past its frame.
                 if (!entry || entry->pooled || entry->maskDraw || entry->referencedOutput || entry->transparentSourceClip ||
@@ -410,7 +408,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
                 const Rect frame = standardized(entry->frame);
                 const PixelBounds pixels{(int32_t)std::floor(frame.origin.x * scale) - 1, (int32_t)std::floor(frame.origin.y * scale) - 1,
                     (int32_t)std::ceil(frame.size.width * scale) + 3, (int32_t)std::ceil(frame.size.height * scale) + 3};
-                return !pixelBoundsIntersect(pixels, clip);
+                return !surfaceClip.intersects(pixels);
             });
         }
         if (metrics) {
@@ -425,28 +423,25 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         if (damageSurface) {
             capture.groupSurface = true;
             capture.surfaceRect = {
-                surfaceClip.x,
-                surfaceClip.y,
-                surfaceClip.x + surfaceClip.width,
-                surfaceClip.y + surfaceClip.height,
+                surfaceBox.x,
+                surfaceBox.y,
+                surfaceBox.x + surfaceBox.width,
+                surfaceBox.y + surfaceBox.height,
             };
         }
         backend.drawRootList(contents, target, backend.isSampleable(target) ? &capture : nullptr);
         releaseFrameSDFSurfaces(backend);
         if (damageSurface) {
-            backend.copyFrameRegion(
-                damageSurface,
-                {drawClip_->x - surfaceClip.x, drawClip_->y - surfaceClip.y},
-                retainedTarget,
-                *drawClip_
-            );
+            for (const PixelBounds &rect : drawClip_->rects()) {
+                backend.copyFrameRegion(damageSurface, {rect.x - surfaceBox.x, rect.y - surfaceBox.y}, retainedTarget, rect);
+            }
             backend.releaseFrameSurface(damageSurface);
         }
         retainedFrameValid_ = true;
         retainedFrameGeneration_ = backend.frameTargetGeneration();
         retainedFrameExtent_ = extent;
         result.target = retainedTarget;
-        result.changed = drawClip_.value_or(extent);
+        result.changed = drawClip_ ? *drawClip_ : DamageRegion(extent);
         return result;
     }
 
@@ -476,7 +471,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     backend.drawRootList(contents, target, backend.isSampleable(target) ? &capture : nullptr);
     releaseFrameSDFSurfaces(backend);
     result.target = target;
-    result.changed = extent;
+    result.changed = DamageRegion(extent);
     return result;
 }
 

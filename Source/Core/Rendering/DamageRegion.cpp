@@ -5,6 +5,7 @@
 
 #include "Rendering/DamageRegion.h"
 #include <algorithm>
+#include <limits>
 
 namespace ipr::rendering {
 
@@ -88,6 +89,30 @@ void DamageRegion::clear() {
     collapsed_ = false;
 }
 
+void DamageRegion::coalesce(size_t count) {
+    const auto area = [](PixelBounds rect) { return int64_t(rect.width) * int64_t(rect.height); };
+    while (rects_.size() > 1) {
+        size_t first = 0;
+        size_t second = 1;
+        int64_t least = std::numeric_limits<int64_t>::max();
+        for (size_t a = 0; a < rects_.size(); ++a) {
+            for (size_t b = a + 1; b < rects_.size(); ++b) {
+                const int64_t added = area(unitedPixelBounds(rects_[a], rects_[b])) - area(rects_[a]) - area(rects_[b]);
+                if (added < least) {
+                    least = added;
+                    first = a;
+                    second = b;
+                }
+            }
+        }
+        if (least > 0 && rects_.size() <= count) {
+            return;
+        }
+        rects_[first] = unitedPixelBounds(rects_[first], rects_[second]);
+        rects_.erase(rects_.begin() + static_cast<ptrdiff_t>(second));
+    }
+}
+
 PixelBounds DamageRegion::boundingBox() const {
     PixelBounds box;
     for (const auto &rect : rects_) {
@@ -102,6 +127,10 @@ uint64_t DamageRegion::rectArea() const {
         area += uint64_t(rect.width) * uint64_t(rect.height);
     }
     return area;
+}
+
+bool DamageRegion::covers(PixelBounds rect) const {
+    return std::any_of(rects_.begin(), rects_.end(), [&](const PixelBounds &held) { return containsPixelBounds(held, rect); });
 }
 
 bool DamageRegion::intersects(PixelBounds rect) const {

@@ -383,16 +383,18 @@ rendering::PixelBounds WindowOutput::wholeImage() const {
     return {0, 0, int32_t(physicalExtent_.width), int32_t(physicalExtent_.height)};
 }
 
-rendering::PixelBounds WindowOutput::staleRegion(rendering::PixelBounds changed) {
+rendering::DamageRegion WindowOutput::staleRegion(const rendering::DamageRegion &changed) {
     if (!hasAcquiredImage_) {
         return changed;
     }
-    // A scene may be larger than its window while the window changes size.
-    changed = rendering::intersectedPixelBounds(changed, wholeImage());
-    for (rendering::PixelBounds &region : staleRegions_) {
-        region = rendering::unitedPixelBounds(region, changed);
-    }
-    unpresentedRegion_ = rendering::unitedPixelBounds(unpresentedRegion_, changed);
+    const auto add = [&](rendering::DamageRegion &region) {
+        region.add(changed);
+        // A scene may be larger than its window while the window changes size.
+        region.intersect(wholeImage());
+        region.coalesce(rendering::DamageRegion::kMaxDrawnRects);
+    };
+    std::for_each(staleRegions_.begin(), staleRegions_.end(), add);
+    add(unpresentedRegion_);
     return std::exchange(staleRegions_[acquiredIndex_], {});
 }
 
@@ -548,8 +550,8 @@ bool WindowOutput::recreateSwapchain() {
         ));
     }
 
-    staleRegions_.assign(imageCount, wholeImage());
-    unpresentedRegion_ = wholeImage();
+    staleRegions_.assign(imageCount, rendering::DamageRegion(wholeImage()));
+    unpresentedRegion_ = rendering::DamageRegion(wholeImage());
     needsSwapchainRecreation_ = false;
     status_ = OutputStatus::Ready;
     return true;
@@ -562,7 +564,7 @@ std::shared_ptr<Image> WindowOutput::acquiredDrawable() {
     drawable->setMipState(
         0,
         {
-            staleRegions_[acquiredIndex_] == wholeImage() ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+            staleRegions_[acquiredIndex_].covers(wholeImage()) ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
             VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
             0
         }
@@ -647,7 +649,7 @@ Device::SubmissionOptions WindowOutput::submissionOptions() const {
 void WindowOutput::cancelAcquire() {
     // What a frame that was not submitted meant to draw into it is not there.
     if (hasAcquiredImage_) {
-        staleRegions_[acquiredIndex_] = wholeImage();
+        staleRegions_[acquiredIndex_] = rendering::DamageRegion(wholeImage());
     }
 }
 
@@ -677,11 +679,14 @@ bool WindowOutput::present() {
     }
 
     // The window system composes again only what changed. No rectangles would mean everything.
-    const rendering::PixelBounds shown =
-        rendering::isEmptyPixelBounds(unpresentedRegion_) ? rendering::PixelBounds{0, 0, 1, 1} : unpresentedRegion_;
-    const VkRectLayerKHR rectangle{
-        {shown.x, shown.y}, {static_cast<uint32_t>(shown.width), static_cast<uint32_t>(shown.height)}, 0};
-    const VkPresentRegionKHR region{1, &rectangle};
+    std::vector<VkRectLayerKHR> rectangles;
+    for (const rendering::PixelBounds &rect : unpresentedRegion_.rects()) {
+        rectangles.push_back({{rect.x, rect.y}, {static_cast<uint32_t>(rect.width), static_cast<uint32_t>(rect.height)}, 0});
+    }
+    if (rectangles.empty()) {
+        rectangles.push_back({{0, 0}, {1, 1}, 0});
+    }
+    const VkPresentRegionKHR region{static_cast<uint32_t>(rectangles.size()), rectangles.data()};
     VkPresentRegionsKHR regions{VK_STRUCTURE_TYPE_PRESENT_REGIONS_KHR, presentInfo.pNext, 1, &region};
     if (device_.capabilities().supportsIncrementalPresent && !needsPreRotation()) {
         presentInfo.pNext = &regions;
@@ -696,7 +701,7 @@ bool WindowOutput::present() {
     }
 
     if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
-        unpresentedRegion_ = {};
+        unpresentedRegion_.clear();
     }
     if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
         needsSwapchainRecreation_ = true;

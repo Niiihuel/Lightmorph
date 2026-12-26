@@ -22,12 +22,20 @@ class DamageRegion {
 public:
     /// The most rectangles the region holds before it collapses to their bounding rectangle.
     static constexpr size_t kMaxRects = 64;
+    /// The most rectangles worth drawing, copying or presenting one by one (`coalesce`).
+    static constexpr size_t kMaxDrawnRects = 8;
+
+    DamageRegion() = default;
+    explicit DamageRegion(PixelBounds rect) { add(rect); }
 
     void add(PixelBounds rect);
     void add(const DamageRegion &other);
     /// Keeps only what lies inside `bounds`.
     void intersect(PixelBounds bounds);
     void clear();
+    /// Unites the rectangles that cover no more together than apart, and then the closest ones until at most
+    /// `count` are left.
+    void coalesce(size_t count);
 
     bool isEmpty() const { return rects_.empty(); }
     /// Whether the region collapsed to one bounding rectangle.
@@ -37,6 +45,8 @@ public:
     PixelBounds boundingBox() const;
     /// The summed area of the rectangles.
     uint64_t rectArea() const;
+    /// Whether one rectangle of the region contains `rect`.
+    bool covers(PixelBounds rect) const;
     /// Whether some rectangle of the region intersects `rect`.
     bool intersects(PixelBounds rect) const;
 

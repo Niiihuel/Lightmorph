@@ -279,6 +279,20 @@ int main(int argc, char **argv) {
             return [content](int frame) { content->setPosition(Point(960, 540 - frame % 100)); };
         });
     }
+    // The clock of a bar and an icon of the dock change at once, at both ends of the screen.
+    if (runs("ends")) {
+        measure("ends", device, frames, [](Window &window) {
+            addRows(*window.root, 240);
+            auto clock = box(Rect(20, 4, 60, 16), {0, 0, 0, 1});
+            auto icon = box(Rect(1800, 1020, 48, 48), {0, 0.5, 1, 1});
+            window.root->addSublayer(clock);
+            window.root->addSublayer(icon);
+            return [clock, icon](int frame) {
+                clock->setPosition(Point(50 + frame % 2, 12));
+                icon->setPosition(Point(1824, 1044 - frame % 12));
+            };
+        });
+    }
     // A blurred panel with something moving beneath it.
     if (runs("blur")) {
         measure("blur", device, frames, [](Window &window) {

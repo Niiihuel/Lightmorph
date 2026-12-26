@@ -1659,6 +1659,27 @@ void testBackdropTracksLuma() {
     requireNoValidationIssues(baseline);
 }
 
+void testDistantChangesDrawOnlyThemselves() {
+    Fixture fixture(256, 256);
+    fixture.root->setBackgroundColor(Color{1, 1, 1, 1});
+    auto between = Fixture::layer(Rect(100, 100, 56, 56), Color{0, 1, 0, 1});
+    auto top = Fixture::layer(Rect(8, 8, 16, 16), Color{1, 0, 0, 1});
+    auto bottom = Fixture::layer(Rect(232, 232, 16, 16), Color{0, 0, 1, 1});
+    for (const auto &layer : {between, top, bottom}) {
+        fixture.root->addSublayer(layer);
+    }
+    fixture.render();
+    top->setPosition(Point(20, 16));
+    bottom->setPosition(Point(236, 240));
+    const auto contents = fixture.render();
+    CHECK(fixture.renderer.frameMetrics().damageDrawnPixels < 2 * 32 * 32);
+    CHECK(nearRGBA(contents, 26, 16, {255, 0, 0, 255}));
+    CHECK(nearRGBA(contents, 9, 16, {255, 255, 255, 255}));
+    CHECK(nearRGBA(contents, 229, 240, {0, 0, 255, 255}));
+    CHECK(nearRGBA(contents, 246, 240, {255, 255, 255, 255}));
+    CHECK(nearRGBA(contents, 128, 128, {0, 255, 0, 255}));
+}
+
 void testGlassMarginsStayCleanAcrossScroll() {
     {
         Fixture fixture(128, 128);
@@ -1892,6 +1913,7 @@ int main() {
         {"BackdropTracksLuma", testBackdropTracksLuma},
         {"BackdropZoomShowsPixels", testBackdropZoomShowsPixels},
         {"BackdropMeasuresTheColorOfAPixel", testBackdropMeasuresTheColorOfAPixel},
+        {"DistantChangesDrawOnlyThemselves", testDistantChangesDrawOnlyThemselves},
         {"GlassMarginsStayCleanAcrossScroll", testGlassMarginsStayCleanAcrossScroll},
     });
 }

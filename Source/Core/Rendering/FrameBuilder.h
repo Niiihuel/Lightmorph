@@ -1026,7 +1026,7 @@ struct FrameBuildResult {
     bool redrewDamage = false;
     /// The region of `target` this frame changed; the rest holds what the last frame left. Empty when
     /// nothing did.
-    PixelBounds changed;
+    DamageRegion changed;
     double start = 0;
     double analyzed = 0;
     double prepared = 0;
@@ -1761,20 +1761,21 @@ private:
     bool retainedFrameValid_ = false;
     uint64_t retainedFrameGeneration_ = 0;
     PixelBounds retainedFrameExtent_{};
-    std::optional<PixelBounds> drawClip_;
+    std::optional<DamageRegion> drawClip_;
     /// Nodes the frame does not draw: outside the drawn region and read by nothing else.
     std::vector<bool> culledNodes_;
-    /// The drawn region of a frame that redraws its damage: the damage's bounding box, grown by the
-    /// visible regions of the backdrop groups that capture again this frame (which read the target
-    /// beneath them as this frame draws it), within the frame. Nothing when the frame draws whole.
-    std::optional<PixelBounds> damageDrawClip(const PixelBounds &extent) const;
-    PixelBounds damageSurfaceClip(const PixelBounds &copyClip, const PixelBounds &extent, double renderScale) const;
+    /// The drawn region of a frame that redraws its damage: the damage and the visible regions of the
+    /// backdrop groups that capture again this frame (which read the target beneath them as this frame
+    /// draws it), within the frame. Nothing when the frame draws whole.
+    std::optional<DamageRegion> damageDrawClip(const PixelBounds &extent) const;
+    /// What has to be drawn for `copyClip` to come out as in a whole frame.
+    DamageRegion damageSurfaceClip(const DamageRegion &copyClip, const PixelBounds &extent, double renderScale) const;
     /// Whether the frame leaves out part of `node`'s subtree.
     bool culledIn(size_t node) const;
     /// `box`, what the frame draws of `node`'s group, with a pixel towards the rest of the group's bounds.
     Rect reachingWholeGroup(size_t node, Rect box, double pixel) const;
     /// Marks the nodes outside `clip` that no other node reads (`culledNodes_`).
-    void cullNodesOutside(PixelBounds clip);
+    void cullNodesOutside(const DamageRegion &clip);
     /// Clears composition contexts (and marks `culledNodes_` when active) for nodes that neither
     /// contribute to the root nor feed any live consumer this frame.
     void pruneUnconsumedContexts();

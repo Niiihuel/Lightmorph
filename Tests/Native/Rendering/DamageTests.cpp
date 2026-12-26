@@ -114,6 +114,22 @@ void regionCollapsesAtSixtyFiveRectangles() {
     require(region.isEmpty() && !region.collapsed(), "clearing restores a rectangle list");
 }
 
+void regionUnitesWhatIsClose() {
+    DamageRegion region;
+    region.add({0, 0, 100, 20});
+    region.add({0, 20, 100, 20});
+    region.add({0, 900, 100, 20});
+    region.coalesce(8);
+    require(region.rects().size() == 2, "rectangles that touch along a side become one, and a distant one stays");
+    require(region.covers({0, 0, 100, 40}) && region.covers({0, 900, 100, 20}), "nothing is lost");
+    region.add({0, 100, 100, 20});
+    region.coalesce(2);
+    require(region.rects().size() == 2 && region.covers({0, 0, 100, 120}), "above the count, the closest ones are united");
+    DamageRegion empty;
+    empty.coalesce(0);
+    require(empty.isEmpty() && !empty.covers({0, 0, 1, 1}), "an empty region stays empty");
+}
+
 void firstAndUnchangedFrames() {
     DamageScene scene;
     scene.addDrawing(scene.root, {10, 10, 20, 20});
@@ -411,6 +427,7 @@ int main() {
     return iprtest::runTests({
         {"regionHoldsRectangles", regionHoldsRectangles},
         {"regionCollapsesAtSixtyFiveRectangles", regionCollapsesAtSixtyFiveRectangles},
+        {"regionUnitesWhatIsClose", regionUnitesWhatIsClose},
         {"firstAndUnchangedFrames", firstAndUnchangedFrames},
         {"movedLayerDamagesOldAndNewBounds", movedLayerDamagesOldAndNewBounds},
         {"damageIsInFramePixels", damageIsInFramePixels},

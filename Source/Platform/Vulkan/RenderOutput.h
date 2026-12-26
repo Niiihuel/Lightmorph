@@ -46,7 +46,7 @@ public:
     virtual OutputStatus status() const { return OutputStatus::Ready; }
     /// Takes note that a frame changed `changed`, and returns the region to draw into the acquired image so
     /// that it holds the whole frame. A renderer's first frame in an output changes everything.
-    virtual rendering::PixelBounds staleRegion(rendering::PixelBounds changed) { return changed; }
+    virtual rendering::DamageRegion staleRegion(const rendering::DamageRegion &changed) { return changed; }
 
     virtual bool presentsToSwapchain() const { return false; }
     virtual bool needsPreRotation() const { return false; }
@@ -133,7 +133,7 @@ public:
     VkFormat format() const override { return surfaceFormat_.format; }
     std::shared_ptr<Image> acquireDrawable() override;
     OutputStatus status() const override { return status_; }
-    rendering::PixelBounds staleRegion(rendering::PixelBounds changed) override;
+    rendering::DamageRegion staleRegion(const rendering::DamageRegion &changed) override;
     bool presentsToSwapchain() const override { return true; }
     bool needsPreRotation() const override {
         return surfaceTransform_ != VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
@@ -196,8 +196,8 @@ private:
     std::vector<VkImageView> swapchainViews_;
     std::vector<std::shared_ptr<Image>> swapchainImages_;
     /// What each image lacks of the frames drawn since it was, and what the window system has not been shown.
-    std::vector<rendering::PixelBounds> staleRegions_;
-    rendering::PixelBounds unpresentedRegion_;
+    std::vector<rendering::DamageRegion> staleRegions_;
+    rendering::DamageRegion unpresentedRegion_;
     OutputStatus status_ = OutputStatus::Ready;
     std::vector<VkSemaphore> renderFinishedSemaphores_;
     std::vector<VkFence> presentFences_;

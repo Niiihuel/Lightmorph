@@ -3195,10 +3195,10 @@ bool LayerRenderer::renderFrame() {
     }
 
     // An image of the output lacks what changed since it was last drawn; one drawn directly lacks nothing.
-    const PixelBounds stale = usesLogicalTarget
-        ? PixelBounds{0, 0, int32_t(logicalExtent.width), int32_t(logicalExtent.height)}
+    const DamageRegion stale = usesLogicalTarget
+        ? DamageRegion({0, 0, int32_t(logicalExtent.width), int32_t(logicalExtent.height)})
         : output_->staleRegion(built.changed);
-    if (built.target && built.target != drawable_ && !isEmptyPixelBounds(stale)) {
+    if (built.target && built.target != drawable_ && !stale.isEmpty()) {
         const AttributionScope attribution(
             &encoder_.frameRecorder(),
             RenderPassReason::copy,
@@ -3206,12 +3206,18 @@ bool LayerRenderer::renderFrame() {
         );
         const Image *targetImage = image(built.target);
         const Image *drawableImage = image(drawable_);
-        const uint32_t x = static_cast<uint32_t>(stale.x);
-        const uint32_t y = static_cast<uint32_t>(stale.y);
-        const uint32_t right = std::min({x + uint32_t(stale.width), targetImage->width(), drawableImage->width()});
-        const uint32_t bottom = std::min({y + uint32_t(stale.height), targetImage->height(), drawableImage->height()});
-        if (right > x && bottom > y) {
-            encoder_.appendBlit({BlitStep::copy(built.target, x, y, right - x, bottom - y, drawable_, x, y)});
+        std::vector<BlitStep> copies;
+        for (const PixelBounds &rect : stale.rects()) {
+            const uint32_t x = static_cast<uint32_t>(rect.x);
+            const uint32_t y = static_cast<uint32_t>(rect.y);
+            const uint32_t right = std::min({x + uint32_t(rect.width), targetImage->width(), drawableImage->width()});
+            const uint32_t bottom = std::min({y + uint32_t(rect.height), targetImage->height(), drawableImage->height()});
+            if (right > x && bottom > y) {
+                copies.push_back(BlitStep::copy(built.target, x, y, right - x, bottom - y, drawable_, x, y));
+            }
+        }
+        if (!copies.empty()) {
+            encoder_.appendBlit(std::move(copies));
         }
     }
 
