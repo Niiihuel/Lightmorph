@@ -194,6 +194,8 @@ private:
 
     std::shared_ptr<Image> frameTargetImage_;
     rendering::SurfaceRef frameTarget_;
+    // Counts the frame targets made, none of which holds a frame yet.
+    uint64_t frameTargetGeneration_ = 0;
     std::shared_ptr<Image> errorImage_;
     rendering::SurfaceRef errorSurface_;
     std::map<uint32_t, std::pair<std::shared_ptr<Image>, rendering::SurfaceRef>> transparentSurfaces_;

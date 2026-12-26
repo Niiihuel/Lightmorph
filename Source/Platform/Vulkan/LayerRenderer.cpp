@@ -2238,6 +2238,7 @@ public:
             descriptor.format = drawable->format();
             descriptor.usage = usage;
             renderer_.frameTargetImage_ = Image::create(*renderer_.device_, descriptor);
+            ++renderer_.frameTargetGeneration_;
             if (renderer_.frameTargetImage_ && renderer_.activeMetrics_) {
                 ++renderer_.activeMetrics_->textureAllocations;
             }
@@ -2282,6 +2283,58 @@ public:
         request.target = target;
         request.capture = capture;
         renderer_.drawContents(request, layout);
+    }
+
+    // The drawable is another image each frame: frames are drawn into the frame target, which each frame
+    // copies into the drawable.
+    bool retainsFrameTarget() override {
+        const Image *drawable = image(renderer_.drawable_);
+        return drawable && (drawable->usage() & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0;
+    }
+
+    uint64_t frameTargetGeneration() override {
+        return renderer_.frameTargetGeneration_;
+    }
+
+    // A pooled target covering the damage draw's placed region, in the frame target's format.
+    SurfaceRef acquireFrameSurface(size_t width, size_t height) override {
+        const Image *frame = renderer_.frameTargetImage_.get();
+        if (!frame || width == 0 || height == 0) {
+            return nullptr;
+        }
+        return renderer_.acquireSurface(
+            width,
+            height,
+            frame->format(),
+            TextureUsage::RenderTarget | TextureUsage::ShaderRead
+        );
+    }
+
+    void releaseFrameSurface(const SurfaceRef &surface) override {
+        renderer_.releaseSurface(surface);
+    }
+
+    void copyFrameRegion(
+        const SurfaceRef &from,
+        std::array<int32_t, 2> sourceOrigin,
+        const SurfaceRef &to,
+        PixelBounds destination
+    ) override {
+        const AttributionScope attribution(
+            &renderer_.encoder_.frameRecorder(),
+            RenderPassReason::copy,
+            renderer_.renderLayer().get()
+        );
+        renderer_.encoder_.appendBlit({BlitStep::copy(
+            from,
+            static_cast<uint32_t>(sourceOrigin[0]),
+            static_cast<uint32_t>(sourceOrigin[1]),
+            static_cast<uint32_t>(destination.width),
+            static_cast<uint32_t>(destination.height),
+            to,
+            static_cast<uint32_t>(destination.x),
+            static_cast<uint32_t>(destination.y)
+        )});
     }
 
     std::shared_ptr<Layer> rootLayer() override {
@@ -2428,6 +2481,7 @@ void LayerRenderer::releaseTransientResources() {
     pool_.purge();
     frameTarget_.reset();
     frameTargetImage_.reset();
+    ++frameTargetGeneration_;
     logicalTargetSurface_.reset();
     logicalTargetImage_.reset();
     frameBuilder_.rasterCache().clear();
@@ -2836,6 +2890,7 @@ void LayerRenderer::reportEffectFailure(const char *effect, const std::string &f
 }
 
 void LayerRenderer::restoreUnsubmittedFrame() {
+    frameBuilder_.invalidateRetainedFrame();
     frameBuilder_.discardBackdropBuffers();
     frameBuilder_.contentAtlases().restoreFrameDirty();
     frameBuilder_.rasterCache().clear();
