@@ -1,6 +1,9 @@
 //
-//  What a GPU that is reset or taken away does to a renderer. The calls that report it are the test's.
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
+
+// What a GPU that is reset or taken away does to a renderer. The calls that report it are the test's.
 
 #include "Support/VulkanTestSupport.h"
 #include "Scene/BlurFilter.h"

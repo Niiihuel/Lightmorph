@@ -1,6 +1,9 @@
 //
-//  The pacer against a compositor inside the process, which answers a frame only when it is told to.
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
+
+// The pacer against a compositor inside the process, which answers a frame only when it is told to.
 
 #include "Support/TestSupport.h"
 #include "Wayland/FramePacer.h"

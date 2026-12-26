@@ -1,6 +1,9 @@
 //
-//  Draws a Wayland surface when its compositor asks for a frame. Only this header needs wayland-client.
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
 //
+
+// Draws a Wayland surface when its compositor asks for a frame. Only this header needs wayland-client.
 
 #pragma once
 #include <wayland-client.h>
