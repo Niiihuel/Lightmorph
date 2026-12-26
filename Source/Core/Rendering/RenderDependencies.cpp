@@ -102,12 +102,17 @@ DependencyOrder orderRenderDependencies(const RenderDependencies &dependencies) 
             }
         }
     }
-    std::vector<std::vector<size_t>> consumers(count);
     std::vector<size_t> failures;
     for (size_t node = 0; node < count; ++node) {
         if (result.failed[node]) {
             failures.push_back(node);
         }
+    }
+    if (failures.empty()) {
+        return result;
+    }
+    std::vector<std::vector<size_t>> consumers(count);
+    for (size_t node = 0; node < count; ++node) {
         for (size_t input : dependencies.inputs[node]) {
             if (input < count) {
                 consumers[input].push_back(node);

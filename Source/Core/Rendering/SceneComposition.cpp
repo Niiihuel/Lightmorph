@@ -310,14 +310,21 @@ SceneComposition buildSceneComposition(
     }
     RenderDependencies dependencies;
     dependencies.inputs.reserve(nodes.size());
-    for (const auto &node : composition.nodes) {
-        dependencies.inputs.push_back(node.children);
+    // The lists of children are lent, not copied: this runs in every frame of a fade.
+    for (auto &node : composition.nodes) {
+        dependencies.inputs.push_back(std::move(node.children));
         // The mask's entries are drawn when its layer is.
         if (node.mask != noNode) {
             dependencies.inputs.back().push_back(node.mask);
         }
     }
     auto ordered = orderRenderDependencies(dependencies);
+    for (NodeID node = 0; node < nodes.size(); ++node) {
+        composition.nodes[node].children = std::move(dependencies.inputs[node]);
+        if (composition.nodes[node].mask != noNode) {
+            composition.nodes[node].children.pop_back();
+        }
+    }
     composition.executionOrder = std::move(ordered.executionOrder);
     std::erase_if(composition.executionOrder, [&](NodeID node) { return !composition.nodes[node].live; });
     composition.valid = true;
