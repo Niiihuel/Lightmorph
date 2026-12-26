@@ -357,6 +357,10 @@ struct NodeChildren {
     NodeID previousNode(const Layer &layer, NodeID parent) const;
     /// Appends the rows of `from`'s subtree in the last table under `parent`; returns its node.
     NodeID keepSubtree(NodeID from, NodeID parent);
+    /// Notes a change of the source of a portal in a field as the portal's own when the portal has no replay to tell of it.
+    void noteFieldSourceChanges();
+    /// Whether something changed in what a field takes through the portal at `node`, which has no replay.
+    bool fieldSourceChanged(NodeID node, std::vector<NodeID> &followed) const;
     /// Forgets the layers of `previous` that are not in this table.
     void forgetRemovedLayers(const PreviousTable &previous);
     /// The flags of `layer`'s node that the walk derives from the layer alone.

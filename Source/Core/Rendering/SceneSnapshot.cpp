@@ -1048,6 +1048,45 @@ ProjectionBounds SceneSnapshot::prepareLayer(
     return bounds;
 }
 
+void SceneSnapshot::noteFieldSourceChanges() {
+    if (pendingChanges_.empty()) {
+        return;
+    }
+    for (const NodeID node : fieldAndPortalNodes_) {
+        if (!unresolvedPortalSources_[node]) {
+            continue;
+        }
+        NodeID field = walkNodes_[node].parent;
+        while (field != noNode && !walkNodes_[field].drawsField) {
+            field = walkNodes_[field].parent;
+        }
+        std::vector<NodeID> followed;
+        if (field != noNode && fieldSourceChanged(node, followed)) {
+            pendingChanges_[instanceEntries_[node]->first] |= changeBit(LayerChange::Content);
+        }
+    }
+}
+
+bool SceneSnapshot::fieldSourceChanged(NodeID node, std::vector<NodeID> &followed) const {
+    followed.push_back(node);
+    const auto portal = retainedLayers_[node].lock();
+    const auto source = portal ? static_cast<const PortalLayer &>(*portal).sourceLayer() : nullptr;
+    const auto nodes = source ? instances(*source) : std::span<const NodeID>{};
+    if (nodes.empty()) {
+        return true;
+    }
+    const NodeID first = nodes.front();
+    const NodeID end = subtreeEnd(first);
+    const auto inSource = [&](NodeID candidate) { return candidate >= first && candidate < end; };
+    // The layers of the changes may be gone: only their nodes are read.
+    return std::ranges::any_of(pendingChanges_, [&](const auto &change) {
+        return std::ranges::any_of(instances(*change.first), inSource);
+    }) || std::ranges::any_of(fieldAndPortalNodes_, [&](NodeID other) {
+        return inSource(other) && unresolvedPortalSources_[other] && std::ranges::find(followed, other) == followed.end() &&
+               fieldSourceChanged(other, followed);
+    });
+}
+
 bool SceneSnapshot::prepareLayersIncrementally(
     const std::shared_ptr<Layer> &root,
     const PrepareNodeContent &prepareContent,
@@ -1058,6 +1097,9 @@ bool SceneSnapshot::prepareLayersIncrementally(
     bool reuse = tableRetained_ && !rebuildPending_ && !recursivePortal_ && !sceneFullRebuildRequested() && root &&
         root.get() == retainedRoot_ && renderScale == retainedScale_ && retainedLayers_.size() == walkNodes_.size();
     const size_t count = walkNodes_.size();
+    if (tableRetained_) {
+        noteFieldSourceChanges();
+    }
     std::vector<uint8_t> changes;
     if (reuse) {
         layers_.resize(count);

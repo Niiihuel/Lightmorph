@@ -369,15 +369,6 @@ void randomRebuildsMatchTablesBuiltAgain(unsigned seeds) {
                 change();
             }
             std::erase_if(layers, [&](const auto &layer) { return !inTree(layer) && below(4) == 0; });
-            // A field reads the source of a portal in it even where the portal, drawn before its source, shows nothing.
-            for (const auto &layer : layers) {
-                for (Layer *above = layer->superlayer(); above && dynamic_cast<PortalLayer *>(layer.get()); above = above->superlayer()) {
-                    if (dynamic_cast<SDFLayer *>(above)) {
-                        layer->removeFromSuperlayer();
-                        break;
-                    }
-                }
-            }
             if (apart.size() > 3) {
                 apart.erase(apart.begin());
             }
