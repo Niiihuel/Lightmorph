@@ -239,7 +239,8 @@ static double maximumX(const StrokePieces &pieces) {
     auto other = cache.get(b, 2, 5, 2, request, policy);
     XCTAssertNotEqual(other->boundsMin.x, two->boundsMin.x);
     XCTAssertEqual(cache.entryCount(), 2u);
-    XCTAssertTrue(cache.get(a, 1, 5, 1, request, policy) != one);
+    // Evicted from the cache, and still shared while someone holds it.
+    XCTAssertTrue(cache.get(a, 1, 5, 1, request, policy) == one);
     XCTAssertEqual(cache.preparationCount(), 4u);
     Data invalid = a;
     invalid.points[0].x = NAN;

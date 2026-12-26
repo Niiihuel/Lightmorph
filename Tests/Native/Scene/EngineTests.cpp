@@ -800,6 +800,15 @@ int main() {
         shape->setFillColor({1, 0, 0, 1});
         require(shape->topology(1) == topology && shape->topologyPreparationCount() == preparationCount,
             "color mutation preserves prepared geometry");
+        auto twin = std::make_shared<ipr::ShapeLayer>();
+        twin->setPath(*shape->pathData());
+        require(twin->topology(1) == topology, "layers with equal geometry share what is prepared from it");
+        require(twin->topology(2) != topology, "another scale prepares another geometry");
+        twin->setFillRule(ipr::path::FillRule::EvenOdd);
+        require(twin->topology(1) != topology, "another fill rule prepares another geometry");
+        std::weak_ptr<const ipr::path::PathTopology> unused = twin->topology(1);
+        twin.reset();
+        require(unused.expired(), "geometry that no layer uses is not kept");
         shape->initializeIntrinsicContent(content);
         shape->setContent(nullptr);
         require(shape->content() == content, "clearing public content preserves intrinsic content");

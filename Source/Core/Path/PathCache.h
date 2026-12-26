@@ -11,7 +11,8 @@
 
 namespace ipr::path {
 
-/// Two recent preparation keys per immutable snapshot owner. Published geometry never changes.
+/// Two recent preparation keys per immutable snapshot owner. Published geometry never changes, and owners of equal
+/// geometry share it.
 class PathTopologyCache {
 public:
     std::shared_ptr<const PathTopology> get(

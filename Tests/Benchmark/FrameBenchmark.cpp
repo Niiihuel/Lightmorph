@@ -180,6 +180,7 @@ void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, in
     window.renderer.setCompletedFrameMetricsHandler([&](const FrameMetrics &metrics) { gpu.push_back(metrics.gpuMS); });
     std::vector<double> total, analysis, resources, compose, encode, heap, work;
     const int warmup = 30;
+    double first = 0;
     FrameMetrics last;
     for (int frame = 0; frame < frames + warmup; ++frame) {
         step(frame);
@@ -192,6 +193,9 @@ void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, in
         }
         const double time = milliseconds() - start;
         const uint64_t instructionsAfter = instructions();
+        if (frame == 0) {
+            first = time;
+        }
         if (frame >= warmup) {
             last = window.renderer.frameMetrics();
             total.push_back(time);
@@ -205,9 +209,9 @@ void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, in
         device->waitUntilIdle();
     }
     std::printf("%-7s %6.2f M instructions | cpu %6.3f p95 %6.3f | analysis %6.3f resources %6.3f compose %6.3f encode %6.3f | gpu %6.3f | "
-                "allocations %6.0f | layers %5llu changed %4llu drawn %4.1f%%\n",
+                "allocations %6.0f | first frame %6.1f | layers %5llu changed %4llu drawn %4.1f%%\n",
         name, median(work), median(total), median(total, 0.95), median(analysis), median(resources), median(compose), median(encode),
-        median(gpu), median(heap), static_cast<unsigned long long>(last.analyzedLayers),
+        median(gpu), median(heap), first, static_cast<unsigned long long>(last.analyzedLayers),
         static_cast<unsigned long long>(last.recomputedLayers), 100.0 * static_cast<double>(last.damageDrawnPixels) / (1920.0 * 1080.0));
     std::fflush(stdout);
 }
