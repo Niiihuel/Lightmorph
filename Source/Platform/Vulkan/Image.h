@@ -23,6 +23,8 @@ public:
         VkImageUsageFlags usage = 0;
         uint32_t mipLevelCount = 1;
         bool lazilyAllocated = false;
+        /// Needs `DeviceCapabilities::compressionLosesBlocks`, which enables the extension.
+        bool uncompressed = false;
     };
 
     struct MipState {

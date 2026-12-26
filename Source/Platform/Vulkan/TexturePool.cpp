@@ -102,6 +102,10 @@ std::shared_ptr<Image> TexturePool::acquireTexture(
             descriptor.format = static_cast<VkFormat>(key.format);
             descriptor.usage = static_cast<VkImageUsageFlags>(key.usage);
             descriptor.mipLevelCount = flags.mipmapped ? mipLevelCountForSize(descriptor.width, descriptor.height) : 1u;
+            // Smaller ones were never seen to lose a block, and keep the speed of compression.
+            constexpr uint64_t kLargeTexturePixels = 100'000;
+            descriptor.uncompressed = device_.capabilities().compressionLosesBlocks &&
+                uint64_t{descriptor.width} * descriptor.height >= kLargeTexturePixels;
             return Image::create(device_, descriptor);
         },
         [](const std::shared_ptr<Image> &image) { return image->allocatedBytes(); },

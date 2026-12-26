@@ -44,6 +44,10 @@ struct DeviceCapabilities {
     /// The driver clears an attachment with a draw shaded at 2 x 2, which loses texels while an earlier
     /// pass still shades (RADV on RDNA 3, seen up to Mesa 26.3): a pass that clears waits for it.
     bool clearsWaitForShading = false;
+    /// The colour compression loses a 4 x 4 block of a blur drawn into a large group, about once in 30 000
+    /// frames (RADV on the Radeon 780M, Mesa 26.3): large pooled textures go without it.
+    /// shortcut: only the chip it was measured on, add others when they are seen to lose blocks.
+    bool compressionLosesBlocks = false;
     std::unordered_map<uint32_t, VkFormatFeatureFlags> optimalFormatFeatures;
 
     VkFormatFeatureFlags optimalFeatures(VkFormat format) const;

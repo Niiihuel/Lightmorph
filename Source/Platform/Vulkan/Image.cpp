@@ -58,6 +58,14 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
     imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
+    #if defined( VK_EXT_image_compression_control )
+    VkImageCompressionControlEXT compression{VK_STRUCTURE_TYPE_IMAGE_COMPRESSION_CONTROL_EXT};
+    compression.flags = VK_IMAGE_COMPRESSION_DISABLED_EXT;
+    if (descriptor.uncompressed) {
+        imageInfo.pNext = &compression;
+    }
+    #endif
+
     VkImage vkImage = VK_NULL_HANDLE;
     if (vkCreateImage(device.device(), &imageInfo, nullptr, &vkImage) != VK_SUCCESS) {
         LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateImage failed");

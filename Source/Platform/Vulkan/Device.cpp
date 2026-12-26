@@ -506,6 +506,24 @@ bool Device::initialize(const Options &options) {
     }
     #endif
 
+    #if defined( VK_EXT_image_compression_control )
+    VkPhysicalDeviceImageCompressionControlFeaturesEXT compressionFeatures{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_COMPRESSION_CONTROL_FEATURES_EXT
+    };
+    if (getFeatures2 && std::string_view(properties.deviceName).find("RADV PHOENIX") != std::string_view::npos &&
+        hasExtension(deviceExtensions, VK_EXT_IMAGE_COMPRESSION_CONTROL_EXTENSION_NAME)) {
+        VkPhysicalDeviceFeatures2KHR features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR};
+        features2.pNext = &compressionFeatures;
+        getFeatures2(physicalDevice_, &features2);
+        if (compressionFeatures.imageCompressionControl == VK_TRUE) {
+            capabilities_.compressionLosesBlocks = true;
+            enabledDeviceExtensions.push_back(VK_EXT_IMAGE_COMPRESSION_CONTROL_EXTENSION_NAME);
+            compressionFeatures.pNext = devicePNext;
+            devicePNext = &compressionFeatures;
+        }
+    }
+    #endif
+
     #if defined( VK_EXT_rasterization_order_attachment_access )
     VkPhysicalDeviceRasterizationOrderAttachmentAccessFeaturesEXT rasterOrderFeatures{
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_FEATURES_EXT
