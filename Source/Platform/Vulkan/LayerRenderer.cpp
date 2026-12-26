@@ -2475,11 +2475,13 @@ bool LayerRenderer::prepare(VkFormat format) {
         intermediatePixelFormat(destinationPrecision(format)),
         device_->capabilities()
     );
-    return prepared && (
+    const bool usable = prepared && (
         intermediate == VK_FORMAT_UNDEFINED ||
         intermediate == format ||
         prepareFormat(intermediate)
     );
+    device_->storePipelineCache();
+    return usable;
 }
 
 void LayerRenderer::releaseTransientResources() {

@@ -9,7 +9,10 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <optional>
+#include <random>
 
 #if defined(__ANDROID__)
 #include <vulkan/vulkan_android.h>
@@ -38,6 +41,18 @@ bool hasExtension(const std::vector<VkExtensionProperties> &extensions, const ch
     return std::any_of(extensions.begin(), extensions.end(), [&](const VkExtensionProperties &property) {
         return std::strcmp(property.extensionName, name) == 0;
     });
+}
+
+/// FNV-1a, eight bytes at a time.
+uint64_t checksum(const std::vector<uint8_t> &data) {
+    uint64_t hash = 0xcbf29ce484222325 ^ data.size();
+    for (size_t offset = 0; offset < data.size(); offset += sizeof hash) {
+        uint64_t word = 0;
+        std::memcpy(&word, data.data() + offset, std::min(sizeof word, data.size() - offset));
+        hash = (hash ^ word) * 0x100000001b3;
+        hash ^= hash >> 32;
+    }
+    return hash;
 }
 
 } // namespace
@@ -148,6 +163,7 @@ Device::~Device() {
         }
         samplers_.clear();
         if (pipelineCache_ != VK_NULL_HANDLE) {
+            storePipelineCache();
             vkDestroyPipelineCache(device_, pipelineCache_, nullptr);
             pipelineCache_ = VK_NULL_HANDLE;
         }
@@ -515,10 +531,78 @@ bool Device::initialize(const Options &options) {
         return false;
     }
 
-    VkPipelineCacheCreateInfo cacheInfo{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
-    (void)vkCreatePipelineCache(device_, &cacheInfo, nullptr, &pipelineCache_);
+    loadPipelineCache(options.pipelineCacheDirectory);
 
     return createSamplers();
+}
+
+void Device::loadPipelineCache(const std::filesystem::path &directory) {
+    std::vector<uint8_t> data;
+    if (!directory.empty()) {
+        VkPhysicalDeviceProperties properties{};
+        vkGetPhysicalDeviceProperties(physicalDevice_, &properties);
+        // The identifier changes with the driver, whose pipelines another one cannot read.
+        std::string name = "pipelines-";
+        for (const uint8_t byte : properties.pipelineCacheUUID) {
+            constexpr char digits[] = "0123456789abcdef";
+            name += digits[byte >> 4];
+            name += digits[byte & 15];
+        }
+        pipelineCachePath_ = directory / name;
+        std::ifstream file(pipelineCachePath_, std::ios::binary);
+        uint64_t expected = 0;
+        if (file.read(reinterpret_cast<char *>(&expected), sizeof expected)) {
+            data.assign(std::istreambuf_iterator<char>(file), {});
+            // Drivers trust what they are given: a damaged file must not reach them.
+            if (checksum(data) != expected) {
+                data.clear();
+            }
+        }
+    }
+    VkPipelineCacheCreateInfo info{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+    info.initialDataSize = data.size();
+    info.pInitialData = data.data();
+    if (vkCreatePipelineCache(device_, &info, nullptr, &pipelineCache_) == VK_SUCCESS) {
+        storedPipelineBytes_ = data.size();
+        return;
+    }
+    info.initialDataSize = 0;
+    info.pInitialData = nullptr;
+    (void)vkCreatePipelineCache(device_, &info, nullptr, &pipelineCache_);
+}
+
+void Device::storePipelineCache() {
+    size_t size = 0;
+    if (pipelineCachePath_.empty() || pipelineCache_ == VK_NULL_HANDLE ||
+        vkGetPipelineCacheData(device_, pipelineCache_, &size, nullptr) != VK_SUCCESS ||
+        size <= storedPipelineBytes_) {
+        return;
+    }
+    std::vector<uint8_t> data(size);
+    if (vkGetPipelineCacheData(device_, pipelineCache_, &size, data.data()) != VK_SUCCESS) {
+        return;
+    }
+    data.resize(size);
+    // Another application may be reading or writing the same file: each writes its own and puts it in place
+    // at once. Losing one of them only means compiling again.
+    // shortcut: the files of earlier drivers, of about 3 MB each, stay; remove old ones if that adds up.
+    std::error_code error;
+    std::filesystem::create_directories(pipelineCachePath_.parent_path(), error);
+    auto temporary = pipelineCachePath_;
+    temporary += '.' + std::to_string(std::random_device{}());
+    std::ofstream file(temporary, std::ios::binary);
+    const uint64_t sum = checksum(data);
+    file.write(reinterpret_cast<const char *>(&sum), sizeof sum);
+    file.write(reinterpret_cast<const char *>(data.data()), static_cast<std::streamsize>(data.size()));
+    file.close();
+    if (file) {
+        std::filesystem::rename(temporary, pipelineCachePath_, error);
+    }
+    if (!file || error) {
+        std::filesystem::remove(temporary, error);
+        return;
+    }
+    storedPipelineBytes_ = size;
 }
 
 bool Device::createSamplers() {

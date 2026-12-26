@@ -9,6 +9,7 @@
 #include <vulkan/vulkan.h>
 #include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -59,6 +60,9 @@ public:
         /// Whether a queue family of a physical device can present to the host's windows. Devices without one
         /// are not chosen; when empty, every graphics and compute queue family qualifies.
         std::function<bool(VkInstance, VkPhysicalDevice, uint32_t queueFamilyIndex)> supportsPresentation;
+        /// Where compiled pipelines stay between launches, for every application that names the same folder.
+        /// Some drivers keep them too, but for each application apart. Empty: they are not kept.
+        std::filesystem::path pipelineCacheDirectory;
     };
 
     struct SubmissionOptions {
@@ -82,6 +86,8 @@ public:
     VkQueue queue() const { return queue_; }
     uint32_t queueFamilyIndex() const { return queueFamilyIndex_; }
     VkPipelineCache pipelineCache() const { return pipelineCache_; }
+    /// Writes the pipelines compiled since the last time to `Options::pipelineCacheDirectory`.
+    void storePipelineCache();
     const VkPhysicalDeviceMemoryProperties &memoryProperties() const { return memoryProperties_; }
     const DeviceCapabilities &capabilities() const { return capabilities_; }
     ImageMemoryAllocator &imageMemory() { return imageMemory_; }
@@ -162,6 +168,7 @@ private:
     Device() = default;
     bool initialize(const Options &options);
     bool createSamplers();
+    void loadPipelineCache(const std::filesystem::path &directory);
     void runCleanups(std::vector<StagedCleanup> &cleanups);
 
     static VKAPI_ATTR VkBool32 VKAPI_CALL receiveValidation(
@@ -180,6 +187,8 @@ private:
     uint32_t queueFamilyIndex_ = 0;
     VkCommandPool commandPool_ = VK_NULL_HANDLE;
     VkPipelineCache pipelineCache_ = VK_NULL_HANDLE;
+    std::filesystem::path pipelineCachePath_;
+    size_t storedPipelineBytes_ = 0;
     VkPhysicalDeviceMemoryProperties memoryProperties_{};
     DeviceCapabilities capabilities_{};
     ImageMemoryAllocator imageMemory_;
