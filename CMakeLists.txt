@@ -250,7 +250,12 @@ if(IPR_VULKAN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/Tests/VulkanGPU/Shaders/EncodedContentTest.frag"
             VERBATIM
         )
-        foreach(topic Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent Damage Window)
+        set(IPR_VULKAN_TEST_TOPICS Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent Damage)
+        if(NOT ANDROID)
+            # Its windows are headless surfaces, and Android's output takes an ANativeWindow.
+            list(APPEND IPR_VULKAN_TEST_TOPICS Window)
+        endif()
+        foreach(topic ${IPR_VULKAN_TEST_TOPICS})
             add_executable(Vulkan${topic}Tests Tests/VulkanGPU/${topic}Tests.cpp)
             target_link_libraries(Vulkan${topic}Tests PRIVATE IPRVulkan IPRTestSupport)
             add_test(NAME Vulkan${topic}Tests COMMAND Vulkan${topic}Tests)
@@ -281,7 +286,10 @@ if(IPR_WEBGPU AND EMSCRIPTEN)
     add_subdirectory(Example/Web)
 elseif(IPR_WEBGPU)
     find_package(Threads REQUIRED)
-    find_package(Dawn CONFIG REQUIRED HINTS "${CMAKE_CURRENT_SOURCE_DIR}/External/Dawn/lib/cmake/Dawn")
+    # Some Linux distributions install to lib64.
+    find_package(Dawn CONFIG REQUIRED HINTS
+        "${CMAKE_CURRENT_SOURCE_DIR}/External/Dawn/lib/cmake/Dawn"
+        "${CMAKE_CURRENT_SOURCE_DIR}/External/Dawn/lib64/cmake/Dawn")
     add_subdirectory(Source/Platform/WebGPU)
     if(BUILD_TESTING)
         # These tests run on the GPU: they need an adapter (Dawn's Metal, Vulkan or D3D12 backend).

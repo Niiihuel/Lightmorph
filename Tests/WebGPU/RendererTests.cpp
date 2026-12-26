@@ -37,6 +37,7 @@
 #include <functional>
 #include <algorithm>
 #include <memory>
+#include <numbers>
 #include <vector>
 
 using namespace ipr;
@@ -271,7 +272,7 @@ void testRotatedLayerIsProjected() {
     Fixture fixture;
     const uint64_t errors = fixture.device->errorCount();
     auto rotated = Fixture::layer(Rect(16, 16, 32, 32), Color{0, 0, 1, 1});
-    rotated->setTransform(Transform3D::rotation(M_PI / 4, 0, 0, 1));
+    rotated->setTransform(Transform3D::rotation(std::numbers::pi / 4, 0, 0, 1));
     fixture.root->addSublayer(rotated);
     const TextureContents contents = fixture.render();
     // A diamond about (32, 32) reaching 22.6 points along each axis: it covers a pixel above the

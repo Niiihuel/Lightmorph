@@ -149,7 +149,7 @@ void deepTreeWalksWithoutOverflow() {
 int main() {
     // The deliveries counted here are those of a renderer drawing the model; under scene commits
     // they reach the render tree when a frame applies the commit (SceneCommitTests).
-    unsetenv("IPR_SCENE_COMMIT");
+    iprtest::removeFromEnvironment("IPR_SCENE_COMMIT");
     return iprtest::runTests({{"coalescedCallbacks", coalescedCallbacks},
         {"observerMutationDuringDelivery", observerMutationDuringDelivery},
         {"portalSourceReachesRootOnce", portalSourceReachesRootOnce},

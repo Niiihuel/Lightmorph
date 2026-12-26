@@ -6,6 +6,7 @@
 #pragma once
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
@@ -20,6 +21,13 @@ inline void check(bool condition, const char *expression, const char *file, int 
     if (!condition) {
         throw std::runtime_error(std::string(file) + ":" + std::to_string(line) + ": " + expression);
     }
+}
+inline void removeFromEnvironment(const char *name) {
+#if defined(_WIN32)
+    _putenv_s(name, "");
+#else
+    unsetenv(name);
+#endif
 }
 struct TestCase { const char *name; void (*run)(); };
 inline int runTests(std::initializer_list<TestCase> tests) {

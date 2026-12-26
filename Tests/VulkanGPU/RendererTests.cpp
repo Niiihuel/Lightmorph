@@ -41,6 +41,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -394,7 +395,7 @@ void testRotatedLayerIsProjected() {
     Fixture fixture;
     const uint64_t baseline = fixture.device->validationIssueCount();
     auto rotated = Fixture::layer(Rect(16, 16, 32, 32), Color{0, 0, 1, 1});
-    rotated->setTransform(Transform3D::rotation(M_PI / 4, 0, 0, 1));
+    rotated->setTransform(Transform3D::rotation(std::numbers::pi / 4, 0, 0, 1));
     fixture.root->addSublayer(rotated);
     const ReadbackContents contents = fixture.render();
     CHECK(nearRGBA(contents, 32, 32, {0, 0, 255, 255}));

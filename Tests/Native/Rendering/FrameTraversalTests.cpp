@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -594,7 +595,7 @@ void shadowPartsAreCropped() {
 
 /// A row-vector rotation by `degrees` (`Layer::setTransform`).
 ipr::Transform3D rotation(double degrees, double scale = 1) {
-    const double radians = degrees * M_PI / 180;
+    const double radians = degrees * std::numbers::pi / 180;
     return ipr::Transform3D::rotation(radians, 0, 0, 1).scaled(scale, scale);
 }
 
