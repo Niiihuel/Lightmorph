@@ -1000,6 +1000,12 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
     beginInfo.renderArea.offset = {0, 0};
     beginInfo.renderArea.extent = {renderAreaWidth, renderAreaHeight};
     if (loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR) {
+        if (device_.capabilities().clearsWaitForShading) {
+            vkCmdPipelineBarrier(
+                cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                0, 0, nullptr, 0, nullptr, 0, nullptr
+            );
+        }
         beginInfo.clearValueCount = passMode == RenderPassMode::cornerMaskAttachment ? 2u : 1u;
         beginInfo.pClearValues = clearValues;
     }

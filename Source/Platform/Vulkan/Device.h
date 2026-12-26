@@ -39,6 +39,9 @@ struct DeviceCapabilities {
     bool supportsPresentationFences = false;
     bool supportsRasterizationOrderColorAttachmentAccess = false;
     bool supportsLazilyAllocatedMemory = false;
+    /// The driver clears an attachment with a draw shaded at 2 x 2, which loses texels while an earlier
+    /// pass still shades (RADV on RDNA 3, seen up to Mesa 26.3): a pass that clears waits for it.
+    bool clearsWaitForShading = false;
     std::unordered_map<uint32_t, VkFormatFeatureFlags> optimalFormatFeatures;
 
     VkFormatFeatureFlags optimalFeatures(VkFormat format) const;

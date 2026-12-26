@@ -482,6 +482,26 @@ bool Device::initialize(const Options &options) {
     }
     #endif
 
+    #if defined( VK_KHR_driver_properties )
+    if (hasExtension(deviceExtensions, VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
+        auto getProperties2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2KHR>(
+            vkGetInstanceProcAddr(instance_, "vkGetPhysicalDeviceProperties2KHR")
+        );
+        if (!getProperties2) {
+            getProperties2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2KHR>(
+                vkGetInstanceProcAddr(instance_, "vkGetPhysicalDeviceProperties2")
+            );
+        }
+        if (getProperties2) {
+            VkPhysicalDeviceDriverPropertiesKHR driver{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR};
+            VkPhysicalDeviceProperties2KHR properties2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR};
+            properties2.pNext = &driver;
+            getProperties2(physicalDevice_, &properties2);
+            capabilities_.clearsWaitForShading = driver.driverID == VK_DRIVER_ID_MESA_RADV_KHR;
+        }
+    }
+    #endif
+
     #if defined( VK_EXT_rasterization_order_attachment_access )
     VkPhysicalDeviceRasterizationOrderAttachmentAccessFeaturesEXT rasterOrderFeatures{
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_FEATURES_EXT
