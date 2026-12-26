@@ -173,7 +173,7 @@ private:
         }
     }
 
-    /// A field of several elements, some of them taken through a portal from a layer above or below it.
+    /// A field of several elements, some of them taken through a portal from a layer above or below it; at times masked.
     void addField() {
         const Rect place(integer(0, 60), integer(0, 60), integer(50, 90), integer(50, 90));
         const auto addElement = [&](Layer &parent) {
@@ -220,6 +220,15 @@ private:
             root->addSublayer(shapes);
         }
         layers_.insert(layers_.end(), {field, portal, shapes});
+        if (integer(0, 2) == 0) {
+            auto mask = std::make_shared<Layer>();
+            mask->setFrame(Rect(integer(0, 30), integer(0, 30), integer(20, 60), integer(20, 60)));
+            mask->setBackgroundColor(Color(0, 0, 0, 0.8f));
+            mask->setCornerRadius(integer(0, 12));
+            field->setMask(mask);
+            field->setInvertsMask(integer(0, 2) == 0);
+            layers_.push_back(mask);
+        }
         trace(5, *field);
         trace(2, *portal);
         trace(9, *shapes);

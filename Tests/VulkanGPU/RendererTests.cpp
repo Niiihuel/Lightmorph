@@ -906,8 +906,16 @@ void testAllSDFFieldVariants() {
 
 // What a layer does to its drawn pixels, it does to an SDF effect's, not to the field the effect reads: the same as
 // a plain layer around the field.
-void testSDFEffectsAreShadowedAndBlended() {
-    for (const bool shadowed : {false, true}) {
+void testSDFEffectsAreShadowedBlendedAndMasked() {
+    enum class Mask { None, Shape, Inverted, Empty };
+    for (const auto [shadowed, masking] : {
+             std::pair{false, Mask::None},
+             std::pair{true, Mask::None},
+             std::pair{false, Mask::Shape},
+             std::pair{true, Mask::Shape},
+             std::pair{false, Mask::Inverted},
+             std::pair{false, Mask::Empty},
+         }) {
         for (const auto mode : {CompositingMode::SourceOver, CompositingMode::Multiply}) {
             const auto draw = [&](bool wrapped) {
                 Fixture fixture(96, 96);
@@ -930,6 +938,12 @@ void testSDFEffectsAreShadowedAndBlended() {
                     owner->setShadowOpacity(1);
                     owner->setShadowRadius(3);
                     owner->setShadowOffset(Point(4, 5));
+                }
+                if (masking != Mask::None) {
+                    auto mask = Fixture::layer(Rect(14, 4, 30, 70), Color{0, 0, 0, masking == Mask::Empty ? 0.0f : 0.75f});
+                    mask->setCornerRadius(12);
+                    owner->setMask(mask);
+                    owner->setInvertsMask(masking == Mask::Inverted);
                 }
                 fixture.root->addSublayer(owner);
                 return fixture.render();
@@ -2075,7 +2089,7 @@ int main() {
         {"VariableBlurAndImageShadow", testVariableBlurAndImageShadow},
         {"GlassBackgroundAndForeground", testGlassBackgroundAndForeground},
         {"AllSDFFieldVariants", testAllSDFFieldVariants},
-        {"SDFEffectsAreShadowedAndBlended", testSDFEffectsAreShadowedAndBlended},
+        {"SDFEffectsAreShadowedBlendedAndMasked", testSDFEffectsAreShadowedBlendedAndMasked},
         {"PicturesDoNotDependOnPooledTextures", testPicturesDoNotDependOnPooledTextures},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
         {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},

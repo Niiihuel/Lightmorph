@@ -662,11 +662,6 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
     }
     const bool reusedSharedOffscreen = result != nullptr;
     if (!reusedSharedOffscreen && dynamic_cast<const SDFLayer *>(layer.get())) {
-        if (scene_.nodes()[node].hasMask) {
-            // An SDF layer is a field route (`RenderRoute::Field`); its mask is not built.
-            takeMaskContents(node);
-            reportOnceForLayer(layer, LayerDiagnosticUnbuiltMask, "is an SDF layer with a mask, which is not built; drawn without it");
-        }
         if (layerHasExplicitShadow(*layer)) {
             // Explicit layer shadows on an SDF layer are not currently supported in this route.
             shadowDiagnostics_.report(DiagnosticLevel::Error, "PathShadow",
