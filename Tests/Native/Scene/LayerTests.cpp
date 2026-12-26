@@ -574,6 +574,7 @@ int main() {
             );
             require(portal->sourceLayer() == nullptr, "a destroyed source leaves the portal empty");
             portal->setPosition({5, 6});
+            root->removeRenderingObserver(&ownable);
         }
         {
             const ipr::Transform3D identity;

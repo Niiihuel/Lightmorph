@@ -302,6 +302,7 @@ void copiesReportChangesToTheirObservers() {
     const int before = changes;
     scene.commit();
     require(changes == before, "an empty commit reports nothing");
+    scene.tree.root()->removeRenderingObserver(&changes);
 }
 
 void valuelessChangesAreReplayed() {
@@ -328,6 +329,7 @@ void valuelessChangesAreReplayed() {
     scene.tree.apply(mergedCommit(*older, *newer));
     require(contentChanges == 2, "a merged commit replays a change the older commit carried");
     require(scene.tree.layer(child->renderID())->opacity() == 0.5, "the merged commit carries the newer state");
+    scene.tree.root()->removeRenderingObserver(&contentChanges);
 }
 
 void refusedOutputsAreRefusedByTheRenderCopy() {

@@ -127,6 +127,7 @@ void portalSourceReachesRootOnce() {
     root->addChangeObserver(&hostChanges, [&](ipr::LayerChange) { ++hostChanges; });
     content->didChange();
     CHECK(hostChanges == 1);
+    root->removeChangeObserver(&hostChanges);
 }
 
 void deepTreeWalksWithoutOverflow() {
@@ -141,6 +142,7 @@ void deepTreeWalksWithoutOverflow() {
     layers.front()->addRenderingObserver(&deliveries, [&](ipr::Layer &, ipr::LayerChange) { ++deliveries; });
     layers.back()->setOpacity(0.5);
     CHECK(deliveries == 1);
+    layers.front()->removeRenderingObserver(&deliveries);
 }
 } // namespace
 
