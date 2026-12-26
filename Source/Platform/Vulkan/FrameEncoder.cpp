@@ -91,6 +91,7 @@ VkRenderPass FrameEncoder::renderPass(
         return VK_NULL_HANDLE;
     }
     const RenderPassKey key{format, loadOp, storeOp, mode};
+    const std::lock_guard lock(renderPassMutex_);
     const auto found = renderPasses_.find(key);
     if (found != renderPasses_.end()) {
         return found->second;

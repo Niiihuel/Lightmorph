@@ -16,6 +16,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -178,6 +179,8 @@ private:
     VkDescriptorSetLayout clipLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout sourceLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
+    /// `prepare` fills the map from several threads.
+    std::mutex pipelineMutex_;
     std::unordered_map<uint64_t, VkPipeline> pipelines_;
 
     VkDescriptorSetLayout shadowSourceLayout_ = VK_NULL_HANDLE;

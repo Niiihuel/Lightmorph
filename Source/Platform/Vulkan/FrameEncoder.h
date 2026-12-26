@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
+#include <mutex>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -297,6 +298,8 @@ private:
     MipmapGenerator mipmaps_;
     rendering::FrameRecorder frame_;
     std::vector<OperationBody> bodies_;
+    /// Pipelines that compile on several threads ask for their passes.
+    std::mutex renderPassMutex_;
     std::unordered_map<RenderPassKey, VkRenderPass, RenderPassKeyHash> renderPasses_;
     std::vector<std::shared_ptr<Image>> auxiliaryAttachments_;
     VkCommandBuffer commandBuffer_ = VK_NULL_HANDLE;

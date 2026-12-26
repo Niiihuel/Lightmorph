@@ -24,6 +24,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <future>
 
 namespace ipr::vulkan {
 
@@ -2444,26 +2445,31 @@ Size LayerRenderer::pixelSize() const {
 }
 
 bool LayerRenderer::prepare(VkFormat format) {
+    // With an empty driver cache compiling is most of the first launch, so the groups, which share only
+    // the encoder's render passes, compile at once.
     auto prepareFormat = [&](VkFormat targetFormat) -> bool {
-        const bool prepared = composites_.prepare(targetFormat);
-        projections_.pipeline(targetFormat);
-        meshes_.pipeline(targetFormat);
-        cornerMasks_.hasPipelines(targetFormat);
-        if (device_->capabilities().supportsRasterizationOrderColorAttachmentAccess) {
-            if (device_->capabilities().supportsIndependentBlend) {
-                cornerMasks_.hasAliasedPipelines(targetFormat);
-            }
-            cornerMasks_.hasPackedPipelines(targetFormat, CornerMaskRestore::texture);
-        }
-        backdropCopies_.prepare(targetFormat);
-        filters_.prepare(targetFormat);
-        blurs_.prepare(targetFormat);
-        variableBlurs_.prepare(targetFormat);
-        glass_.prepare(targetFormat);
-        sdfFields_.prepare(targetFormat);
-        return prepared;
+        const auto prepare = [targetFormat](auto &pipelines) {
+            return std::async(std::launch::async, [&pipelines, targetFormat] { pipelines.prepare(targetFormat); });
+        };
+        const std::future<void> groups[] = {
+            prepare(blurs_), prepare(sdfFields_), prepare(glass_), prepare(filters_), prepare(variableBlurs_),
+            std::async(std::launch::async, [this, targetFormat] {
+                backdropLuma_.prepare();
+                backdropCopies_.prepare(targetFormat);
+                projections_.pipeline(targetFormat);
+                meshes_.pipeline(targetFormat);
+                cornerMasks_.hasPipelines(targetFormat);
+                if (device_->capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+                    if (device_->capabilities().supportsIndependentBlend) {
+                        cornerMasks_.hasAliasedPipelines(targetFormat);
+                    }
+                    cornerMasks_.hasPackedPipelines(targetFormat, CornerMaskRestore::texture);
+                }
+            }),
+        };
+        // The futures wait for their groups when they go away.
+        return composites_.prepare(targetFormat);
     };
-    backdropLuma_.prepare();
     const bool prepared = prepareFormat(format);
     const VkFormat intermediate = imageFormat(
         intermediatePixelFormat(destinationPrecision(format)),

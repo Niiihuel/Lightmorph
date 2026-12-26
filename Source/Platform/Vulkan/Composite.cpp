@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <future>
 #include <memory>
 #include <span>
 
@@ -431,59 +432,39 @@ bool CompositePipelines::ensureInitialized() {
 }
 
 bool CompositePipelines::prepare(VkFormat format) {
-    bool prepared = true;
-    for (const CompositingMode mode : {CompositingMode::SourceOver, CompositingMode::DestinationOut}) {
-        for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
-            for (const bool solid : {false, true}) {
-                prepared = pipeline(format, mode, static_cast<CompositeVariant>(variant), solid, false, false) != VK_NULL_HANDLE &&
-                    prepared;
-            }
-        }
+    if (!ensureInitialized()) {
+        return false;
     }
-    for (const bool solid : {false, true}) {
-        prepared = pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, solid, true, false) != VK_NULL_HANDLE &&
-            prepared;
-    }
-    // Prewarm mipmapped pipelines (wallpapers/photos) and common extended composite pipelines.
-    for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
-        pipeline(format, CompositingMode::SourceOver, static_cast<CompositeVariant>(variant), false, false, true);
-    }
-    pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, false, true, true);
-    pipeline(format, CompositingMode::DestinationIn, CompositeVariant::Plain, false, false, false);
-    pipeline(format, CompositingMode::Multiply, CompositeVariant::Plain, false, false, false);
-    shadowPipeline(format, CompositingMode::SourceOver, false);
-    shadowPipeline(format, CompositingMode::SourceOver, true);
-    colorMatrixPipeline(format, CompositingMode::SourceOver, false);
-    colorMatrixPipeline(format, CompositingMode::SourceOver, true);
-    gradientPipeline(format, CompositingMode::SourceOver);
-    gradientPipeline(format, CompositingMode::DestinationIn);
-    maskedPipeline(format, CompositingMode::SourceOver, false);
-    maskedPipeline(format, CompositingMode::SourceOver, true);
-    for (uint32_t kind = 0; kind < 4; ++kind) {
-        sdfEffectPipeline(format, CompositingMode::SourceOver, kind);
-    }
+    std::vector<RenderPassMode> passModes{RenderPassMode::standard};
     if (device_.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
-        std::vector<RenderPassMode> modes{RenderPassMode::programmableBlend};
+        passModes.push_back(RenderPassMode::programmableBlend);
         if (device_.capabilities().supportsIndependentBlend) {
-            modes.push_back(RenderPassMode::cornerMaskAttachment);
+            passModes.push_back(RenderPassMode::cornerMaskAttachment);
         }
-        for (const RenderPassMode passMode : modes) {
-            for (const CompositingMode mode : {CompositingMode::SourceOver, CompositingMode::DestinationOut}) {
+    }
+    bool prepared = true;
+    for (const RenderPassMode passMode : passModes) {
+        // Half of the pipelines a first launch compiles are these, so they compile on several threads.
+        const auto variants = [this, format, passMode](CompositingMode mode, bool mipmapped) {
+            return std::async(std::launch::async, [this, format, passMode, mode, mipmapped] {
+                bool made = true;
                 for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
                     for (const bool solid : {false, true}) {
-                        pipeline(format, mode, static_cast<CompositeVariant>(variant), solid, false, false, passMode);
+                        if (solid && mipmapped) {
+                            continue;
+                        }
+                        made = pipeline(format, mode, static_cast<CompositeVariant>(variant), solid, false, mipmapped, passMode) !=
+                            VK_NULL_HANDLE && made;
                     }
                 }
-            }
-            for (const bool solid : {false, true}) {
-                pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, solid, true, false, passMode);
-            }
-            for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
-                pipeline(format, CompositingMode::SourceOver, static_cast<CompositeVariant>(variant), false, false, true, passMode);
-            }
-            pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, false, true, true, passMode);
-            pipeline(format, CompositingMode::DestinationIn, CompositeVariant::Plain, false, false, false, passMode);
-            pipeline(format, CompositingMode::Multiply, CompositeVariant::Plain, false, false, false, passMode);
+                return made;
+            });
+        };
+        auto sourceOver = variants(CompositingMode::SourceOver, false);
+        auto destinationOut = variants(CompositingMode::DestinationOut, false);
+        // Prewarm mipmapped pipelines (wallpapers/photos) and common extended composite pipelines.
+        auto mipmapped = variants(CompositingMode::SourceOver, true);
+        auto extended = std::async(std::launch::async, [this, format, passMode] {
             shadowPipeline(format, CompositingMode::SourceOver, false, passMode);
             shadowPipeline(format, CompositingMode::SourceOver, true, passMode);
             colorMatrixPipeline(format, CompositingMode::SourceOver, false, passMode);
@@ -495,7 +476,19 @@ bool CompositePipelines::prepare(VkFormat format) {
             for (uint32_t kind = 0; kind < 4; ++kind) {
                 sdfEffectPipeline(format, CompositingMode::SourceOver, kind, passMode);
             }
+        });
+        bool made = true;
+        for (const bool solid : {false, true}) {
+            made = pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, solid, true, false, passMode) !=
+                VK_NULL_HANDLE && made;
         }
+        pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, false, true, true, passMode);
+        pipeline(format, CompositingMode::DestinationIn, CompositeVariant::Plain, false, false, false, passMode);
+        pipeline(format, CompositingMode::Multiply, CompositeVariant::Plain, false, false, false, passMode);
+        made = sourceOver.get() && made;
+        made = destinationOut.get() && made;
+        // Without a programmable blend frames are drawn the standard way.
+        prepared = prepared && (made || passMode != RenderPassMode::standard);
     }
     return prepared;
 }
@@ -511,9 +504,12 @@ VkPipeline CompositePipelines::pipeline(
 ) {
     const bool usesMipmap = !solid && mipmapped;
     const uint64_t key = pipelineKey(format, mode, variant, solid, opaque, usesMipmap, passMode);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
+    {
+        const std::lock_guard lock(pipelineMutex_);
+        const auto found = pipelines_.find(key);
+        if (found != pipelines_.end()) {
+            return found->second;
+        }
     }
     if (!ensureInitialized() || format == VK_FORMAT_UNDEFINED ||
         !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, !opaque)) {
@@ -620,6 +616,7 @@ VkPipeline CompositePipelines::pipeline(
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
+    const std::lock_guard lock(pipelineMutex_);
     pipelines_.emplace(key, created);
     return created;
 }
