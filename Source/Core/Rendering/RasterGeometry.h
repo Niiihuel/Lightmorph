@@ -74,6 +74,12 @@ inline bool sizeIsDrawable(Size size) {
     return size.width > 0 && size.height > 0 && std::isfinite(size.width) && std::isfinite(size.height);
 }
 
+/// A vertex's pixel position on the grid of 1/256 of a pixel that a GPU places vertices on. A position between two steps
+/// is rounded here, before the division by the target's size, or it would go to either with the size the pool gave it.
+inline float subpixelPosition(float position) {
+    return std::round(position * 256) / 256;
+}
+
 /// A frame's edges in clip space (x and y in [-1, 1], y up), against the target's pixel extent.
 struct ClipSpaceRect {
     double left;

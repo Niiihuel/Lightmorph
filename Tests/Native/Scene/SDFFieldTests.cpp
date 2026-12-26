@@ -186,6 +186,31 @@ int main() {
             require(pairedBatches[1].copyRects[0] == ipr::rendering::PixelBounds{79, 19, 102, 82}, "left subrect clamped with 1px guard");
             require(pairedBatches[1].copyRects[1] == ipr::rendering::PixelBounds{859, 19, 102, 82}, "right subrect clamped with 1px guard");
         }
+        {
+            // A GPU places vertices on a grid of 1/256 of a pixel: off it, the same field lies on one step or the next with the
+            // size of the texture it is drawn in.
+            auto layer = std::make_shared<ipr::SDFLayer>();
+            layer->setEffect(ipr::SDFOutputEffect{});
+            layer->addSublayer(element({10.0 / 3, 20.0 / 7, 100.0 / 3, 40.0 / 7}, 2));
+            layer->addSublayer(element({200.0 / 3, 20.0 / 7, 400.0 / 3, 500.0 / 7}, 9));
+            layer->sublayers()[1]->setTransform(ipr::Transform3D::rotation(0.3, 0, 0, 1));
+            const auto field = ipr::rendering::sdfField(*layer);
+            ipr::RenderContext context;
+            context.renderScale = 1.7;
+            context.drawablePixelSize = {500, 300};
+            require(field.has_value(), "two elements make a field");
+            const auto draw = ipr::rendering::sdfFieldDraw(*field, *layer, context, 512, 320);
+            require(draw.elements.size() == 2, "both elements are drawn");
+            for (const auto &drawn : draw.elements) {
+                for (const auto *vertices : {&drawn.vertices, &drawn.boxVertices}) {
+                    for (const auto &vertex : *vertices) {
+                        for (const float position : vertex.position) {
+                            require(position * 256 == std::round(position * 256), "a field's vertices lie on the GPU's grid");
+                        }
+                    }
+                }
+            }
+        }
         std::cout << "SDF field tests passed\n";
         return 0;
     } catch (const std::exception &error) {

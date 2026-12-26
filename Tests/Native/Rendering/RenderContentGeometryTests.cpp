@@ -197,6 +197,13 @@ void cornerMaskCaptures() {
     CHECK(mask->corners[3].atlasOrigin == ipr::Point(33, 26));
     CHECK(mask->corners[2].innerVertex == 1);
     CHECK(mask->corners[2].vertices[1] != mask->corners[2].vertices[2]);
+    // Off the grid a GPU places vertices on, the corners of a capsule meet at one pixel or the next with the target's size.
+    for (const auto &corner : mask->corners) {
+        for (const auto &vertex : corner.vertices) {
+            CHECK_EQUAL(vertex.x * 256, std::round(vertex.x * 256));
+            CHECK_EQUAL(vertex.y * 256, std::round(vertex.y * 256));
+        }
+    }
 
     input.bounds = {0, 0, 40, 30};
     input.transform = {};

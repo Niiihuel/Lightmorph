@@ -5,6 +5,7 @@
 
 #include "Rendering/CornerMask/MaskCorners.h"
 #include "Rendering/ContinuousCorner.h"
+#include "Rendering/RasterGeometry.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -168,7 +169,7 @@ std::optional<MaskCorners> MaskCorners::begin(const MaskCornersInput &input) {
         entry.circleTexcoords = {{{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}}};
         for (size_t vertex = 0; vertex < 4; ++vertex) {
             entry.vertices[vertex] = {
-                result.base[vertex].x + entry.origin.x, result.base[vertex].y + entry.origin.y
+                subpixelPosition(result.base[vertex].x + entry.origin.x), subpixelPosition(result.base[vertex].y + entry.origin.y)
             };
         }
         entry.innerVertex = innerVertex[corner];

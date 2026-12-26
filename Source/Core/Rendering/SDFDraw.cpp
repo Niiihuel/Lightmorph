@@ -4,6 +4,7 @@
 //
 
 #include "Rendering/SDFDraw.h"
+#include "Rendering/RasterGeometry.h"
 #include "Scene/SDFLayer.h"
 #include <algorithm>
 #include <cmath>
@@ -203,6 +204,11 @@ SDFFieldDraw sdfFieldDraw(
             appendNineParts(element, pixel, elementDraw);
         } else {
             elementDraw.vertices = elementVertices(element, pixel, {(float)extent.width, (float)extent.height});
+        }
+        for (auto *vertices : {&elementDraw.vertices, &elementDraw.boxVertices}) {
+            for (SDFElementVertex &vertex : *vertices) {
+                vertex.position = {subpixelPosition(vertex.position[0]), subpixelPosition(vertex.position[1])};
+            }
         }
         elementDraw.radii = floats(element.radii);
         elementDraw.gradientMatrix = floats(element.gradientMatrix);
