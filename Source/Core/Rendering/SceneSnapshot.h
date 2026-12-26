@@ -461,6 +461,11 @@ struct NodeChildren {
     uint64_t dependencyBuilds_ = 0;
     /// How each node was drawn in the last frame, as `routeSignature` packs it.
     std::vector<uint64_t> previousRoutes_;
+    /// What decided how each node clipped its sublayers to round corners in the last frame.
+    std::vector<uint16_t> previousRoundedClips_;
+    /// For a node whose corners are clipped after its contents, whether it holds only plain layers, and which
+    /// corners none, one or more of them reach (`FrameBuilder::clipEntriesToRoundedBounds`); zero for any other.
+    uint16_t roundedClipSignature(NodeID node) const;
     /// The nodes this preparation computed again, when it kept the table.
     std::vector<NodeID> recomputedNodeList_;
     /// What the composition reads of each node's layer besides its flags, packed (`compositionInputs`).
