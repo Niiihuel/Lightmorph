@@ -255,9 +255,13 @@ if(IPR_VULKAN)
             # Its windows are headless surfaces, and Android's output takes an ANativeWindow.
             list(APPEND IPR_VULKAN_TEST_TOPICS Window)
         endif()
+        if(NOT WIN32)
+            # It takes the place of some of the loader's functions, and calls them with `dlsym`.
+            list(APPEND IPR_VULKAN_TEST_TOPICS LostDevice)
+        endif()
         foreach(topic ${IPR_VULKAN_TEST_TOPICS})
             add_executable(Vulkan${topic}Tests Tests/VulkanGPU/${topic}Tests.cpp)
-            target_link_libraries(Vulkan${topic}Tests PRIVATE IPRVulkan IPRTestSupport)
+            target_link_libraries(Vulkan${topic}Tests PRIVATE IPRVulkan IPRTestSupport ${CMAKE_DL_LIBS})
             add_test(NAME Vulkan${topic}Tests COMMAND Vulkan${topic}Tests)
         endforeach()
         # `Wayland/FramePacer.h` is a header alone: only a host that includes it needs wayland-client.
