@@ -243,14 +243,14 @@ ContentList FrameBuilder::clipEntriesToRoundedBounds(
             // An entry that draws its children in place (a container that masks its own corners, a
             // backdrop group's surface) reaches the corner through each of them, as Core counts the
             // entries when it admits the container (`SceneSnapshot::readerReachesMaskedCorner`).
-            const std::function<size_t(const RenderContent &)> reachingEntries = [&](const RenderContent &entry) -> size_t {
+            const auto reachingEntries = [&](const auto &self, const RenderContent &entry) -> size_t {
                 if (!draws(entry)) {
                     return 0;
                 }
                 if (const auto &group = entry.deferredGroup; group && group->drawsChildrenInPlace()) {
                     size_t count = 0;
                     for (const auto &child : group->children) {
-                        count += reachingEntries(*child);
+                        count += self(self, *child);
                     }
                     return count;
                 }
@@ -258,7 +258,7 @@ ContentList FrameBuilder::clipEntriesToRoundedBounds(
             };
             size_t reaching = 0;
             for (const auto &entry : contents) {
-                reaching += reachingEntries(*entry);
+                reaching += reachingEntries(reachingEntries, *entry);
             }
             if (reaching < 2) {
                 continue;

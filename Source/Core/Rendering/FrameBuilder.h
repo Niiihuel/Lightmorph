@@ -2009,7 +2009,8 @@ private:
     /// Records the prepared contents once the scene's layer pass is complete: a rebuilt table drops
     /// the nodes past its end; solid fills and rastered contents are listed for the frame.
     void contentsPrepared(bool reused, size_t count);
-    void prepareStandaloneResources(size_t node, const std::shared_ptr<RenderContext> &context, ContentBackend &backend);
+    /// `context` is the node's own, and is left as its sublayers take it.
+    void prepareStandaloneResources(size_t node, RenderContext &context, ContentBackend &backend);
     /// Records the render task of `layer`'s encoded content (`EncodedContentDraw`) once per frame and
     /// makes its surface the layer's standalone surface; nothing is recorded for a content that draws no
     /// pixel, and a content whose task cannot be recorded draws as failed.

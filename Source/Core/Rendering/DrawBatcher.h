@@ -115,13 +115,15 @@ private:
         double minBounds[2], maxBounds[2];
         bounds(rect, minBounds, maxBounds);
         bool found = false;
-        batch.tree.Search(minBounds, maxBounds, [&](const size_t &index) {
+        const auto visit = [&](const size_t &index) {
             if (overlaps(rect, batch.rects[index])) {
                 found = true;
                 return false;
             }
             return true;
-        });
+        };
+        // The tree copies its `std::function` at each level: a reference fits in it without the heap.
+        batch.tree.Search(minBounds, maxBounds, std::ref(visit));
         return found;
     }
 

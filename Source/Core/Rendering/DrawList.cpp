@@ -799,7 +799,7 @@ void FrameBuilder::drawList(const DrawListRequest &request, DrawListBackend &bac
     };
 
     const auto tryLocalVibrantCluster = [&](size_t seedIndex,
-                                            ContentList seedEntries,
+                                            std::span<const std::shared_ptr<RenderContent>> seedEntries,
                                             PixelBounds seedBounds,
                                             bool seedIsVibrant) -> bool {
         if (!allowsLocalVibrantClusters || seedEntries.empty()) {
@@ -819,7 +819,7 @@ void FrameBuilder::drawList(const DrawListRequest &request, DrawListBackend &bac
             return false;
         }
 
-        ContentList clusterEntries = std::move(seedEntries);
+        ContentList clusterEntries(seedEntries.begin(), seedEntries.end());
         std::vector<size_t> clusterIndices;
         size_t vibrantCount = seedIsVibrant ? 1 : 0;
         std::vector<PixelBounds> skippedWrites;
@@ -1971,7 +1971,7 @@ void FrameBuilder::drawList(const DrawListRequest &request, DrawListBackend &bac
         if (allowsLocalVibrantClusters && content->encoding.kind == RenderContentKind::Color &&
             !needsTransparentSource(content->compositingMode) && !content->transparentSourceClip.has_value()) {
             if (const auto seedBounds = targetPixelBoundsForRect(content->frame, translation, surfaceOrigin, renderScale, 1)) {
-                if (tryLocalVibrantCluster(index, ContentList{content}, *seedBounds, false)) {
+                if (tryLocalVibrantCluster(index, {&content, 1}, *seedBounds, false)) {
                     continue;
                 }
             }

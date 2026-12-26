@@ -367,7 +367,9 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
             contexts_[node] = nullptr;
             continue;
         }
-        std::shared_ptr<RenderContext> local = std::make_shared<RenderContext>(*context);
+        // What a layer changes in its context is for its sublayers: one without any reads it as it is.
+        const bool isLeaf = composition.children.empty() && !composition.rastersOffscreen() && !composition.projected;
+        std::shared_ptr<RenderContext> local = isLeaf ? context : std::make_shared<RenderContext>(*context);
         if (composition.projected) {
             local->mapping = {};
             local->clipRect.reset();
@@ -419,6 +421,9 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
                     }
                 }
             }
+        }
+        if (isLeaf) {
+            continue;
         }
         if (composition.rastersOffscreen()) {
             if (boundsDrawNothing(boundingBox)) {

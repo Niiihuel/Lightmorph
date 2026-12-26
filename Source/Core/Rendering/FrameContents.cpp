@@ -79,44 +79,45 @@ void FrameBuilder::contentsPrepared(bool reused, size_t count) {
     }
 }
 
-void FrameBuilder::prepareStandaloneResources(size_t node, const std::shared_ptr<RenderContext> &context, ContentBackend &backend) {
-    const size_t instance = context->instance;
+void FrameBuilder::prepareStandaloneResources(size_t node, RenderContext &context, ContentBackend &backend) {
+    const size_t instance = context.instance;
     if (!scene_.composition().nodes[instance].live || (!culledNodes_.empty() && culledNodes_[instance])) {
         return;
     }
     const auto &layer = scene_.layers()[node];
     const Rect contentRect = layerBounds(instance).contentRect;
-    auto local = context;
     if (scene_.composition().nodes[instance].projected) {
-        local->mapping = {};
-        local->clipRect.reset();
-        local->targetBounds.reset();
+        context.mapping = {};
+        context.clipRect.reset();
+        context.targetBounds.reset();
     }
+    std::shared_ptr<RenderContext> offscreen;
     if (scene_.composition().nodes[instance].rastersOffscreen()) {
-        local = offscreenContextForLayer(instance, *local);
-        if (!local) {
+        offscreen = offscreenContextForLayer(instance, context);
+        if (!offscreen) {
             return;
         }
     } else {
-        local->opacity *= scene_.opacity(instance);
-        local->clipToLayer(*layer);
+        context.opacity *= scene_.opacity(instance);
+        context.clipToLayer(*layer);
     }
+    const RenderContext &local = offscreen ? *offscreen : context;
     const ContentHandle content = layerContent(instance, backend);
     // An image allocates a mipmapped standalone surface only when sampled trilinearly; other contents
     // supply standalone surfaces as needed. Encoded content acquires its surface via its render task.
     const bool mipmapsImage = layer->minificationFilter() == ContentFilter::Trilinear;
     if (const auto encoded = std::dynamic_pointer_cast<const EncodedContent>(layer->content())) {
         if (!isNullRect(contentRect) && content != nullptr) {
-            prepareEncodedContent(layer, encoded, content, context->renderScale, backend);
+            prepareEncodedContent(layer, encoded, content, context.renderScale, backend);
         }
     } else if (!isNullRect(contentRect) && !solidFill(instance) &&
         content != nullptr && (!backend.isImageContent(content) || mipmapsImage)) {
-        Size targetSize{contentRect.size.width * context->renderScale, contentRect.size.height * context->renderScale};
+        Size targetSize{contentRect.size.width * context.renderScale, contentRect.size.height * context.renderScale};
         if (!scene_.composition().nodes[instance].mapped &&
             !(scene_.geometryTransform(instance) == Transform3D{}) && backend.isImageContent(content)) {
             targetSize = {1, 1};
         }
-        if (const SurfaceRef surface = backend.standaloneSurface(content, targetSize, *local)) {
+        if (const SurfaceRef surface = backend.standaloneSurface(content, targetSize, local)) {
             contentAtlases_.standaloneSurfaces()[layer] = surface;
         }
     }
@@ -124,14 +125,14 @@ void FrameBuilder::prepareStandaloneResources(size_t node, const std::shared_ptr
         if (scene_.failed(childNode) || (!culledNodes_.empty() && culledNodes_[childNode])) {
             continue;
         }
-        auto childContext = std::make_shared<RenderContext>(*local);
-        childContext->instance = childNode;
-        childContext->mapping = sublayerMapping(childContext->mapping, childNode);
+        RenderContext childContext = local;
+        childContext.instance = childNode;
+        childContext.mapping = sublayerMapping(local.mapping, childNode);
         prepareStandaloneResources(childNode, childContext, backend);
     }
     if (const NodeID mask = scene_.composition().nodes[instance].mask;
         mask != noNode && !scene_.failed(mask) && scene_.composition().nodes[instance].rastersOffscreen()) {
-        prepareStandaloneResources(mask, maskContextForLayer(instance, *local), backend);
+        prepareStandaloneResources(mask, *maskContextForLayer(instance, local), backend);
     }
 }
 
@@ -186,7 +187,8 @@ void FrameBuilder::prepareEncodedContent(
 void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBackend &backend) {
     encodedContents_.clear();
     if (!scene_.layers().empty() && (hasEncodedContent_ || backend.providesStandaloneSurfaces())) {
-        prepareStandaloneResources(0, std::make_shared<RenderContext>(root), backend);
+        RenderContext context = root;
+        prepareStandaloneResources(0, context, backend);
     }
     auto &standalone = contentAtlases_.standaloneSurfaces();
     // A native image's mip chain can serve all uses, including larger ones encountered first.
@@ -245,22 +247,23 @@ void FrameBuilder::collectContentRegions(ContentBackend &backend) {
         // The context `ownContentForLayer` draws with: a projected layer is drawn untransformed and
         // unclipped, an offscreen one in its raster, a direct one clipped to itself.
         const auto &composition = scene_.composition().nodes[node];
-        std::shared_ptr<RenderContext> draw = std::make_shared<RenderContext>(*context);
+        RenderContext draw = *context;
         if (composition.projected) {
-            draw->mapping = {};
-            draw->clipRect.reset();
-            draw->targetBounds.reset();
+            draw.mapping = {};
+            draw.clipRect.reset();
+            draw.targetBounds.reset();
         }
         if (composition.rastersOffscreen()) {
-            draw = offscreenContextForLayer(node, *draw);
-            if (!draw) {
+            const auto offscreen = offscreenContextForLayer(node, draw);
+            if (!offscreen) {
                 continue;
             }
+            draw = *offscreen;
         } else {
-            draw->clipToLayer(*layer);
+            draw.clipToLayer(*layer);
         }
         const Size rasterSize = backend.preparedRasterSize(content, context->renderScale);
-        const auto region = contentRegionForDraw(draw->mapping.apply(contentRect), {rasterSize.width, rasterSize.height}, draw->visibleBounds());
+        const auto region = contentRegionForDraw(draw.mapping.apply(contentRect), {rasterSize.width, rasterSize.height}, draw.visibleBounds());
         if (!region) {
             continue;
         }
