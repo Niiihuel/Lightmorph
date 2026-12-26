@@ -1582,6 +1582,37 @@ void testBackdropMeasuresTheColorOfAPixel() {
     requireNoValidationIssues(baseline);
 }
 
+// Three pixels of what is behind, each as large as eight.
+void testBackdropZoomShowsPixels() {
+    Fixture fixture;
+    const uint64_t baseline = fixture.device->validationIssueCount();
+    fixture.root->addSublayer(Fixture::layer(Rect(0, 0, 64, 64), Color{0, 0, 1, 1}));
+    fixture.root->addSublayer(Fixture::layer(Rect(30, 30, 1, 1), Color{1, 0, 0, 1}));
+    fixture.root->addSublayer(Fixture::layer(Rect(31, 29, 1, 1), Color{0, 1, 0, 1}));
+    auto backdrop = std::make_shared<BackdropLayer>();
+    // Its middle is that of the red pixel.
+    backdrop->setFrame(Rect(18.5, 18.5, 24, 24));
+    backdrop->setZoom(8);
+    backdrop->setMagnificationFilter(ContentFilter::Nearest);
+    fixture.root->addSublayer(backdrop);
+    const ReadbackContents pixels = fixture.render();
+    const auto is = [&](size_t x, size_t y, std::array<uint8_t, 3> expected) {
+        const auto color = pixels.rgba(x, y);
+        CHECK_EQUAL(color[0], expected[0]);
+        CHECK_EQUAL(color[1], expected[1]);
+        CHECK_EQUAL(color[2], expected[2]);
+    };
+    for (const size_t edge : {27, 33}) {
+        is(edge, 30, {255, 0, 0});
+        is(30, edge, {255, 0, 0});
+    }
+    is(25, 30, {0, 0, 255});
+    is(35, 30, {0, 0, 255});
+    is(37, 24, {0, 255, 0});
+    is(37, 37, {0, 0, 255});
+    requireNoValidationIssues(baseline);
+}
+
 void testBackdropTracksLuma() {
     Fixture fixture;
     const uint64_t baseline = fixture.device->validationIssueCount();
@@ -1858,6 +1889,7 @@ int main() {
         {"MeshTransformAndBackdropMeshReferences", testMeshTransformAndBackdropMeshReferences},
         {"GradientLayerAxialRadialAndConic", testGradientLayerAxialRadialAndConic},
         {"BackdropTracksLuma", testBackdropTracksLuma},
+        {"BackdropZoomShowsPixels", testBackdropZoomShowsPixels},
         {"BackdropMeasuresTheColorOfAPixel", testBackdropMeasuresTheColorOfAPixel},
         {"GlassMarginsStayCleanAcrossScroll", testGlassMarginsStayCleanAcrossScroll},
     });

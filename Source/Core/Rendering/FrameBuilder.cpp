@@ -119,6 +119,8 @@ std::shared_ptr<RenderContent> entryCompositing(
     auto entry = std::make_shared<RenderContent>();
     entry->layer = layer;
     entry->surface = result->surface;
+    entry->minificationFilter = result->minificationFilter;
+    entry->magnificationFilter = result->magnificationFilter;
     entry->pooled = result->pooled;
     entry->sdfElement = result->sdfElement;
     entry->sdfEffect = result->sdfEffect;

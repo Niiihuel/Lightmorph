@@ -1334,6 +1334,19 @@ std::shared_ptr<RenderContent> FrameBuilder::drawDeferredGroup(
                     captured->sampleRect = captured->atlasRect;
                     drawsSharedMember = true;
                 }
+                if (backdrop && backdrop->zoom() > 1 && layer->filters().empty()) {
+                    // The same frame shows less of the capture, around the middle of the layer.
+                    const auto bounds = group->layerMapping.apply(layer->bounds());
+                    const auto &shown = captured->frame;
+                    auto &uv = captured->atlasRect;
+                    const double left = bounds.origin.x + bounds.size.width / 2 - rectMinX(rasterRect) - shown.origin.x;
+                    const double top = bounds.origin.y + bounds.size.height / 2 - rectMinY(rasterRect) - shown.origin.y;
+                    const double rest = 1 - 1 / backdrop->zoom();
+                    uv = {uv.origin.x + left / shown.size.width * uv.size.width * rest,
+                        uv.origin.y + top / shown.size.height * uv.size.height * rest,
+                        uv.size.width / backdrop->zoom(), uv.size.height / backdrop->zoom()};
+                    captured->magnificationFilter = layer->magnificationFilter();
+                }
             }
             // The member's own filters: its layer's after the group's merged prefix.
             chain = layerFilterChain(node);

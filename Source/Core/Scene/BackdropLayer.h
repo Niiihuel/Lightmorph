@@ -82,6 +82,9 @@ public:
         return std::isfinite(value) && assignProperty(marginWidth_, (double)(float)value);
     }
 
+    /// How much larger the layer draws what is behind it, around its middle and with its magnification
+    /// filter, as a magnifier; not along with filters or a mesh. Default: zero, which is as up to one:
+    /// the backdrop as it is.
     double zoom() const { return zoom_; }
     bool setZoom(double value) { return std::isfinite(value) && assignProperty(zoom_, (double)(float)value); }
 
