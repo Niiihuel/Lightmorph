@@ -697,7 +697,7 @@ void SceneSnapshot::releaseFrame() {
     filterSources_.clear();
     keepLayerShapes();
     previousFrame_.reset();
-    if (tableRetained_) {
+    if (tableRetained_ && retainedLayers_.empty()) { // A rebuilt table emptied it (`clearNodeTable`).
         retainedLayers_.assign(layers_.begin(), layers_.end());
     }
     layers_.clear();
@@ -1326,7 +1326,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
     // extents: any change may move it, so it is recomputed, and its ancestors only if it moves.
     if (!pending.empty()) {
         for (NodeID node = 0; node < count; ++node) {
-            if (outputRegionReadsOtherLayers(*layers_[node])) {
+            if (walkNodes_[node].hasFilters && outputRegionReadsOtherLayers(*layers_[node])) {
                 pending.insert(node);
             }
         }
@@ -2949,15 +2949,11 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
             deterministic = deterministic && filter->allowsRasterCaching();
             state.readsTargetPixelGrid = state.readsTargetPixelGrid || filter->readsTargetPixelGrid();
         }
-        auto drawnChildren = entry.children;
-        if (entry.mask != noNode) {
-            drawnChildren.push_back(entry.mask);
-        }
-        for (NodeID child : drawnChildren) {
+        const auto includeChild = [&](NodeID child) {
             ends[node] = std::max(ends[node], ends[child]);
             mix(rasterCacheStates_[child].routingSignature);
             if (!composition_.nodes[child].live) {
-                continue;
+                return;
             }
             deterministic = deterministic && rasterCacheStates_[child].reusable;
             state.readsTargetPixelGrid =
@@ -2970,6 +2966,12 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
                 include(descendantReaderMin, descendantReaderMax, readerMin[child]);
                 include(descendantReaderMin, descendantReaderMax, readerMax[child]);
             }
+        };
+        for (const NodeID child : entry.children) {
+            includeChild(child);
+        }
+        if (entry.mask != noNode) {
+            includeChild(entry.mask);
         }
         const bool readsInside =
             sourceMin[node] == noNode || (sourceMin[node] >= node && sourceMax[node] < ends[node]);

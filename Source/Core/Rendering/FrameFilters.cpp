@@ -155,6 +155,16 @@ void FrameBuilder::prepareRasterCache(FrameBuildBackend &backend) {
     rasterCache_.beginFrame([this](const std::shared_ptr<Layer> &layer) {
         return scene_.nodeID(layer) != noNode;
     });
+    // Only a layer drawn into a raster of its own reads its state.
+    const auto &nodes = scene_.composition().nodes;
+    bool rasters = false;
+    for (size_t node = 0; node < nodes.size() && !rasters; ++node) {
+        rasters = nodes[node].rastersOffscreen() && (culledNodes_.empty() || !culledNodes_[node]);
+    }
+    if (!rasters) {
+        scene_.clearRasterCaching();
+        return;
+    }
     std::vector<NodeID> excludedNodes;
     excludedNodes.reserve(unsupportedLayers_.size());
     for (size_t node = 0; node < scene_.layers().size(); ++node) {

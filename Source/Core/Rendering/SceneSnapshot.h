@@ -173,18 +173,22 @@ public:
     // Backend preparation supplies nodes that cannot reuse a raster (for example,
     // unsupported fields or standalone textures). Policy and revisions remain common.
     void prepareRasterCaching(bool enabled, std::span<const NodeID> excludedNodes);
+    /// The frame reads no raster state.
+    void clearRasterCaching() { rasterCacheStates_.clear(); }
     bool hasRasterCacheState(NodeID node) const { return node < rasterCacheStates_.size(); }
     const RasterCacheState &rasterCacheState(NodeID node) const { return rasterCacheStates_[node]; }
     /// The node's raster cannot be cached this frame: its own content failed.
     void markRasterCacheIneligible(NodeID node) {
-        rasterCacheStates_[node].eligible = false;
-        rasterCacheStates_[node].reusable = false;
+        if (hasRasterCacheState(node)) {
+            rasterCacheStates_[node].eligible = false;
+            rasterCacheStates_[node].reusable = false;
+        }
     }
 
     /// Execution failures and non-deterministic child content exclude the parent. A child's
     /// external references alone do not: those references may be internal to the parent.
     void inheritRasterCacheEligibility(NodeID parent, NodeID child, bool childEntryFailed) {
-        if (childEntryFailed || !rasterCacheStates_[child].reusable) {
+        if (hasRasterCacheState(child) && (childEntryFailed || !rasterCacheStates_[child].reusable)) {
             markRasterCacheIneligible(parent);
         }
     }
