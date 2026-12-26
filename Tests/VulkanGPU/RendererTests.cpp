@@ -1069,6 +1069,46 @@ void testPortalLayerOutputAndRasterCache() {
     requireNoValidationIssues(baseline);
 }
 
+void testFadingGroupKeepsItsRaster() {
+    // A sublayer outside the group's clip is never drawn, and the group is whole without it.
+    Fixture fixture;
+    fixture.root->setBackgroundColor({1, 1, 1, 1});
+    auto group = Fixture::layer(Rect(8, 8, 24, 24), Color{1, 0, 0, 1});
+    group->setClipToBounds(true);
+    group->addSublayer(Fixture::layer(Rect(0, 0, 12, 12), Color{0, 0, 1, 1}));
+    group->addSublayer(Fixture::layer(Rect(40, 0, 12, 12), Color{0, 1, 0, 1}));
+    fixture.root->addSublayer(group);
+    fixture.renderer.setRecordsFrameMetrics(true);
+    uint64_t hits = 0;
+    for (int frame = 0; frame < 6; ++frame) {
+        group->setOpacity(0.5 + 0.05 * frame);
+        fixture.render();
+        hits += fixture.renderer.frameMetrics().rasterCacheHits;
+    }
+    CHECK(hits >= 3);
+    group->setOpacity(0.5);
+    const ReadbackContents faded = fixture.render();
+    CHECK(nearRGBA(faded, 12, 12, {128, 128, 255, 255}, 2));
+    CHECK(nearRGBA(faded, 28, 28, {255, 128, 128, 255}, 2));
+    CHECK(nearRGBA(faded, 52, 12, {255, 255, 255, 255}, 2));
+
+    // One outside the frame is left out as well, and the group is not whole: it shows once the group moves in.
+    Fixture edge;
+    edge.root->setBackgroundColor({1, 1, 1, 1});
+    auto entering = Fixture::layer(Rect(40, 8, 48, 24), Color{1, 0, 0, 1});
+    entering->addSublayer(Fixture::layer(Rect(30, 0, 12, 12), Color{0, 0, 1, 1}));
+    edge.root->addSublayer(entering);
+    for (int frame = 0; frame < 6; ++frame) {
+        entering->setOpacity(0.5 + 0.05 * frame);
+        edge.render();
+    }
+    entering->setOpacity(0.5);
+    entering->setPosition(Point(32, 20));
+    const ReadbackContents entered = edge.render();
+    CHECK(nearRGBA(entered, 42, 12, {128, 128, 255, 255}, 2));
+    CHECK(nearRGBA(entered, 12, 12, {255, 128, 128, 255}, 2));
+}
+
 class InverseLumaMapImage final : public ImageSource {
 public:
     Size pixelSize() const override { return {256, 1}; }
@@ -1939,6 +1979,7 @@ int main() {
         {"GlassBackgroundAndForeground", testGlassBackgroundAndForeground},
         {"AllSDFFieldVariants", testAllSDFFieldVariants},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
+        {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},
         {"MeshTransformAndBackdropMeshReferences", testMeshTransformAndBackdropMeshReferences},
         {"GradientLayerAxialRadialAndConic", testGradientLayerAxialRadialAndConic},
         {"BackdropTracksLuma", testBackdropTracksLuma},

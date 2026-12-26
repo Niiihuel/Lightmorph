@@ -135,6 +135,8 @@ public:
     /// The bounds `node` was last prepared with, in the frame's pixels; empty for a node that
     /// draws nothing.
     PixelBounds frameBounds(NodeID node) const { return node < frameBounds_.size() ? frameBounds_[node] : PixelBounds{}; }
+    /// Whether what `node` draws can lie in the bounds of `group`, an ancestor, on or off the frame.
+    bool reaches(NodeID node, NodeID group) const;
     /// The frame pixels `rect` of `node`'s own space covers, with a pixel around them.
     PixelBounds frameBounds(NodeID node, const Rect &rect) const;
 

@@ -1779,7 +1779,7 @@ private:
     std::optional<DamageRegion> damageDrawClip(DamageRegion damage, const PixelBounds &extent) const;
     /// What has to be drawn for `copyClip` to come out as in a whole frame.
     DamageRegion damageSurfaceClip(const DamageRegion &copyClip, const PixelBounds &extent, double renderScale) const;
-    /// Whether the frame leaves out part of `node`'s subtree.
+    /// Whether the frame leaves out part of `node`'s subtree that can show in it.
     bool culledIn(size_t node) const;
     /// `box`, what the frame draws of `node`'s group, with a pixel towards the rest of the group's bounds.
     Rect reachingWholeGroup(size_t node, Rect box, double pixel) const;

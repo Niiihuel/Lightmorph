@@ -1667,6 +1667,20 @@ void SceneSnapshot::updateFrameBounds(NodeID node, Point rootOrigin, double rend
     }
 }
 
+bool SceneSnapshot::reaches(NodeID node, NodeID group) const {
+    if (meshedAncestors_[node] != noNode || needsTransparentSource(layers_[node]->compositingMode())) {
+        return true; // Its bounds are those of the mesh, or of what it clears.
+    }
+    constexpr int32_t far = 1'000'000'000;
+    constexpr PixelBounds everywhere{-far, -far, 2 * far, 2 * far};
+    const auto bounds = [&](NodeID of) {
+        const NodeID parent = nodes_[of].parent;
+        const double spread = parent == noNode ? 0 : sublayerSpreads_[parent];
+        return framePixelBounds(geometry_[of].boundingBox, frameTransforms_[of], spread, everywhere);
+    };
+    return !isEmptyPixelBounds(intersectedPixelBounds(bounds(node), bounds(group)));
+}
+
 PixelBounds SceneSnapshot::frameBounds(NodeID node, const Rect &rect) const {
     return framePixelBounds({ProjectionBoundsKind::Finite, rect}, frameTransforms_[node], 0, frameExtent_);
 }
