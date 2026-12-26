@@ -1129,6 +1129,7 @@ public:
         request.contents = &contents;
         request.target = target;
         request.capture = capture;
+        request.capturesPreviousContents = true;
         renderer_.drawContents(request, context);
     }
 

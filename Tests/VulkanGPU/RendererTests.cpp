@@ -992,6 +992,41 @@ void testBackdropInAMaskedCornerUnderProjection() {
     requireNoValidationIssues(baseline);
 }
 
+// What a projected container drew before a backdrop is beneath it, as in an untransformed one.
+void testBackdropsReadWhatTheirProjectedContainerDrew() {
+    for (const bool glass : {false, true}) {
+        Fixture fixture(128, 128);
+        const uint64_t baseline = fixture.device->validationIssueCount();
+        fixture.root->setBackgroundColor({1, 1, 1, 1});
+        auto rotated = Fixture::layer(Rect(0, 0, 128, 128));
+        rotated->setTransform(Transform3D::rotation(0.2, 0, 0, 1));
+        // The container's raster starts at its first drawn point, away from its origin.
+        rotated->addSublayer(Fixture::layer(Rect(40, 40, 48, 48), Color{1, 0, 0, 1}));
+        auto backdrop = std::make_shared<BackdropLayer>();
+        backdrop->setFrame(Rect(48, 48, 32, 32));
+        if (glass) {
+            auto field = std::make_shared<SDFLayer>();
+            field->setFrame(Rect(48, 48, 32, 32));
+            field->setEffect(SDFOutputEffect{});
+            field->setCompositesInParent(false);
+            field->addSublayer(sdfElement(Rect(0, 0, 32, 32), 8));
+            rotated->addSublayer(field);
+            auto filter = std::make_shared<GlassBackgroundFilter>();
+            filter->setShape(field);
+            backdrop->setFilters({filter});
+        } else {
+            backdrop->setFilters({swapRedAndBlue()});
+        }
+        rotated->addSublayer(backdrop);
+        fixture.root->addSublayer(rotated);
+        const ReadbackContents contents = fixture.render();
+        CHECK(nearRGBA(contents, 64, 64, glass ? std::array{255, 0, 0, 255} : std::array{0, 0, 255, 255}));
+        CHECK(nearRGBA(contents, 44, 64, {255, 0, 0, 255}));
+        CHECK(nearRGBA(contents, 8, 8, {255, 255, 255, 255}));
+        requireNoValidationIssues(baseline);
+    }
+}
+
 void testPortalLayerOutputAndRasterCache() {
     Fixture fixture;
     const uint64_t baseline = fixture.device->validationIssueCount();
@@ -1780,6 +1815,7 @@ int main() {
         {"FilledPathStrokeAndTranslucentAtlas", testFilledPathStrokeAndTranslucentAtlas},
         {"CornerMaskClipsSublayers", testCornerMaskClipsSublayers},
         {"BackdropInAMaskedCornerUnderProjection", testBackdropInAMaskedCornerUnderProjection},
+        {"BackdropsReadWhatTheirProjectedContainerDrew", testBackdropsReadWhatTheirProjectedContainerDrew},
         {"PointwiseFiltersAndColorMatrices", testPointwiseFiltersAndColorMatrices},
         {"LuminanceCurveMapAndColorMapFilters", testLuminanceCurveMapAndColorMapFilters},
         {"ChromaticAberrationMovesChannelsAndExtendsEdges", testChromaticAberrationMovesChannelsAndExtendsEdges},

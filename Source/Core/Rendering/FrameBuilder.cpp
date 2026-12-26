@@ -52,6 +52,7 @@ std::shared_ptr<RenderContent> offsetEntry(const std::shared_ptr<RenderContent> 
     auto &group = *moved->deferredGroup;
     group.rasterRect = offsetRect(group.rasterRect, dx, dy);
     group.clipRect = offsetBounds(group.clipRect, dx, dy);
+    group.captureLimit = offsetBounds(group.captureLimit, dx, dy);
     group.layerMapping.offset.x += dx;
     group.layerMapping.offset.y += dy;
     if (group.meshToList) {
