@@ -110,9 +110,10 @@ void SceneSnapshot::keepLayerShapes() {
 std::optional<FrameMove> SceneSnapshot::frameMove() const {
     const size_t count = nodes_.size();
     const uint64_t frameArea = uint64_t(std::max(frameExtent_.width, 0)) * uint64_t(std::max(frameExtent_.height, 0));
-    // A small change is drawn sooner than it is looked into.
+    // A small change is drawn sooner than it is looked into, and with fewer passes than the copies take.
+    constexpr uint64_t leastDamage = 128 * 128;
     if (!previousFrame_ || fullDamage_ || recursivePortal_ || composition_.nodes.size() != count ||
-        previousFrame_->changes.size() != count || damage_.rectArea() * 16 < frameArea) {
+        previousFrame_->changes.size() != count || damage_.rectArea() < std::max(leastDamage, frameArea / 16)) {
         return std::nullopt;
     }
     const PreviousFrame &previous = *previousFrame_;
