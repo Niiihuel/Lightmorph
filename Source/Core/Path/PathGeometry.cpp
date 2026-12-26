@@ -500,6 +500,47 @@ Clipper2Lib::Paths64 scaledBy(const Clipper2Lib::Paths64 &paths, int64_t factor)
     return out;
 }
 
+/// Splits every edge at the vertices within one grid step of it, and so moves the boundary at most that far.
+/// A vertex that misses an edge by less than the grid resolves leaves a crossing that rounds to the vertex
+/// itself, and that no further union removes; once both share the vertex, the next union merges them.
+Clipper2Lib::Paths64 splitAtNearVertices(const Clipper2Lib::Paths64 &paths) {
+    using Clipper2Lib::Point64;
+    Clipper2Lib::Paths64 out;
+    out.reserve(paths.size());
+    std::vector<std::pair<double, Point64>> near;
+    for (const auto &path : paths) {
+        Clipper2Lib::Path64 split;
+        split.reserve(path.size());
+        for (size_t i = 0; i < path.size(); ++i) {
+            const Point64 &a = path[i];
+            const Point64 &b = path[(i + 1) % path.size()];
+            split.push_back(a);
+            const double dx = (double)(b.x - a.x);
+            const double dy = (double)(b.y - a.y);
+            const double lengthSquared = dx * dx + dy * dy;
+            near.clear();
+            // Every vertex against every edge: few unions need it, and refining the grid costs more.
+            for (const auto &other : paths) {
+                for (const Point64 &v : other) {
+                    const double vx = (double)(v.x - a.x);
+                    const double vy = (double)(v.y - a.y);
+                    const double along = vx * dx + vy * dy;
+                    const double across = vx * dy - vy * dx;
+                    if (along > 0.0 && along < lengthSquared && across * across <= lengthSquared && v != a && v != b) {
+                        near.emplace_back(along, v);
+                    }
+                }
+            }
+            std::sort(near.begin(), near.end(), [](const auto &l, const auto &r) { return l.first < r.first; });
+            for (const auto &entry : near) {
+                split.push_back(entry.second);
+            }
+        }
+        out.push_back(std::move(split));
+    }
+    return out;
+}
+
 const char *failureName(polygon::ValidityFailure f) {
     switch (f) {
         case polygon::ValidityFailure::None: return "none";
@@ -530,26 +571,33 @@ GridPolygons repairLoop(BooleanOperation op, Clipper2Lib::FillRule fillRule, con
         Clipper2Lib::Paths64 subjects, clips;
         produce(factor, subjects, clips);
         Clipper2Lib::Paths64 out = runBoolean(op, subjects, clips, fillRule);
-        polygon::ValidityReport check = polygon::validatePolygons(out);
-        if (check.valid()) {
-            result.paths = std::move(out);
+        const auto accept = [&](Clipper2Lib::Paths64 &paths, bool reunioned) {
+            const polygon::ValidityReport check = polygon::validatePolygons(paths);
+            if (!check.valid()) {
+                last = check.failure;
+                return false;
+            }
+            result.paths = std::move(paths);
             result.quantizer = quantizer;
             report.ok = true;
             report.refinements = refinement;
+            report.reunioned = reunioned;
+            return true;
+        };
+        // Merging the many pieces of a stroke leaves slivers of one grid step in all but a few of its
+        // results: the check would cost as much as the second union and fail.
+        const bool mergedPieces = subjects.size() > 8 * std::max<size_t>(out.size(), 1);
+        if (!mergedPieces && accept(out, false)) {
             return result;
         }
-        last = check.failure;
-        Clipper2Lib::Paths64 again = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
-        polygon::ValidityReport check2 = polygon::validatePolygons(again);
-        if (check2.valid()) {
-            result.paths = std::move(again);
-            result.quantizer = quantizer;
-            report.ok = true;
-            report.refinements = refinement;
-            report.reunioned = true;
+        out = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
+        if (accept(out, true)) {
             return result;
         }
-        last = check2.failure;
+        out = Clipper2Lib::Union(splitAtNearVertices(out), Clipper2Lib::FillRule::NonZero);
+        if (accept(out, true)) {
+            return result;
+        }
         factor *= 4;
     }
     report.ok = false;

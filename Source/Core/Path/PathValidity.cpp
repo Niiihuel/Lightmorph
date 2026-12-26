@@ -280,9 +280,9 @@ ValidityReport validatePolygons(Paths64 &paths) {
 
     // Step 1: pair classification and T-junction splitting.
     std::vector<Edge> edges = buildEdges(paths);
+    EdgeTree tree;
+    insertEdges(tree, edges);
     {
-        EdgeTree tree;
-        insertEdges(tree, edges);
         std::vector<std::vector<Point64>> splits(edges.size());
         if (!classifyPairs(edges, tree, splits, report)) {
             return report;
@@ -291,11 +291,11 @@ ValidityReport validatePolygons(Paths64 &paths) {
     }
     if (report.splitCount > 0) {
         edges = buildEdges(paths);
+        tree.RemoveAll();
+        insertEdges(tree, edges);
     }
 
     // Step 2: two-sided winding at every edge.
-    EdgeTree tree;
-    insertEdges(tree, edges);
     for (uint32_t i = 0; i < edges.size(); ++i) {
         int left = 0;
         int right = 0;
