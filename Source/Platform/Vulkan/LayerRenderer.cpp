@@ -53,20 +53,21 @@ bool uploadStaticImageLevels(
     size_t totalBytes,
     uint32_t mipCount
 ) {
-    MappedBuffer staging(device.device());
-    if (staging.create(device.physicalDevice(), totalBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
-        !staging.contents()) {
+    const auto staging = std::make_shared<MappedBuffer>(device.device());
+    if (staging->create(device.physicalDevice(), totalBytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
+        !staging->contents()) {
         return false;
     }
-    std::memcpy(staging.contents(), bytes, totalBytes);
+    std::memcpy(staging->contents(), bytes, totalBytes);
 
     const uint32_t texelBytes = bytesPerPixel(destination.format());
     if (texelBytes == 0) {
         return false;
     }
 
-    const VkBuffer bufferHandle = staging.handle();
-    const bool ok = device.submitImmediate([&](VkCommandBuffer cmd) {
+    const VkBuffer bufferHandle = staging->handle();
+    const bool ok = device.submitAhead([&](VkCommandBuffer cmd) {
+        device.retire([staging] {}, totalBytes);
         FrameEncoder::transitionImageLevels(
             cmd,
             destination,
@@ -2486,6 +2487,8 @@ bool LayerRenderer::prepare(VkFormat format) {
 
 void LayerRenderer::trimIdleResources() {
     pool_.purge();
+    uploads_.purge();
+    scratch_.purge();
     // The images are destroyed with the submissions that used them, and leave their memory empty.
     device_->pollCompletedSubmissions();
     device_->imageMemory().trimEmptySlabs();
@@ -2687,7 +2690,7 @@ SurfaceRef LayerRenderer::transparentSurface() {
         if (!created) {
             return nullptr;
         }
-        const bool cleared = device_->submitImmediate([&](VkCommandBuffer cmd) {
+        const bool cleared = device_->submitAhead([&](VkCommandBuffer cmd) {
             FrameEncoder::transitionImageLevels(
                 cmd,
                 *created,
@@ -2749,7 +2752,7 @@ SurfaceRef LayerRenderer::zeroTile(VkFormat format) {
         if (!created) {
             return nullptr;
         }
-        const bool cleared = device_->submitImmediate([&](VkCommandBuffer cmd) {
+        const bool cleared = device_->submitAhead([&](VkCommandBuffer cmd) {
             FrameEncoder::transitionImageLevels(
                 cmd,
                 *created,

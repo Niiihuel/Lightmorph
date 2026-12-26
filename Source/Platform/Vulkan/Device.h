@@ -131,7 +131,11 @@ public:
     void discardCommands(VkCommandBuffer commandBuffer);
 
     /// Executes `record` synchronously on the queue and waits for its fence.
-    bool submitImmediate(const std::function<void(VkCommandBuffer)> &record);
+    bool submitImmediate(const std::function<void(VkCommandBuffer)> &record) { return submitApart(record, true); }
+
+    /// Submits `record` ahead of the frame being recorded and does not wait: the barriers it ends with cover
+    /// what is submitted later. What it hands to `retire` lives until the GPU is done with it.
+    bool submitAhead(const std::function<void(VkCommandBuffer)> &record) { return submitApart(record, false); }
 
     /// Defers `cleanup` until the active or most recent GPU submission completes.
     void retire(std::function<void()> cleanup, uint64_t bytes = 0);
@@ -186,6 +190,7 @@ private:
     Device() = default;
     bool initialize(const Options &options);
     bool createSamplers();
+    bool submitApart(const std::function<void(VkCommandBuffer)> &record, bool waits);
     void loadPipelineCache(const std::filesystem::path &directory);
     void runCleanups(std::vector<StagedCleanup> &cleanups);
 

@@ -837,8 +837,8 @@ void Device::discardCommands(VkCommandBuffer commandBuffer) {
     }
 }
 
-bool Device::submitImmediate(const std::function<void(VkCommandBuffer)> &record) {
-    // Save active recording state so immediate static uploads do not clobber an active frame buffer.
+bool Device::submitApart(const std::function<void(VkCommandBuffer)> &record, bool waits) {
+    // Save active recording state so static uploads do not clobber an active frame buffer.
     VkCommandBuffer savedActive = activeCommandBuffer_;
     std::vector<StagedCleanup> savedCleanups = std::move(activeCleanups_);
     activeCommandBuffer_ = VK_NULL_HANDLE;
@@ -852,7 +852,7 @@ bool Device::submitImmediate(const std::function<void(VkCommandBuffer)> &record)
     }
     record(cmd);
     SubmissionOptions options;
-    options.waitForCompletion = true;
+    options.waitForCompletion = waits;
     VkResult result = VK_SUCCESS;
     const uint64_t serial = submitCommands(cmd, options, &result);
 

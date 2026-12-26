@@ -5,6 +5,7 @@
 
 #include "Support/VulkanTestSupport.h"
 #include "Vulkan/PixelFormat.h"
+#include "Vulkan/UploadArena.h"
 #include <cstdio>
 #include <string>
 
@@ -145,6 +146,47 @@ void testReentrantRetirementInsideCleanupCallback() {
     requireNoValidationIssues(baseline);
 }
 
+void testWorkSubmittedAheadIsNotWaitedFor() {
+    Device &device = sharedDevice();
+    const uint64_t baseline = device.validationIssueCount();
+    CHECK(device.waitUntilIdle());
+
+    // Only a wait or a poll takes a submission back, however soon the GPU is done with it.
+    bool retired = false;
+    CHECK(device.submitAhead([&](VkCommandBuffer) { device.retire([&] { retired = true; }, 64); }));
+    CHECK_FALSE(retired);
+    CHECK_EQUAL(device.inFlightSubmissionCount(), 1u);
+    CHECK_EQUAL(device.retiredInFlightBytes(), 64u);
+
+    CHECK(device.waitUntilIdle());
+    CHECK(retired);
+    CHECK_EQUAL(device.retiredInFlightBytes(), 0u);
+    requireNoValidationIssues(baseline);
+}
+
+void testALargeUploadGivesItsMemoryBack() {
+    Device &device = sharedDevice();
+    const uint64_t baseline = device.validationIssueCount();
+    constexpr size_t kChunk = 64 * 1024;
+    constexpr size_t kPhoto = 1024 * 1024;
+    ipr::vulkan::UploadArena arena(device, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kChunk);
+    const auto frame = [&](size_t bytes) {
+        CHECK(static_cast<bool>(arena.allocate(bytes, 4)));
+        arena.endFrame();
+        return arena.bufferAllocationsAndReset();
+    };
+    CHECK_EQUAL(frame(kPhoto), 1u);
+    CHECK_EQUAL(frame(kPhoto), 0u); // Uploads that follow one another share a chunk,
+    CHECK_EQUAL(frame(256), 1u);    // which small ones do not take.
+    uint64_t allocations = 0;
+    for (int index = 0; index < 100; ++index) {
+        allocations += frame(256);
+    }
+    CHECK_EQUAL(allocations, 0u);
+    CHECK_EQUAL(frame(kPhoto), 1u); // It was freed once idle.
+    requireNoValidationIssues(baseline);
+}
+
 } // namespace
 
 int main() {
@@ -155,5 +197,7 @@ int main() {
         {"SingleChannelUploadAndReadback", testSingleChannelUploadAndReadback},
         {"FenceGatedRetirementWaitsForSubmission", testFenceGatedRetirementWaitsForSubmission},
         {"ReentrantRetirementInsideCleanupCallback", testReentrantRetirementInsideCleanupCallback},
+        {"WorkSubmittedAheadIsNotWaitedFor", testWorkSubmittedAheadIsNotWaitedFor},
+        {"ALargeUploadGivesItsMemoryBack", testALargeUploadGivesItsMemoryBack},
     });
 }

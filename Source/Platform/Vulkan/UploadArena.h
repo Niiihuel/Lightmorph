@@ -44,7 +44,8 @@ public:
         return allocate(nullptr, size, alignment);
     }
 
-    /// Retires chunks touched since the previous `endFrame()` behind the latest submission fence.
+    /// Retires chunks touched since the previous `endFrame()` behind the latest submission fence, and frees
+    /// those that no frame has needed for a while.
     void endFrame();
 
     /// Releases all idle and active chunks (safe to call at any time; retired through `Device`).
@@ -63,6 +64,7 @@ private:
         VkDeviceSize capacity = 0;
         VkDeviceSize cursor = 0;
         uint8_t *mapped = nullptr;
+        uint64_t lastFrame = 0;
     };
 
     bool allocateChunk(size_t minimumBytes, Chunk &outChunk);
@@ -73,6 +75,7 @@ private:
     size_t minimumChunkBytes_ = 0;
     bool hostVisible_ = true;
     uint64_t allocationsSinceReset_ = 0;
+    uint64_t frame_ = 0;
 
     std::vector<Chunk> activeChunks_;
     struct PoolState {

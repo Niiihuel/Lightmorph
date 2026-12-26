@@ -1132,21 +1132,21 @@ VkImageView CompositePipelines::gradientNoiseView() {
             return VK_NULL_HANDLE;
         }
         const auto &noise = rendering::gradientNoiseTexels();
-        MappedBuffer staging(device_.device());
-        if (staging.create(device_.physicalDevice(), noise.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
-            !staging.contents()) {
+        const auto staging = std::make_shared<MappedBuffer>(device_.device());
+        if (staging->create(device_.physicalDevice(), noise.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
+            !staging->contents()) {
             return VK_NULL_HANDLE;
         }
-        auto *dst = static_cast<uint8_t *>(staging.contents());
+        auto *dst = static_cast<uint8_t *>(staging->contents());
         std::memcpy(dst, noise.data(), noise.size());
         if (swapsBGRA) {
             for (size_t index = 0; index < noise.size(); index += 4) {
                 std::swap(dst[index], dst[index + 2]);
             }
         }
-        const VkBuffer stagingHandle = staging.handle();
         Image *img = created.get();
-        const bool uploaded = device_.submitImmediate([img, stagingHandle](VkCommandBuffer cmd) {
+        const bool uploaded = device_.submitAhead([this, img, staging](VkCommandBuffer cmd) {
+            device_.retire([staging] {}, staging->size());
             FrameEncoder::transitionImageLevels(
                 cmd,
                 *img,
@@ -1163,7 +1163,7 @@ VkImageView CompositePipelines::gradientNoiseView() {
             region.imageSubresource.baseArrayLayer = 0;
             region.imageSubresource.layerCount = 1;
             region.imageExtent = {kGradientNoiseWidth, kGradientNoiseWidth, 1};
-            vkCmdCopyBufferToImage(cmd, stagingHandle, img->image(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+            vkCmdCopyBufferToImage(cmd, staging->handle(), img->image(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
             FrameEncoder::transitionImageLevels(
                 cmd,
                 *img,
@@ -1194,7 +1194,7 @@ VkImageView CompositePipelines::transparentView() {
         transparent_ = Image::create(device_, descriptor);
         if (transparent_) {
             Image *img = transparent_.get();
-            device_.submitImmediate([img](VkCommandBuffer cmd) {
+            device_.submitAhead([img](VkCommandBuffer cmd) {
                 FrameEncoder::transitionImageLevels(
                     cmd,
                     *img,

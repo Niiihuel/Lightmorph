@@ -15,6 +15,10 @@ namespace {
 
 constexpr const char *kCategory = "VulkanUploadArena";
 
+/// Frames a chunk stays without use. Long enough for what is uploaded in bursts, and short enough for the
+/// chunk of a photo not to outlive it by more than a moment.
+constexpr uint64_t kIdleFrames = 60;
+
 size_t alignUp(size_t value, size_t alignment) {
     if (alignment <= 1) {
         return value;
@@ -43,10 +47,8 @@ UploadArena::~UploadArena() {
 }
 
 bool UploadArena::allocateChunk(size_t minimumBytes, Chunk &outChunk) {
-    size_t capacity = minimumChunkBytes_;
-    while (capacity < minimumBytes) {
-        capacity *= 2;
-    }
+    // What needs a chunk of its own takes no more than it needs.
+    const size_t capacity = std::max(minimumChunkBytes_, minimumBytes);
 
     VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     bufferInfo.size = capacity;
@@ -140,17 +142,26 @@ BufferAllocation UploadArena::allocate(const void *data, size_t size, size_t ali
         }
     }
 
-    for (size_t index = 0; index < poolState_->freeChunks.size(); ++index) {
-        if (poolState_->freeChunks[index].capacity >= size) {
-            Chunk reused = poolState_->freeChunks[index];
-            poolState_->freeChunks.erase(poolState_->freeChunks.begin() + static_cast<ptrdiff_t>(index));
-            reused.cursor = size;
-            if (data && reused.mapped) {
-                std::memcpy(reused.mapped, data, size);
-            }
-            activeChunks_.push_back(reused);
-            return {reused.buffer, 0, size, reused.mapped};
+    // The smallest that holds it. A chunk of its own size only takes what needs one: small uploads would keep it
+    // in use for ever.
+    const bool needsOwnChunk = size > minimumChunkBytes_;
+    auto &freeChunks = poolState_->freeChunks;
+    auto best = freeChunks.end();
+    for (auto candidate = freeChunks.begin(); candidate != freeChunks.end(); ++candidate) {
+        if (candidate->capacity >= size && (needsOwnChunk || candidate->capacity == minimumChunkBytes_) &&
+            (best == freeChunks.end() || candidate->capacity <= best->capacity)) {
+            best = candidate;
         }
+    }
+    if (best != freeChunks.end()) {
+        Chunk reused = *best;
+        freeChunks.erase(best);
+        reused.cursor = size;
+        if (data && reused.mapped) {
+            std::memcpy(reused.mapped, data, size);
+        }
+        activeChunks_.push_back(reused);
+        return {reused.buffer, 0, size, reused.mapped};
     }
 
     Chunk created{};
@@ -166,11 +177,22 @@ BufferAllocation UploadArena::allocate(const void *data, size_t size, size_t ali
 }
 
 void UploadArena::endFrame() {
+    ++frame_;
+    std::erase_if(poolState_->freeChunks, [&](const Chunk &chunk) {
+        const bool idle = frame_ - chunk.lastFrame > kIdleFrames;
+        if (idle) {
+            destroyChunk(chunk);
+        }
+        return idle;
+    });
     if (activeChunks_.empty()) {
         return;
     }
     std::vector<Chunk> used = std::move(activeChunks_);
     activeChunks_.clear();
+    for (Chunk &chunk : used) {
+        chunk.lastFrame = frame_;
+    }
     VkDevice vkDevice = device_.device();
     std::shared_ptr<PoolState> state = poolState_;
     device_.retire([vkDevice, state, used = std::move(used)]() mutable {
