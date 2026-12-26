@@ -119,7 +119,7 @@ WGPUComputePipeline PathFieldRasterizer::pipeline(WGPUTextureFormat format) {
     return pipeline.get();
 }
 
-bool PathFieldRasterizer::record(
+NativeBlit PathFieldRasterizer::record(
     FrameEncoder &encoder,
     UploadArena &uploads,
     UploadArena &scratch,
@@ -133,7 +133,7 @@ bool PathFieldRasterizer::record(
     const Texture *destination = texture(target);
     WGPUComputePipeline computePipeline = destination ? pipeline(destination->format()) : nullptr;
     if (!computePipeline || parameters.width == 0 || parameters.height == 0) {
-        return false;
+        return nullptr;
     }
     const uint32_t texelBytes = outputFormat(destination->format()) == 0 ? 4 : 8;
     const uint32_t rowBytes = (parameters.width * texelBytes + kRowAlignment - 1) / kRowAlignment * kRowAlignment;
@@ -146,7 +146,7 @@ bool PathFieldRasterizer::record(
     const UploadAllocation segmentData = uploads.allocate(segmentBytes, storageOffsetAlignment);
     const UploadAllocation rows = scratch.allocate(static_cast<uint64_t>(rowBytes) * parameters.height, storageOffsetAlignment);
     if (!parameterData || !segmentData || !rows) {
-        return false;
+        return nullptr;
     }
     std::memcpy(parameterData.bytes, &parameters, sizeof(parameters));
     std::memset(segmentData.bytes, 0, segmentBytes);
@@ -181,7 +181,7 @@ bool PathFieldRasterizer::record(
     WGPUBuffer buffer = rows.buffer;
     const uint64_t offset = rows.offset;
     WGPUTexture slot = destination->texture();
-    encoder.appendNativeBlit({}, {target}, [buffer, offset, rowBytes, width, height, slot, x, y](WGPUCommandEncoder commands) {
+    return [buffer, offset, rowBytes, width, height, slot, x, y](WGPUCommandEncoder commands) {
         WGPUTexelCopyBufferInfo source = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
         source.buffer = buffer;
         source.layout.offset = offset;
@@ -192,8 +192,7 @@ bool PathFieldRasterizer::record(
         copyDestination.origin = {x, y, 0};
         const WGPUExtent3D extent = {width, height, 1};
         wgpuCommandEncoderCopyBufferToTexture(commands, &source, &copyDestination, &extent);
-    });
-    return true;
+    };
 }
 
 } // namespace ipr::webgpu

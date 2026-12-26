@@ -134,8 +134,8 @@ size_t FrameEncoder::appendBlit(std::vector<rendering::BlitStep> steps) {
 }
 
 size_t FrameEncoder::appendNativeBlit(
-    std::initializer_list<rendering::SurfaceRef> reads,
-    std::initializer_list<rendering::SurfaceRef> writes,
+    std::span<const rendering::SurfaceRef> reads,
+    std::span<const rendering::SurfaceRef> writes,
     NativeBlit blit
 ) {
     const size_t index = appendBlit({});

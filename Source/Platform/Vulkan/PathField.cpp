@@ -136,7 +136,7 @@ VkPipeline PathFieldRasterizer::pipeline(VkFormat format) {
     return slot;
 }
 
-bool PathFieldRasterizer::record(
+std::optional<StagingUploads::StagedCopy> PathFieldRasterizer::record(
     FrameEncoder &encoder,
     DescriptorArena &descriptors,
     UploadArena &uploads,
@@ -151,7 +151,7 @@ bool PathFieldRasterizer::record(
     Image *destination = image(target);
     VkPipeline computePipeline = destination ? pipeline(destination->format()) : VK_NULL_HANDLE;
     if (computePipeline == VK_NULL_HANDLE || parameters.width == 0 || parameters.height == 0) {
-        return false;
+        return std::nullopt;
     }
 
     const int outputIndex = outputFormatIndex(destination->format());
@@ -176,7 +176,7 @@ bool PathFieldRasterizer::record(
         scratchAlignment
     );
     if (!parameterData || !segmentData || !rows) {
-        return false;
+        return std::nullopt;
     }
     std::memset(segmentData.mapped, 0, segmentBytes);
     if (!segments.empty()) {
@@ -189,7 +189,7 @@ bool PathFieldRasterizer::record(
         DescriptorBinding::storageBuffer(2, rows),
     });
     if (set == VK_NULL_HANDLE) {
-        return false;
+        return std::nullopt;
     }
 
     const uint32_t groupsX = (parameters.width + kTileSize - 1) / kTileSize;
@@ -201,57 +201,16 @@ bool PathFieldRasterizer::record(
         vkCmdDispatch(cmd, groupsX, groupsY, 1);
     });
 
-    const uint32_t width = parameters.width;
-    const uint32_t height = parameters.height;
-    const uint32_t rowTexels = parameters.rowTexels;
-    const VkBuffer buffer = rows.buffer;
-    const VkDeviceSize offset = rows.offset;
-    const VkDeviceSize size = rows.size;
-    const VkImage dstImage = destination->image();
-    const void *dstRoot = destination->root();
-    encoder.addBlitPixels(static_cast<uint64_t>(width) * height);
-    encoder.appendNativeBlit({}, {target}, [buffer, offset, size, rowTexels, width, height, dstImage, dstRoot, x, y](
-        VkCommandBuffer cmd,
-        AuditRecord *audit
-    ) {
-        if (audit) {
-            audit->writes.push_back(dstRoot);
-        }
-        VkBufferMemoryBarrier barrier{};
-        barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-        barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-        barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.buffer = buffer;
-        barrier.offset = offset;
-        barrier.size = size;
-        vkCmdPipelineBarrier(
-            cmd,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_PIPELINE_STAGE_TRANSFER_BIT,
-            0,
-            0,
-            nullptr,
-            1,
-            &barrier,
-            0,
-            nullptr
-        );
-
-        VkBufferImageCopy region{};
-        region.bufferOffset = offset;
-        region.bufferRowLength = rowTexels;
-        region.bufferImageHeight = height;
-        region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        region.imageSubresource.mipLevel = 0;
-        region.imageSubresource.baseArrayLayer = 0;
-        region.imageSubresource.layerCount = 1;
-        region.imageOffset = {static_cast<int32_t>(x), static_cast<int32_t>(y), 0};
-        region.imageExtent = {width, height, 1};
-        vkCmdCopyBufferToImage(cmd, buffer, dstImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
-    });
-    return true;
+    StagingUploads::StagedCopy copy;
+    copy.buffer = rows;
+    copy.destination = target;
+    copy.destinationX = x;
+    copy.destinationY = y;
+    copy.width = parameters.width;
+    copy.height = parameters.height;
+    copy.rowTexels = parameters.rowTexels;
+    copy.computed = true;
+    return copy;
 }
 
 } // namespace ipr::vulkan

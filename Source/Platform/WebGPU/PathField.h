@@ -46,10 +46,11 @@ public:
 
     void prepareAsync(WGPUTextureFormat format, PipelinePreparation &preparation);
 
-    /// Records the raster of `segments` (`parameters`' width, height, origin and colors) into the
-    /// `width` × `height` texels of `target` at (`x`, `y`). False (nothing recorded) when the format is
-    /// not an atlas format or memory cannot be allocated.
-    bool record(
+    /// Records the dispatch that rasterizes `segments` (`parameters`' width, height, origin and colors) and
+    /// returns its copy into the `width` × `height` texels of `target` at (`x`, `y`). The caller records the
+    /// copies of all paths together: between each dispatch and a copy of its own the GPU would run dry. Null
+    /// (nothing recorded) when the format is not an atlas format or memory cannot be allocated.
+    NativeBlit record(
         FrameEncoder &encoder,
         UploadArena &uploads,
         UploadArena &scratch,

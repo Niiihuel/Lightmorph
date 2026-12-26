@@ -10,10 +10,12 @@
 #include "Vulkan/Device.h"
 #include "Vulkan/FrameEncoder.h"
 #include "Vulkan/ShaderModule.h"
+#include "Vulkan/StagingUploads.h"
 #include "Vulkan/UploadArena.h"
 #include <vulkan/vulkan.h>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace ipr::vulkan {
@@ -31,8 +33,7 @@ struct PathFieldParameters {
 };
 static_assert(sizeof(PathFieldParameters) == 64, "std430 layout of PathFieldParameters");
 
-/// Rasterizes prepared path segments into an atlas slot via `Shaders/PathField.comp` followed by a
-/// buffer-to-image transfer in frame order.
+/// Rasterizes prepared path segments via `Shaders/PathField.comp` into a buffer to copy to an atlas slot.
 class PathFieldRasterizer {
 public:
     explicit PathFieldRasterizer(Device &device);
@@ -43,7 +44,9 @@ public:
 
     static bool supportsFormat(VkFormat format);
 
-    bool record(
+    /// Records the dispatch. The caller records the copy, together with those of the other contents: between
+    /// each dispatch and a copy of its own the GPU would run dry.
+    std::optional<StagingUploads::StagedCopy> record(
         FrameEncoder &encoder,
         DescriptorArena &descriptors,
         UploadArena &uploads,

@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
+#include <span>
 #include <vector>
 
 namespace ipr::webgpu {
@@ -97,8 +98,8 @@ public:
     /// Appends a blit operation whose copies are the backend's (`FrameOperation::blitSteps` empty): it
     /// reads `reads` and writes `writes` (transfer source and destination in the schedule).
     size_t appendNativeBlit(
-        std::initializer_list<rendering::SurfaceRef> reads,
-        std::initializer_list<rendering::SurfaceRef> writes,
+        std::span<const rendering::SurfaceRef> reads,
+        std::span<const rendering::SurfaceRef> writes,
         NativeBlit blit
     );
     /// Adds a dispatch to the open compute operation, or to a new one; returns the operation.

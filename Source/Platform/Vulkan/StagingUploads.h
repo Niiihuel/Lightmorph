@@ -28,6 +28,10 @@ public:
         uint32_t width = 0;
         uint32_t height = 0;
         uint32_t mipLevel = 0;
+        /// The texels from a row to the next; 0 for packed rows.
+        uint32_t rowTexels = 0;
+        /// Whether a compute dispatch of this frame writes the buffer.
+        bool computed = false;
     };
 
     StagingUploads(Device &device, UploadArena &arena);

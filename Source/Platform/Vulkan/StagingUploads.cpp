@@ -69,6 +69,24 @@ bool StagingUploads::recordCopies(FrameEncoder &encoder, std::vector<StagedCopy>
         {},
         writes,
         [copies = std::move(copies)](VkCommandBuffer cmd, AuditRecord *audit) {
+            if (std::any_of(copies.begin(), copies.end(), [](const StagedCopy &copy) { return copy.computed; })) {
+                VkMemoryBarrier barrier{};
+                barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+                barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+                barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+                vkCmdPipelineBarrier(
+                    cmd,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                    VK_PIPELINE_STAGE_TRANSFER_BIT,
+                    0,
+                    1,
+                    &barrier,
+                    0,
+                    nullptr,
+                    0,
+                    nullptr
+                );
+            }
             for (const StagedCopy &copy : copies) {
                 Image *target = image(copy.destination);
                 if (!target) {
@@ -91,7 +109,7 @@ bool StagingUploads::recordCopies(FrameEncoder &encoder, std::vector<StagedCopy>
                 }
                 VkBufferImageCopy region{};
                 region.bufferOffset = copy.buffer.offset;
-                region.bufferRowLength = 0;
+                region.bufferRowLength = copy.rowTexels;
                 region.bufferImageHeight = 0;
                 region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
                 region.imageSubresource.mipLevel = copy.mipLevel;

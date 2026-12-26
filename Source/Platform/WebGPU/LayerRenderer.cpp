@@ -1177,11 +1177,24 @@ public:
     void endAtlasUpdate() override {
         std::vector<BlitStep> copies;
         std::vector<uint8_t> pixels;
+        std::vector<NativeBlit> pathCopies;
+        std::vector<SurfaceRef> pathTargets;
         for (Rasterization &item : pending_) {
-            const bool rasterized = stage(item, pixels, copies);
+            const size_t count = pathCopies.size();
+            const bool rasterized = stage(item, pixels, copies, pathCopies);
+            if (pathCopies.size() > count) {
+                pathTargets.push_back(item.target);
+            }
             item.completion(rasterized);
         }
         pending_.clear();
+        if (!pathCopies.empty()) {
+            renderer_.encoder_.appendNativeBlit({}, pathTargets, [pathCopies = std::move(pathCopies)](WGPUCommandEncoder commands) {
+                for (const NativeBlit &copy : pathCopies) {
+                    copy(commands);
+                }
+            });
+        }
         if (!copies.empty()) {
             renderer_.encoder_.appendBlit(std::move(copies));
         }
@@ -1212,7 +1225,12 @@ private:
 
     /// Rasterizes `item` on the host, stages its pixels and adds the copy into its slot; false when the
     /// content has no host raster or the slot cannot take it.
-    bool stage(const Rasterization &item, std::vector<uint8_t> &pixels, std::vector<BlitStep> &copies) {
+    bool stage(
+        const Rasterization &item,
+        std::vector<uint8_t> &pixels,
+        std::vector<BlitStep> &copies,
+        std::vector<NativeBlit> &pathCopies
+    ) {
         const Texture *target = texture(item.target);
         const uint32_t width = static_cast<uint32_t>(item.rect.size.width);
         const uint32_t height = static_cast<uint32_t>(item.rect.size.height);
@@ -1236,7 +1254,7 @@ private:
             }
             parameters.fillColor = path.fillColor;
             parameters.strokeColor = path.strokeColor;
-            return renderer_.pathFields_.record(
+            NativeBlit copy = renderer_.pathFields_.record(
                 renderer_.encoder_,
                 renderer_.uploads_,
                 renderer_.scratch_,
@@ -1247,6 +1265,11 @@ private:
                 x,
                 y
             );
+            if (!copy) {
+                return false;
+            }
+            pathCopies.push_back(std::move(copy));
+            return true;
         }
         if (target->format() != WGPUTextureFormat_BGRA8Unorm) {
             // Host rasters are 8-bit pixels for the 8-bit atlas.

@@ -1895,7 +1895,7 @@ private:
             }
             parameters.fillColor = path.fillColor;
             parameters.strokeColor = path.strokeColor;
-            return renderer_.pathFields_.record(
+            auto copy = renderer_.pathFields_.record(
                 renderer_.encoder_,
                 renderer_.descriptors_,
                 renderer_.uploads_,
@@ -1907,6 +1907,11 @@ private:
                 x,
                 y
             );
+            if (!copy) {
+                return false;
+            }
+            copies.push_back(std::move(*copy));
+            return true;
         }
 
         if (target->format() == VK_FORMAT_B8G8R8A8_UNORM ||
