@@ -7,6 +7,7 @@
 
 #include "Diagnostics/Diagnostics.h"
 #include "Rendering/AtlasPolicy.h"
+#include "Rendering/PointerSet.h"
 #include "Rendering/RenderContext.h"
 #include "Rendering/RenderState.h"
 #include "Scene/Color.h"
@@ -149,11 +150,10 @@ public:
     /// The contents drawn from rasters this frame, in preparation order (repeats possible).
     std::vector<ContentHandle> &frameContents() { return frameContents_; }
     /// The contents drawn from solid fills, with their premultiplied colors.
-    std::unordered_map<ContentHandle, std::array<double, 4>> &solidFills() { return solidFills_; }
     /// The layers drawn from standalone surfaces this frame.
     std::unordered_map<std::shared_ptr<Layer>, SurfaceRef> &standaloneSurfaces() { return standaloneSurfaces_; }
     /// The contents the atlases admit this frame.
-    std::unordered_set<ContentHandle> &atlasContents() { return atlasContents_; }
+    PointerSet &atlasContents() { return atlasContents_; }
     /// The raster region each content rendered by region is drawn by this frame.
     std::unordered_map<ContentHandle, Rect> &contentRegions() { return contentRegions_; }
     /// Drops the frame's standalone surfaces (no frame record keeps a source alive between frames).
@@ -193,9 +193,9 @@ private:
     std::unordered_set<ContentHandle> pendingDirty_;
     std::unordered_set<ContentHandle> frameDirty_;
     std::vector<ContentHandle> frameContents_;
-    std::unordered_map<ContentHandle, std::array<double, 4>> solidFills_;
     std::unordered_map<std::shared_ptr<Layer>, SurfaceRef> standaloneSurfaces_;
-    std::unordered_set<ContentHandle> atlasContents_;
+    PointerSet atlasContents_;
+    PointerSet seenContents_;
     std::unordered_map<ContentHandle, Rect> contentRegions_;
     double lastRenderScale_ = 0;
     DiagnosticGate atlasGate_;

@@ -73,9 +73,7 @@ void FrameBuilder::contentsPrepared(bool reused, size_t count) {
     hasEncodedContent_ = false;
     for (const auto &prepared : preparedContents_) {
         hasEncodedContent_ |= prepared.encoded;
-        if (prepared.solidFill) {
-            contentAtlases_.solidFills()[prepared.content] = *prepared.solidFill;
-        } else if (prepared.rastered) {
+        if (prepared.rastered) {
             contentAtlases_.frameContents().push_back(prepared.content);
         }
     }
@@ -111,7 +109,7 @@ void FrameBuilder::prepareStandaloneResources(size_t node, const std::shared_ptr
         if (!isNullRect(contentRect) && content != nullptr) {
             prepareEncodedContent(layer, encoded, content, context->renderScale, backend);
         }
-    } else if (!isNullRect(contentRect) && !contentAtlases_.solidFills().count(content) &&
+    } else if (!isNullRect(contentRect) && !solidFill(instance) &&
         content != nullptr && (!backend.isImageContent(content) || mipmapsImage)) {
         Size targetSize{contentRect.size.width * context->renderScale, contentRect.size.height * context->renderScale};
         if (!scene_.composition().nodes[instance].mapped &&
@@ -211,7 +209,7 @@ void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBac
             continue;
         }
         const ContentHandle content = layerContent(node, backend);
-        if (!content || contentAtlases_.solidFills().count(content)) {
+        if (!content || solidFill(node)) {
             continue;
         }
         // An encoded content is drawn only from its task's surface.
@@ -223,7 +221,7 @@ void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBac
             standalone[layer] = image->second;
         }
         if (!standalone.count(layer)) {
-            contentAtlases_.atlasContents().insert(content);
+            contentAtlases_.atlasContents().insert(content.get());
         }
     }
 }
@@ -241,7 +239,7 @@ void FrameBuilder::collectContentRegions(ContentBackend &backend) {
             continue;
         }
         const ContentHandle content = layerContent(node, backend);
-        if (!content || !contentAtlases_.atlasContents().count(content)) {
+        if (!content || !contentAtlases_.atlasContents().contains(content.get())) {
             continue;
         }
         // The context `ownContentForLayer` draws with: a projected layer is drawn untransformed and
@@ -287,16 +285,15 @@ LayerContentSource FrameBuilder::contentSource(size_t node, ContentBackend &back
         source.failed = true;
         return source;
     }
-    const auto &solidFills = contentAtlases_.solidFills();
-    const auto solidFill = solidFills.find(content);
-    if (solidFill != solidFills.end()) {
-        source.solidColor = solidFill->second;
+    const auto *solidColor = solidFill(node);
+    if (solidColor) {
+        source.solidColor = *solidColor;
     }
     const auto &standalone = contentAtlases_.standaloneSurfaces();
     const auto found = standalone.find(layer);
     const SurfaceRef standaloneSurface = found != standalone.end() ? found->second : nullptr;
     source.surface = standaloneSurface;
-    if (standaloneSurface || solidFill != solidFills.end()) {
+    if (standaloneSurface || solidColor) {
         return source;
     }
     const ContentAtlasState &atlas = contentAtlases_.atlas(atlasKindForContent(backend.requiresHighPrecisionTexture(content)));

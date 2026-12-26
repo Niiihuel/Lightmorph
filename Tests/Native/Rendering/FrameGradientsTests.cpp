@@ -220,9 +220,11 @@ struct Frame {
             return noNode;
         };
         builder.contentAtlases().beginFrame();
-        for (const auto &current : scene.layers()) {
-            if (const auto content = backend.solid.contentForLayer(current)) {
-                builder.contentAtlases().solidFills()[content] = {1, 0, 0, 1};
+        builder.preparedContents().assign(scene.layers().size(), {});
+        for (size_t node = 0; node < scene.layers().size(); ++node) {
+            if (const auto content = backend.solid.contentForLayer(scene.layers()[node])) {
+                builder.preparedContents()[node].content = content;
+                builder.preparedContents()[node].solidFill = {1, 0, 0, 1};
             }
         }
         scene.updateComposition();

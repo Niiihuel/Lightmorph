@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <limits>
+#include <utility>
 
 namespace ipr::rendering {
 
@@ -25,7 +27,6 @@ void ContentAtlases::clear() {
 
 void ContentAtlases::beginFrame() {
     frameContents_.clear();
-    solidFills_.clear();
     standaloneSurfaces_.clear();
     atlasContents_.clear();
     contentRegions_.clear();
@@ -40,7 +41,7 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension, 
     std::vector<AtlasSlotRequest> requests[kAtlasKindCount];
     std::vector<ContentHandle> dedicatedContents[kAtlasKindCount];
     std::vector<DedicatedAtlasRequest> dedicatedRequests[kAtlasKindCount];
-    std::unordered_set<ContentHandle> seen;
+    seenContents_.clear();
     std::unordered_set<ContentHandle> standaloneContents;
     for (const auto &[layer, surface] : standaloneSurfaces_) {
         standaloneContents.insert(backend.contentForLayer(layer));
@@ -48,10 +49,10 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension, 
     size_t beyondLimit = 0;
     Size largestBeyondLimit{0, 0};
     for (const ContentHandle &content : frameContents_) {
-        if (!seen.insert(content).second) {
+        if (!seenContents_.insert(content.get())) {
             continue;
         }
-        if (!atlasContents_.count(content)) {
+        if (!atlasContents_.contains(content.get())) {
             if (standaloneContents.count(content)) {
                 continue;
             }
@@ -159,7 +160,7 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension, 
             for (size_t request = 0; request < kindRequests.size(); ++request) {
                 const size_t slotIndex = atlas->indices.at(kindContents[request]);
                 AtlasSlot &slot = atlas->slots[slotIndex];
-                if (!atlasContents_.count(kindContents[request])) {
+                if (!atlasContents_.contains(kindContents[request].get())) {
                     if (frameDirty_.count(kindContents[request]) ||
                         (scaleChanged && !backend.isImageContent(kindContents[request]))) {
                         slot.valid = false;
@@ -214,13 +215,10 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
     const int currentSize = atlas->surface ? static_cast<int>(atlas->surface->description().allocatedWidth) : 0;
     const int sharedMaxDimension = std::min(kSharedAtlasMaxDimension, static_cast<int>(maximumTextureDimension));
     std::vector<const AtlasSlot *> held(requests.size(), nullptr);
-    // Copies of the held slots, restored when the texture this placement needs cannot be allocated.
-    std::vector<std::optional<AtlasSlot>> previousSlots(requests.size());
     for (size_t index = 0; index < requests.size(); ++index) {
         const auto it = atlas->indices.find(contents[index]);
         if (it != atlas->indices.end()) {
             held[index] = &atlas->slots[it->second];
-            previousSlots[index] = atlas->slots[it->second];
         }
     }
     const auto placement = placeAtlasSlots(currentSize, requests, held, sharedMaxDimension);
@@ -244,13 +242,19 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
                 placement.rects[index], false, requests[index].encoding});
         }
     }
-    const SurfaceRef previous = atlas->surface;
-    atlas->clearShared();
+    const SurfaceRef previous = std::exchange(atlas->surface, nullptr);
+    // `held` points into the previous slots, restored when the texture this placement needs cannot be allocated.
+    const std::vector<AtlasSlot> previousSlots = std::exchange(atlas->slots, std::move(slots));
     atlas->contents = contents;
-    atlas->slots = std::move(slots);
+    // Most contents stay: their entries are renumbered in place.
+    constexpr size_t gone = std::numeric_limits<size_t>::max();
+    for (auto &[content, index] : atlas->indices) {
+        index = gone;
+    }
     for (size_t index = 0; index < contents.size(); ++index) {
         atlas->indices[contents[index]] = index;
     }
+    std::erase_if(atlas->indices, [](const auto &entry) { return entry.second == gone; });
     if (placement.size == 0) {
         // Nothing is placed in a shared texture; every request takes a dedicated slot.
         if (previous) {
@@ -267,7 +271,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
         rects.reserve(placement.placed.size());
         for (const size_t index : placement.placed) {
             const auto &content = contents[index];
-            if (!atlasContents_.count(content) || !backend.overwritesFullAtlasSlot(content)) {
+            if (!atlasContents_.contains(content.get()) || !backend.overwritesFullAtlasSlot(content)) {
                 rects.push_back(placement.rects[index]);
             }
         }
@@ -283,7 +287,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
             size_t moved = 0;
             for (size_t index = 0; index < requests.size(); ++index) {
                 AtlasSlot &slot = atlas->slots[index];
-                const auto &old = previousSlots[index];
+                const AtlasSlot *old = held[index];
                 if (previous && old && old->valid && old->width == requests[index].width && old->height == requests[index].height) {
                     slot = *old;
                 } else {
@@ -451,7 +455,7 @@ void ContentAtlases::renderAtlasItems(const std::vector<size_t> &itemIndices, Co
     for (const size_t itemIndex : itemIndices) {
         AtlasSlot &slot = atlas->slots[itemIndex];
         const auto &content = atlas->contents[itemIndex];
-        if (!atlasContents_.count(content)) {
+        if (!atlasContents_.contains(content.get())) {
             // Repacking can move a retained, invisible slot. Refill it only when it is used.
             slot.valid = false;
             continue;

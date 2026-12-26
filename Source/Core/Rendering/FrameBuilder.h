@@ -1437,7 +1437,7 @@ public:
     /// the null rect when no rasterizer draws a drawable size.
     ProjectionBounds prepareContent(const std::shared_ptr<Layer> &layer, double renderScale, ContentBackend &backend, PreparedContent &prepared) const;
     /// The frame's prepared contents, by node.
-    const std::vector<PreparedContent> &preparedContents() const { return preparedContents_; }
+    std::vector<PreparedContent> &preparedContents() { return preparedContents_; }
     /// Resolves standalone surfaces in the target spaces rendering uses (an image only where it is
     /// sampled trilinearly, a 1 × 1 target for a transformed unmapped image), shares an image's
     /// mipmapped surface with its other trilinear uses, and admits every other drawn content to the
@@ -2022,6 +2022,10 @@ private:
     );
     /// Node `node`'s content: the rasterizer its preparation found this frame, else the backend's
     /// lookup (a content of no drawable size is prepared without one).
+    /// The color a node's content is drawn from, without a raster; null for any other content.
+    const std::array<double, 4> *solidFill(size_t node) const {
+        return node < preparedContents_.size() && preparedContents_[node].solidFill ? &*preparedContents_[node].solidFill : nullptr;
+    }
     ContentHandle layerContent(size_t node, ContentBackend &backend) const {
         if (node < preparedContents_.size() && preparedContents_[node].content) {
             return preparedContents_[node].content;

@@ -108,7 +108,7 @@ void update(ContentAtlases &atlases, RecordingContents &backend, const std::vect
     atlases.beginFrame();
     for (const auto &content : contents) {
         atlases.frameContents().push_back(content);
-        atlases.atlasContents().insert(content);
+        atlases.atlasContents().insert(content.get());
     }
     atlases.update(1, 8192, nullptr, backend);
 }
@@ -150,7 +150,7 @@ void undrawnContentKeepsItsSlot() {
     atlases.beginFrameDirty();
     atlases.beginFrame();
     atlases.frameContents() = {drawn, other};
-    atlases.atlasContents().insert(drawn);
+    atlases.atlasContents().insert(drawn.get());
     atlases.update(1, 8192, nullptr, backend);
     CHECK(backend.calls.empty());
     CHECK(sharedSlot(atlases, other) && sharedSlot(atlases, other)->valid);
@@ -197,7 +197,7 @@ void largeContentsTakeDedicatedSurfaces() {
     atlases.beginFrameDirty();
     atlases.beginFrame();
     atlases.frameContents() = {regional};
-    atlases.atlasContents().insert(regional);
+    atlases.atlasContents().insert(regional.get());
     atlases.contentRegions()[regional] = Rect{100, 0, 500, 200};
     atlases.update(1, 8192, nullptr, backend);
     const auto &window = atlas.dedicated.at(regional).window;
@@ -214,7 +214,7 @@ void largeContentsTakeDedicatedSurfaces() {
     atlases.beginFrameDirty();
     atlases.beginFrame();
     atlases.frameContents() = {regional};
-    atlases.atlasContents().insert(regional);
+    atlases.atlasContents().insert(regional.get());
     atlases.contentRegions()[regional] = Rect{window.origin.x + window.size.width - 100, 0, 500, 200};
     atlases.update(1, 8192, nullptr, backend);
     CHECK(backend.count("move") == 1);
