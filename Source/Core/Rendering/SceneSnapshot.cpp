@@ -1195,28 +1195,42 @@ bool SceneSnapshot::prepareLayersIncrementally(
                 matchedOldNode[newNodes[slot]] = previousNodes[oldIndices[slot]].oldNode;
             }
         }
+        // The most kept children that follow one another as before keep what they draw: only what the others drew,
+        // and draw now, can show another order.
         std::vector<bool> reordered(newCount, false);
+        std::vector<NodeID> kept;
+        std::vector<size_t> runs;
+        std::vector<size_t> before;
         for (NodeID parent = 0; parent < newCount; ++parent) {
-            NodeID lastOld = 0;
-            bool sawKept = false;
-            bool parentReordered = false;
+            kept.clear();
             for (const NodeID child : children_[parent].sublayers) {
-                if (matchedOldNode[child] == noNode) {
-                    continue;
+                if (matchedOldNode[child] != noNode) {
+                    kept.push_back(child);
                 }
-                if (sawKept && matchedOldNode[child] < lastOld) {
-                    parentReordered = true;
-                    break;
-                }
-                lastOld = matchedOldNode[child];
-                sawKept = true;
             }
-            if (parentReordered) {
-                for (const NodeID child : children_[parent].sublayers) {
-                    if (matchedOldNode[child] != noNode) {
-                        reordered[child] = true;
-                    }
+            const auto precedes = [&](NodeID a, NodeID b) { return matchedOldNode[a] < matchedOldNode[b]; };
+            if (std::is_sorted(kept.begin(), kept.end(), precedes)) {
+                continue;
+            }
+            // `runs[n]` ends the ascending run of n + 1 children that ends lowest; `before` links each run.
+            runs.clear();
+            before.assign(kept.size(), SIZE_MAX);
+            for (size_t index = 0; index < kept.size(); ++index) {
+                const auto run = std::lower_bound(runs.begin(), runs.end(), index, [&](size_t a, size_t b) { return precedes(kept[a], kept[b]); });
+                if (run != runs.begin()) {
+                    before[index] = *std::prev(run);
                 }
+                if (run == runs.end()) {
+                    runs.push_back(index);
+                } else {
+                    *run = index;
+                }
+            }
+            for (const NodeID child : kept) {
+                reordered[child] = true;
+            }
+            for (size_t index = runs.back(); index != SIZE_MAX; index = before[index]) {
+                reordered[kept[index]] = false;
             }
         }
         previousFrame.changes.assign(newCount, 0);

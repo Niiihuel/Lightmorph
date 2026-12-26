@@ -536,6 +536,8 @@ struct NodeChildren {
         CornerRadii radii;
         CornerCurve curve = CornerCurve::Circular;
         bool allowsGroupBlending = false;
+        /// The color of a layer that fills its bounds with one (`ShapeLayer::uniformFillColor`).
+        std::optional<Color> fill;
     };
     struct RemovedNode {
         PixelBounds bounds;

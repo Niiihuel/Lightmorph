@@ -155,6 +155,12 @@ private:
             rows_->setFrame(Rect(0, 0, 150, 400));
             list_->addSublayer(rows_);
         }
+        backing_ = integer(0, 1) ? std::make_shared<Layer>() : nullptr;
+        if (backing_) {
+            backing_->setBackgroundColor(color());
+            backing_->setFrame(Rect(0, 0, integer(60, 150), integer(100, 300)));
+            rows_->addSublayer(backing_);
+        }
         for (int row = 0; row < 12; ++row) {
             addRow(row * 30);
         }
@@ -195,10 +201,20 @@ private:
             const Rect bounds = list_->bounds();
             list_->setBounds(Rect(bounds.origin.x - dx, bounds.origin.y - dy, bounds.size.width, bounds.size.height));
         }
+        if (backing_ && integer(0, 1)) {
+            backing_->setFrame(Rect(0, integer(0, 40), integer(60, 150), integer(100, 300)));
+        }
         // Rows come and go as they do in a list that keeps only those it shows.
         if (integer(0, 2) == 0) {
-            if (const auto rows = rows_->sublayers(); !rows.empty()) {
-                rows[static_cast<size_t>(integer(0, static_cast<int>(rows.size()) - 1))]->removeFromSuperlayer();
+            const auto rows = rows_->sublayers();
+            const auto row = rows.empty() ? nullptr : rows[static_cast<size_t>(integer(0, static_cast<int>(rows.size()) - 1))];
+            if (row && row != backing_) {
+                row->removeFromSuperlayer();
+                if (integer(0, 1)) {
+                    // One that left shows another row.
+                    row->setPosition(Point(row->position().x, integer(0, 12) * 30 + 13));
+                    rows_->addSublayer(row);
+                }
             }
             addRow(integer(0, 12) * 30);
         }
@@ -342,6 +358,7 @@ private:
     std::vector<std::shared_ptr<Layer>> layers_;
     std::shared_ptr<Layer> list_;
     std::shared_ptr<Layer> rows_;
+    std::shared_ptr<Layer> backing_;
     bool rowsMove_ = false;
 };
 
