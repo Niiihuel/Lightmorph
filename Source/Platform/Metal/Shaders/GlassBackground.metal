@@ -389,21 +389,10 @@ static inline float4 applyRimLighting(
     float3 backdrop = float3(0.0f);
     if (composited.a < 1.0f) {
         backdrop = unpremultiplySafe(sampleBackdrop(source, smp, surface.sourceUV, 0.0f, surface.sourceClamp));
-        float3 exterior = backdrop;
-        const float faceOpacity = p.faceAndClamp.x;
-        if (faceOpacity > 0.0f) {
-            const float3 transferred = applyFaceTransfer(backdrop, p);
-            exterior = mix(backdrop, transferred, faceOpacity * highlight);
-        }
-        rgb = exterior * (1.0f - composited.a) + composited.rgb;
+        rgb = backdrop * (1.0f - composited.a) + composited.rgb;
     }
     const float bias = p.rimStyle.x * highlight;
-    float3 lit;
-    if (bias < 0.0f) {
-        lit = rgb * exp(2.0f * bias);
-    } else {
-        lit = 1.0f - (1.0f - rgb) * exp(-2.0f * bias);
-    }
+    const float3 lit = rgb * (1.0f + bias * (3.0f - 2.0f * rgb));
     const float extension = p.rimStyle.y * highlight;
     const float litAlpha = composited.a + (1.0f - composited.a) * extension;
     return float4(lit - (1.0f - litAlpha) * backdrop, litAlpha);

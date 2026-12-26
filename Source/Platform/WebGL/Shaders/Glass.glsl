@@ -464,16 +464,10 @@ vec4 applyRimLighting(vec4 composited, float highlight, GlassSurface surface) {
     vec3 backdrop = vec3(0.0);
     if (composited.a < 1.0) {
         backdrop = unpremultiplySafe(sampleBackdrop(surface.sourceUV, 0.0, surface.sourceClamp));
-        vec3 exterior = backdrop;
-        float faceOpacity = params.faceAndClamp.x;
-        if (faceOpacity > 0.0) {
-            vec3 transferred = applyFaceTransfer(backdrop);
-            exterior = mix(backdrop, transferred, faceOpacity * highlight);
-        }
-        rgb = exterior * (1.0 - composited.a) + composited.rgb;
+        rgb = backdrop * (1.0 - composited.a) + composited.rgb;
     }
     float bias = params.rimStyle.x * highlight;
-    vec3 lit = bias < 0.0 ? (rgb * exp(2.0 * bias)) : (vec3(1.0) - (vec3(1.0) - rgb) * exp(-2.0 * bias));
+    vec3 lit = rgb * (1.0 + bias * (3.0 - 2.0 * rgb));
     float extension = params.rimStyle.y * highlight;
     float litAlpha = composited.a + (1.0 - composited.a) * extension;
     return vec4(lit - (1.0 - litAlpha) * backdrop, litAlpha);

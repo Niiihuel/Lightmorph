@@ -455,16 +455,10 @@ fn applyRimLighting(composited: vec4f, highlight: f32, surface: GlassSurface) ->
     var backdrop = vec3f(0.0);
     if (composited.a < 1.0) {
         backdrop = unpremultiplySafe(sampleBackdrop(surface.sourceUV, 0.0, surface.sourceClamp));
-        var exterior = backdrop;
-        let faceOpacity = params.faceAndClamp.x;
-        if (faceOpacity > 0.0) {
-            let transferred = applyFaceTransfer(backdrop);
-            exterior = mix(backdrop, transferred, faceOpacity * highlight);
-        }
-        rgb = exterior * (1.0 - composited.a) + composited.rgb;
+        rgb = backdrop * (1.0 - composited.a) + composited.rgb;
     }
     let bias = params.rimStyle.x * highlight;
-    let lit = select(vec3f(1.0) - (vec3f(1.0) - rgb) * exp(-2.0 * bias), rgb * exp(2.0 * bias), bias < 0.0);
+    let lit = rgb * (1.0 + bias * (3.0 - 2.0 * rgb));
     let extension = params.rimStyle.y * highlight;
     let litAlpha = composited.a + (1.0 - composited.a) * extension;
     return vec4f(lit - (1.0 - litAlpha) * backdrop, litAlpha);
