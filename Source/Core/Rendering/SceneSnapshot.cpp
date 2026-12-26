@@ -1472,8 +1472,10 @@ bool SceneSnapshot::prepareLayersIncrementally(
             previousFrame.changes[newNode] = bits | (changed ? redrawn : 0);
             if (!changed) {
                 if (passThrough) {
+                    // An element draws nothing, but the field above it takes its bounds and corners.
                     changed = nonHierarchyBits != 0 &&
-                              (nonHierarchyBits != changeBit(LayerChange::Layout) || moved);
+                              (nonHierarchyBits != changeBit(LayerChange::Layout) || moved ||
+                                  dynamic_cast<const SDFElementLayer *>(layers_[newNode].get()));
                 } else {
                     const bool containerNeedsFullRedraw =
                         hierarchyPending &&

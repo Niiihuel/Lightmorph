@@ -5,7 +5,7 @@
 
 // A frame that redraws only its damage shows what a whole redraw of the same tree shows. Random scenes change a
 // few properties per frame; one renderer keeps its frame, and another redraws everything.
-//     VulkanDamageTests [first seed] [scenes]
+//     VulkanDamageTests [first seed] [scenes] [step between seeds]
 // `IPR_DAMAGE_TRACE=1` prints the fewest steps that still fail, for each failing seed.
 
 #include "Path/Path.h"
@@ -43,7 +43,7 @@ bool traces = false;
 
 /// One step of a scene. Each has a seed of its own, so that a failure stays while others are left out.
 struct Step {
-    enum class Kind { Add, Change, List, Scroll, Frame } kind;
+    enum class Kind { Add, Change, List, Scroll, Field, Frame } kind;
     unsigned seed;
 };
 
@@ -82,6 +82,8 @@ public:
             addList();
         } else if (step.kind == Step::Kind::Scroll) {
             scroll();
+        } else if (step.kind == Step::Kind::Field) {
+            addField();
         } else if (!layers_.empty()) {
             change();
         }
@@ -169,6 +171,58 @@ private:
         if (traces) {
             std::printf("  list %llu, %s\n", static_cast<unsigned long long>(list_->renderID()), rowsMove_ ? "whose content moves" : "whose bounds move");
         }
+    }
+
+    /// A field of several elements, some of them taken through a portal from a layer above or below it.
+    void addField() {
+        const Rect place(integer(0, 60), integer(0, 60), integer(50, 90), integer(50, 90));
+        const auto addElement = [&](Layer &parent) {
+            auto element = std::make_shared<SDFElementLayer>();
+            element->setFrame(Rect(integer(0, 40), integer(0, 40), integer(12, 40), integer(12, 40)));
+            element->setCornerRadius(integer(0, 8));
+            parent.addSublayer(element);
+            layers_.push_back(element);
+        };
+        auto field = std::make_shared<SDFLayer>();
+        field->setFrame(place);
+        field->setSmoothness(integer(0, 10));
+        const bool isGlass = integer(0, 1);
+        if (isGlass) {
+            field->setEffect(SDFOutputEffect{});
+            field->setCompositesInParent(false);
+        } else {
+            field->setEffect(SDFKeyFillHighlightEffect{});
+        }
+        addElement(*field);
+        auto shapes = std::make_shared<Layer>();
+        shapes->setFrame(Rect(integer(0, 60), integer(0, 60), 60, 60));
+        for (int count = integer(1, 2); count > 0; --count) {
+            addElement(*shapes);
+        }
+        auto portal = std::make_shared<PortalLayer>();
+        portal->setSourceLayer(shapes);
+        portal->setFrame(Rect(integer(0, 30), integer(0, 30), 60, 60));
+        field->addSublayer(portal);
+        const bool shapesFirst = integer(0, 2) == 0;
+        if (shapesFirst) {
+            root->addSublayer(shapes);
+        }
+        root->addSublayer(field);
+        if (isGlass) {
+            auto glass = std::make_shared<GlassBackgroundFilter>();
+            glass->setShape(field);
+            auto backdrop = std::make_shared<BackdropLayer>();
+            backdrop->setFrame(place);
+            backdrop->setFilters({glass});
+            root->addSublayer(backdrop);
+        }
+        if (!shapesFirst) {
+            root->addSublayer(shapes);
+        }
+        layers_.insert(layers_.end(), {field, portal, shapes});
+        trace(5, *field);
+        trace(2, *portal);
+        trace(9, *shapes);
     }
 
     void addRow(int y) {
@@ -398,6 +452,11 @@ std::vector<Step> stepsForSeed(unsigned seed) {
         steps.resize(1 + random() % 5, Step{Step::Kind::Add, 0});
         steps.insert(steps.begin() + static_cast<ptrdiff_t>(random() % steps.size()), {Step::Kind::List, 0});
     }
+    // And one in eight a field whose elements come from elsewhere, and little more, so that its elements change.
+    if (seed % 8 == 6) {
+        steps.assign(1 + random() % 3, Step{Step::Kind::Add, 0});
+        steps.insert(steps.begin() + static_cast<ptrdiff_t>(random() % (steps.size() + 1)), {Step::Kind::Field, 0});
+    }
     for (int frame = 0; frame < 9; ++frame) {
         steps.push_back({Step::Kind::Frame, 0});
         if (scrolls) {
@@ -495,13 +554,15 @@ std::vector<Step> reduced(std::vector<Step> steps) {
 int main(int argc, char **argv) {
     const unsigned first = argc > 1 ? static_cast<unsigned>(std::strtoul(argv[1], nullptr, 10)) : 0;
     const unsigned scenes = argc > 2 ? static_cast<unsigned>(std::strtoul(argv[2], nullptr, 10)) : 100;
+    const unsigned step = argc > 3 ? static_cast<unsigned>(std::strtoul(argv[3], nullptr, 10)) : 1;
     // Random scenes ask for what is not built, on purpose; that is not what this test is about.
     ipr::ScopedDiagnosticSink quiet([](const ipr::Diagnostic &) {});
     unsigned failures = 0;
     size_t partial = 0;
     size_t moving = 0;
     const uint64_t issues = sharedDevicePtr()->validationIssueCount();
-    for (unsigned seed = first; seed < first + scenes; ++seed) {
+    for (unsigned scene = 0; scene < scenes; ++scene) {
+        const unsigned seed = first + scene * step;
         const auto steps = stepsForSeed(seed);
         const auto found = firstDifference(steps, partial, moving);
         if (!found) {
