@@ -1891,6 +1891,11 @@ void LayerRenderer::prepareAsync(TextureFormat format, std::function<void(bool)>
     preparation.finish(std::move(completion));
 }
 
+void LayerRenderer::trimIdleResources() {
+    device_->makeCurrent();
+    pool_.purge();
+}
+
 void LayerRenderer::rootLayerDidChange() {
     device_->makeCurrent();
     frameBuilder_.contentAtlases().clearDirty();

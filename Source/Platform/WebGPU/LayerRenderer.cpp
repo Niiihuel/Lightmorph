@@ -1658,14 +1658,8 @@ void LayerRenderer::prepareAsync(WGPUTextureFormat format, std::function<void(bo
     preparation.finish(std::move(completion));
 }
 
-void LayerRenderer::rootLayerDidChange() {
-    frameBuilder_.contentAtlases().clearDirty();
-    frameBuilder_.contentAtlases().clear();
-    scene_ = {};
-    frameBuilder_.clearTraversal();
-    frameBuilder_.rasterCache().clear();
-    frameBuilder_.sdfStates().clear();
-    frameBuilder_.sdfSurfaceCache().clear();
+void LayerRenderer::trimIdleResources() {
+    // The bind groups hold on to the textures they name.
     composites_.bindGroups().purge();
     cornerMasks_.bindGroups().purge();
     filters_.bindGroups().purge();
@@ -1677,6 +1671,17 @@ void LayerRenderer::rootLayerDidChange() {
     sdfFields_.bindGroups().purge();
     encoder_.mipmaps().bindGroups().purge();
     pool_.purge();
+}
+
+void LayerRenderer::rootLayerDidChange() {
+    frameBuilder_.contentAtlases().clearDirty();
+    frameBuilder_.contentAtlases().clear();
+    scene_ = {};
+    frameBuilder_.clearTraversal();
+    frameBuilder_.rasterCache().clear();
+    frameBuilder_.sdfStates().clear();
+    frameBuilder_.sdfSurfaceCache().clear();
+    trimIdleResources();
     rasterizers_.clear();
 }
 

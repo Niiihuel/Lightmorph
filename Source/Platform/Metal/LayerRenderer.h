@@ -211,6 +211,9 @@ public:
     /// Drops every transient resource between frames (pool, raster cache, decoded image
     /// textures and bitmaps) and requests a redraw. Hosts call it under memory pressure.
     void releaseTransientResources();
+    /// Frees the pooled textures of the frames before. The pool trims itself as frames are drawn, so the
+    /// host calls this once nothing has moved for a while. What shows stays, and no frame is drawn.
+    void trimIdleResources() { texturePool_->purge(); }
     /// The total over every resident resource; tests and measurements read and resize it.
     ipr::rendering::ResourceBudget &resourceBudget() { return resourceBudget_; }
 

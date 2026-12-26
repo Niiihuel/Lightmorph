@@ -85,6 +85,10 @@ public:
     }
 
     /// Frames submitted since the renderer was created.
+    /// Frees the pooled textures of the frames before. The pool trims itself as frames are drawn, so the
+    /// host calls this once nothing has moved for a while. What shows stays, and no frame is drawn.
+    void trimIdleResources();
+
     uint64_t submittedFrameCount() const {
         return submittedFrames_;
     }
