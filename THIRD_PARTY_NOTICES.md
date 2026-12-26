@@ -4,6 +4,15 @@ Lightmorph bundles the following third-party software components. Each component
 
 ---
 
+## IPR
+
+- **Location:** Lightmorph is based on it: files that came from it name their author at the top
+- **Upstream:** https://github.com/ktiays/IPR at `76ece46c9291313af4d88670a339e20ab226c6bd`
+- **Copyright:** Copyright (c) 2025-2026 ktiays
+- **License:** MIT License (`LICENSE`)
+
+---
+
 ## Clipper2
 
 - **Location:** `Source/Clipper2`

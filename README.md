@@ -1,12 +1,22 @@
+<div align="center">
+
 # Lightmorph
 
-**Lightmorph** is a **Core Animation-style** cross-platform C++20 layer-tree rendering engine, bringing Core Animation's retained layer model, compositing semantics, filters, backdrops, portals, and shadows to **iOS, macOS, Android, and the Web**.
+**A layer-tree rendering engine in the style of Core Animation, in C++20.**
+
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-0088ff?logo=cplusplus&logoColor=white)](CMakeLists.txt)
+[![Backends](https://img.shields.io/badge/backends-Metal%20%7C%20Vulkan%20%7C%20WebGPU%20%7C%20WebGL%202-6155f5)](Documentation/Backends.md)
+[![MIT License](https://img.shields.io/github/license/Niiihuel/Lightmorph?color=34c759)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Niiihuel/Lightmorph?style=flat&logo=github&color=ffcc00)](https://github.com/Niiihuel/Lightmorph/stargazers)
+[![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-ff2d55?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Niiihuel)
+
+</div>
+
+**Lightmorph** is a **Core Animation-style** cross-platform C++20 layer-tree rendering engine, bringing Core Animation's retained layer model, compositing semantics, filters, backdrops, portals, and shadows to **iOS, macOS, Android, Linux, and the Web**.
 
 Rather than delegating composition to an out-of-process display server, Lightmorph composites directly inside the host application process with explicit scene commits, surface admission, pass scheduling, backdrop groups, and damage-bounded redraw — serving as the rendering engine for [Morphglass](https://github.com/Niiihuel/Morphglass) and standalone GPU-rendered apps.
 
-The engine separates rendering policy from GPU execution. `LightmorphCore` is a portable C++20 library with no OS or graphics API dependencies; platform backends execute the scheduled frame on **Metal** (iOS and macOS), **Vulkan** (Android), **WebGPU** (browsers and native Dawn), and **WebGL 2.0** (browsers).
-
-It is based on [IPR](https://github.com/ktiays/IPR) by ktiays, and has been developed on its own since.
+The engine separates rendering policy from GPU execution. `LightmorphCore` is a portable C++20 library with no OS or graphics API dependencies; platform backends execute the scheduled frame on **Metal** (iOS and macOS), **Vulkan** (Android and Linux), **WebGPU** (browsers and native Dawn), and **WebGL 2.0** (browsers).
 
 ## Architecture
 
@@ -182,6 +192,19 @@ swift test                           # requires a Metal-capable Mac; set MTL_DEB
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full license texts.
 
+## Support
+
+If Lightmorph is useful to you, a star helps others find it, and [a sponsorship](https://github.com/sponsors/Niiihuel) helps me keep working on it.
+
+## Star history
+
+<a href="https://www.star-history.com/?repos=Niiihuel%2FLightmorph&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Niiihuel%2FLightmorph&type=date&legend=top-left&theme=dark">
+    <img alt="Lightmorph's stars over time" src="https://api.star-history.com/chart?repos=Niiihuel%2FLightmorph&type=date&legend=top-left" width="640">
+  </picture>
+</a>
+
 ## License
 
-Lightmorph is released under the [MIT License](LICENSE), as IPR is.
+Lightmorph is released under the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) credits the work it builds on.
