@@ -49,15 +49,18 @@ public:
                     return;
                 }
                 notifying_ = true;
+                const bool changes = change != LayerChange::Update;
                 try {
                     // Consumer side: this replay and every ancestor raster are stale.
-                    invalidateRaster();
+                    if (changes) {
+                        invalidateRaster();
+                    }
                     // Precise side, in one walk: renderers learn which source layer changed and
                     // how, so a content change re-rasterizes only that content even when the
                     // source is outside the renderer's tree, and the nearest change observer
                     // (the host bridge) hears a layout change. A source being destroyed forwards
                     // `Hierarchy`; observers must not take ownership of it.
-                    forwardChange(changed, change, true);
+                    forwardChange(changed, change, changes);
                 } catch (...) {
                     notifying_ = false;
                     throw;

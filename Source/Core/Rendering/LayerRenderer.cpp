@@ -47,7 +47,7 @@ void LayerRenderer::setLayer(std::shared_ptr<Layer> layer) {
     if (layer_) {
         layer_->addRenderingObserver(this, [this](Layer &changed, LayerChange change) {
             // Under scene commits the render tree reports the change when the commit reaches it.
-            if (!commitsScene_) {
+            if (!commitsScene_ && change != LayerChange::Update) {
                 layerDidChange(changed, change);
             }
             requestRedraw();

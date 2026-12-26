@@ -146,6 +146,32 @@ void deepTreeWalksWithoutOverflow() {
 }
 } // namespace
 
+// A request for a frame wakes the renderer and tells it of no change, through a portal too.
+void updatesChangeNothing() {
+    CountingRenderer renderer;
+    auto root = std::make_shared<ipr::Layer>();
+    auto source = std::make_shared<ipr::Layer>();
+    auto portal = std::make_shared<ipr::PortalLayer>();
+    root->addSublayer(portal);
+    portal->setSourceLayer(source);
+    renderer.setLayer(root);
+    renderer.renderIfNeeded();
+    renderer.received.clear();
+    unsigned observed = 0;
+    root->addChangeObserver(&observed, [&](ipr::LayerChange) { ++observed; });
+    for (const auto &layer : {root, source}) {
+        const auto raster = root->rasterRevision();
+        const auto counts = layer->changeCounts();
+        layer->requestUpdate();
+        CHECK(renderer.needsRedraw());
+        CHECK(renderer.received.empty() && observed == 0);
+        CHECK(root->rasterRevision() == raster && layer->changeCounts() == counts);
+        renderer.renderIfNeeded();
+        CHECK(!renderer.needsRedraw());
+    }
+    root->removeChangeObserver(&observed);
+}
+
 int main() {
     // The deliveries counted here are those of a renderer drawing the model; under scene commits
     // they reach the render tree when a frame applies the commit (SceneCommitTests).
@@ -153,5 +179,6 @@ int main() {
     return iprtest::runTests({{"coalescedCallbacks", coalescedCallbacks},
         {"observerMutationDuringDelivery", observerMutationDuringDelivery},
         {"portalSourceReachesRootOnce", portalSourceReachesRootOnce},
+        {"updatesChangeNothing", updatesChangeNothing},
         {"deepTreeWalksWithoutOverflow", deepTreeWalksWithoutOverflow}});
 }

@@ -281,6 +281,13 @@ void Layer::setNeedsRedraw() {
     didChange(LayerChange::Layout);
 }
 
+void Layer::requestUpdate() {
+    const auto lifetime = weak_from_this().lock();
+    RetainedAncestors ancestors;
+    retainAncestors(ancestors);
+    notifyRenderingObservers(*this, LayerChange::Update, ancestors);
+}
+
 void Layer::repeatChange(LayerChange change) {
     // An attachment changes nothing the layer draws; it is only reported.
     if (change == LayerChange::Attachment) {

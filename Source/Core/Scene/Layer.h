@@ -103,6 +103,8 @@ enum class LayerChange {
     Attachment,
     Content,
     Filters,
+    /// None: a frame is asked for, and nothing of the layer is drawn again (`requestUpdate`).
+    Update,
 };
 
 class Filter;
@@ -238,6 +240,10 @@ class Layer : public std::enable_shared_from_this<Layer> {
 
     void invalidateRaster();
     void setNeedsRedraw();
+    /// Asks the renderers that show the layer for a frame, as `setNeedsRedraw` does, with no change to
+    /// it: for work done before a frame, such as layout, which reports what it changes by itself. Only
+    /// rendering observers hear of it.
+    void requestUpdate();
     void setNeedsContentUpdate();
     /// Delivers a change observed on another layer, typically a portal's source outside this
     /// layer's tree, to this layer's rendering observers and to those of its ancestors. The changed

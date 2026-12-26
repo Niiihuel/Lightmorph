@@ -18,8 +18,8 @@ public:
     LayerOutput(std::shared_ptr<Layer> source, LayerOutputUpdateMode mode, uint64_t renderID)
         : renderID_(renderID), source_(source), mode_(mode) {
         if (source) {
-            source->addRenderingObserver(this, [this](Layer &, LayerChange) {
-                if (mode_ == LayerOutputUpdateMode::Live && !notifying_) {
+            source->addRenderingObserver(this, [this](Layer &, LayerChange change) {
+                if (mode_ == LayerOutputUpdateMode::Live && !notifying_ && change != LayerChange::Update) {
                     notifying_ = true;
                     observers_.notify();
                     notifying_ = false;
