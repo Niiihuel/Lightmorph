@@ -21,7 +21,7 @@ static inline float4 vibrantColor(
     float3 straight = d.rgb / max(d.a, divisionFloor);
     float4 source = float4(straight, d.a);
     float4 mapped = float4(dot(u.red, source), dot(u.green, source), dot(u.blue, source), dot(u.alpha, source)) + u.bias;
-    float alpha = saturate(mapped.a);
+    float alpha = max(mapped.a, 0.0f);
     float sourceAlpha = 1.0;
     if (u.hasCoverage != 0) {
         float2 local = (position - u.coverageFrameMin) / (u.coverageFrameMax - u.coverageFrameMin);
@@ -45,7 +45,8 @@ static inline float4 vibrantColor(
             r.rgb = clamp(r.rgb, extendedGamutFloor, u.clampLimit) * r.a;
         }
     }
-    return r;
+    // Coverage past one goes on beyond the mapped color.
+    return r.a > 1.0f ? float4(r.rgb + (1.0f - r.a) * straight, 1.0f) : r;
 }
 
 fragment float4 vibrantColorMatrixFragment(

@@ -5,6 +5,7 @@
 
 #pragma once
 #include "Scene/Color.h"
+#include "Scene/GlassConfiguration.h"
 #include <optional>
 
 namespace ipr {
@@ -59,6 +60,7 @@ struct GlassBackgroundInputs {
     double faceOpacity = 1;
     double faceColorMatrixMaxLuma = 1;
     std::optional<double> faceColorMatrixMaxLumaSDR;
+    GlassTint tint;
     // Drop shadow.
     double shadowOpacity = 1;
     double shadowRadius = 25;

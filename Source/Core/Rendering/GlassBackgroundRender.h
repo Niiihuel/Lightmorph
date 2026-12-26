@@ -75,11 +75,17 @@ struct alignas(16) GlassBackgroundParams {
     std::array<float, 4> shadowBlend{};
     /// EDR tone hold: [opacity, distStart, distEnd, whiteLevel].
     std::array<float, 4> toneHold{};
+    /// The part of the face transfer that is its fill, which the backdrop's part never goes below: [r, g, b, 0].
+    std::array<float, 4> faceFill{};
+    /// Tint: what the face turns to without luminance and its opacity [r, g, b, opacity], and what full
+    /// luminance adds to it and whether the rim takes it too [r, g, b, coversRim].
+    std::array<float, 4> tintShade{};
+    std::array<float, 4> tintRange{};
     /// Feature enable bitmask in flags[0].
     std::array<uint32_t, 4> flags{};
 };
 
-static_assert(sizeof(GlassBackgroundParams) == 29 * 16);
+static_assert(sizeof(GlassBackgroundParams) == 32 * 16);
 
 struct GlassLinearTransform {
     double m11 = 1;

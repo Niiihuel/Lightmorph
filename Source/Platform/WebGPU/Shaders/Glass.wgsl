@@ -32,6 +32,9 @@ struct GlassBackgroundParams {
     shadowMatrix2: vec4f,
     shadowBlend: vec4f,
     toneHold: vec4f,
+    faceFill: vec4f,
+    tintShade: vec4f,
+    tintRange: vec4f,
     flags: vec4u,
 }
 
@@ -259,13 +262,19 @@ fn applyLuminanceCeiling(rgb: vec3f, maxLuma: f32) -> vec3f {
         return rgb;
     }
     let luma = max(dot(rgb, kRec709Luma), 0.0);
-    let scale = maxLuma / max(maxLuma + (1.0 - maxLuma) * luma, kGlassEps);
-    return rgb * scale;
+    return rgb * max(1.0 - (1.0 - maxLuma) * luma, 0.0);
 }
 
 fn applyFaceTransfer(rgb: vec3f) -> vec3f {
     let rolled = applyLuminanceCeiling(rgb, params.faceAndClamp.y);
-    return applyColorMatrix3x4(rolled, params.faceMatrix0, params.faceMatrix1, params.faceMatrix2);
+    // A saturated backdrop clips before the fill covers it.
+    return max(applyColorMatrix3x4(rolled, params.faceMatrix0, params.faceMatrix1, params.faceMatrix2), params.faceFill.rgb);
+}
+
+// Colors by luminance, between the shade and the light of the tint.
+fn applyTint(rgb: vec3f) -> vec3f {
+    let plain = saturate(rgb);
+    return mix(plain, saturate(params.tintShade.rgb + params.tintRange.rgb * dot(plain, kRec709Luma)), params.tintShade.w);
 }
 
 fn sampleSpectralDispersion(center: vec2f, offset: vec2f, lod: f32, clampRect: vec4f) -> vec4f {
@@ -291,11 +300,12 @@ fn sampleSpectralDispersion(center: vec2f, offset: vec2f, lod: f32, clampRect: v
     return vec4f(accumRGB * meanAlpha, meanAlpha);
 }
 
-fn evaluateRimHighlight(surface: GlassSurface) -> f32 {
+// The light along the rim, and what of the pixel the rim takes whatever its light.
+fn evaluateRimHighlight(surface: GlassSurface) -> vec2f {
     let height = params.rimGeometry.x;
     let amount = params.rimGeometry.w;
     if (height <= 0.0 || amount <= 0.0 || surface.shapeWeight <= 0.0) {
-        return 0.0;
+        return vec2f(0.0);
     }
     let offset = params.rimGeometry.y;
     let shifted = offset + surface.distance;
@@ -303,7 +313,7 @@ fn evaluateRimHighlight(surface: GlassSurface) -> f32 {
     let halfWidth = surface.aaWidth * 0.5;
     let exteriorStroke = (offset < 0.0) && (abs(height + offset) < 1e-3);
     if (shifted >= halfWidth || select(depth >= height + halfWidth, surface.coverage >= 1.0, exteriorStroke)) {
-        return 0.0;
+        return vec2f(0.0);
     }
     let invWidth = 1.0 / surface.aaWidth;
     let outerEdge = saturate(depth * invWidth + 0.5);
@@ -320,7 +330,7 @@ fn evaluateRimHighlight(surface: GlassSurface) -> f32 {
     let alignment = abs(dot(params.directions.zw, surface.normal));
     let lobe = saturate((alignment - cosSpread) / max(1.0 - cosSpread, kGlassEps));
     let angular = pow(lobe, 1.0 + amount);
-    return envelope * angular;
+    return vec2f(envelope * angular, envelope);
 }
 
 fn evaluateRingShadow(surface: GlassSurface) -> f32 {
@@ -447,20 +457,28 @@ fn evaluateFaceLayer(surface: GlassSurface) -> vec4f {
         }
     }
 
+    if (params.tintShade.w > 0.0) {
+        face = vec4f(applyTint(face.rgb), face.a);
+    }
+
     return face;
 }
 
-fn applyRimLighting(composited: vec4f, highlight: f32, surface: GlassSurface) -> vec4f {
+fn applyRimLighting(composited: vec4f, rim: vec2f, surface: GlassSurface) -> vec4f {
     var rgb = composited.rgb;
     var backdrop = vec3f(0.0);
     if (composited.a < 1.0) {
         backdrop = unpremultiplySafe(sampleBackdrop(surface.sourceUV, 0.0, surface.sourceClamp));
         rgb = backdrop * (1.0 - composited.a) + composited.rgb;
     }
-    let bias = params.rimStyle.x * highlight;
-    let lit = rgb * (1.0 + bias * (3.0 - 2.0 * rgb));
-    let extension = params.rimStyle.y * highlight;
-    let litAlpha = composited.a + (1.0 - composited.a) * extension;
+    let bias = params.rimStyle.x * rim.x;
+    var lit = rgb * (1.0 + bias * (3.0 - 2.0 * rgb));
+    let extension = params.rimStyle.y * rim.x;
+    var litAlpha = composited.a + (1.0 - composited.a) * extension;
+    if (params.tintRange.w > 0.0) {
+        lit = mix(lit, applyTint(lit), rim.y);
+        litAlpha = mix(litAlpha, 1.0, rim.y);
+    }
     return vec4f(lit - (1.0 - litAlpha) * backdrop, litAlpha);
 }
 
@@ -495,7 +513,7 @@ fn shadeGlassBackground(surface: GlassSurface) -> vec4f {
     let hasShadow = (f & kGlassFlagDropShadow) != 0u;
     let skipsBaseLevel = (f & kGlassFlagSkipsBaseLevel) != 0u;
 
-    let highlight = select(0.0, evaluateRimHighlight(surface), hasRim);
+    let rim = select(vec2f(0.0), evaluateRimHighlight(surface), hasRim);
     let ring = select(0.0, evaluateRingShadow(surface), hasRing);
 
     var shadowCoverage = 0.0;
@@ -503,7 +521,7 @@ fn shadeGlassBackground(surface: GlassSurface) -> vec4f {
     if (hasShadow) {
         shadow = evaluateDropShadow(surface, skipsBaseLevel, &shadowCoverage);
     }
-    if (surface.coverage <= 0.0 && shadowCoverage < kGlassEps && highlight < kGlassEps && ring < kGlassEps) {
+    if (surface.coverage <= 0.0 && shadowCoverage < kGlassEps && rim.y < kGlassEps && ring < kGlassEps) {
         return vec4f(0.0);
     }
 
@@ -512,8 +530,8 @@ fn shadeGlassBackground(surface: GlassSurface) -> vec4f {
     if (hasRing && ring > 0.0) {
         composited = composited * (1.0 - ring) + vec4f(0.0, 0.0, 0.0, ring);
     }
-    if (hasRim && highlight > kGlassEps) {
-        composited = applyRimLighting(composited, highlight, surface);
+    if (hasRim && rim.y > kGlassEps) {
+        composited = applyRimLighting(composited, rim, surface);
     }
     return applyToneHoldAndClamp(composited, surface.distance, surface.edrScale);
 }

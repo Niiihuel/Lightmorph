@@ -15,7 +15,7 @@ namespace ipr::webgpu {
 
 /// Binding 4, `GlassBackgroundParams`: identical 16-byte-aligned layout in C++ and WGSL storage.
 using GlassBackgroundData = rendering::GlassBackgroundParams;
-static_assert(sizeof(GlassBackgroundData) == 29 * 16, "WGSL storage layout of GlassBackgroundParams");
+static_assert(sizeof(GlassBackgroundData) == 32 * 16, "WGSL storage layout of GlassBackgroundParams");
 
 /// Binding 5, `GlassDrawUniforms`: Core's glass draw geometry in the glass fragments' layout.
 struct GlassDrawData {

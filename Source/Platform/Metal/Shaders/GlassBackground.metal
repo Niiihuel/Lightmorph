@@ -42,6 +42,9 @@ struct GlassBackgroundParams {
     float4 shadowMatrix2;
     float4 shadowBlend;
     float4 toneHold;
+    float4 faceFill;
+    float4 tintShade;
+    float4 tintRange;
     uint4 flags;
 };
 
@@ -158,20 +161,26 @@ static inline float3 applyColorMatrix3x4(float3 rgb, float4 row0, float4 row1, f
     return float3(dot(rgb, row0.xyz), dot(rgb, row1.xyz), dot(rgb, row2.xyz)) + float3(row0.w, row1.w, row2.w);
 }
 
-// Reinhard rational luminance roll-off targeting ceiling `maxLuma` in (0, 1):
-//   Y' = Y * maxLuma / (maxLuma + (1 - maxLuma) * Y), preserving channel chromaticity ratios.
+// Rolls luminance off toward the ceiling `maxLuma`, which white takes: Y' = Y * (1 - (1 - maxLuma) * Y),
+// preserving channel chromaticity ratios.
 static inline float3 applyLuminanceCeiling(float3 rgb, float maxLuma) {
     if (maxLuma >= 0.9999f) {
         return rgb;
     }
     const float luma = max(dot(rgb, kRec709Luma), 0.0f);
-    const float scale = maxLuma / max(maxLuma + (1.0f - maxLuma) * luma, kEps);
-    return rgb * scale;
+    return rgb * max(1.0f - (1.0f - maxLuma) * luma, 0.0f);
 }
 
 static inline float3 applyFaceTransfer(float3 rgb, constant GlassBackgroundParams &p) {
     const float3 rolled = applyLuminanceCeiling(rgb, p.faceAndClamp.y);
-    return applyColorMatrix3x4(rolled, p.faceMatrix0, p.faceMatrix1, p.faceMatrix2);
+    // A saturated backdrop clips before the fill covers it.
+    return max(applyColorMatrix3x4(rolled, p.faceMatrix0, p.faceMatrix1, p.faceMatrix2), p.faceFill.rgb);
+}
+
+// Colors by luminance, between the shade and the light of the tint.
+static inline float3 applyTint(float3 rgb, constant GlassBackgroundParams &p) {
+    const float3 plain = saturate(rgb);
+    return mix(plain, saturate(p.tintShade.rgb + p.tintRange.rgb * dot(plain, kRec709Luma)), p.tintShade.w);
 }
 
 // 5-tap smooth RGB spectral integration across `[-offset, +offset]` around `center`.
@@ -205,11 +214,12 @@ static inline float4 sampleSpectralDispersion(
     return float4(accumRGB * meanAlpha, meanAlpha);
 }
 
-static inline float evaluateRimHighlight(GlassSurface surface, constant GlassBackgroundParams &p) {
+// The light along the rim, and what of the pixel the rim takes whatever its light.
+static inline float2 evaluateRimHighlight(GlassSurface surface, constant GlassBackgroundParams &p) {
     const float height = p.rimGeometry.x;
     const float amount = p.rimGeometry.w;
     if (height <= 0.0f || amount <= 0.0f || surface.shapeWeight <= 0.0f) {
-        return 0.0f;
+        return float2(0.0f);
     }
     const float offset = p.rimGeometry.y;
     const float shifted = offset + surface.distance;
@@ -217,7 +227,7 @@ static inline float evaluateRimHighlight(GlassSurface surface, constant GlassBac
     const float halfWidth = surface.aaWidth * 0.5f;
     const bool exteriorStroke = (offset < 0.0f) && (abs(height + offset) < 1e-3f);
     if (shifted >= halfWidth || (exteriorStroke ? (surface.coverage >= 1.0f) : (depth >= height + halfWidth))) {
-        return 0.0f;
+        return float2(0.0f);
     }
     const float invWidth = 1.0f / surface.aaWidth;
     const float outerEdge = saturate(depth * invWidth + 0.5f);
@@ -234,7 +244,7 @@ static inline float evaluateRimHighlight(GlassSurface surface, constant GlassBac
     const float alignment = abs(dot(p.directions.zw, surface.normal));
     const float lobe = saturate((alignment - cosSpread) / max(1.0f - cosSpread, kEps));
     const float angular = pow(lobe, 1.0f + amount);
-    return envelope * angular;
+    return float2(envelope * angular, envelope);
 }
 
 static inline float evaluateRingShadow(GlassSurface surface, constant GlassBackgroundParams &p) {
@@ -372,6 +382,10 @@ static inline float4 evaluateFaceLayer(
         }
     }
 
+    if (p.tintShade.w > 0.0f) {
+        face = float4(applyTint(face.rgb, p), face.a);
+    }
+
     return face;
 }
 
@@ -379,7 +393,7 @@ static inline float4 evaluateFaceLayer(
 // (absorption) and smoothly lifts midtones toward white under positive bias (catchlight).
 static inline float4 applyRimLighting(
     float4 composited,
-    float highlight,
+    float2 rim,
     GlassSurface surface,
     texture2d<float, access::sample> source,
     sampler smp,
@@ -391,10 +405,14 @@ static inline float4 applyRimLighting(
         backdrop = unpremultiplySafe(sampleBackdrop(source, smp, surface.sourceUV, 0.0f, surface.sourceClamp));
         rgb = backdrop * (1.0f - composited.a) + composited.rgb;
     }
-    const float bias = p.rimStyle.x * highlight;
-    const float3 lit = rgb * (1.0f + bias * (3.0f - 2.0f * rgb));
-    const float extension = p.rimStyle.y * highlight;
-    const float litAlpha = composited.a + (1.0f - composited.a) * extension;
+    const float bias = p.rimStyle.x * rim.x;
+    float3 lit = rgb * (1.0f + bias * (3.0f - 2.0f * rgb));
+    const float extension = p.rimStyle.y * rim.x;
+    float litAlpha = composited.a + (1.0f - composited.a) * extension;
+    if (p.tintRange.w > 0.0f) {
+        lit = mix(lit, applyTint(lit, p), rim.y);
+        litAlpha = mix(litAlpha, 1.0f, rim.y);
+    }
     return float4(lit - (1.0f - litAlpha) * backdrop, litAlpha);
 }
 
@@ -433,12 +451,12 @@ static inline float4 shadeGlassBackground(
     const bool hasShadow = (flags & kGlassFlagDropShadow) != 0u;
     const bool skipsBaseLevel = (flags & kGlassFlagSkipsBaseLevel) != 0u;
 
-    const float highlight = hasRim ? evaluateRimHighlight(surface, p) : 0.0f;
+    const float2 rim = hasRim ? evaluateRimHighlight(surface, p) : float2(0.0f);
     const float ring = hasRing ? evaluateRingShadow(surface, p) : 0.0f;
 
     float shadowCoverage = 0.0f;
     const float4 shadow = hasShadow ? evaluateDropShadow(surface, source, smp, p, skipsBaseLevel, shadowCoverage) : float4(0.0f);
-    if (surface.coverage <= 0.0f && shadowCoverage < kEps && highlight < kEps && ring < kEps) {
+    if (surface.coverage <= 0.0f && shadowCoverage < kEps && rim.y < kEps && ring < kEps) {
         discard_fragment();
     }
 
@@ -447,8 +465,8 @@ static inline float4 shadeGlassBackground(
     if (hasRing && ring > 0.0f) {
         composited = composited * (1.0f - ring) + float4(0.0f, 0.0f, 0.0f, ring);
     }
-    if (hasRim && highlight > kEps) {
-        composited = applyRimLighting(composited, highlight, surface, source, smp, p);
+    if (hasRim && rim.y > kEps) {
+        composited = applyRimLighting(composited, rim, surface, source, smp, p);
     }
     return applyToneHoldAndClamp(composited, surface.distance, surface.edrScale, p);
 }

@@ -55,6 +55,8 @@ public:
     bool setKeyFillHighlight(GlassHighlightResponse value);
     GlassFace face() const;
     bool setFace(GlassFace value);
+    const GlassTint &tint() const { return inputs_.tint; }
+    bool setTint(GlassTint value);
     GlassBleed bleed() const;
     bool setBleed(GlassBleed value);
     bool hasBlur() const;

@@ -108,6 +108,17 @@ struct GlassFace {
     bool operator==(const GlassFace &) const = default;
 };
 
+/// Colors the face by its luminance: `shade` where it has none, `light` where it has all of it. The two may
+/// lie outside of the displayed range. Drawn over the face, its edge bleed included.
+struct GlassTint {
+    ipr::Color shade = {0, 0, 0, 1};
+    ipr::Color light = {1, 1, 1, 1};
+    double opacity = 0;
+    /// Whether it colors the band of the key-fill light outside of the shape as well.
+    bool coversRim = false;
+    bool operator==(const GlassTint &) const = default;
+};
+
 struct GlassBleed {
     double amount;
     double height;

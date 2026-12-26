@@ -274,6 +274,16 @@ bool GlassBackgroundFilter::setFace(GlassFace value) {
     return setInputs(next);
 }
 
+bool GlassBackgroundFilter::setTint(GlassTint value) {
+    if (!finite(value.shade) || !finite(value.light)) {
+        return false;
+    }
+    value.opacity = opacity(value.opacity, inputs_.tint.opacity);
+    auto next = inputs_;
+    next.tint = value;
+    return setInputs(next);
+}
+
 GlassBleed GlassBackgroundFilter::bleed() const {
     return {inputs_.bleedAmount, inputs_.bleedHeight, inputs_.bleedBlurRadius, inputs_.renderedBleedOpacity(),
         {(float)inputs_.bleedDistance0, (float)inputs_.bleedDistance1},

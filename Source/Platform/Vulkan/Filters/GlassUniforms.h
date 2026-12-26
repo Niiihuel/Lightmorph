@@ -14,7 +14,7 @@
 namespace ipr::vulkan {
 
 using GlassBackgroundData = rendering::GlassBackgroundParams;
-static_assert(sizeof(GlassBackgroundData) == 29 * 16, "std430 layout of GlassBackgroundParams");
+static_assert(sizeof(GlassBackgroundData) == 32 * 16, "std430 layout of GlassBackgroundParams");
 
 struct GlassDrawData {
     SDFFieldData field;

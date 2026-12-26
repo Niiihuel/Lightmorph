@@ -366,6 +366,16 @@ glassBackgroundRender(const GlassBackgroundInputs &in, const GlassBackgroundCont
         static_cast<float>(in.sdrHoldingToneWhite),
     };
 
+    p.faceFill = {in.faceColorMatrixFillColor.red, in.faceColorMatrixFillColor.green, in.faceColorMatrixFillColor.blue, 0.0f};
+    const auto &tint = in.tint;
+    p.tintShade = {tint.shade.red, tint.shade.green, tint.shade.blue, clamp01(static_cast<float>(tint.opacity))};
+    p.tintRange = {
+        tint.light.red - tint.shade.red,
+        tint.light.green - tint.shade.green,
+        tint.light.blue - tint.shade.blue,
+        tint.coversRim && tint.opacity > 0 ? 1.0f : 0.0f,
+    };
+
     uint32_t featureBits = 0u;
     const bool variableBlur = baseBlur != 0.0f &&
         (p.blurWidths[0] != p.blurWidths[1] || p.blurWidths[1] != p.blurWidths[2] ||

@@ -318,7 +318,7 @@ vec4 filterColor(vec2 position) {
         dot(vibrant.blue, source),
         dot(vibrant.alpha, source)
     ) + vibrant.bias;
-    float alpha = saturate(mapped.a);
+    float alpha = max(mapped.a, 0.0);
     float sourceAlpha = 1.0;
     if (vibrant.hasCoverage != 0) {
         vec2 local = (position - vibrant.coverageFrameMin) / (vibrant.coverageFrameMax - vibrant.coverageFrameMin);
@@ -345,7 +345,8 @@ vec4 filterColor(vec2 position) {
         }
         r = vec4(rgb * r.a, r.a);
     }
-    return r;
+    // Coverage past one goes on beyond the mapped color.
+    return r.a > 1.0 ? vec4(r.rgb + (1.0 - r.a) * source.rgb, 1.0) : r;
 }
 
 #elif IPR_FILTER_KIND == IPR_FILTER_LUMINANCE_CURVE_MAP

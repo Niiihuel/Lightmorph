@@ -269,7 +269,7 @@ fn vibrantColorMatrixFragment(@builtin(position) position: vec4f) -> @location(0
         dot(vibrant.blue, source),
         dot(vibrant.alpha, source)
     ) + vibrant.bias;
-    let alpha = saturate(mapped.a);
+    let alpha = max(mapped.a, 0.0);
     var sourceAlpha = 1.0;
     if (vibrant.hasCoverage != 0) {
         let local = (position.xy - vibrant.coverageFrameMin) / (vibrant.coverageFrameMax - vibrant.coverageFrameMin);
@@ -297,7 +297,8 @@ fn vibrantColorMatrixFragment(@builtin(position) position: vec4f) -> @location(0
         }
         r = vec4f(rgb * r.a, r.a);
     }
-    return r;
+    // Coverage past one goes on beyond the mapped color.
+    return select(r, vec4f(r.rgb + (1.0 - r.a) * source.rgb, 1.0), r.a > 1.0);
 }
 
 // MARK: Luminance curve map

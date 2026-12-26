@@ -15,7 +15,7 @@ namespace ipr::webgl {
 
 /// `GlassBackgroundParams` (`Shaders/Glass.glsl`) in `std140`: identical 16-byte-aligned layout as Core.
 using GlassBackgroundData = rendering::GlassBackgroundParams;
-static_assert(sizeof(GlassBackgroundData) == 29 * 16, "std140 layout of GlassBackgroundParams");
+static_assert(sizeof(GlassBackgroundData) == 32 * 16, "std140 layout of GlassBackgroundParams");
 
 /// `GlassDrawUniforms` (`Shaders/Glass.glsl`) in `std140`.
 struct GlassDrawData {
