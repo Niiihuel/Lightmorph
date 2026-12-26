@@ -124,7 +124,18 @@ PixelBounds FrameBuilder::damageSurfaceClip(const PixelBounds &copyClip, const P
                 surfaceClip = unitedPixelBounds(surfaceClip, grow(rect));
             }
             for (const auto &item : group.items) {
-                surfaceClip = unitedPixelBounds(surfaceClip, grow(item.deviceRegion));
+                const PixelBounds read = grow(item.deviceRegion);
+                surfaceClip = unitedPixelBounds(surfaceClip, read);
+                if (intersectedPixelBounds(read, extent) == read) {
+                    continue;
+                }
+                // The frame's edge cuts a turned group at a slant: how far along the group its raster reaches,
+                // and with it the capture, depends on where all of the group meets that edge.
+                for (NodeID above = item.node; above != noNode; above = scene_.parentNode(above)) {
+                    if (scene_.composition().nodes[above].projected) {
+                        surfaceClip = unitedPixelBounds(surfaceClip, grow(scene_.frameBounds(above)));
+                    }
+                }
             }
         }
     }

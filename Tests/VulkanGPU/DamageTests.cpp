@@ -116,7 +116,7 @@ private:
                 layer->setShadowRadius(integer(0, 6));
                 break;
             case 8:
-                layer->setTransform(integer(0, 1) ? Transform3D::rotation(integer(1, 8) * 0.2, 0, 0, 1) : Transform3D{});
+                layer->setTransform(transform());
                 break;
             case 9:
                 layer->setBounds(Rect(0, 0, integer(8, 80), integer(8, 80)));
@@ -143,6 +143,13 @@ private:
         const float green = channel(0);
         const float blue = channel(0);
         return {red, green, blue, channel(1)};
+    }
+
+    Transform3D transform() {
+        const int kind = integer(0, 3);
+        const double size = (kind & 2) ? integer(2, 8) * 0.25 : 1;
+        const auto turned = (kind & 1) ? Transform3D::rotation(integer(1, 8) * 0.2, 0, 0, 1) : Transform3D{};
+        return turned.scaled(size, size);
     }
 
     Rect frame() { return Rect(integer(-10, 130), integer(-10, 130), integer(8, 90), integer(8, 90)); }
@@ -311,9 +318,7 @@ std::vector<Step> stepsForSeed(unsigned seed) {
 /// The first frame that shows something else than a whole redraw; nothing when all agree.
 std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_t &partial) {
     // Rounding may differ where a blur or a glass resolves its fragments at another origin.
-    // What may differ: a blur within a rotated group samples from its surface's origin, which follows the region
-    // drawn (up to 5), and a corner's antialiasing changes with the way its container clips.
-    constexpr int tolerance = 8;
+    constexpr int tolerance = 2;
     Scene scene;
     Renderer kept(scene.root);
     Renderer whole(scene.root);
