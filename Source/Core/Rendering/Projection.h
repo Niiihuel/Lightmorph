@@ -203,7 +203,17 @@ inline ProjectionBounds visibleBounds(ProjectionBounds bounds, const ProjectionM
         cut([&](HomogeneousPoint p) { return p.y - minY(clip.rect) * p.z; });
         cut([&](HomogeneousPoint p) { return maxY(clip.rect) * p.z - p.y; });
     }
-    return envelope(points);
+    auto visible = envelope(points);
+    if (visible.kind == ProjectionBoundsKind::Finite && clip.kind == ProjectionBoundsKind::Finite) {
+        // A cut point is interpolated, so it can round to just outside its edge: the raster would then be a pixel
+        // larger or not depending on where the rect lies.
+        const double x0 = std::clamp(visible.rect.origin.x, minX(clip.rect), maxX(clip.rect));
+        const double y0 = std::clamp(visible.rect.origin.y, minY(clip.rect), maxY(clip.rect));
+        const double x1 = std::clamp(maxX(visible.rect), minX(clip.rect), maxX(clip.rect));
+        const double y1 = std::clamp(maxY(visible.rect), minY(clip.rect), maxY(clip.rect));
+        visible.rect = {x0, y0, x1 - x0, y1 - y0};
+    }
+    return visible;
 }
 
 } // namespace ipr::rendering

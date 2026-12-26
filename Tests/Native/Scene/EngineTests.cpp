@@ -361,9 +361,17 @@ int main() {
             require(projectedBounds(crossing, eye).kind == ProjectionBoundsKind::Unbounded,
                 "bounds crossing the eye remain unbounded before clipping");
             bounds = visibleBounds(crossing, eye, {ProjectionBoundsKind::Finite, {-2, -2, 4, 4}});
-            require(bounds.kind == ProjectionBoundsKind::Finite && bounds.rect.origin.x >= -2.000001 &&
-                bounds.rect.origin.y >= -2.000001 && maxX(bounds.rect) <= 2.000001 && maxY(bounds.rect) <= 2.000001,
+            require(bounds.kind == ProjectionBoundsKind::Finite && bounds.rect.origin.x >= -2 &&
+                bounds.rect.origin.y >= -2 && maxX(bounds.rect) <= 2 && maxY(bounds.rect) <= 2,
                 "homogeneous clipping bounds the eye-crossing allocation");
+            for (int step = 1; step < 200; ++step) {
+                const double angle = step * 0.03;
+                const ProjectionMatrix turned{std::cos(angle), std::sin(angle), 0, -std::sin(angle), std::cos(angle), 0, 40.0 + step, 30, 1};
+                bounds = visibleBounds({ProjectionBoundsKind::Finite, {-400, -400, 800, 800}}, turned,
+                    {ProjectionBoundsKind::Finite, {-19, -19, 97, 118}});
+                require(bounds.kind == ProjectionBoundsKind::Empty || (bounds.rect.origin.x >= -19 && bounds.rect.origin.y >= -19 &&
+                    maxX(bounds.rect) <= 78 && maxY(bounds.rect) <= 99), "a turned rect never leaves the clip that cuts it");
+            }
             auto behind = identity;
             behind[8] = -1;
             require(projectedBounds(rectangle, behind).kind == ProjectionBoundsKind::Empty,
