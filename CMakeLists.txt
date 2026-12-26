@@ -260,6 +260,15 @@ if(IPR_VULKAN)
             target_link_libraries(Vulkan${topic}Tests PRIVATE IPRVulkan IPRTestSupport)
             add_test(NAME Vulkan${topic}Tests COMMAND Vulkan${topic}Tests)
         endforeach()
+        # `Wayland/FramePacer.h` is a header alone: only a host that includes it needs wayland-client.
+        find_library(IPR_WAYLAND_CLIENT wayland-client)
+        find_library(IPR_WAYLAND_SERVER wayland-server)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND IPR_WAYLAND_CLIENT AND IPR_WAYLAND_SERVER)
+            add_executable(WaylandFramePacerTests Tests/Wayland/FramePacerTests.cpp)
+            target_link_libraries(WaylandFramePacerTests PRIVATE
+                IPRVulkan IPRTestSupport ${IPR_WAYLAND_CLIENT} ${IPR_WAYLAND_SERVER})
+            add_test(NAME WaylandFramePacerTests COMMAND WaylandFramePacerTests)
+        endif()
         # Not a test: it prints what frames cost, and a machine's load would make it fail at random.
         add_executable(VulkanFrameBenchmark Tests/Benchmark/FrameBenchmark.cpp)
         target_link_libraries(VulkanFrameBenchmark PRIVATE IPRVulkan)

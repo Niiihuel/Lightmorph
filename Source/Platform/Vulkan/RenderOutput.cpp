@@ -211,6 +211,20 @@ void WindowOutput::setOpaque(bool opaque) {
     opaque_ = opaque;
 }
 
+void WindowOutput::setPacedByHost(bool paced) {
+    needsSwapchainRecreation_ = needsSwapchainRecreation_ || paced != pacedByHost_;
+    pacedByHost_ = paced;
+}
+
+VkPresentModeKHR WindowOutput::presentMode() const {
+    uint32_t count = 0;
+    vkGetPhysicalDeviceSurfacePresentModesKHR(device_.physicalDevice(), surface_, &count, nullptr);
+    std::vector<VkPresentModeKHR> modes(count);
+    vkGetPhysicalDeviceSurfacePresentModesKHR(device_.physicalDevice(), surface_, &count, modes.data());
+    const bool replaces = std::ranges::find(modes, VK_PRESENT_MODE_MAILBOX_KHR) != modes.end();
+    return pacedByHost_ && replaces ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
+}
+
 bool WindowOutput::refreshSize(bool forceRecreate) {
     if (surface_ == VK_NULL_HANDLE) {
         return false;
@@ -443,7 +457,7 @@ bool WindowOutput::recreateSwapchain() {
     createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     createInfo.preTransform = capabilities.currentTransform;
     createInfo.compositeAlpha = surfaceCompositeAlpha(capabilities.supportedCompositeAlpha, opaque_);
-    createInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+    createInfo.presentMode = presentMode();
     // The images keep what they show: a frame copies only what changed since (`staleRegion`).
     createInfo.clipped = VK_FALSE;
     createInfo.oldSwapchain = oldSwapchain;

@@ -50,7 +50,7 @@ struct Window {
     std::shared_ptr<vulkan::WindowOutput> output;
     uint64_t issues = device->validationIssueCount();
 
-    explicit Window(bool opaque = true) {
+    explicit Window(bool opaque = true, bool pacedByHost = false) {
         const auto create = reinterpret_cast<PFN_vkCreateHeadlessSurfaceEXT>(
             vkGetInstanceProcAddr(device->instance(), "vkCreateHeadlessSurfaceEXT")
         );
@@ -58,6 +58,7 @@ struct Window {
         require(create && create(device->instance(), &info, nullptr, &surface) == VK_SUCCESS, "no headless surface");
         output = std::make_shared<vulkan::WindowOutput>(*device);
         output->setOpaque(opaque);
+        output->setPacedByHost(pacedByHost);
         require(output->attachSurface(surface, kWidth, kHeight), "the surface was not attached");
     }
 
@@ -159,8 +160,8 @@ int newestPlaceShown(Window &window, int places, int images) {
     return newest;
 }
 
-void testEveryImageHoldsAWholeFrame() {
-    Window window;
+void everyImageHoldsAWholeFrame(bool pacedByHost) {
+    Window window(true, pacedByHost);
     Scene scene;
     vulkan::LayerRenderer renderer(window.device);
     renderer.setRecordsFrameMetrics(true);
@@ -186,6 +187,9 @@ void testEveryImageHoldsAWholeFrame() {
     require(smallestCopy < uint64_t(kWidth) * kHeight / 2, "small changes copy the whole window");
     window.requireNoIssues();
 }
+
+void testEveryImageHoldsAWholeFrame() { everyImageHoldsAWholeFrame(false); }
+void testEveryImageHoldsAWholeFrameWithoutWaiting() { everyImageHoldsAWholeFrame(true); }
 
 void testAnOutputTakenUpAgainIsDrawnWhole() {
     Window first;
@@ -274,6 +278,7 @@ int main() {
     }
     return iprtest::runTests({
         {"EveryImageHoldsAWholeFrame", testEveryImageHoldsAWholeFrame},
+        {"EveryImageHoldsAWholeFrameWithoutWaiting", testEveryImageHoldsAWholeFrameWithoutWaiting},
         {"AnOutputTakenUpAgainIsDrawnWhole", testAnOutputTakenUpAgainIsDrawnWhole},
         {"AnUnusedImageIsKept", testAnUnusedImageIsKept},
         {"ATransparentWindowKeepsItsAlpha", testATransparentWindowKeepsItsAlpha},

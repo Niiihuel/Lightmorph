@@ -124,6 +124,10 @@ public:
     /// Whether the window hides what lies behind it, as it does by default. The frames of one that does not
     /// reach the window system with their alpha, their colors multiplied by it, where the surface allows it.
     void setOpaque(bool opaque);
+    /// Whether the host draws only when the window system asks for a frame, as with `wayland::FramePacer`.
+    /// Presenting then does not wait, where the surface allows it. By default it waits for the display, which
+    /// paces the host, and on Wayland without end while the window is not visible.
+    void setPacedByHost(bool paced);
 
     VkExtent2D pixelSize() const override { return windowExtent_; }
     VkFormat format() const override { return surfaceFormat_.format; }
@@ -160,6 +164,7 @@ private:
     };
 
     VkExtent2D windowSize() const;
+    VkPresentModeKHR presentMode() const;
     bool attachCreatedSurface();
     bool recreateSwapchain();
     void retireSwapchain();
@@ -185,6 +190,7 @@ private:
     int32_t requestedHeight_ = 0;
     bool needsSwapchainRecreation_ = false;
     bool opaque_ = true;
+    bool pacedByHost_ = false;
 
     std::vector<VkImage> swapchainHandles_;
     std::vector<VkImageView> swapchainViews_;
