@@ -7,6 +7,7 @@
 
 #include "Rendering/FrameDescription.h"
 #include "Rendering/FrameSchedule.h"
+#include "Rendering/GaussianBlurRender.h"
 #include "Vulkan/DescriptorArena.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/MipmapGenerator.h"
@@ -60,7 +61,8 @@ struct DrawPassDescriptor {
     bool restrictsClearArea = false;
     uint32_t clearAreaWidth = 0;
     uint32_t clearAreaHeight = 0;
-    uint32_t clearAreaMargin = 1;
+    /// A blur reads a pass's output directly, this far past it, and takes what it finds there as transparent.
+    uint32_t clearAreaMargin = static_cast<uint32_t>(rendering::kBlurSourceMargin) + 1u;
 };
 
 /// Records a frame's operations into Core's `FrameRecorder`, translates `FrameSchedule` resource

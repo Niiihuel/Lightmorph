@@ -252,7 +252,6 @@ public:
                 true,
                 static_cast<uint32_t>(std::max(destination_.bounds.width, 1)),
                 static_cast<uint32_t>(std::max(destination_.bounds.height, 1)),
-                1u,
             }));
         }
         return true;
@@ -701,7 +700,7 @@ private:
             true,
             validWidth,
             validHeight,
-            &target == &destination_ ? 1u : 32u,
+            &target == &destination_ ? static_cast<uint32_t>(rendering::kBlurSourceMargin) + 1u : 32u,
         });
         const SurfaceRef keptSurface = kept ? kept->surface : nullptr;
         VkPipelineLayout pipeLayout = pipelines_.passPipelineLayout();
@@ -1073,9 +1072,6 @@ SurfaceRef prepareBlurSource(
         static_cast<uint32_t>(bounds.width),
         static_cast<uint32_t>(bounds.height),
         true,
-        0,
-        0,
-        static_cast<uint32_t>(rendering::kBlurSourceMargin) + 1u,
     });
     context.encoder.addDraw(operation, {input.surface}, [pipeline, pipeLayout, set, inputRoot](
         VkCommandBuffer cmd,
