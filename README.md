@@ -1,10 +1,12 @@
 # Lightmorph
 
-**Lightmorph** (*In-Process Rendering*) is a **Core Animation-style** cross-platform C++20 layer-tree rendering engine, bringing Core Animation's retained layer model, compositing semantics, filters, backdrops, portals, and shadows to **iOS, macOS, Android, and the Web**.
+**Lightmorph** is a **Core Animation-style** cross-platform C++20 layer-tree rendering engine, bringing Core Animation's retained layer model, compositing semantics, filters, backdrops, portals, and shadows to **iOS, macOS, Android, and the Web**.
 
-Rather than delegating composition to an out-of-process display server, Lightmorph composites directly inside the host application process with explicit scene commits, surface admission, pass scheduling, backdrop groups, and damage-bounded redraw — serving as the rendering engine for [Morphglass](https://github.com/ktiays/UiUi) and standalone GPU-rendered apps.
+Rather than delegating composition to an out-of-process display server, Lightmorph composites directly inside the host application process with explicit scene commits, surface admission, pass scheduling, backdrop groups, and damage-bounded redraw — serving as the rendering engine for [Morphglass](https://github.com/Niiihuel/Morphglass) and standalone GPU-rendered apps.
 
 The engine separates rendering policy from GPU execution. `LightmorphCore` is a portable C++20 library with no OS or graphics API dependencies; platform backends execute the scheduled frame on **Metal** (iOS and macOS), **Vulkan** (Android), **WebGPU** (browsers and native Dawn), and **WebGL 2.0** (browsers).
+
+It is based on [IPR](https://github.com/ktiays/IPR) by ktiays, and has been developed on its own since.
 
 ## Architecture
 
@@ -66,7 +68,7 @@ Add the package to `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ktiays/IPR.git", branch: "main"),
+    .package(url: "https://github.com/Niiihuel/Lightmorph.git", branch: "main"),
 ]
 ```
 
@@ -182,4 +184,4 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full license texts.
 
 ## License
 
-Lightmorph is released under the [MIT License](LICENSE).
+Lightmorph is released under the [MIT License](LICENSE), as IPR is.

@@ -1,6 +1,6 @@
 # Architecture
 
-Lightmorph (*In-Process Rendering*) separates rendering policy from GPU execution so the same scene semantics, pass scheduling, and resource policies run across Metal, Vulkan, WebGPU, and WebGL 2.
+Lightmorph separates rendering policy from GPU execution so the same scene semantics, pass scheduling, and resource policies run across Metal, Vulkan, WebGPU, and WebGL 2.
 
 ## Module Boundaries
 
