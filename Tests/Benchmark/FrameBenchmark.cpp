@@ -252,9 +252,9 @@ std::shared_ptr<Layer> addPanel(Layer &root) {
 }
 
 /// Windows that open and close: what each leaves behind.
-void measureReopening(const std::shared_ptr<vulkan::Device> &device) {
+void measureReopening(const std::shared_ptr<vulkan::Device> &device, int count) {
     double settled = 0;
-    for (int index = 1; index <= 120; ++index) {
+    for (int index = 1; index <= 20 + count; ++index) {
         {
             Window window(device, 1200, 800);
             addRows(*window.root, 100);
@@ -265,7 +265,7 @@ void measureReopening(const std::shared_ptr<vulkan::Device> &device) {
             settled = privateMegabytes();
         }
     }
-    std::printf("reopen  %+6.2f MB private after 100 more windows opened and closed\n", privateMegabytes() - settled);
+    std::printf("reopen  %+6.2f MB private after %d more windows opened and closed\n", privateMegabytes() - settled, count);
 }
 
 /// A shell's surfaces: a bar and a dock on each of several screens, all in one process.
@@ -438,7 +438,7 @@ int main(int argc, char **argv) {
         measureWindows(device);
     }
     if (runs("reopen")) {
-        measureReopening(device);
+        measureReopening(device, frames);
     }
     return 0;
 }
