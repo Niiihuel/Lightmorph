@@ -10,63 +10,18 @@
 [![Stars](https://img.shields.io/github/stars/Niiihuel/Lightmorph?style=flat&logo=github&color=ffcc00)](https://github.com/Niiihuel/Lightmorph/stargazers)
 [![Sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-ff2d55?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/Niiihuel)
 
+![Six scenes drawn by Lightmorph: Liquid Glass, a signed distance field, a backdrop blur, a 3D transform, shadows, and shape paths](Documentation/Images/Lightmorph.webp)
+
 </div>
 
 **Lightmorph** is a **Core Animation-style** cross-platform C++20 layer-tree rendering engine, bringing Core Animation's retained layer model, compositing semantics, filters, backdrops, portals, and shadows to **iOS, macOS, Android, Linux, and the Web**.
 
-Rather than delegating composition to an out-of-process display server, Lightmorph composites directly inside the host application process with explicit scene commits, surface admission, pass scheduling, backdrop groups, and damage-bounded redraw — serving as the rendering engine for [Morphglass](https://github.com/Niiihuel/Morphglass) and standalone GPU-rendered apps.
+It draws every view of [Morphglass](https://github.com/Niiihuel/Morphglass), and works as well on its own in any GPU-rendered application:
 
-The engine separates rendering policy from GPU execution. `LightmorphCore` is a portable C++20 library with no OS or graphics API dependencies; platform backends execute the scheduled frame on **Metal** (iOS and macOS), **Vulkan** (Android and Linux), **WebGPU** (browsers and native Dawn), and **WebGL 2.0** (browsers).
-
-## Architecture
-
-| Target | Location | Responsibility |
-| --- | --- | --- |
-| `LightmorphCore` | `Source/Core` | Scene graph, vector paths, geometry, content-atlas layout, surface/cache policy, damage tracking, and frame pass scheduling |
-| `LightmorphPlatform` | `Source/Platform/Metal`, `Bridge`, `include` | Metal backend and Objective-C API for iOS and macOS |
-| `Lightmorph` | `Source/Lightmorph` | Swift re-export of `LightmorphPlatform`, `HostView` (`UIView` / `NSView`), and triple-buffered `IOSurface` presentation (`SurfaceOutput`) |
-| `LightmorphVulkan` / `LightmorphAndroid` | `Source/Platform/Vulkan`, `Source/Platform/Android` | Vulkan 1.0 backend (`LightmorphVulkanResources` + executor) and Android swapchain, pre-rotation, and bitmap services |
-| `LightmorphWebGPU` | `Source/Platform/WebGPU` | WebGPU backend coded against `webgpu.h` (Emscripten `emdawnwebgpu` in the browser, Dawn natively) |
-| `LightmorphWebGL` | `Source/Platform/WebGL` | WebGL 2.0 (`#version 300 es`) browser backend via Emscripten for environments without WebGPU |
-
-Core owns all rendering policy and produces a backend-neutral frame description and pass schedule. Each backend executes those passes using the capabilities available on its target GPU, falling back to general multi-pass forms when features such as programmable blending or image blocks are unavailable.
-
-Lightmorph intentionally omits an implicit animation engine and presentation-tree layer. Every layer renders the exact values committed to it, leaving animation timing and interpolation to the host framework.
-
-## Capabilities
-
-### Layer tree and geometry
-
-`Layer` is the scene graph node and supports:
-
-- Geometry and transforms: `frame`, `bounds`, `position`, `anchorPoint`, 3D `transform` (planar flattening with perspective projection), `MeshTransform`, and `flipsHorizontalAxis`.
-- Appearance and clipping: `backgroundColor`, group `opacity`, circular and continuous `cornerRadii` (uniform or per-corner), fractional `clipToBounds`, `contentGravity`, `minificationFilter` / `magnificationFilter`, and per-edge antialiasing (`allowsEdgeAntialiasing`, `edgeAntialiasingMask`).
-- Composition and masking: `compositingMode` (`sourceOver`, `destinationOut`, `destinationIn`, `multiply`), `allowsGroupBlending`, `isolatesCompositing`, and `mask` / `invertsMask`.
-- Weak-source property synchronization via `match(_:from:)` without introducing animation state.
-
-### Specialized layers and contents
-
-- `ShapeLayer` and `Path`: Engine-owned vector paths (lines, quadratic and cubic Bézier curves) with exact pixel-area coverage fills and strokes, plus polygonal boolean operations (`union`, `intersection`, `difference`, `symmetricDifference`, `simplified`, `strokedOutline`).
-- `GradientLayer`: Axial, radial, and conic gradients with stop locations, cubic Bézier segment curves, premultiplied interpolation, and dithering.
-- `BackdropLayer`: Captures rendered content beneath the layer, with named capture groups (`groupName`), downscaled captures (`scale`), `marginWidth`, rate-limited recaptures, and optional average-luminance tracking (`tracksLuma`).
-- `PortalLayer` and `LayerOutput`: `PortalLayer` replays a source subtree in destination coordinates (including destination backdrop capture); `LayerOutput` and `LayerOutputContent` share live or manually captured layer rasters across consumers.
-- `SDFLayer` and `SDFElementLayer`: Bounds-based rounded-rectangle signed distance fields with smooth union, subtraction, Gaussian field blur, and field effects (`SDFOutputEffect`, `SDFVisualizationEffect`, `SDFGlassDisplacementEffect`, `SDFKeyFillHighlightEffect`).
-- Content sources: `ImageContent` (`LayerImageContent` on Apple platforms, for scale-aware image rasters), `InterpolatedContent` (blending two images at a caller-supplied fraction), `EncodedContent` (`LayerEncodedContent`, for direct client GPU drawing integrated into Lightmorph's pass schedule), and custom `LayerContent` implementations.
-
-### Shadows and filters
-
-- Ordinary layer shadows (`shadowColor`, `shadowOpacity`, `shadowOffset`, `shadowRadius`, `shadowPath`, `shadowPathIsBounds`, `invertsShadow`, `punchoutShadow`) covering analytic rounded-rectangle shadows, path-mask shadows, and layer-alpha image shadows.
-- Built-in filters:
-  - Blur: `BlurFilter`, `VariableBlurFilter`
-  - Color and alpha: `ColorMatrixFilter`, `VibrantColorMatrixFilter`, `ColorAddFilter`, `ColorBrightnessFilter`, `MultiplyColorFilter`, `LuminanceCurveMapFilter`, `OpacityPairFilter`, `AlphaThresholdFilter`, `AlphaSmoothThresholdFilter`
-  - Distortion and optical effects: `DisplacementMapFilter`, `ChromaticAberrationFilter`, `LuminanceColorMapFilter`, `GlassBackgroundFilter`, `GlassForegroundFilter`
-- Custom filters via the `Filter` protocol on Apple platforms or runtime-registered backend pass factories.
-
-### Frame execution
-
-- Scene commits and an optional dedicated render thread alongside synchronous main-thread rendering.
-- Damage-bounded incremental redraw against a retained frame target and retained backdrop group buffers.
-- Shared content atlases with incremental MaxRects placement, pooled transient surfaces with mid-frame recycling, and static-subtree raster caching.
+- **A layer tree you already know**: transforms with perspective, continuous corners, masks, group opacity, compositing modes, portals, gradients, and shadows, with Core Animation's semantics.
+- **Liquid Glass, blurs & vibrancy**: backdrops that capture what is behind them, variable blurs, refraction, color filters, and signed distance fields that melt into each other.
+- **Only what changed is drawn**: damage-bounded redraw, shared content atlases, cached subtrees, and an optional render thread. Composition happens inside the application's process, with no display server in between.
+- **One core, four backends**: `LightmorphCore` is a portable C++20 library with no OS or graphics API dependencies. It decides what each frame draws, and a backend executes it on **Metal** (iOS and macOS), **Vulkan** (Android and Linux), **WebGPU** (browsers and native Dawn), or **WebGL 2.0** (browsers).
 
 ## Getting started
 
@@ -165,6 +120,56 @@ python3 Scripts/build-browser.py     # builds WebGPU and WebGL 2 (--backend webg
 ```
 
 For native WebGPU builds and GPU tests via Dawn, configure CMake with `-DLIGHTMORPH_WEBGPU=ON`. See [Example/Web/README.md](Example/Web/README.md) and [Documentation/Backends.md](Documentation/Backends.md) for details.
+
+## Capabilities
+
+### Layer tree and geometry
+
+`Layer` is the scene graph node and supports:
+
+- Geometry and transforms: `frame`, `bounds`, `position`, `anchorPoint`, 3D `transform` (planar flattening with perspective projection), `MeshTransform`, and `flipsHorizontalAxis`.
+- Appearance and clipping: `backgroundColor`, group `opacity`, circular and continuous `cornerRadii` (uniform or per-corner), fractional `clipToBounds`, `contentGravity`, `minificationFilter` / `magnificationFilter`, and per-edge antialiasing (`allowsEdgeAntialiasing`, `edgeAntialiasingMask`).
+- Composition and masking: `compositingMode` (`sourceOver`, `destinationOut`, `destinationIn`, `multiply`), `allowsGroupBlending`, `isolatesCompositing`, and `mask` / `invertsMask`.
+- Weak-source property synchronization via `match(_:from:)` without introducing animation state.
+
+### Specialized layers and contents
+
+- `ShapeLayer` and `Path`: Engine-owned vector paths (lines, quadratic and cubic Bézier curves) with exact pixel-area coverage fills and strokes, plus polygonal boolean operations (`union`, `intersection`, `difference`, `symmetricDifference`, `simplified`, `strokedOutline`).
+- `GradientLayer`: Axial, radial, and conic gradients with stop locations, cubic Bézier segment curves, premultiplied interpolation, and dithering.
+- `BackdropLayer`: Captures rendered content beneath the layer, with named capture groups (`groupName`), downscaled captures (`scale`), `marginWidth`, rate-limited recaptures, and optional average-luminance tracking (`tracksLuma`).
+- `PortalLayer` and `LayerOutput`: `PortalLayer` replays a source subtree in destination coordinates (including destination backdrop capture); `LayerOutput` and `LayerOutputContent` share live or manually captured layer rasters across consumers.
+- `SDFLayer` and `SDFElementLayer`: Bounds-based rounded-rectangle signed distance fields with smooth union, subtraction, Gaussian field blur, and field effects (`SDFOutputEffect`, `SDFVisualizationEffect`, `SDFGlassDisplacementEffect`, `SDFKeyFillHighlightEffect`).
+- Content sources: `ImageContent` (`LayerImageContent` on Apple platforms, for scale-aware image rasters), `InterpolatedContent` (blending two images at a caller-supplied fraction), `EncodedContent` (`LayerEncodedContent`, for direct client GPU drawing integrated into Lightmorph's pass schedule), and custom `LayerContent` implementations.
+
+### Shadows and filters
+
+- Ordinary layer shadows (`shadowColor`, `shadowOpacity`, `shadowOffset`, `shadowRadius`, `shadowPath`, `shadowPathIsBounds`, `invertsShadow`, `punchoutShadow`) covering analytic rounded-rectangle shadows, path-mask shadows, and layer-alpha image shadows.
+- Built-in filters:
+  - Blur: `BlurFilter`, `VariableBlurFilter`
+  - Color and alpha: `ColorMatrixFilter`, `VibrantColorMatrixFilter`, `ColorAddFilter`, `ColorBrightnessFilter`, `MultiplyColorFilter`, `LuminanceCurveMapFilter`, `OpacityPairFilter`, `AlphaThresholdFilter`, `AlphaSmoothThresholdFilter`
+  - Distortion and optical effects: `DisplacementMapFilter`, `ChromaticAberrationFilter`, `LuminanceColorMapFilter`, `GlassBackgroundFilter`, `GlassForegroundFilter`
+- Custom filters via the `Filter` protocol on Apple platforms or runtime-registered backend pass factories.
+
+### Frame execution
+
+- Scene commits and an optional dedicated render thread alongside synchronous main-thread rendering.
+- Damage-bounded incremental redraw against a retained frame target and retained backdrop group buffers.
+- Shared content atlases with incremental MaxRects placement, pooled transient surfaces with mid-frame recycling, and static-subtree raster caching.
+
+## Architecture
+
+| Target | Location | Responsibility |
+| --- | --- | --- |
+| `LightmorphCore` | `Source/Core` | Scene graph, vector paths, geometry, content-atlas layout, surface/cache policy, damage tracking, and frame pass scheduling |
+| `LightmorphPlatform` | `Source/Platform/Metal`, `Bridge`, `include` | Metal backend and Objective-C API for iOS and macOS |
+| `Lightmorph` | `Source/Lightmorph` | Swift re-export of `LightmorphPlatform`, `HostView` (`UIView` / `NSView`), and triple-buffered `IOSurface` presentation (`SurfaceOutput`) |
+| `LightmorphVulkan` / `LightmorphAndroid` | `Source/Platform/Vulkan`, `Source/Platform/Android` | Vulkan 1.0 backend (`LightmorphVulkanResources` + executor) and Android swapchain, pre-rotation, and bitmap services |
+| `LightmorphWebGPU` | `Source/Platform/WebGPU` | WebGPU backend coded against `webgpu.h` (Emscripten `emdawnwebgpu` in the browser, Dawn natively) |
+| `LightmorphWebGL` | `Source/Platform/WebGL` | WebGL 2.0 (`#version 300 es`) browser backend via Emscripten for environments without WebGPU |
+
+Core owns all rendering policy and produces a backend-neutral frame description and pass schedule. Each backend executes those passes using the capabilities available on its target GPU, falling back to general multi-pass forms when features such as programmable blending or image blocks are unavailable.
+
+Lightmorph intentionally omits an implicit animation engine and presentation-tree layer. Every layer renders the exact values committed to it, leaving animation timing and interpolation to the host framework.
 
 ## Examples and verification
 
