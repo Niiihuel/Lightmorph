@@ -23,7 +23,7 @@ public:
     /// The most rectangles the region holds before it collapses to their bounding rectangle.
     static constexpr size_t kMaxRects = 64;
     /// The most rectangles worth drawing, copying or presenting one by one (`coalesce`).
-    static constexpr size_t kMaxDrawnRects = 8;
+    static constexpr size_t kMaxDrawnRects = 16;
 
     DamageRegion() = default;
     explicit DamageRegion(PixelBounds rect) { add(rect); }

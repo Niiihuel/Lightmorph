@@ -279,6 +279,16 @@ int main(int argc, char **argv) {
             return [content](int frame) { content->setPosition(Point(960, 540 - frame % 100)); };
         });
     }
+    // The same faster, by an even number of pixels: its round corners keep their pixels too.
+    if (runs("glide")) {
+        measure("glide", device, frames, [](Window &window) {
+            auto content = std::make_shared<Layer>();
+            content->setFrame(Rect(0, 0, 1920, 1080));
+            addRows(*content, 240);
+            window.root->addSublayer(content);
+            return [content](int frame) { content->setPosition(Point(960, 540 - frame % 25 * 4)); };
+        });
+    }
     // The clock of a bar and an icon of the dock change at once, at both ends of the screen.
     if (runs("ends")) {
         measure("ends", device, frames, [](Window &window) {

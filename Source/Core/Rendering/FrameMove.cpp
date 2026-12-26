@@ -386,11 +386,23 @@ std::optional<FrameMove> SceneSnapshot::frameMove() const {
     }
     if ((by.dx | by.dy) & 1) {
         // A round corner's coverage takes derivatives over blocks of two by two pixels, which an odd distance
-        // cuts elsewhere.
+        // cuts elsewhere. The corners of a list's rows line up, and are drawn by the strips they lie in.
+        std::map<std::pair<int32_t, int32_t>, PixelBounds> columns;
+        std::map<std::pair<int32_t, int32_t>, PixelBounds> lines;
         for (NodeID node = 0; node < count; ++node) {
             if (nodes_[node].clipsRoundedBounds && inGroup(node) && !motions[node].insideUnit && composition_.nodes[node].live) {
-                forEachCorner(node, [&](PixelBounds corner) { rest.add(inRegion(corner)); });
+                forEachCorner(node, [&](PixelBounds corner) {
+                    if (const PixelBounds seen = inRegion(corner); !isEmptyPixelBounds(seen)) {
+                        PixelBounds &column = columns[{corner.x, corner.width}];
+                        column = unitedPixelBounds(column, seen);
+                        PixelBounds &line = lines[{corner.y, corner.height}];
+                        line = unitedPixelBounds(line, seen);
+                    }
+                });
             }
+        }
+        for (const auto &[place, strip] : columns.size() <= lines.size() ? columns : lines) {
+            rest.add(strip);
         }
     }
     rest.intersect(frameExtent_);

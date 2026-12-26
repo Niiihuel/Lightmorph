@@ -1680,6 +1680,37 @@ void testDistantChangesDrawOnlyThemselves() {
     CHECK(nearRGBA(contents, 128, 128, {0, 255, 0, 255}));
 }
 
+void testScrollMovesThePixelsItKeeps() {
+    Fixture fixture(128, 256);
+    auto list = Fixture::layer(Rect(0, 0, 128, 256), Color{1, 1, 1, 1});
+    list->setClipToBounds(true);
+    fixture.root->addSublayer(list);
+    for (int row = 0; row < 40; ++row) {
+        list->addSublayer(Fixture::layer(Rect(8, row * 20 + 4, 64, 12), row % 2 ? Color{1, 0, 0, 1} : Color{0, 0, 1, 1}));
+    }
+    auto header = Fixture::layer(Rect(0, 0, 128, 24), Color{0, 1, 0, 1});
+    fixture.root->addSublayer(header);
+    fixture.render();
+    const auto &metrics = fixture.renderer.frameMetrics();
+
+    // The list shows what lies 40 pixels further down, beneath a header that stays.
+    list->setBounds(Rect(0, 40, 128, 256));
+    auto contents = fixture.render();
+    CHECK(metrics.movedPixels > 64 * 128);
+    CHECK(metrics.damageDrawnPixels < 128 * 256 / 2);
+    CHECK(nearRGBA(contents, 20, 10, {0, 255, 0, 255}));
+    CHECK(nearRGBA(contents, 20, 50, {0, 0, 255, 255}));
+    CHECK(nearRGBA(contents, 20, 70, {255, 0, 0, 255}));
+    CHECK(nearRGBA(contents, 20, 250, {0, 0, 255, 255}));
+    CHECK(nearRGBA(contents, 20, 60, {255, 255, 255, 255}));
+
+    // Half a pixel leaves nothing to copy.
+    list->setBounds(Rect(0, 40.5, 128, 256));
+    contents = fixture.render();
+    CHECK_EQUAL(metrics.movedPixels, 0u);
+    CHECK(nearRGBA(contents, 20, 50, {0, 0, 255, 255}));
+}
+
 void testGlassMarginsStayCleanAcrossScroll() {
     {
         Fixture fixture(128, 128);
@@ -1914,6 +1945,7 @@ int main() {
         {"BackdropZoomShowsPixels", testBackdropZoomShowsPixels},
         {"BackdropMeasuresTheColorOfAPixel", testBackdropMeasuresTheColorOfAPixel},
         {"DistantChangesDrawOnlyThemselves", testDistantChangesDrawOnlyThemselves},
+        {"ScrollMovesThePixelsItKeeps", testScrollMovesThePixelsItKeeps},
         {"GlassMarginsStayCleanAcrossScroll", testGlassMarginsStayCleanAcrossScroll},
     });
 }
