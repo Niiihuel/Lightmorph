@@ -51,6 +51,7 @@
 #include "Metal/Shaders/CornerMaskTypes.h"
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <limits>
 #include <typeinfo>
 #include <cstdlib>
@@ -1353,9 +1354,10 @@ ipr::rendering::SurfaceRef LayerRenderer::copyOutputPixels(const ipr::rendering:
     const auto &result = *request.result;
     id<MTLTexture> source = ipr::metal::texture(result.surface);
     const auto region = ipr::metal::contentRegion(result, context.renderScale);
-    NSUInteger width = static_cast<NSUInteger>(region.sourcePixelWidth);
-    NSUInteger height = static_cast<NSUInteger>(region.sourcePixelHeight);
-    MTLOrigin sourceOrigin = MTLOriginMake(static_cast<NSUInteger>(region.atlasRectPx.x), static_cast<NSUInteger>(region.atlasRectPx.y), 0);
+    // A fraction of the texture times its size can fall a hair short of the texel.
+    NSUInteger width = static_cast<NSUInteger>(std::round(region.sourcePixelWidth));
+    NSUInteger height = static_cast<NSUInteger>(std::round(region.sourcePixelHeight));
+    MTLOrigin sourceOrigin = MTLOriginMake(static_cast<NSUInteger>(std::round(region.atlasRectPx.x)), static_cast<NSUInteger>(std::round(region.atlasRectPx.y)), 0);
     if (const auto &layerPixels = request.layerPixels) {
         sourceOrigin = MTLOriginMake(static_cast<NSUInteger>(layerPixels->origin.x), static_cast<NSUInteger>(layerPixels->origin.y), 0);
         width = static_cast<NSUInteger>(layerPixels->size.width);

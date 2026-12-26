@@ -946,6 +946,61 @@ void testSDFEffectsAreShadowedAndBlended() {
     }
 }
 
+// A pooled texture is as large as an earlier frame left it, and holds what that one drew: neither may show.
+void testPicturesDoNotDependOnPooledTextures() {
+    const auto draw = [](double height, bool used) {
+        Fixture fixture(512, 160);
+        if (used) {
+            std::vector<std::shared_ptr<Layer>> earlier;
+            for (const Size size : {Size{128, 64}, Size{128, 128}, Size{192, 128}, Size{448, 64}}) {
+                for (int copy = 0; copy < 6; ++copy) {
+                    auto white = Fixture::layer(Rect(0, 0, size.width, size.height), Color{1, 1, 1, 1});
+                    white->setFilters({swapRedAndBlue()});
+                    fixture.root->addSublayer(white);
+                    earlier.push_back(white);
+                }
+            }
+            fixture.render();
+            for (const auto &white : earlier) {
+                white->removeFromSuperlayer();
+            }
+        }
+        for (int stripe = 0; stripe < 79; ++stripe) {
+            fixture.root->addSublayer(
+                Fixture::layer(Rect(stripe * 3, 0, 2, 160), Color{stripe % 5 / 4.0f, stripe % 3 / 2.0f, 0.5f, 1})
+            );
+        }
+        auto backdrop = std::make_shared<BackdropLayer>();
+        backdrop->setFrame(Rect(20, 20, 75, height));
+        auto blur = std::make_shared<BlurFilter>();
+        blur->setRadius(3);
+        backdrop->setFilters({swapRedAndBlue(), blur});
+        fixture.root->addSublayer(backdrop);
+
+        // It draws 237 points of its 240: its whole raster is what the output copies.
+        auto source = Fixture::layer(Rect(250, 10, 240, 32));
+        for (int stripe = 0; stripe < 79; ++stripe) {
+            source->addSublayer(Fixture::layer(Rect(stripe * 3 + 1, 0, 2, 32), Color{1, 1, 1, 1}));
+        }
+        source->addSublayer(Fixture::layer(Rect(0, 0, 1, 32), Color{1, 0, 0, 1}));
+        auto reader = Fixture::layer(Rect(250, 90, 240, 32));
+        reader->setContent(std::make_shared<LayerOutputContent>(std::make_shared<LayerOutput>(source)));
+        fixture.root->addSublayer(source);
+        fixture.root->addSublayer(reader);
+        return fixture.render();
+    };
+    for (double height = 56; height <= 66; ++height) {
+        const auto actual = draw(height, true);
+        const auto expected = draw(height, false);
+        for (uint32_t y = 0; y < 160; ++y) {
+            for (uint32_t x = 0; x < 512; ++x) {
+                const auto rgba = expected.rgba(x, y);
+                CHECK(nearRGBA(actual, x, y, {rgba[0], rgba[1], rgba[2], rgba[3]}));
+            }
+        }
+    }
+}
+
 void testBoundedBackdropAccumulatorsDrawInBounds() {
     {
         Fixture fixture(128, 128);
@@ -2021,6 +2076,7 @@ int main() {
         {"GlassBackgroundAndForeground", testGlassBackgroundAndForeground},
         {"AllSDFFieldVariants", testAllSDFFieldVariants},
         {"SDFEffectsAreShadowedAndBlended", testSDFEffectsAreShadowedAndBlended},
+        {"PicturesDoNotDependOnPooledTextures", testPicturesDoNotDependOnPooledTextures},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
         {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},
         {"MeshTransformAndBackdropMeshReferences", testMeshTransformAndBackdropMeshReferences},

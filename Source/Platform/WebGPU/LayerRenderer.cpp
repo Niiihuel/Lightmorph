@@ -14,6 +14,7 @@
 #include "WebGPU/PixelFormat.h"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 
 namespace ipr::webgpu {
 
@@ -673,10 +674,11 @@ public:
             return nullptr;
         }
         const auto region = rendering::renderContentRegion(result, layout_.renderScale);
-        size_t x = static_cast<size_t>(region.atlasRectPx[0]);
-        size_t y = static_cast<size_t>(region.atlasRectPx[1]);
-        size_t width = static_cast<size_t>(region.sourcePixelWidth);
-        size_t height = static_cast<size_t>(region.sourcePixelHeight);
+        // A fraction of the texture times its size can fall a hair short of the texel.
+        size_t x = static_cast<size_t>(std::round(region.atlasRectPx[0]));
+        size_t y = static_cast<size_t>(std::round(region.atlasRectPx[1]));
+        size_t width = static_cast<size_t>(std::round(region.sourcePixelWidth));
+        size_t height = static_cast<size_t>(std::round(region.sourcePixelHeight));
         if (const auto &layerPixels = copy.layerPixels) {
             x = static_cast<size_t>(layerPixels->origin.x);
             y = static_cast<size_t>(layerPixels->origin.y);
