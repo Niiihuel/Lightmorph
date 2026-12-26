@@ -1001,6 +1001,12 @@ public:
     /// A sampleable render-target surface in the frame target's format covering at least `width` x `height`
     /// pixels, from the frame's pool; null when it cannot be made.
     virtual SurfaceRef acquireFrameSurface(size_t /*width*/, size_t /*height*/) { return nullptr; }
+    /// A surface to take the pixels of `region` through when they move within the frame target, and where in
+    /// it `region` begins. The drawable itself will do, at the region's own place: it then shows them already.
+    virtual SurfaceRef acquireMoveSurface(PixelBounds region, std::array<int32_t, 2> &origin) {
+        origin = {0, 0};
+        return acquireFrameSurface(static_cast<size_t>(region.width), static_cast<size_t>(region.height));
+    }
     /// Returns a surface `acquireFrameSurface` gave once the passes recorded so far are encoded.
     virtual void releaseFrameSurface(const SurfaceRef &) {}
     /// Copies `region.width` x `region.height` pixels from `from` starting at `sourceOrigin` into `to`
@@ -1027,6 +1033,9 @@ struct FrameBuildResult {
     /// The region of `target` this frame changed; the rest holds what the last frame left. Empty when
     /// nothing did.
     DamageRegion changed;
+    /// What of `changed` the drawable already shows, but for what `redrawn` holds; empty for nothing.
+    PixelBounds shown;
+    DamageRegion redrawn;
     double start = 0;
     double analyzed = 0;
     double prepared = 0;

@@ -2312,6 +2312,15 @@ public:
         );
     }
 
+    SurfaceRef acquireMoveSurface(PixelBounds region, std::array<int32_t, 2> &origin) override {
+        constexpr VkImageUsageFlags copies = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        if (const Image *drawable = image(renderer_.drawable_); drawable && (drawable->usage() & copies) == copies) {
+            origin = {region.x, region.y};
+            return renderer_.drawable_;
+        }
+        return FrameBuildBackend::acquireMoveSurface(region, origin);
+    }
+
     void releaseFrameSurface(const SurfaceRef &surface) override {
         renderer_.releaseSurface(surface);
     }
@@ -3195,9 +3204,16 @@ bool LayerRenderer::renderFrame() {
     }
 
     // An image of the output lacks what changed since it was last drawn; one drawn directly lacks nothing.
-    const DamageRegion stale = usesLogicalTarget
+    DamageRegion stale;
+    const DamageRegion lacking = usesLogicalTarget
         ? DamageRegion({0, 0, int32_t(logicalExtent.width), int32_t(logicalExtent.height)})
         : output_->staleRegion(built.changed);
+    for (const PixelBounds &rect : lacking.rects()) {
+        forEachOutside(rect, built.shown, [&](PixelBounds part) { stale.add(part); });
+    }
+    for (const PixelBounds &rect : built.redrawn.rects()) {
+        stale.add(intersectedPixelBounds(rect, built.shown));
+    }
     if (built.target && built.target != drawable_ && !stale.isEmpty()) {
         const AttributionScope attribution(
             &encoder_.frameRecorder(),

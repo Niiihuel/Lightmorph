@@ -191,6 +191,78 @@ void everyImageHoldsAWholeFrame(bool pacedByHost) {
 void testEveryImageHoldsAWholeFrame() { everyImageHoldsAWholeFrame(false); }
 void testEveryImageHoldsAWholeFrameWithoutWaiting() { everyImageHoldsAWholeFrame(true); }
 
+/// A list of colored rows that scrolls beneath a header, whose pixels move from frame to frame.
+void testEveryImageHoldsAWholeFrameOfAScrollingList() {
+    constexpr int kHeader = 10;
+    constexpr int kRow = 7;
+    const auto rowColor = [](int row) { return std::array<int, 3>{row * 53 % 256, row * 97 % 256, row * 193 % 256}; };
+    Window window;
+    auto root = std::make_shared<Layer>();
+    root->setFrame(Rect(0, 0, kWidth, kHeight));
+    root->setBackgroundColor({1, 1, 1, 1});
+    auto list = std::make_shared<Layer>();
+    list->setFrame(Rect(0, 0, kWidth, kHeight));
+    list->setClipToBounds(true);
+    root->addSublayer(list);
+    for (int row = 0; row < 100; ++row) {
+        auto layer = std::make_shared<Layer>();
+        const auto color = rowColor(row);
+        layer->setFrame(Rect(0, row * kRow, kWidth, kRow));
+        layer->setBackgroundColor({color[0] / 255.0f, color[1] / 255.0f, color[2] / 255.0f, 1});
+        list->addSublayer(layer);
+    }
+    auto header = std::make_shared<Layer>();
+    header->setFrame(Rect(0, 0, kWidth, kHeader));
+    header->setBackgroundColor({0, 0, 0, 1});
+    root->addSublayer(header);
+
+    vulkan::LayerRenderer renderer(window.device);
+    renderer.setRecordsFrameMetrics(true);
+    renderer.setLayer(root);
+    renderer.setOutput(window.output);
+    // Every offset shown so far, the newest last.
+    std::vector<int> offsets;
+    const auto offsetShown = [&](const ReadbackContents &contents) {
+        for (size_t index = offsets.size(); index-- > 0;) {
+            bool same = true;
+            for (int y = 0; y < kHeight && same; ++y) {
+                const auto color = y < kHeader ? std::array<int, 3>{} : rowColor((y + offsets[index]) / kRow);
+                for (int x = 0; x < kWidth && same; ++x) {
+                    const auto pixel = contents.rgba(uint32_t(x), uint32_t(y));
+                    same = std::abs(pixel[0] - color[0]) <= 1 && std::abs(pixel[1] - color[1]) <= 1 && std::abs(pixel[2] - color[2]) <= 1;
+                }
+            }
+            if (same) {
+                return offsets[index];
+            }
+        }
+        return -1;
+    };
+    int offset = 200;
+    size_t moves = 0;
+    for (int frame = 0; frame < 60; ++frame) {
+        offset += (frame % 7 < 4 ? 1 : -1) * (1 + frame % 5);
+        offsets.push_back(offset);
+        list->setBounds(Rect(0, offset, kWidth, kHeight));
+        require(renderer.renderIfNeeded(), "the frame was not presented");
+        moves += renderer.frameMetrics().movedPixels > 0 ? 1 : 0;
+        for (int image = 0; image < frame % 4; ++image) {
+            if (const auto contents = window.readNextImage()) {
+                require(offsetShown(*contents) >= 0, "an image mixes frames");
+            }
+        }
+    }
+    bool showsNewest = false;
+    for (int image = 0; image < kAllImages; ++image) {
+        if (const auto contents = window.readNextImage()) {
+            showsNewest = showsNewest || offsetShown(*contents) == offset;
+        }
+    }
+    require(showsNewest, "no image shows the last frame");
+    require(moves > 50, "the list did not move the pixels it kept");
+    window.requireNoIssues();
+}
+
 void testAnOutputTakenUpAgainIsDrawnWhole() {
     Window first;
     Window second;
@@ -278,6 +350,7 @@ int main() {
     }
     return iprtest::runTests({
         {"EveryImageHoldsAWholeFrame", testEveryImageHoldsAWholeFrame},
+        {"EveryImageHoldsAWholeFrameOfAScrollingList", testEveryImageHoldsAWholeFrameOfAScrollingList},
         {"EveryImageHoldsAWholeFrameWithoutWaiting", testEveryImageHoldsAWholeFrameWithoutWaiting},
         {"AnOutputTakenUpAgainIsDrawnWhole", testAnOutputTakenUpAgainIsDrawnWhole},
         {"AnUnusedImageIsKept", testAnUnusedImageIsKept},

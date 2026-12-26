@@ -69,4 +69,25 @@ PixelBounds intersectedPixelBounds(PixelBounds a, PixelBounds b);
 /// Whether `outer` contains `inner`; an empty `inner` is contained in anything.
 bool containsPixelBounds(PixelBounds outer, PixelBounds inner);
 
+/// Calls `body` with the parts of `rect` that lie outside `hole`.
+template <class Body>
+void forEachOutside(PixelBounds rect, PixelBounds hole, const Body &body) {
+    hole = intersectedPixelBounds(rect, hole);
+    if (isEmptyPixelBounds(hole)) {
+        hole = {rect.x, rect.y, rect.width, 0};
+    }
+    const int32_t below = hole.y + hole.height;
+    const int32_t beside = hole.x + hole.width;
+    for (const PixelBounds part : {
+             PixelBounds{rect.x, rect.y, rect.width, hole.y - rect.y},
+             PixelBounds{rect.x, below, rect.width, rect.y + rect.height - below},
+             PixelBounds{rect.x, hole.y, hole.x - rect.x, hole.height},
+             PixelBounds{beside, hole.y, rect.x + rect.width - beside, hole.height},
+         }) {
+        if (!isEmptyPixelBounds(part)) {
+            body(part);
+        }
+    }
+}
+
 } // namespace ipr::rendering

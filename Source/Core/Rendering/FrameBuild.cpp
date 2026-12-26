@@ -289,9 +289,12 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         drawClip_ = damageDrawClip(scene_.damage(), extent);
         move = drawClip_ ? scene_.frameMove() : std::nullopt;
         if (move) {
-            // Moving pixels costs two copies of them, so it has to spare drawing most of the damage.
+            // Moving pixels costs two copies of them, so it has to spare drawing most of the damage. While a window
+            // changes size, the scene may reach past what holds it.
             const auto rest = damageDrawClip(move->rest, extent);
-            if (rest && !rest->isEmpty() && rest->rectArea() * 2 <= drawClip_->rectArea()) {
+            const auto &held = retainedTarget->description();
+            if (rest && !rest->isEmpty() && rest->rectArea() * 2 <= drawClip_->rectArea() && size_t(extent.width) <= held.allocatedWidth &&
+                size_t(extent.height) <= held.allocatedHeight) {
                 drawClip_ = rest;
             } else {
                 move.reset();
@@ -322,6 +325,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     SurfaceRef damageSurface;
     // The moved pixels on their way: a copy cannot overlap its source.
     SurfaceRef moveSurface;
+    std::array<int32_t, 2> moveOrigin{};
     DamageRegion surfaceClip;
     // One surface holds the whole region, and what no rectangle of it covers stays clear.
     PixelBounds surfaceBox{};
@@ -339,7 +343,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
             damageSurface = backend.acquireFrameSurface(static_cast<size_t>(surfaceBox.width), static_cast<size_t>(surfaceBox.height));
         }
         if (damageSurface && move) {
-            moveSurface = backend.acquireFrameSurface(static_cast<size_t>(move->region.width), static_cast<size_t>(move->region.height));
+            moveSurface = backend.acquireMoveSurface(move->region, moveOrigin);
             if (!moveSurface) {
                 backend.releaseFrameSurface(std::exchange(damageSurface, nullptr));
             }
@@ -452,9 +456,12 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         releaseFrameSDFSurfaces(backend);
         if (moveSurface) {
             const PixelBounds &region = move->region;
-            backend.copyFrameRegion(retainedTarget, {region.x - move->dx, region.y - move->dy}, moveSurface, {0, 0, region.width, region.height});
-            backend.copyFrameRegion(moveSurface, {0, 0}, retainedTarget, region);
-            backend.releaseFrameSurface(moveSurface);
+            backend.copyFrameRegion(retainedTarget, {region.x - move->dx, region.y - move->dy}, moveSurface,
+                {moveOrigin[0], moveOrigin[1], region.width, region.height});
+            backend.copyFrameRegion(moveSurface, moveOrigin, retainedTarget, region);
+            if (moveSurface != drawable) {
+                backend.releaseFrameSurface(moveSurface);
+            }
         }
         if (damageSurface) {
             for (const PixelBounds &rect : drawClip_->rects()) {
@@ -468,6 +475,10 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         result.target = retainedTarget;
         result.changed = drawClip_ ? *drawClip_ : DamageRegion(extent);
         if (moveSurface) {
+            if (moveSurface == drawable) {
+                result.shown = move->region;
+                result.redrawn = result.changed;
+            }
             result.changed.add(move->region);
         }
         return result;
