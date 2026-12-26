@@ -44,6 +44,7 @@ add_library(IPRCore STATIC
     Source/Core/Rendering/FrameTraversal.cpp
     Source/Core/Rendering/DrawList.cpp
     Source/Core/Rendering/FrameBuild.cpp
+    Source/Core/Rendering/FrameMove.cpp
     Source/Core/Rendering/FrameFilters.cpp
     Source/Core/Rendering/FrameRasterCache.cpp
     Source/Core/Rendering/FrameShadows.cpp

@@ -23,6 +23,21 @@ namespace ipr::rendering {
 
 class RenderTree;
 
+/// A change's bit in a set of changes.
+constexpr uint8_t changeBit(LayerChange change) {
+    return static_cast<uint8_t>(1u << static_cast<unsigned>(change));
+}
+
+/// Pixels of the last frame that a frame shows again, whole pixels away.
+struct FrameMove {
+    /// Where they are now; they were at (-dx, -dy) from there.
+    PixelBounds region;
+    int32_t dx = 0;
+    int32_t dy = 0;
+    /// What is left to draw, in the region and out of it, in place of the damage.
+    DamageRegion rest;
+};
+
 // Frame-local layer identity and source declarations, with reusable composition.
 // Append in pre-order around content preparation; publish content availability in post-order.
 class SceneSnapshot {
@@ -100,6 +115,10 @@ public:
     /// Whether the whole frame is damaged.
     bool fullDamage() const { return fullDamage_;
     }
+
+    /// The part of the damage that a copy of the last frame's pixels can draw, when enough layers moved
+    /// together by whole pixels (FrameMove.cpp). Asked after `updateComposition`.
+    std::optional<FrameMove> frameMove() const;
 
     /// Redraw the prepared scene, including captures, when a renderer-owned representation changes.
     void damagePreparedFrame();
@@ -504,6 +523,37 @@ struct NodeChildren {
     bool sharedBackdropInputUnchanged(const BackdropRecord &record, const void *target) const;
 
     ProjectionMatrix backdropTransform(NodeID node, double renderScale) const;
+
+    /// What tells a layer that only moved from one that draws something else: both report a layout change.
+    struct LayerShape {
+        uint64_t localRevision = 0;
+        Rect bounds;
+        CornerRadii radii;
+        CornerCurve curve = CornerCurve::Circular;
+        bool allowsGroupBlending = false;
+    };
+    struct RemovedNode {
+        PixelBounds bounds;
+        /// The closest layer above it that is still in the tree.
+        NodeID ancestor = 0;
+    };
+    /// Where the last frame drew its nodes, for `frameMove`; none when nothing that holds others moved.
+    struct PreviousFrame {
+        std::vector<PixelBounds> bounds;
+        std::vector<ProjectionMatrix> transforms;
+        /// The last frame's node of each node (`noNode`: it is new); empty when the table was kept.
+        std::vector<NodeID> matches;
+        /// Each node's change bits, `redrawn` among them for a node to draw again whatever they say.
+        std::vector<uint8_t> changes;
+        std::vector<RemovedNode> removed;
+    };
+    static constexpr uint8_t redrawn = 0x80;
+    std::optional<PreviousFrame> previousFrame_;
+    /// By node of the last frame until `releaseFrame`.
+    std::vector<LayerShape> shapes_;
+    bool shapesComplete_ = false;
+    static LayerShape layerShape(const Layer &layer);
+    void keepLayerShapes();
 
     DamageRegion damage_;
     bool fullDamage_ = true;

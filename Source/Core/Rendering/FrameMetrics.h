@@ -188,6 +188,8 @@ struct FrameMetrics {
     /// target, else the whole frame; and the layers it culled outside that region.
     uint64_t damageDrawnPixels = 0;
     uint64_t culledLayers = 0;
+    /// The pixels the frame copied from where the last one showed them (`SceneSnapshot::frameMove`).
+    uint64_t movedPixels = 0;
     /// Scene verification (`IPR_SCENE_VERIFY=1`): differences from a full walk.
     uint64_t sceneVerifyMismatches = 0;
     /// Subtree roots rejected by composition analysis, including roots below projected

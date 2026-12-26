@@ -1767,7 +1767,7 @@ private:
     /// The drawn region of a frame that redraws its damage: the damage and the visible regions of the
     /// backdrop groups that capture again this frame (which read the target beneath them as this frame
     /// draws it), within the frame. Nothing when the frame draws whole.
-    std::optional<DamageRegion> damageDrawClip(const PixelBounds &extent) const;
+    std::optional<DamageRegion> damageDrawClip(DamageRegion damage, const PixelBounds &extent) const;
     /// What has to be drawn for `copyClip` to come out as in a whole frame.
     DamageRegion damageSurfaceClip(const DamageRegion &copyClip, const PixelBounds &extent, double renderScale) const;
     /// Whether the frame leaves out part of `node`'s subtree.

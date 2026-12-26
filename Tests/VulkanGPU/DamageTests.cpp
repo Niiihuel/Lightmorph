@@ -42,7 +42,7 @@ bool traces = false;
 
 /// One step of a scene. Each has a seed of its own, so that a failure stays while others are left out.
 struct Step {
-    enum class Kind { Add, Change, Frame } kind;
+    enum class Kind { Add, Change, List, Scroll, Frame } kind;
     unsigned seed;
 };
 
@@ -77,6 +77,10 @@ public:
         random_.seed(step.seed);
         if (step.kind == Step::Kind::Add) {
             add();
+        } else if (step.kind == Step::Kind::List) {
+            addList();
+        } else if (step.kind == Step::Kind::Scroll) {
+            scroll();
         } else if (!layers_.empty()) {
             change();
         }
@@ -131,6 +135,72 @@ private:
                     root->addSublayer(layer);
                 }
                 break;
+        }
+    }
+
+    /// A layer that clips rows, below and above other layers, for `scroll`.
+    void addList() {
+        list_ = std::make_shared<Layer>();
+        list_->setFrame(Rect(integer(0, 20), integer(0, 20), integer(80, 150), integer(80, 150)));
+        list_->setClipToBounds(true);
+        if (integer(0, 2)) {
+            list_->setBackgroundColor(color());
+        }
+        if (integer(0, 3) == 0) {
+            list_->setCornerRadius(integer(2, 16));
+        }
+        rowsMove_ = integer(0, 1);
+        rows_ = rowsMove_ ? std::make_shared<Layer>() : list_;
+        if (rowsMove_) {
+            rows_->setFrame(Rect(0, 0, 150, 400));
+            list_->addSublayer(rows_);
+        }
+        for (int row = 0; row < 12; ++row) {
+            addRow(row * 30);
+        }
+        root->addSublayer(list_);
+        if (traces) {
+            std::printf("  list %llu, %s\n", static_cast<unsigned long long>(list_->renderID()), rowsMove_ ? "whose content moves" : "whose bounds move");
+        }
+    }
+
+    void addRow(int y) {
+        auto row = std::make_shared<Layer>();
+        row->setFrame(Rect(4, y, integer(40, 140), 26));
+        if (integer(0, 1)) {
+            row->setBackgroundColor(color());
+        }
+        auto dot = std::make_shared<ShapeLayer>();
+        dot->setPath(Path::ellipse(Rect(0, 0, 20, 20)).data());
+        dot->setFillColor(color());
+        dot->setFrame(Rect(integer(0, 100), 3, 20, 20));
+        row->addSublayer(dot);
+        rows_->addSublayer(row);
+        layers_.push_back(row);
+        layers_.push_back(dot);
+    }
+
+    void scroll() {
+        if (!list_) {
+            return;
+        }
+        const double dx = integer(0, 3) ? 0 : integer(-10, 10);
+        const double dy = integer(-24, 24) + (integer(0, 5) ? 0 : 0.5);
+        if (traces) {
+            std::printf("  scroll by %g %g\n", dx, dy);
+        }
+        if (rowsMove_) {
+            rows_->setPosition(Point(rows_->position().x + dx, rows_->position().y + dy));
+        } else {
+            const Rect bounds = list_->bounds();
+            list_->setBounds(Rect(bounds.origin.x - dx, bounds.origin.y - dy, bounds.size.width, bounds.size.height));
+        }
+        // Rows come and go as they do in a list that keeps only those it shows.
+        if (integer(0, 2) == 0) {
+            if (const auto rows = rows_->sublayers(); !rows.empty()) {
+                rows[static_cast<size_t>(integer(0, static_cast<int>(rows.size()) - 1))]->removeFromSuperlayer();
+            }
+            addRow(integer(0, 12) * 30);
         }
     }
 
@@ -270,6 +340,9 @@ private:
 
     std::mt19937 random_;
     std::vector<std::shared_ptr<Layer>> layers_;
+    std::shared_ptr<Layer> list_;
+    std::shared_ptr<Layer> rows_;
+    bool rowsMove_ = false;
 };
 
 struct Difference {
@@ -301,10 +374,21 @@ Difference difference(const ReadbackContents &a, const ReadbackContents &b) {
 std::vector<Step> stepsForSeed(unsigned seed) {
     std::mt19937 random(seed);
     std::vector<Step> steps(4 + random() % 9, Step{Step::Kind::Add, 0});
+    // Every other scene holds a list that scrolls, among fewer layers.
+    const bool scrolls = seed % 2;
+    if (scrolls) {
+        steps.resize(1 + random() % 5, Step{Step::Kind::Add, 0});
+        steps.insert(steps.begin() + static_cast<ptrdiff_t>(random() % steps.size()), {Step::Kind::List, 0});
+    }
     for (int frame = 0; frame < 9; ++frame) {
         steps.push_back({Step::Kind::Frame, 0});
-        steps.push_back({Step::Kind::Change, 0});
-        if (frame % 2) {
+        if (scrolls) {
+            steps.push_back({Step::Kind::Scroll, 0});
+        }
+        if (!scrolls || frame % 3 == 0) {
+            steps.push_back({Step::Kind::Change, 0});
+        }
+        if (!scrolls && frame % 2) {
             steps.push_back({Step::Kind::Change, 0});
         }
     }
@@ -316,7 +400,7 @@ std::vector<Step> stepsForSeed(unsigned seed) {
 }
 
 /// The first frame that shows something else than a whole redraw; nothing when all agree.
-std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_t &partial) {
+std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_t &partial, size_t &moving) {
     // Rounding may differ where a blur or a glass resolves its fragments at another origin.
     constexpr int tolerance = 2;
     Scene scene;
@@ -331,12 +415,15 @@ std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_
         const double time = 1 + frame * 0.1;
         const auto actual = kept.render(time);
         const auto drawn = kept.renderer.frameMetrics().damageDrawnPixels;
+        const auto shifted = kept.renderer.frameMetrics().movedPixels;
         partial += drawn < uint64_t{kSize} * kSize ? 1 : 0;
+        moving += shifted ? 1 : 0;
         whole.renderer.setNeedsRedraw();
         const auto expected = whole.render(time);
         const Difference found = difference(actual, expected);
         if (traces) {
-            std::printf("  frame %d, %llu pixels drawn\n", frame, static_cast<unsigned long long>(drawn));
+            std::printf("  frame %d, %llu pixels drawn and %llu moved\n", frame, static_cast<unsigned long long>(drawn),
+                static_cast<unsigned long long>(shifted));
         }
         if (found.largest > tolerance && traces) {
             for (uint32_t y = 0; y < kSize; ++y) {
@@ -370,13 +457,13 @@ std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_
 
 /// Leaves out every step the difference does not need.
 std::vector<Step> reduced(std::vector<Step> steps) {
-    size_t partial = 0;
+    size_t ignored = 0;
     for (bool changed = true; changed;) {
         changed = false;
         for (size_t index = steps.size(); index-- > 0;) {
             auto fewer = steps;
             fewer.erase(fewer.begin() + static_cast<ptrdiff_t>(index));
-            if (firstDifference(fewer, partial)) {
+            if (firstDifference(fewer, ignored, ignored)) {
                 steps = std::move(fewer);
                 changed = true;
             }
@@ -394,10 +481,11 @@ int main(int argc, char **argv) {
     ipr::ScopedDiagnosticSink quiet([](const ipr::Diagnostic &) {});
     unsigned failures = 0;
     size_t partial = 0;
+    size_t moving = 0;
     const uint64_t issues = sharedDevicePtr()->validationIssueCount();
     for (unsigned seed = first; seed < first + scenes; ++seed) {
         const auto steps = stepsForSeed(seed);
-        const auto found = firstDifference(steps, partial);
+        const auto found = firstDifference(steps, partial, moving);
         if (!found) {
             continue;
         }
@@ -407,14 +495,14 @@ int main(int argc, char **argv) {
             const auto fewer = reduced(steps);
             traces = true;
             size_t ignored = 0;
-            std::printf("%s\n", firstDifference(fewer, ignored)->c_str());
+            std::printf("%s\n", firstDifference(fewer, ignored, ignored)->c_str());
             traces = false;
         }
     }
-    std::printf("%u scenes, %zu partial frames, %u failures\n", scenes, partial, failures);
+    std::printf("%u scenes, %zu partial frames, %zu that moved pixels, %u failures\n", scenes, partial, moving, failures);
     if (sharedDevicePtr()->validationIssueCount() != issues) {
         std::fprintf(stderr, "Vulkan validation reported a warning or error\n");
         return 1;
     }
-    return failures || partial == 0 ? 1 : 0;
+    return failures || partial == 0 || (scenes > 1 && moving == 0) ? 1 : 0;
 }

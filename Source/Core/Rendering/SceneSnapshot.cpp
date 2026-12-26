@@ -634,10 +634,6 @@ bool sceneFullRebuildRequested() {
     return requested;
 }
 
-static uint8_t changeBit(LayerChange change) {
-    return static_cast<uint8_t>(1u << static_cast<unsigned>(change));
-}
-
 static bool sameBounds(const ProjectionBounds &a, const ProjectionBounds &b) {
     return a.kind == b.kind && (a.kind == ProjectionBoundsKind::Empty || a.rect == b.rect);
 }
@@ -699,6 +695,8 @@ void SceneSnapshot::beginIncrementalFrame() {
 void SceneSnapshot::releaseFrame() {
     outputUses_.clear();
     filterSources_.clear();
+    keepLayerShapes();
+    previousFrame_.reset();
     if (tableRetained_) {
         retainedLayers_.assign(layers_.begin(), layers_.end());
     }
@@ -1017,6 +1015,12 @@ bool SceneSnapshot::prepareLayersIncrementally(
                 });
             }
         }
+        PreviousFrame previousFrame;
+        if (canPreserveDamage) {
+            previousFrame.bounds = std::move(frameBounds_);
+            previousFrame.transforms = std::move(frameTransforms_);
+        }
+        shapesComplete_ = false;
         clearNodeTable();
         sourceHidden_.clear();
         walkLayers(root, prepareContent, finishLayer, renderScale);
@@ -1147,6 +1151,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
             const NodeID parent = expiredParents[index];
             const NodeID backdropNode = expiredCrossOrder[index] ? 0 : liveAncestorBackdropNode(parent);
             addBackdropDamage(backdropNode, expiredBounds[index]);
+            previousFrame.removed.push_back({expiredBounds[index], liveAncestorBackdropNode(parent)});
             if (parent != noNode && parent < keepAlive.size() && keepAlive[parent]) {
                 propagateRemovedToLiveParent(keepAlive[parent].get());
             }
@@ -1166,6 +1171,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
                     const NodeID oldParent = prev.oldNode < previousParents.size() ? previousParents[prev.oldNode] : noNode;
                     const NodeID backdropNode = crossOrderCapable ? 0 : liveAncestorBackdropNode(oldParent);
                     addBackdropDamage(backdropNode, prev.bounds);
+                    previousFrame.removed.push_back({prev.bounds, liveAncestorBackdropNode(oldParent)});
                     changedLayers.insert(prev.layer);
                     propagateRemovedToLiveParent(prev.parent);
                 }
@@ -1176,6 +1182,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
                 for (const size_t prevIndex : oldIndices) {
                     damage_.add(previousNodes[prevIndex].bounds);
                     addBackdropDamage(0, previousNodes[prevIndex].bounds);
+                    previousFrame.removed.push_back({previousNodes[prevIndex].bounds, 0});
                 }
                 for (const NodeID newNode : newNodes) {
                     damageNewNode(newNode, 0);
@@ -1212,6 +1219,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
                 }
             }
         }
+        previousFrame.changes.assign(newCount, 0);
         for (NodeID newNode = 0; newNode < newCount; ++newNode) {
             const size_t prevIndex = matchedPrevIndex[newNode];
             if (prevIndex == SIZE_MAX) {
@@ -1227,6 +1235,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
             const bool passThrough = isPassThrough(prev.flags) && isPassThrough(curr);
             bool changed = reordered[newNode] || !flagsMatch(prev.flags, curr) ||
                            prev.flags.clipsToBounds != curr.clipsToBounds || prev.replay != replayPlacements_[newNode];
+            previousFrame.changes[newNode] = prev.pendingBits | (changed ? redrawn : 0);
             if (!changed) {
                 if (passThrough) {
                     changed = nonHierarchyBits != 0 &&
@@ -1279,6 +1288,8 @@ bool SceneSnapshot::prepareLayersIncrementally(
             }
         }
         damage_.intersect(frameExtent_);
+        previousFrame.matches = matchedOldNode;
+        previousFrame_ = std::move(previousFrame);
         rematchedNodes_ = std::move(matchedOldNode);
         return false;
     }
@@ -1307,6 +1318,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
         }
     }
     std::vector<bool> stale(count, false);
+    std::vector<NodeID> redrawnNodes;
     while (!pending.empty()) {
         const NodeID node = *pending.begin();
         pending.erase(pending.begin());
@@ -1322,6 +1334,9 @@ bool SceneSnapshot::prepareLayersIncrementally(
         }
         geometry_[node] = localGeometry(node, contentRect, renderScale);
         walkNodes_[node].hasContent = contentRect.kind != ProjectionBoundsKind::Empty;
+        if (walkNodes_[node] != previousFlags) {
+            redrawnNodes.push_back(node);
+        }
         // A background color is its background layer's change.
         const uint16_t inputs =
             compositionInputs(*layer, replayPlacements_[node] ? replayPlacements_[node]->opacity : layer->opacity());
@@ -1357,6 +1372,16 @@ bool SceneSnapshot::prepareLayersIncrementally(
         damageWholeFrame(*root, renderScale);
     } else if (std::any_of(changes.begin(), changes.end(), [](uint8_t bits) { return bits != 0; })) {
         const std::vector<PixelBounds> previousBounds = frameBounds_;
+        bool movesSublayers = false;
+        for (NodeID node = 0; node < count && !movesSublayers; ++node) {
+            movesSublayers = (changes[node] & changeBit(LayerChange::Layout)) != 0 && !children_[node].sublayers.empty();
+        }
+        if (movesSublayers) {
+            previousFrame_ = PreviousFrame{previousBounds, frameTransforms_, {}, changes, {}};
+            for (const NodeID node : redrawnNodes) {
+                previousFrame_->changes[node] |= redrawn;
+            }
+        }
         updateFrameBounds(*root, renderScale, &stale);
         damageChangedNodes(changes, previousBounds);
     } else {
@@ -1660,6 +1685,9 @@ void SceneSnapshot::damagePreparedNode(NodeID node) {
             return;
         }
         damage_.add(bounds);
+        if (previousFrame_) {
+            previousFrame_->changes[target] |= redrawn;
+        }
         if (hasBackdrops) {
             backdropDamage_.push_back({target, bounds});
         }
