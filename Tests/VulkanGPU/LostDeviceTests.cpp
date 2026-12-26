@@ -141,5 +141,7 @@ void testANewDeviceDrawsTheSceneOfTheLostOne() {
 } // namespace
 
 int main() {
+    // Keeps the driver loaded, whose own allocations are otherwise taken for leaks.
+    sharedDevicePtr();
     return runTests({{"ANewDeviceDrawsTheSceneOfTheLostOne", testANewDeviceDrawsTheSceneOfTheLostOne}});
 }

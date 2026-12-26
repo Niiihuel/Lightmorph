@@ -1616,8 +1616,8 @@ void backdropLumaUpdateRateThrottlesReadbacks() {
         frame.backend.now = time;
         frame.rebuild();
         return {
-            frame.root.frameMetrics->backdropCaptures,
-            frame.list().lumaMeasurements,
+            size_t(frame.root.frameMetrics->backdropCaptures),
+            size_t(frame.list().lumaMeasurements),
         };
     };
 
