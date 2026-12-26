@@ -9,6 +9,7 @@
 #include "Vulkan/Surface.h"
 #include <algorithm>
 #include <span>
+#include <utility>
 
 #if defined(__ANDROID__)
 #include <android/native_window.h>
@@ -26,6 +27,10 @@ const uint32_t kPresentRotateVertSpv[] =
 const uint32_t kPresentRotateFragSpv[] =
     #include "Shaders/PresentRotate.frag.inc"
     ;
+
+/// How long a frame waits for the window system to give an image back, in nanoseconds: some refreshes of a
+/// slow display. A window that is not shown may never get one, and the host has other windows to draw.
+constexpr uint64_t kAcquireTimeout = 100'000'000;
 
 struct PresentPushConstants {
     uint32_t transform = 0;
@@ -150,6 +155,10 @@ VkExtent2D WindowOutput::windowSize() const {
 }
 
 bool WindowOutput::attachCreatedSurface() {
+    if (std::find(acquireSemaphores_.begin(), acquireSemaphores_.end(), VkSemaphore(VK_NULL_HANDLE)) != acquireSemaphores_.end()) {
+        detachWindow();
+        return false;
+    }
     if (!device_.supportsSurface(surface_)) {
         gate_.report(DiagnosticLevel::Error, "VulkanSwapchain", "Selected queue family does not support presentation");
         detachWindow();
@@ -161,6 +170,7 @@ bool WindowOutput::attachCreatedSurface() {
 
 void WindowOutput::detachWindow() {
     const bool hadSurface = surface_ != VK_NULL_HANDLE;
+    dropAcquiredImage();
     device_.waitUntilIdle();
     collectRetiredSwapchains(true);
     destroySwapchainImmediate();
@@ -179,8 +189,7 @@ void WindowOutput::detachWindow() {
     requestedWidth_ = 0;
     requestedHeight_ = 0;
     needsSwapchainRecreation_ = false;
-    hasAcquiredImage_ = false;
-    activeAcquireSemaphore_ = VK_NULL_HANDLE;
+    status_ = OutputStatus::Ready;
     if (hadSurface) {
         IPR_TRACE("VulkanSwapchain", "Surface detached");
     }
@@ -195,6 +204,11 @@ void WindowOutput::resize(int32_t width, int32_t height) {
         requestedHeight_ = height;
         needsSwapchainRecreation_ = true;
     }
+}
+
+void WindowOutput::setOpaque(bool opaque) {
+    needsSwapchainRecreation_ = needsSwapchainRecreation_ || opaque != opaque_;
+    opaque_ = opaque;
 }
 
 bool WindowOutput::refreshSize(bool forceRecreate) {
@@ -316,6 +330,58 @@ void WindowOutput::collectRetiredSwapchains(bool waitAll) {
     }
 }
 
+void WindowOutput::retireSwapchain() {
+    if (swapchain_ == VK_NULL_HANDLE) {
+        return;
+    }
+    RetiredSwapchain retired;
+    retired.swapchain = std::exchange(swapchain_, VK_NULL_HANDLE);
+    retired.views = std::move(swapchainViews_);
+    retired.renderFinishedSemaphores = std::move(renderFinishedSemaphores_);
+    for (size_t i = 0; i < presentFences_.size(); ++i) {
+        if (i < presentFenceArmed_.size() && presentFenceArmed_[i]) {
+            retired.presentFences.push_back(presentFences_[i]);
+        } else if (presentFences_[i] != VK_NULL_HANDLE) {
+            vkDestroyFence(device_.device(), presentFences_[i], nullptr);
+        }
+    }
+    presentFences_.clear();
+    presentFenceArmed_.clear();
+    retiredSwapchains_.push_back(std::move(retired));
+}
+
+/// Lets go of an image acquired and not drawn. Its semaphore is signaled: a submission of nothing waits on
+/// it, and it can serve again.
+void WindowOutput::dropAcquiredImage() {
+    if (!std::exchange(hasAcquiredImage_, false)) {
+        return;
+    }
+    const VkPipelineStageFlags stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+    VkSubmitInfo info{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    info.waitSemaphoreCount = 1;
+    info.pWaitSemaphores = &activeAcquireSemaphore_;
+    info.pWaitDstStageMask = &stage;
+    device_.noting(vkQueueSubmit(device_.queue(), 1, &info, VK_NULL_HANDLE));
+    activeAcquireSemaphore_ = VK_NULL_HANDLE;
+}
+
+rendering::PixelBounds WindowOutput::wholeImage() const {
+    return {0, 0, int32_t(physicalExtent_.width), int32_t(physicalExtent_.height)};
+}
+
+rendering::PixelBounds WindowOutput::staleRegion(rendering::PixelBounds changed) {
+    if (!hasAcquiredImage_) {
+        return changed;
+    }
+    // A scene may be larger than its window while the window changes size.
+    changed = rendering::intersectedPixelBounds(changed, wholeImage());
+    for (rendering::PixelBounds &region : staleRegions_) {
+        region = rendering::unitedPixelBounds(region, changed);
+    }
+    unpresentedRegion_ = rendering::unitedPixelBounds(unpresentedRegion_, changed);
+    return std::exchange(staleRegions_[acquiredIndex_], {});
+}
+
 bool WindowOutput::recreateSwapchain() {
     if (surface_ == VK_NULL_HANDLE) {
         return false;
@@ -348,20 +414,6 @@ bool WindowOutput::recreateSwapchain() {
         return false;
     }
 
-    VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-    const VkCompositeAlphaFlagBitsKHR candidates[] = {
-        VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-        VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
-        VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
-        VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR
-    };
-    for (VkCompositeAlphaFlagBitsKHR bit : candidates) {
-        if ((capabilities.supportedCompositeAlpha & bit) != 0) {
-            compositeAlpha = bit;
-            break;
-        }
-    }
-
     VkImageUsageFlags imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     if ((capabilities.supportedUsageFlags & VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT) != 0 &&
         device_.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
@@ -390,32 +442,21 @@ bool WindowOutput::recreateSwapchain() {
     createInfo.imageUsage = imageUsage;
     createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     createInfo.preTransform = capabilities.currentTransform;
-    createInfo.compositeAlpha = compositeAlpha;
+    createInfo.compositeAlpha = surfaceCompositeAlpha(capabilities.supportedCompositeAlpha, opaque_);
     createInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-    createInfo.clipped = VK_TRUE;
+    // The images keep what they show: a frame copies only what changed since (`staleRegion`).
+    createInfo.clipped = VK_FALSE;
     createInfo.oldSwapchain = oldSwapchain;
 
+    dropAcquiredImage();
     VkSwapchainKHR newSwapchain = VK_NULL_HANDLE;
-    if (vkCreateSwapchainKHR(device_.device(), &createInfo, nullptr, &newSwapchain) != VK_SUCCESS) {
+    const VkResult created = device_.noting(vkCreateSwapchainKHR(device_.device(), &createInfo, nullptr, &newSwapchain));
+    // The old one is retired even when the new one cannot be made.
+    retireSwapchain();
+    if (created != VK_SUCCESS) {
+        status_ = created == VK_ERROR_SURFACE_LOST_KHR ? OutputStatus::SurfaceLost : status_;
         gate_.report(DiagnosticLevel::Error, "VulkanSwapchain", "vkCreateSwapchainKHR failed");
         return false;
-    }
-
-    if (oldSwapchain != VK_NULL_HANDLE) {
-        RetiredSwapchain retired;
-        retired.swapchain = oldSwapchain;
-        retired.views = std::move(swapchainViews_);
-        retired.renderFinishedSemaphores = std::move(renderFinishedSemaphores_);
-        for (size_t i = 0; i < presentFences_.size(); ++i) {
-            if (i < presentFenceArmed_.size() && presentFenceArmed_[i]) {
-                retired.presentFences.push_back(presentFences_[i]);
-            } else if (presentFences_[i] != VK_NULL_HANDLE) {
-                vkDestroyFence(device_.device(), presentFences_[i], nullptr);
-            }
-        }
-        presentFences_.clear();
-        presentFenceArmed_.clear();
-        retiredSwapchains_.push_back(std::move(retired));
     }
 
     swapchain_ = newSwapchain;
@@ -472,9 +513,10 @@ bool WindowOutput::recreateSwapchain() {
             destroySwapchainImmediate();
             return false;
         }
-        vkCreateSemaphore(device_.device(), &semInfo, nullptr, &renderFinishedSemaphores_[i]);
-        if (usePresentFences) {
-            vkCreateFence(device_.device(), &fenceInfo, nullptr, &presentFences_[i]);
+        if (vkCreateSemaphore(device_.device(), &semInfo, nullptr, &renderFinishedSemaphores_[i]) != VK_SUCCESS ||
+            (usePresentFences && vkCreateFence(device_.device(), &fenceInfo, nullptr, &presentFences_[i]) != VK_SUCCESS)) {
+            destroySwapchainImmediate();
+            return false;
         }
 
         Image::Descriptor desc{};
@@ -492,8 +534,26 @@ bool WindowOutput::recreateSwapchain() {
         ));
     }
 
+    staleRegions_.assign(imageCount, wholeImage());
+    unpresentedRegion_ = wholeImage();
     needsSwapchainRecreation_ = false;
+    status_ = OutputStatus::Ready;
     return true;
+}
+
+/// The acquired image, for a frame to draw. It holds what it was last presented with unless it lacks all of
+/// the frame.
+std::shared_ptr<Image> WindowOutput::acquiredDrawable() {
+    const std::shared_ptr<Image> &drawable = swapchainImages_[acquiredIndex_];
+    drawable->setMipState(
+        0,
+        {
+            staleRegions_[acquiredIndex_] == wholeImage() ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+            0
+        }
+    );
+    return drawable;
 }
 
 std::shared_ptr<Image> WindowOutput::acquireDrawable() {
@@ -508,18 +568,24 @@ std::shared_ptr<Image> WindowOutput::acquireDrawable() {
     }
 
     collectRetiredSwapchains(false);
+    if (hasAcquiredImage_) {
+        return acquiredDrawable();
+    }
 
     for (int attempt = 0; attempt < 2; ++attempt) {
         VkSemaphore acquireSem = acquireSemaphores_[acquireSlot_];
         uint32_t index = 0;
-        const VkResult result = vkAcquireNextImageKHR(
+        const VkResult result = device_.noting(vkAcquireNextImageKHR(
             device_.device(),
             swapchain_,
-            UINT64_MAX,
+            kAcquireTimeout,
             acquireSem,
             VK_NULL_HANDLE,
             &index
-        );
+        ));
+        status_ = result == VK_TIMEOUT || result == VK_NOT_READY ? OutputStatus::Busy
+            : result == VK_ERROR_SURFACE_LOST_KHR ? OutputStatus::SurfaceLost
+                                                  : OutputStatus::Ready;
         if (result == VK_ERROR_OUT_OF_DATE_KHR) {
             needsSwapchainRecreation_ = true;
             if (!recreateSwapchain()) {
@@ -549,16 +615,7 @@ std::shared_ptr<Image> WindowOutput::acquireDrawable() {
             collectRetiredSwapchains(false);
         }
 
-        std::shared_ptr<Image> drawable = swapchainImages_[index];
-        drawable->setMipState(
-            0,
-            {
-                VK_IMAGE_LAYOUT_UNDEFINED,
-                VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
-                0
-            }
-        );
-        return drawable;
+        return acquiredDrawable();
     }
     return nullptr;
 }
@@ -574,8 +631,10 @@ Device::SubmissionOptions WindowOutput::submissionOptions() const {
 }
 
 void WindowOutput::cancelAcquire() {
-    hasAcquiredImage_ = false;
-    activeAcquireSemaphore_ = VK_NULL_HANDLE;
+    // What a frame that was not submitted meant to draw into it is not there.
+    if (hasAcquiredImage_) {
+        staleRegions_[acquiredIndex_] = wholeImage();
+    }
 }
 
 bool WindowOutput::present() {
@@ -603,7 +662,18 @@ bool WindowOutput::present() {
         presentFenceArmed_[acquiredIndex_] = true;
     }
 
-    const VkResult result = vkQueuePresentKHR(device_.queue(), &presentInfo);
+    // The window system composes again only what changed. No rectangles would mean everything.
+    const rendering::PixelBounds shown =
+        rendering::isEmptyPixelBounds(unpresentedRegion_) ? rendering::PixelBounds{0, 0, 1, 1} : unpresentedRegion_;
+    const VkRectLayerKHR rectangle{
+        {shown.x, shown.y}, {static_cast<uint32_t>(shown.width), static_cast<uint32_t>(shown.height)}, 0};
+    const VkPresentRegionKHR region{1, &rectangle};
+    VkPresentRegionsKHR regions{VK_STRUCTURE_TYPE_PRESENT_REGIONS_KHR, presentInfo.pNext, 1, &region};
+    if (device_.capabilities().supportsIncrementalPresent && !needsPreRotation()) {
+        presentInfo.pNext = &regions;
+    }
+
+    const VkResult result = device_.noting(vkQueuePresentKHR(device_.queue(), &presentInfo));
     hasAcquiredImage_ = false;
     activeAcquireSemaphore_ = VK_NULL_HANDLE;
 
@@ -611,17 +681,18 @@ bool WindowOutput::present() {
         firstPresentedIndex_ = static_cast<int32_t>(acquiredIndex_);
     }
 
+    if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
+        unpresentedRegion_ = {};
+    }
     if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
         needsSwapchainRecreation_ = true;
-        if (result == VK_ERROR_OUT_OF_DATE_KHR && presentFence != VK_NULL_HANDLE) {
-            presentFenceArmed_[acquiredIndex_] = false;
-        }
-        return result == VK_SUBOPTIMAL_KHR;
-    }
-    if (result != VK_SUCCESS && presentFence != VK_NULL_HANDLE) {
+    } else if (result == VK_ERROR_SURFACE_LOST_KHR) {
+        status_ = OutputStatus::SurfaceLost;
+    } else if (result != VK_SUCCESS && presentFence != VK_NULL_HANDLE) {
+        // After the two errors above the presentation counts as queued, and signals its fence.
         presentFenceArmed_[acquiredIndex_] = false;
     }
-    return result == VK_SUCCESS;
+    return result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR;
 }
 
 bool WindowOutput::ensureRotateResources() {

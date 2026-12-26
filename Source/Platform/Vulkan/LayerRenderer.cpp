@@ -3066,11 +3066,14 @@ bool LayerRenderer::renderFrame() {
     const std::shared_ptr<Image> physicalDrawable = output_->acquireDrawable();
     lastAcquireMS_ = (monotonicSeconds() - acquireStart) * 1000.0;
     if (!physicalDrawable) {
-        frameGate_.report(
-            DiagnosticLevel::Error,
-            kCategory,
-            "the output provided no drawable image; frame not drawn"
-        );
+        // A window that is not shown has no image to give.
+        if (output_->status() != OutputStatus::Busy) {
+            frameGate_.report(
+                DiagnosticLevel::Error,
+                kCategory,
+                "the output provided no drawable image; frame not drawn"
+            );
+        }
         return false;
     }
     const VkExtent2D logicalExtent = output_->pixelSize();
@@ -3188,7 +3191,11 @@ bool LayerRenderer::renderFrame() {
         metrics->composeMS = (built.composited - built.atlased) * 1000.0;
     }
 
-    if (built.target && built.target != drawable_) {
+    // An image of the output lacks what changed since it was last drawn; one drawn directly lacks nothing.
+    const PixelBounds stale = usesLogicalTarget
+        ? PixelBounds{0, 0, int32_t(logicalExtent.width), int32_t(logicalExtent.height)}
+        : output_->staleRegion(built.changed);
+    if (built.target && built.target != drawable_ && !isEmptyPixelBounds(stale)) {
         const AttributionScope attribution(
             &encoder_.frameRecorder(),
             RenderPassReason::copy,
@@ -3196,9 +3203,13 @@ bool LayerRenderer::renderFrame() {
         );
         const Image *targetImage = image(built.target);
         const Image *drawableImage = image(drawable_);
-        const uint32_t width = std::min(targetImage->width(), drawableImage->width());
-        const uint32_t height = std::min(targetImage->height(), drawableImage->height());
-        encoder_.appendBlit({BlitStep::copy(built.target, 0, 0, width, height, drawable_, 0, 0)});
+        const uint32_t x = static_cast<uint32_t>(stale.x);
+        const uint32_t y = static_cast<uint32_t>(stale.y);
+        const uint32_t right = std::min({x + uint32_t(stale.width), targetImage->width(), drawableImage->width()});
+        const uint32_t bottom = std::min({y + uint32_t(stale.height), targetImage->height(), drawableImage->height()});
+        if (right > x && bottom > y) {
+            encoder_.appendBlit({BlitStep::copy(built.target, x, y, right - x, bottom - y, drawable_, x, y)});
+        }
     }
 
     if (usesLogicalTarget && !preRotates) {

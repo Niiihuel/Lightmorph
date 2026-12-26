@@ -18,5 +18,7 @@ VkExtent2D surfaceWindowExtent(VkExtent2D imageExtent, VkSurfaceTransformFlagBit
 std::optional<uint32_t> surfaceImageCount(const VkSurfaceCapabilitiesKHR &capabilities);
 /// Selects an explicitly advertised normalized color format; never silently selects sRGB storage.
 std::optional<VkSurfaceFormatKHR> surfaceColorFormat(std::span<const VkSurfaceFormatKHR> formats);
+/// How the window system reads the alpha of a window's frames, whose colors are multiplied by it.
+VkCompositeAlphaFlagBitsKHR surfaceCompositeAlpha(VkCompositeAlphaFlagsKHR supported, bool opaque);
 
 } // namespace ipr::vulkan

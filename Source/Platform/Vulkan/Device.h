@@ -16,6 +16,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace ipr::vulkan {
@@ -37,6 +38,7 @@ struct DeviceCapabilities {
     bool supportsSamplerAnisotropy = false;
     bool supportsSurfaceMaintenance = false;
     bool supportsPresentationFences = false;
+    bool supportsIncrementalPresent = false;
     bool supportsRasterizationOrderColorAttachmentAccess = false;
     bool supportsLazilyAllocatedMemory = false;
     /// The driver clears an attachment with a draw shaded at 2 x 2, which loses texels while an earlier
@@ -98,6 +100,17 @@ public:
     VkSampler sampler(VkFilter minFilter, VkFilter magFilter, VkSamplerMipmapMode mipmapMode, bool clampToZeroMip) const;
 
     bool supportsSurface(VkSurfaceKHR surface) const;
+
+    /// The GPU was reset or taken away: nothing drawn from now on appears. The host makes a new device and
+    /// new renderers for it, once for all of its windows.
+    bool isLost() const { return lost_; }
+    /// Takes note of a loss that a call to this device or its queue returned; returns `result`.
+    VkResult noting(VkResult result) {
+        if (result == VK_ERROR_DEVICE_LOST && !std::exchange(lost_, true)) {
+            reportLoss();
+        }
+        return result;
+    }
     uint64_t validationIssueCount() const { return validationIssueCount_.load(); }
     bool enablesValidation() const { return enablesValidation_; }
 
@@ -136,6 +149,8 @@ public:
     void recycleTimestampQueryPool(VkQueryPool pool, uint32_t queryCount);
 
 private:
+    void reportLoss() const;
+
     struct StagedCleanup {
         std::function<void()> action;
         uint64_t bytes = 0;
@@ -187,6 +202,7 @@ private:
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     VkDevice device_ = VK_NULL_HANDLE;
     VkQueue queue_ = VK_NULL_HANDLE;
+    bool lost_ = false;
     uint32_t queueFamilyIndex_ = 0;
     VkCommandPool commandPool_ = VK_NULL_HANDLE;
     VkPipelineCache pipelineCache_ = VK_NULL_HANDLE;

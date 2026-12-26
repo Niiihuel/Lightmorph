@@ -1024,6 +1024,9 @@ struct FrameBuildResult {
     SurfaceRef target;
     /// The frame redrew only its damage into the retained frame target (an empty damage redraws nothing).
     bool redrewDamage = false;
+    /// The region of `target` this frame changed; the rest holds what the last frame left. Empty when
+    /// nothing did.
+    PixelBounds changed;
     double start = 0;
     double analyzed = 0;
     double prepared = 0;

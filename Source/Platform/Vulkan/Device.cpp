@@ -452,6 +452,10 @@ bool Device::initialize(const Options &options) {
     std::vector<const char *> enabledDeviceExtensions;
     if (options.enablesSurfaceExtensions && hasExtension(deviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
         enabledDeviceExtensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+        if (hasExtension(deviceExtensions, VK_KHR_INCREMENTAL_PRESENT_EXTENSION_NAME)) {
+            enabledDeviceExtensions.push_back(VK_KHR_INCREMENTAL_PRESENT_EXTENSION_NAME);
+            capabilities_.supportsIncrementalPresent = true;
+        }
     }
 
     auto getFeatures2 = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2KHR>(
@@ -771,7 +775,7 @@ uint64_t Device::submitCommands(
         submitInfo.pSignalSemaphores = &options.signalSemaphore;
     }
 
-    const VkResult submitResult = vkQueueSubmit(queue_, 1, &submitInfo, fence);
+    const VkResult submitResult = noting(vkQueueSubmit(queue_, 1, &submitInfo, fence));
     if (outResult) {
         *outResult = submitResult;
     }
@@ -899,8 +903,9 @@ void Device::pollCompletedSubmissions() {
         size_t completedCount = 0;
         while (completedCount < inFlight_.size()) {
             InFlightSubmission &submission = inFlight_[completedCount];
-            const VkResult status = vkGetFenceStatus(device_, submission.fence);
-            if (status != VK_SUCCESS) {
+            const VkResult status = noting(vkGetFenceStatus(device_, submission.fence));
+            // What a lost device was given counts as completed: it uses nothing anymore.
+            if (status != VK_SUCCESS && status != VK_ERROR_DEVICE_LOST) {
                 break;
             }
             if (retiredInFlightBytes_ >= submission.retiredBytes) {
@@ -923,11 +928,15 @@ void Device::pollCompletedSubmissions() {
     }
 }
 
+void Device::reportLoss() const {
+    IPR_REPORT_ERROR(kCategory, "the device was lost; the host has to make a new one");
+}
+
 bool Device::waitUntilIdle() {
     if (device_ == VK_NULL_HANDLE) {
         return true;
     }
-    const VkResult result = vkDeviceWaitIdle(device_);
+    const VkResult result = noting(vkDeviceWaitIdle(device_));
     while (!inFlight_.empty() || !activeCleanups_.empty()) {
         std::vector<InFlightSubmission> completed = std::move(inFlight_);
         inFlight_.clear();

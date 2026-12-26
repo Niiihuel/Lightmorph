@@ -1,0 +1,281 @@
+//
+//  Frames that reach a window: a swapchain over a headless surface.
+//
+
+#include "Support/VulkanTestSupport.h"
+#include "Scene/Layer.h"
+#include "Vulkan/LayerRenderer.h"
+#include <algorithm>
+#include <cstdio>
+#include <optional>
+
+using namespace ipr;
+using iprtest::ReadbackContents;
+using iprtest::require;
+
+namespace {
+
+constexpr int32_t kWidth = 256;
+constexpr int32_t kHeight = 96;
+constexpr int kBox = 20;
+/// Images to read to come across every one: a headless surface does not hand them out in turns.
+constexpr int kAllImages = 24;
+
+/// The device of these tests, or null where the driver has no headless surface.
+std::shared_ptr<vulkan::Device> windowDevice() {
+    // Never destroyed: at exit the validation layer's own statics may already be gone.
+    static auto &device = *new std::shared_ptr<vulkan::Device>([] {
+        vulkan::Device::Options options;
+        options.surfaceInstanceExtensions = {VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME};
+        options.enablesValidation = true;
+        const char *required = std::getenv("IPR_REQUIRE_VALIDATION_LAYERS");
+        if (required && required[0] == '1') {
+            return vulkan::Device::create(options);
+        }
+        ScopedDiagnosticSink quiet([](const Diagnostic &) {});
+        auto created = vulkan::Device::create(options);
+        if (!created) {
+            options.enablesValidation = false;
+            created = vulkan::Device::create(options);
+        }
+        return created;
+    }());
+    return device;
+}
+
+/// A window of `kWidth` by `kHeight` pixels, and what its images hold.
+struct Window {
+    std::shared_ptr<vulkan::Device> device = windowDevice();
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    std::shared_ptr<vulkan::WindowOutput> output;
+    uint64_t issues = device->validationIssueCount();
+
+    explicit Window(bool opaque = true) {
+        const auto create = reinterpret_cast<PFN_vkCreateHeadlessSurfaceEXT>(
+            vkGetInstanceProcAddr(device->instance(), "vkCreateHeadlessSurfaceEXT")
+        );
+        VkHeadlessSurfaceCreateInfoEXT info{VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
+        require(create && create(device->instance(), &info, nullptr, &surface) == VK_SUCCESS, "no headless surface");
+        output = std::make_shared<vulkan::WindowOutput>(*device);
+        output->setOpaque(opaque);
+        require(output->attachSurface(surface, kWidth, kHeight), "the surface was not attached");
+    }
+
+    ~Window() {
+        output->detachWindow();
+        vkDestroySurfaceKHR(device->instance(), surface, nullptr);
+    }
+
+    /// Reads the next image as its last frame left it, and presents it again. Null for one that
+    /// lacks everything: its content is let go when it is acquired, and it reads as zeros.
+    std::optional<ReadbackContents> readNextImage() {
+        const auto drawable = output->acquireDrawable();
+        require(drawable != nullptr, "no image to read");
+        ReadbackContents contents;
+        contents.width = drawable->width();
+        contents.height = drawable->height();
+        contents.bytesPerPixel = vulkan::bytesPerPixel(drawable->format());
+        contents.format = drawable->format();
+        contents.bytes.resize(size_t(contents.width) * contents.height * contents.bytesPerPixel);
+        vulkan::MappedBuffer staging(device->device());
+        require(
+            staging.create(device->physicalDevice(), contents.bytes.size(), VK_BUFFER_USAGE_TRANSFER_DST_BIT) == VK_SUCCESS,
+            "no readback buffer"
+        );
+        VkCommandBuffer commands = device->beginCommands();
+        vulkan::FrameEncoder::transitionImageLevels(commands, *drawable, 0, 1, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT, true);
+        VkBufferImageCopy region{};
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = {contents.width, contents.height, 1};
+        vkCmdCopyImageToBuffer(commands, drawable->image(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, staging.handle(), 1, &region);
+        vulkan::FrameEncoder::transitionImageLevels(commands, *drawable, 0, 1, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+            VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, true);
+        require(device->submitCommands(commands, output->submissionOptions()) != 0, "the readback was not submitted");
+        require(output->present(), "the image was not presented again");
+        device->waitUntilIdle();
+        std::memcpy(contents.bytes.data(), staging.contents(), contents.bytes.size());
+        if (std::all_of(contents.bytes.begin(), contents.bytes.end(), [](uint8_t byte) { return byte == 0; })) {
+            return std::nullopt;
+        }
+        return contents;
+    }
+
+    void requireNoIssues() const {
+        require(device->validationIssueCount() == issues, "Vulkan validation reported a warning or error");
+    }
+};
+
+/// A red box on white, moved to another place each frame, and a layer outside the window.
+struct Scene {
+    std::shared_ptr<Layer> root = std::make_shared<Layer>();
+    std::shared_ptr<Layer> box = std::make_shared<Layer>();
+    std::shared_ptr<Layer> outside = std::make_shared<Layer>();
+
+    Scene() {
+        root->setFrame(Rect(0, 0, kWidth, kHeight));
+        root->setBackgroundColor({1, 1, 1, 1});
+        box->setBackgroundColor({1, 0, 0, 1});
+        outside->setBackgroundColor({0, 0, 1, 1});
+        root->addSublayer(box);
+        root->addSublayer(outside);
+        show(0);
+    }
+
+    static int left(int place) { return 4 + place * 23 % (kWidth - kBox - 8); }
+
+    void show(int place) { box->setFrame(Rect(left(place), 30, kBox, kBox)); }
+};
+
+/// The place whose picture `contents` is, whole; -1 when it is none's.
+int placeShown(const ReadbackContents &contents, int places) {
+    for (int place = 0; place < places; ++place) {
+        const int left = Scene::left(place);
+        bool same = true;
+        for (int y = 0; y < kHeight && same; ++y) {
+            for (int x = 0; x < kWidth && same; ++x) {
+                const bool inBox = x >= left && x < left + kBox && y >= 30 && y < 30 + kBox;
+                const auto pixel = contents.rgba(uint32_t(x), uint32_t(y));
+                same = pixel[0] == 255 && pixel[1] == (inBox ? 0 : 255) && pixel[2] == (inBox ? 0 : 255);
+            }
+        }
+        if (same) {
+            return place;
+        }
+    }
+    return -1;
+}
+
+/// The newest place that the next `images` images show; each has to hold the whole picture of one.
+int newestPlaceShown(Window &window, int places, int images) {
+    int newest = -1;
+    for (int image = 0; image < images; ++image) {
+        if (const auto contents = window.readNextImage()) {
+            const int place = placeShown(*contents, places);
+            require(place >= 0, "an image mixes frames");
+            newest = std::max(newest, place);
+        }
+    }
+    return newest;
+}
+
+void testEveryImageHoldsAWholeFrame() {
+    Window window;
+    Scene scene;
+    vulkan::LayerRenderer renderer(window.device);
+    renderer.setRecordsFrameMetrics(true);
+    renderer.setLayer(scene.root);
+    renderer.setOutput(window.output);
+
+    constexpr int kFrames = 60;
+    int place = 0;
+    uint64_t smallestCopy = UINT64_MAX;
+    for (int frame = 0; frame < kFrames; ++frame) {
+        if (frame % 5 == 4) {
+            // Changes the scene and nothing in the window.
+            scene.outside->setFrame(Rect(kWidth + frame, 0, 10, 10));
+        } else {
+            scene.show(++place);
+        }
+        require(renderer.renderIfNeeded(), "the frame was not presented");
+        smallestCopy = std::min(smallestCopy, renderer.frameMetrics().blitPixels);
+        // Reading some images varies how old the next one is.
+        newestPlaceShown(window, place + 1, frame % 4);
+    }
+    CHECK_EQUAL(newestPlaceShown(window, place + 1, kAllImages), place);
+    require(smallestCopy < uint64_t(kWidth) * kHeight / 2, "small changes copy the whole window");
+    window.requireNoIssues();
+}
+
+void testAnOutputTakenUpAgainIsDrawnWhole() {
+    Window first;
+    Window second;
+    Scene scene;
+    vulkan::LayerRenderer renderer(first.device);
+    renderer.setLayer(scene.root);
+    int place = 0;
+    for (int turn = 0; turn < 6; ++turn) {
+        Window &window = turn % 2 == 0 ? first : second;
+        renderer.setOutput(window.output);
+        for (int frame = 0; frame < 5; ++frame) {
+            scene.show(++place);
+            require(renderer.renderIfNeeded(), "the frame was not presented");
+        }
+        CHECK_EQUAL(newestPlaceShown(window, place + 1, kAllImages), place);
+    }
+    first.requireNoIssues();
+}
+
+void testAnUnusedImageIsKept() {
+    Window window;
+    const auto image = window.output->acquireDrawable();
+    require(image != nullptr, "no image");
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        window.output->cancelAcquire();
+        require(window.output->acquireDrawable() == image, "the unused image was lost");
+    }
+    // One left over when the window changes size, and one when it closes.
+    window.output->cancelAcquire();
+    window.output->resize(kWidth / 2, kHeight);
+    const auto resized = window.output->acquireDrawable();
+    require(resized && resized->width() == uint32_t(kWidth) / 2, "the window kept its size");
+    window.output->cancelAcquire();
+    window.output->detachWindow();
+    require(window.output->attachSurface(window.surface, kWidth, kHeight), "the surface was not attached again");
+
+    Scene scene;
+    vulkan::LayerRenderer renderer(window.device);
+    renderer.setLayer(scene.root);
+    renderer.setOutput(window.output);
+    for (int frame = 0; frame < 10; ++frame) {
+        scene.show(frame);
+        require(renderer.renderIfNeeded(), "the frame was not presented");
+    }
+    CHECK_EQUAL(newestPlaceShown(window, 10, kAllImages), 9);
+    window.requireNoIssues();
+}
+
+void testATransparentWindowKeepsItsAlpha() {
+    Window window(false);
+    Scene scene;
+    scene.root->setBackgroundColor({0, 0, 0, 0});
+    scene.box->setBackgroundColor({1, 0, 0, 0.5});
+    vulkan::LayerRenderer renderer(window.device);
+    renderer.setLayer(scene.root);
+    renderer.setOutput(window.output);
+    for (int frame = 0; frame < 8; ++frame) {
+        renderer.setNeedsRedraw();
+        require(renderer.renderIfNeeded(), "the frame was not presented");
+    }
+    int read = 0;
+    for (int image = 0; image < kAllImages; ++image) {
+        if (const auto contents = window.readNextImage()) {
+            const auto outside = contents->rgba(200, 10);
+            const auto inside = contents->rgba(uint32_t(Scene::left(0)) + 5, 40);
+            CHECK_EQUAL(int(outside[3]), 0);
+            require(inside[3] >= 127 && inside[3] <= 128 && inside[0] == inside[3], "the color is not multiplied by its alpha");
+            ++read;
+        }
+    }
+    CHECK_GREATER(read, 0);
+    window.requireNoIssues();
+}
+
+} // namespace
+
+int main() {
+    if (!windowDevice()) {
+        std::puts("no Vulkan device");
+        return 1;
+    }
+    if (!vkGetInstanceProcAddr(windowDevice()->instance(), "vkCreateHeadlessSurfaceEXT")) {
+        std::puts("skipped: no VK_EXT_headless_surface");
+        return 0;
+    }
+    return iprtest::runTests({
+        {"EveryImageHoldsAWholeFrame", testEveryImageHoldsAWholeFrame},
+        {"AnOutputTakenUpAgainIsDrawnWhole", testAnOutputTakenUpAgainIsDrawnWhole},
+        {"AnUnusedImageIsKept", testAnUnusedImageIsKept},
+        {"ATransparentWindowKeepsItsAlpha", testATransparentWindowKeepsItsAlpha},
+    });
+}

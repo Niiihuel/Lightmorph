@@ -125,6 +125,17 @@ void formatsKeepColorStorageContract() {
     CHECK_EQUAL(selected->format, VK_FORMAT_R8G8B8A8_UNORM);
 }
 
+void alphaIsReadAsTheFrameMeansIt() {
+    constexpr VkCompositeAlphaFlagsKHR opaque = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    constexpr VkCompositeAlphaFlagsKHR multiplied = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+    constexpr VkCompositeAlphaFlagsKHR inherited = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+    CHECK_EQUAL(ipr::vulkan::surfaceCompositeAlpha(opaque | multiplied, true), VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR);
+    CHECK_EQUAL(ipr::vulkan::surfaceCompositeAlpha(opaque | multiplied, false), VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR);
+    CHECK_EQUAL(ipr::vulkan::surfaceCompositeAlpha(opaque | inherited, false), VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR);
+    CHECK_EQUAL(ipr::vulkan::surfaceCompositeAlpha(opaque, false), VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR);
+    CHECK_EQUAL(ipr::vulkan::surfaceCompositeAlpha(multiplied, true), VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR);
+}
+
 } // namespace
 
 int main() {
@@ -135,5 +146,6 @@ int main() {
         {"Unavailable or unsupported surface rejects creation", unavailableSurfacesAreRejected},
         {"Image counts stay within bounds without overflow", imageCountsRespectLimits},
         {"Format selection preserves color interpretation", formatsKeepColorStorageContract},
+        {"Alpha is read as the frame means it", alphaIsReadAsTheFrameMeansIt},
     });
 }

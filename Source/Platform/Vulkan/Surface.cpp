@@ -62,4 +62,17 @@ std::optional<VkSurfaceFormatKHR> surfaceColorFormat(std::span<const VkSurfaceFo
     return std::nullopt;
 }
 
+VkCompositeAlphaFlagBitsKHR surfaceCompositeAlpha(VkCompositeAlphaFlagsKHR supported, bool opaque) {
+    const VkCompositeAlphaFlagBitsKHR wanted =
+        opaque ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR : VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+    // The window system decides under `INHERIT`; the others are read otherwise than the frame means them.
+    for (const VkCompositeAlphaFlagBitsKHR mode : {wanted, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR, VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+             VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR}) {
+        if ((supported & mode) != 0) {
+            return mode;
+        }
+    }
+    return VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
+}
+
 } // namespace ipr::vulkan

@@ -435,6 +435,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         retainedFrameGeneration_ = backend.frameTargetGeneration();
         retainedFrameExtent_ = extent;
         result.target = retainedTarget;
+        result.changed = drawClip_.value_or(extent);
         return result;
     }
 
@@ -464,6 +465,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     backend.drawRootList(contents, target, backend.isSampleable(target) ? &capture : nullptr);
     releaseFrameSDFSurfaces(backend);
     result.target = target;
+    result.changed = extent;
     return result;
 }
 

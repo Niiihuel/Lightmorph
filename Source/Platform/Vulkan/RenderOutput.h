@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Diagnostics/Diagnostics.h"
+#include "Rendering/DamageRegion.h"
 #include "Vulkan/DescriptorArena.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/Image.h"
@@ -22,6 +23,14 @@ struct ANativeWindow;
 
 namespace ipr::vulkan {
 
+enum class OutputStatus {
+    Ready,
+    /// The window system holds every image, as it may while it does not show the window. Try again later.
+    Busy,
+    /// The window's surface is gone: the host attaches a new one.
+    SurfaceLost,
+};
+
 /// Abstract destination for `LayerRenderer` frames: either an offscreen `Image` or a window swapchain.
 class RenderOutput {
 public:
@@ -31,8 +40,13 @@ public:
     virtual VkExtent2D pixelSize() const = 0;
     virtual VkFormat format() const = 0;
 
-    /// Acquires the physical target image for the next frame; null leaves redraws pending.
+    /// Acquires the physical target image for the next frame; null leaves redraws pending (`status`).
     virtual std::shared_ptr<Image> acquireDrawable() = 0;
+    /// Why `acquireDrawable` returned null, or what `present` found.
+    virtual OutputStatus status() const { return OutputStatus::Ready; }
+    /// Takes note that a frame changed `changed`, and returns the region to draw into the acquired image so
+    /// that it holds the whole frame. A renderer's first frame in an output changes everything.
+    virtual rendering::PixelBounds staleRegion(rendering::PixelBounds changed) { return changed; }
 
     virtual bool presentsToSwapchain() const { return false; }
     virtual bool needsPreRotation() const { return false; }
@@ -56,6 +70,7 @@ public:
     }
 
     virtual Device::SubmissionOptions submissionOptions() const { return {}; }
+    /// The acquired image was not drawn: the output keeps it for the next frame.
     virtual void cancelAcquire() {}
     virtual bool present() = 0;
 };
@@ -106,10 +121,15 @@ public:
     void resize(int32_t width, int32_t height);
     bool refreshSize(bool forceRecreate = false);
     bool hasWindow() const { return surface_ != VK_NULL_HANDLE; }
+    /// Whether the window hides what lies behind it, as it does by default. The frames of one that does not
+    /// reach the window system with their alpha, their colors multiplied by it, where the surface allows it.
+    void setOpaque(bool opaque);
 
     VkExtent2D pixelSize() const override { return windowExtent_; }
     VkFormat format() const override { return surfaceFormat_.format; }
     std::shared_ptr<Image> acquireDrawable() override;
+    OutputStatus status() const override { return status_; }
+    rendering::PixelBounds staleRegion(rendering::PixelBounds changed) override;
     bool presentsToSwapchain() const override { return true; }
     bool needsPreRotation() const override {
         return surfaceTransform_ != VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
@@ -142,6 +162,10 @@ private:
     VkExtent2D windowSize() const;
     bool attachCreatedSurface();
     bool recreateSwapchain();
+    void retireSwapchain();
+    void dropAcquiredImage();
+    std::shared_ptr<Image> acquiredDrawable();
+    rendering::PixelBounds wholeImage() const;
     void destroySwapchainImmediate();
     void collectRetiredSwapchains(bool waitAll);
     bool ensureRotateResources();
@@ -160,10 +184,15 @@ private:
     int32_t requestedWidth_ = 0;
     int32_t requestedHeight_ = 0;
     bool needsSwapchainRecreation_ = false;
+    bool opaque_ = true;
 
     std::vector<VkImage> swapchainHandles_;
     std::vector<VkImageView> swapchainViews_;
     std::vector<std::shared_ptr<Image>> swapchainImages_;
+    /// What each image lacks of the frames drawn since it was, and what the window system has not been shown.
+    std::vector<rendering::PixelBounds> staleRegions_;
+    rendering::PixelBounds unpresentedRegion_;
+    OutputStatus status_ = OutputStatus::Ready;
     std::vector<VkSemaphore> renderFinishedSemaphores_;
     std::vector<VkFence> presentFences_;
     std::vector<bool> presentFenceArmed_;
