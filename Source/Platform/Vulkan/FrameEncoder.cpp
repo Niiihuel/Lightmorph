@@ -552,7 +552,7 @@ void FrameEncoder::applyTransitions(VkCommandBuffer cmd, const ScheduledPass &pa
     VkPipelineStageFlags srcStageMask = 0;
     VkPipelineStageFlags dstStageMask = 0;
     for (uint32_t entry = pass.firstTransition; entry < pass.endTransition; ++entry) {
-        collectTransition(schedule.transitions[entry], pass.kind, passMode, barriers, srcStageMask, dstStageMask);
+        collectTransition(schedule.transitions[entry], passMode, barriers, srcStageMask, dstStageMask);
     }
     if (!barriers.empty()) {
         vkCmdPipelineBarrier(
@@ -572,7 +572,6 @@ void FrameEncoder::applyTransitions(VkCommandBuffer cmd, const ScheduledPass &pa
 
 void FrameEncoder::collectTransition(
     const rendering::ResourceTransition &transition,
-    FrameOperationKind passKind,
     RenderPassMode passMode,
     std::vector<VkImageMemoryBarrier> &barriers,
     VkPipelineStageFlags &srcStageMask,
@@ -675,14 +674,10 @@ void FrameEncoder::collectTransition(
         return;
     }
     if (rendering::hasUsage(after, ResourceUsage::sampled)) {
-        // No Vulkan vertex shader samples textures; keep dstStage off VERTEX_SHADER_BIT so tile-based
-        // GPUs can overlap geometry/binning of subsequent passes with preceding fragment work.
-        VkPipelineStageFlags sampledStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-        if (passKind == FrameOperationKind::compute) {
-            sampledStage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
-        } else if (passKind != FrameOperationKind::draw) {
-            sampledStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
-        }
+        // Both stages that sample, whichever does first: the schedule makes no transition between two reads, so the
+        // later one relies on this barrier. No vertex shader samples textures; keeping its stage off lets
+        // tile-based GPUs overlap the binning of later passes with preceding fragment work.
+        constexpr VkPipelineStageFlags sampledStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
         collectImageLevelBarriers(
             root,
             0,
@@ -698,15 +693,11 @@ void FrameEncoder::collectTransition(
     }
 }
 
-void FrameEncoder::applyTransition(
-    VkCommandBuffer cmd,
-    const rendering::ResourceTransition &transition,
-    FrameOperationKind passKind
-) {
+void FrameEncoder::applyTransition(VkCommandBuffer cmd, const rendering::ResourceTransition &transition) {
     std::vector<VkImageMemoryBarrier> barriers;
     VkPipelineStageFlags srcStageMask = 0;
     VkPipelineStageFlags dstStageMask = 0;
-    collectTransition(transition, passKind, RenderPassMode::standard, barriers, srcStageMask, dstStageMask);
+    collectTransition(transition, RenderPassMode::standard, barriers, srcStageMask, dstStageMask);
     if (!barriers.empty()) {
         vkCmdPipelineBarrier(
             cmd,

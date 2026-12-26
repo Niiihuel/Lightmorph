@@ -273,17 +273,12 @@ private:
     void applyTransitions(VkCommandBuffer cmd, const rendering::ScheduledPass &pass, RenderPassMode passMode);
     void collectTransition(
         const rendering::ResourceTransition &transition,
-        rendering::FrameOperationKind passKind,
         RenderPassMode passMode,
         std::vector<VkImageMemoryBarrier> &barriers,
         VkPipelineStageFlags &srcStageMask,
         VkPipelineStageFlags &dstStageMask
     );
-    void applyTransition(
-        VkCommandBuffer cmd,
-        const rendering::ResourceTransition &transition,
-        rendering::FrameOperationKind passKind = rendering::FrameOperationKind::draw
-    );
+    void applyTransition(VkCommandBuffer cmd, const rendering::ResourceTransition &transition);
     void encodePass(const rendering::ScheduledPass &pass);
     void encodeDraw(const rendering::ScheduledPass &pass, RenderPassMode passMode, AuditRecord *audit);
     void encodeBlit(size_t index, AuditRecord *audit);
