@@ -118,6 +118,9 @@ void workBoundsGrowByTheGaussianReach() {
     bounded.destinationShape = std::vector<PixelBounds>{{90, 90, 20, 20}};
     sequence = createBlurPassSequence(bounded, surfaces, {});
     CHECK(sequence.boundsRect == (PixelBounds{61, 61, 48, 48}));
+    // The level holds the whole shape and a texel around it, which the next pass reads.
+    const PixelBounds level = sequence.passes.front().levelSurfaceBounds;
+    CHECK(level.x + level.width >= 111 && level.y + level.height >= 111);
 }
 
 // Residual variance <= 0.5 uses a single 4-tap bilinear pass with offset 2*g/(1 + 2*g).

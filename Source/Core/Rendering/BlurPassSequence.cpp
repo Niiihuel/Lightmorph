@@ -199,6 +199,11 @@ struct PyramidState {
         const double width = static_cast<double>(bounds[2] - bounds[0]);
         const double height = static_cast<double>(bounds[3] - bounds[1]);
         outBounds = insetRect(roundOutward(bounds[0], bounds[1], width, height), -1, -1);
+        if (shape.has_value()) {
+            // The shape can reach past the bounds, and what lies around it is read as well: without a texel of it, a
+            // texture that ends with the level repeats the shape's last row there.
+            outBounds = uniteRect(outBounds, insetRect(boundingBox(*shape), -1, -1));
+        }
         const bool valid = outBounds.width >= 1 && outBounds.height >= 1 &&
             outBounds.width <= maxTextureExtent && outBounds.height <= maxTextureExtent;
         if (!valid) {
