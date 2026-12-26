@@ -135,6 +135,28 @@ void FrameBuilder::prepareFrameGeometry(const std::shared_ptr<Layer> &root, cons
     contentsPrepared(reused, count);
 }
 
+void FrameBuilder::verifyScene(FrameBuildBackend &backend, double renderScale) {
+    if (!sceneVerificationEnabled()) {
+        return;
+    }
+    std::vector<PreparedContent> expected(scene_.layers().size());
+    auto differences = scene_.verifyAgainstFullWalk(backend.rootLayer(), [&](const std::shared_ptr<Layer> &layer, NodeID node) {
+        PreparedContent ignored;
+        return prepareContent(layer, renderScale, backend.contents(), node < expected.size() ? expected[node] : ignored);
+    }, renderScale, opacityCullThreshold_);
+    for (size_t node = 0; node < expected.size(); ++node) {
+        const auto &actual = preparedContents_[node];
+        const auto &wanted = expected[node];
+        if (actual.content != wanted.content || actual.rastered != wanted.rastered || actual.solidFill != wanted.solidFill) {
+            differences.push_back(scene_.layers()[node]->name().value_or("node " + std::to_string(node)) + ": prepared content differs");
+        }
+    }
+    recordSceneVerificationFailures(differences.size());
+    for (const auto &difference : differences) {
+        IPR_REPORT_ERROR("SceneVerification", difference);
+    }
+}
+
 void FrameBuilder::buildSceneComposition() {
     scene_.updateComposition(opacityCullThreshold_);
     IPR_ASSERT(scene_.composition().valid, "Renderer must supply a single parent-before-child tree");

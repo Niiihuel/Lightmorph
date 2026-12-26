@@ -1565,7 +1565,9 @@ public:
     const RenderTree *renderTree() override { return renderer_.renderTree(); }
     ContentBackend &contents() override { return *renderer_.contents_; }
     double takeUpdateTime() override { return renderer_.takeUpdateTime(monotonicSeconds()); }
-    void verifyScene() override {}
+    void verifyScene() override {
+        renderer_.frameBuilder_.verifyScene(*this, root_.renderScale);
+    }
     void sceneDidUpdate() override {}
 
 private:

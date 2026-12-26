@@ -9,6 +9,7 @@
 // `IPR_DAMAGE_TRACE=1` prints the fewest steps that still fail, for each failing seed.
 
 #include "Path/Path.h"
+#include "Rendering/SceneSnapshot.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ColorMatrixFilter.h"
@@ -516,6 +517,7 @@ int main(int argc, char **argv) {
             traces = false;
         }
     }
+    failures += static_cast<unsigned>(rendering::sceneVerificationFailures());
     std::printf("%u scenes, %zu partial frames, %zu that moved pixels, %u failures\n", scenes, partial, moving, failures);
     if (sharedDevicePtr()->validationIssueCount() != issues) {
         std::fprintf(stderr, "Vulkan validation reported a warning or error\n");

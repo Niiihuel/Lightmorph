@@ -1796,7 +1796,9 @@ public:
         return renderer_.takeUpdateTime(monotonicSeconds());
     }
 
-    void verifyScene() override {}
+    void verifyScene() override {
+        renderer_.frameBuilder_.verifyScene(*this, root_.renderScale);
+    }
     void sceneDidUpdate() override {}
 
 private:

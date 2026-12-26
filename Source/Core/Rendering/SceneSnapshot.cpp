@@ -1982,6 +1982,9 @@ std::vector<std::string> SceneSnapshot::verifyAgainstFullWalk(
     full.setRenderTree(renderTree_);
     full.beginFrame();
     full.walkLayers(root, prepareContent, [](const auto &, const auto &) {}, renderScale);
+    if (root) {
+        full.damageWholeFrame(*root, renderScale);
+    }
     std::vector<std::string> differences;
     const auto name = [&](NodeID node) {
         return layers_[node]->name().value_or("node " + std::to_string(node));

@@ -1438,6 +1438,8 @@ public:
     ProjectionBounds prepareContent(const std::shared_ptr<Layer> &layer, double renderScale, ContentBackend &backend, PreparedContent &prepared) const;
     /// The frame's prepared contents, by node.
     std::vector<PreparedContent> &preparedContents() { return preparedContents_; }
+    /// Under `IPR_SCENE_VERIFY=1`, reports what the prepared scene differs in from one prepared from nothing.
+    void verifyScene(FrameBuildBackend &backend, double renderScale);
     /// Resolves standalone surfaces in the target spaces rendering uses (an image only where it is
     /// sampled trilinearly, a 1 × 1 target for a transformed unmapped image), shares an image's
     /// mipmapped surface with its other trilinear uses, and admits every other drawn content to the
