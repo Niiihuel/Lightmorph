@@ -97,6 +97,14 @@ public:
     /// `prepareLayersIncrementally`.
     void noteChange(const Layer &changed, LayerChange change);
 
+    /// What a backend keeps by node, told how a rebuilt table numbers the nodes that it keeps.
+    struct KeptNodes {
+        /// Called before any node of the rebuilt table is prepared.
+        std::function<void()> begin;
+        /// The `count` nodes from `from` in the last table are those from `to` in this one.
+        std::function<void(NodeID from, NodeID to, NodeID count)> keep;
+    };
+
     /// Prepares the frame from the previous node table when no change since that frame altered
     /// which layers are instances or where they sit: hierarchy and attachment changes, a changed
     /// layer without an instance, an instance released since, a different root or scale, and
@@ -106,9 +114,10 @@ public:
     /// node recomputes its parent until an ancestor's extent is unchanged and the ancestor had no
     /// change of its own. `finishLayer` is called for the recomputed nodes only: the backend keeps
     /// the previous results of the others. Returns whether the table was reused.
-    bool prepareLayersIncrementally(const std::shared_ptr<Layer> &root, const PrepareNodeContent &prepareContent, const FinishLayer &finishLayer, double renderScale);
+    /// With `kept`, a rebuild copies the rows of each subtree without changes instead of preparing it again.
+    bool prepareLayersIncrementally(const std::shared_ptr<Layer> &root, const PrepareNodeContent &prepareContent, const FinishLayer &finishLayer, double renderScale, const KeptNodes *kept = nullptr);
 
-    /// The nodes the last `prepareLayersIncrementally` recomputed; every node after a rebuild.
+    /// The nodes the last `prepareLayersIncrementally` recomputed; every node it did not keep after a rebuild.
     size_t recomputedNodes() const { return recomputedNodes_; }
 
     const DamageRegion &damage() const { return damage_; }
@@ -240,10 +249,7 @@ public:
 
     bool replayRoot(NodeID node) const { return replayRoots_[node]; }
 
-    size_t instanceCount(const Layer *layer) const {
-        const auto found = instances_.find(layer);
-        return found == instances_.end() ? 0 : found->second.size();
-    }
+    size_t instanceCount(const Layer *layer) const { return layer ? instances(*layer).size() : 0; }
 
     /// The placement a portal gives its replay root (`portalReplayPlacement`); null for other nodes.
     const std::optional<ReplayPlacement> &replayPlacement(NodeID node) const {
@@ -339,7 +345,20 @@ struct NodeChildren {
     NodeID mask = noNode;
 };
 
+    struct PreviousTable;
     void clearNodeTable();
+    void clearNodeRows();
+    static NodeID subtreeEnd(const std::vector<NodeChildren> &table, NodeID node);
+    /// Moves the rows of the table out, with the changes since it was built.
+    PreviousTable takeNodeTable();
+    /// Marks the nodes of `previous` that a rebuild prepares again.
+    void findKeptSubtrees(PreviousTable &previous) const;
+    /// `layer`'s node in the last table when it stood there under the same parent, outside of any replay.
+    NodeID previousNode(const Layer &layer, NodeID parent) const;
+    /// Appends the rows of `from`'s subtree in the last table under `parent`; returns its node.
+    NodeID keepSubtree(NodeID from, NodeID parent);
+    /// Forgets the layers of `previous` that are not in this table.
+    void forgetRemovedLayers(const PreviousTable &previous);
     /// The flags of `layer`'s node that the walk derives from the layer alone.
     /// `replay` is the placement of a portal's replay root.
     static SceneNode nodeFlags(const Layer &layer, NodeID parent, const ReplayPlacement *replay = nullptr);
@@ -425,12 +444,12 @@ struct NodeChildren {
     std::vector<bool> failed_;
     std::vector<NodeID> scopes_;
     std::vector<const Layer *> activeLayers_;
-    std::vector<std::unordered_set<const Layer *>> enteredLayers_;
+    /// The scopes the walk is in, the scene's (`noNode`) first; none outside a walk.
+    std::vector<NodeID> openScopes_;
     /// Portals whose source the walk had not entered, by node: they replay nothing and hide nothing.
     std::vector<bool> unresolvedPortalSources_;
     std::vector<SceneNode> nodes_;
     std::vector<std::shared_ptr<Layer>> layers_;
-    std::unordered_map<const Layer *, NodeID> nodeIDs_;
     std::vector<FilterSource> filterSources_;
     const RenderTree *renderTree_ = nullptr;
     SceneComposition composition_;
@@ -497,7 +516,55 @@ struct NodeChildren {
     std::vector<bool> walkFailed_;
     bool walkHasReferences_ = false;
     std::vector<std::weak_ptr<Layer>> retainedLayers_;
-    std::unordered_map<const Layer *, std::vector<NodeID>> instances_;
+    /// The nodes of a layer in the table that has the number `table`; an entry of another table holds none.
+    struct Instances {
+        NodeID first = noNode;
+        uint64_t table = 0;
+        /// All of them, when they are several.
+        std::vector<NodeID> several;
+    };
+    using InstanceMap = std::unordered_map<const Layer *, Instances>;
+    InstanceMap instances_;
+    /// Each node's entry in `instances_`.
+    std::vector<InstanceMap::value_type *> instanceEntries_;
+    uint64_t table_ = 0;
+    /// The last table while another is built from it.
+    struct PreviousTable {
+        /// Null for a layer that is gone, and for one whose row was kept.
+        std::vector<std::shared_ptr<Layer>> layers;
+        std::vector<std::weak_ptr<Layer>> retained;
+        std::vector<SceneNode> nodes;
+        std::vector<uint16_t> compositionInputs;
+        std::vector<NodeChildren> children;
+        std::vector<LayerGeometryResult> geometry;
+        std::vector<std::optional<ReplayPlacement>> replayPlacements;
+        std::vector<NodeID> scopes;
+        std::vector<NodeID> fieldsAndPortals;
+        std::vector<InstanceMap::value_type *> instanceEntries;
+        uint64_t table = 0;
+        /// Each node's change bits since that table.
+        std::vector<uint8_t> changes;
+        std::vector<PixelBounds> frameBounds;
+        std::vector<ProjectionMatrix> frameTransforms;
+        std::vector<double> sublayerSpreads;
+        std::vector<NodeID> meshedAncestors;
+        /// The nodes whose layer has several.
+        std::vector<bool> replayed;
+        /// The nodes to prepare again; the others are the roots of subtrees whose rows can be kept.
+        std::vector<bool> walks;
+        const KeptNodes *kept = nullptr;
+        /// Each node's node in the new table, kept or prepared again under the same parent.
+        std::vector<NodeID> next;
+        /// Each new node's node here, likewise, and whether its row was kept.
+        std::vector<NodeID> last;
+        std::vector<bool> keeps;
+
+        const Layer *parentLayer(NodeID node) const {
+            const NodeID parent = nodes[node].parent;
+            return parent == noNode ? nullptr : layers[parent].get();
+        }
+    };
+    PreviousTable *previousTable_ = nullptr;
     /// Nodes whose content is another layer's output: its size follows the source, whose changes
     /// are not delivered as changes of the consumer.
     std::vector<NodeID> outputContentNodes_;
@@ -564,6 +631,8 @@ struct NodeChildren {
     std::optional<PreviousFrame> previousFrame_;
     /// By node of the last frame until `releaseFrame`.
     std::vector<LayerShape> shapes_;
+    /// The last frame's node of each node whose row a rebuild kept (`noNode`: it did not); empty if it kept none.
+    std::vector<NodeID> keptShapes_;
     bool shapesComplete_ = false;
     static LayerShape layerShape(const Layer &layer);
     void keepLayerShapes();

@@ -110,6 +110,22 @@ void FrameBuilder::pruneLayerDiagnostics() {
 void FrameBuilder::prepareFrameGeometry(const std::shared_ptr<Layer> &root, const RenderTree *tree, double renderScale, FrameBuildBackend &backend) {
     scene_.setRenderTree(tree);
     ContentBackend &contents = backend.contents();
+    std::vector<PreparedContent> lastContents;
+    std::vector<LayerFrameBounds> lastBounds;
+    const SceneSnapshot::KeptNodes kept{
+        [&] {
+            lastContents = std::exchange(preparedContents_, {});
+            lastBounds = std::exchange(layerBounds_, {});
+        },
+        [&](NodeID from, NodeID to, NodeID count) {
+            preparedContents_.resize(to + count);
+            layerBounds_.resize(to + count);
+            for (NodeID index = 0; index < count; ++index) {
+                preparedContents_[to + index] = std::move(lastContents[from + index]);
+                layerBounds_[to + index] = lastBounds[from + index];
+            }
+        }
+    };
     const bool reused = scene_.prepareLayersIncrementally(root, [&](const std::shared_ptr<Layer> &current, NodeID node) {
         if (preparedContents_.size() <= node) {
             preparedContents_.resize(node + 1);
@@ -125,7 +141,7 @@ void FrameBuilder::prepareFrameGeometry(const std::shared_ptr<Layer> &root, cons
         }
         setLayerBounds(geometry.node, {rectForProjectionBounds(geometry.boundingBox), rectForProjectionBounds(geometry.contentRect), geometry.rasterBox,
             geometry.filterInputBox});
-    }, renderScale);
+    }, renderScale, &kept);
     const size_t count = scene_.layers().size();
     if (!reused) {
         // A rebuilt table renumbers the nodes: nothing past its end survives.

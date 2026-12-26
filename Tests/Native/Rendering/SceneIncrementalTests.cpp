@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <random>
 #include <stdexcept>
 #include <string>
 
@@ -83,15 +84,21 @@ std::shared_ptr<Layer> makeLayer(Rect bounds, Point position, bool content = tru
 }
 
 /// A snapshot driven the way the renderer drives it: the root's rendering observers deliver every
-/// change, each frame begins incrementally, and verification compares it with a full walk.
+/// change, each frame begins incrementally, and verification compares it with a full walk. A rebuild keeps
+/// the rows of the subtrees without changes, and compares with a snapshot that prepares every node again.
 struct Scene {
     std::shared_ptr<Layer> root = makeLayer({0, 0, 200, 200}, {100, 100});
     SceneSnapshot snapshot;
+    SceneSnapshot whole;
+    /// The layer each node was prepared for, as a backend keeps its results.
+    std::vector<const Layer *> prepared;
+    size_t kept = 0;
     std::vector<NodeID> finished;
 
     Scene() {
         root->addRenderingObserver(this, [this](Layer &changed, LayerChange change) {
             snapshot.noteChange(changed, change);
+            whole.noteChange(changed, change);
         });
     }
 
@@ -103,18 +110,60 @@ struct Scene {
     bool frame() {
         finished.clear();
         snapshot.beginIncrementalFrame();
-        const bool reused = snapshot.prepareLayersIncrementally(root, prepareContent, [this](const auto &, const auto &geometry) {
+        whole.beginIncrementalFrame();
+        std::vector<const Layer *> last;
+        const SceneSnapshot::KeptNodes keeping{[&] { last = std::exchange(prepared, {}); }, [&](NodeID from, NodeID to, NodeID count) {
+            prepared.resize(to);
+            prepared.insert(prepared.end(), last.begin() + from, last.begin() + from + count);
+            kept += count;
+        }};
+        const auto prepareNode = [this](const std::shared_ptr<Layer> &layer, NodeID node) {
+            prepared.resize(std::max(prepared.size(), node + 1));
+            prepared[node] = layer.get();
+            return prepareContent(layer, node);
+        };
+        const bool reused = snapshot.prepareLayersIncrementally(root, prepareNode, [this](const auto &, const auto &geometry) {
             finished.push_back(geometry.node);
-        }, 2);
+        }, 2, &keeping);
+        prepared.resize(snapshot.layers().size());
+        for (NodeID node = 0; node < prepared.size(); ++node) {
+            require(prepared[node] == snapshot.layers()[node].get() || snapshot.failed(node), "a backend's results follow the nodes that a rebuild keeps");
+        }
+        whole.prepareLayersIncrementally(root, prepareContent, [](const auto &, const auto &) {}, 2);
         const auto differences = snapshot.verifyAgainstFullWalk(root, prepareContent, 2);
         for (const auto &difference : differences) {
             std::cerr << difference << '\n';
         }
         require(differences.empty(), "the incremental preparation matches a full walk");
         snapshot.updateComposition();
+        whole.updateComposition();
         requireCompositionMatchesFullWalk();
+        requireSameFrame();
         snapshot.releaseFrame();
+        whole.releaseFrame();
         return reused;
+    }
+
+    /// What the frame draws again is the same whether a rebuild kept rows or not.
+    void requireSameFrame() {
+        require(snapshot.fullDamage() == whole.fullDamage() && std::ranges::equal(snapshot.damage().rects(), whole.damage().rects()),
+            "the damage matches a table built again");
+        const auto move = snapshot.frameMove();
+        const auto expected = whole.frameMove();
+        require(move.has_value() == expected.has_value() &&
+                (!move || (move->region == expected->region && move->dx == expected->dx && move->dy == expected->dy &&
+                              std::ranges::equal(move->rest.rects(), expected->rest.rects()))),
+            "the pixels that move match a table built again");
+        require(snapshot.nodes() == whole.nodes() && std::ranges::equal(snapshot.fieldAndPortalNodes(), whole.fieldAndPortalNodes()),
+            "the nodes match a table built again");
+        for (NodeID node = 0; node < snapshot.layers().size(); ++node) {
+            const Layer &layer = *snapshot.layers()[node];
+            require(std::ranges::equal(snapshot.instances(layer), whole.instances(layer)), "a layer's instances match a table built again");
+            require(snapshot.frameBounds(node) == whole.frameBounds(node) && snapshot.subtreeEnd(node) == whole.subtreeEnd(node) &&
+                    snapshot.geometry(node).node == node && snapshot.geometry(node).rasterBox == whole.geometry(node).rasterBox &&
+                    snapshot.geometry(node).filterInputBox == whole.geometry(node).filterInputBox,
+                "a node's bounds match a table built again");
+        }
     }
 
     void requireCompositionMatchesFullWalk() {
@@ -168,6 +217,180 @@ void hierarchyChangesRebuild() {
     child->removeFromSuperlayer();
     require(!scene.frame(), "a removed sublayer rebuilds it");
     require(scene.frame(), "and the next unchanged frame reuses it");
+}
+
+void rebuildsKeepTheRowsOfWhatDidNotChange() {
+    Scene scene;
+    std::vector<std::shared_ptr<Layer>> groups;
+    for (int index = 0; index < 4; ++index) {
+        groups.push_back(makeLayer({0, 0, 40, 40}, {20.0 + 45 * index, 50}));
+        for (int child = 0; child < 3; ++child) {
+            groups.back()->addSublayer(makeLayer({0, 0, 10, 10}, {5.0 + 10 * child, 5}));
+        }
+        scene.root->addSublayer(groups.back());
+    }
+    scene.frame();
+    // Taking the first group out moves the rows of the others, which are not prepared again.
+    groups[0]->removeFromSuperlayer();
+    require(!scene.frame() && scene.snapshot.recomputedNodes() == 1 && scene.kept == 12, "a removal prepares the parent only");
+    scene.root->insertSublayer(groups[0], 1);
+    require(!scene.frame() && scene.snapshot.recomputedNodes() == 5, "an insertion prepares the parent and what it adds");
+    // A change below a layer that is out of the tree is told to nobody: the layer's return prepares all of it.
+    const auto child = groups[2]->sublayers()[1];
+    groups[2]->removeFromSuperlayer();
+    child->setBounds({0, 0, 90, 90});
+    scene.root->addSublayer(groups[2]);
+    scene.frame();
+    require(scene.snapshot.geometry(scene.node(groups[2])).boundingBox.rect.size.width > 80, "a layer that comes back is measured again");
+}
+
+/// Trees that grow, shrink, mix and change at random, with everything that a row depends on.
+void randomRebuildsMatchTablesBuiltAgain(unsigned seeds) {
+    size_t kept = 0;
+    size_t rebuilds = 0;
+    for (unsigned seed = 0; seed < seeds; ++seed) {
+        std::mt19937 random(seed);
+        const auto below = [&](int count) { return static_cast<int>(random() % static_cast<unsigned>(count)); };
+        Scene scene;
+        std::vector<std::shared_ptr<Layer>> layers{scene.root};
+        std::vector<std::shared_ptr<Layer>> apart;
+        const auto blur = [](double radius) {
+            auto filter = std::make_shared<BlurFilter>();
+            filter->setRadius(radius);
+            return filter;
+        };
+        const auto any = [&] { return layers[static_cast<size_t>(below(static_cast<int>(layers.size())))]; };
+        const auto inTree = [&](const std::shared_ptr<Layer> &layer) { return layer == scene.root || layer->isDescendantOfLayer(scene.root.get()); };
+        const auto make = [&]() -> std::shared_ptr<Layer> {
+            const Rect bounds{0, 0, 5.0 + below(60), 5.0 + below(60)};
+            const Point position{static_cast<double>(below(200)), static_cast<double>(below(200))};
+            std::shared_ptr<Layer> layer;
+            switch (below(12)) {
+                case 0: {
+                    auto portal = std::make_shared<PortalLayer>();
+                    portal->setSourceLayer(any());
+                    portal->setHidesSourceLayer(below(3) == 0);
+                    layer = portal;
+                    break;
+                }
+                case 1:
+                    layer = std::make_shared<BackdropLayer>();
+                    layer->setFilters({blur(2.0 + below(4))});
+                    break;
+                case 2: {
+                    layer = std::make_shared<SDFLayer>();
+                    auto element = std::make_shared<SDFElementLayer>();
+                    element->setBounds({0, 0, 20, 20});
+                    element->setPosition({static_cast<double>(below(40)), 10});
+                    layer->addSublayer(element);
+                    layers.push_back(element);
+                    break;
+                }
+                default:
+                    return makeLayer(bounds, position, below(3) != 0);
+            }
+            layer->setBounds(bounds);
+            layer->setPosition(position);
+            return layer;
+        };
+        const auto change = [&] {
+            const auto layer = any();
+            switch (below(16)) {
+                case 0:
+                case 1:
+                case 2:
+                case 3: {
+                    auto added = make();
+                    for (int count = below(4); count > 0; --count) {
+                        auto child = make();
+                        added->addSublayer(child);
+                        layers.push_back(child);
+                    }
+                    layer->insertSublayer(added, static_cast<size_t>(below(static_cast<int>(layer->sublayers().size()) + 1)));
+                    layers.push_back(added);
+                    break;
+                }
+                case 4:
+                case 5:
+                    if (layer != scene.root) {
+                        layer->removeFromSuperlayer();
+                        apart.push_back(layer);
+                    }
+                    break;
+                case 6:
+                    if (!apart.empty()) {
+                        const auto back = apart.back();
+                        apart.pop_back();
+                        if (!back->superlayer() && !back->maskedLayer() && layer != back && !layer->isDescendantOfLayer(back.get())) {
+                            layer->addSublayer(back);
+                        }
+                    }
+                    break;
+                case 7:
+                    if (layer->sublayers().size() > 1) {
+                        const auto moved = layer->sublayers()[0];
+                        layer->addSublayer(moved);
+                    }
+                    break;
+                case 8:
+                    if (const auto target = any(); layer != scene.root && target != layer && !target->isDescendantOfLayer(layer.get()) && !layer->maskedLayer()) {
+                        target->addSublayer(layer);
+                    }
+                    break;
+                case 9:
+                    layer->setMask(layer->mask() ? nullptr : makeLayer({0, 0, 30, 30}, {15, 15}));
+                    break;
+                case 10:
+                    layer->setClipToBounds(!layer->clipToBounds());
+                    layer->setCornerRadius(below(2) * 6);
+                    break;
+                case 11:
+                    layer->setTransform(below(2) ? scaling(0.5 + below(3) * 0.5) : rotation(below(3) * 0.3));
+                    break;
+                case 12:
+                    layer->setOpacity(below(3) * 0.5);
+                    break;
+                case 13:
+                    layer->setFilters(below(2) ? std::vector<std::shared_ptr<Filter>>{blur(3)} : std::vector<std::shared_ptr<Filter>>{});
+                    break;
+                case 14:
+                    layer->setBackgroundColor({0.5, 0.5, 0.5, below(2) ? 1.0f : 0.0f});
+                    break;
+                default:
+                    layer->setPosition({static_cast<double>(below(200)), static_cast<double>(below(200))});
+            }
+        };
+        for (int count = 0; count < 25; ++count) {
+            change();
+        }
+        scene.frame();
+        for (int frame = 0; frame < 25; ++frame) {
+            for (int count = 1 + below(3); count > 0; --count) {
+                change();
+            }
+            std::erase_if(layers, [&](const auto &layer) { return !inTree(layer) && below(4) == 0; });
+            // A field reads the source of a portal in it even where the portal, drawn before its source, shows nothing.
+            for (const auto &layer : layers) {
+                for (Layer *above = layer->superlayer(); above && dynamic_cast<PortalLayer *>(layer.get()); above = above->superlayer()) {
+                    if (dynamic_cast<SDFLayer *>(above)) {
+                        layer->removeFromSuperlayer();
+                        break;
+                    }
+                }
+            }
+            if (apart.size() > 3) {
+                apart.erase(apart.begin());
+            }
+            try {
+                rebuilds += scene.frame() ? 0 : 1;
+            } catch (const std::exception &error) {
+                throw std::runtime_error("seed " + std::to_string(seed) + " frame " + std::to_string(frame) + ": " + error.what());
+            }
+        }
+        kept += scene.kept;
+    }
+    require(rebuilds > 100 && kept > 1000, "the random trees rebuild and keep rows");
+    std::cout << rebuilds << " rebuilds kept " << kept << " rows\n";
 }
 
 void portalInstancesFollowTheirModel() {
@@ -488,10 +711,12 @@ void unreportedChangeFailsVerification() {
 
 } // namespace
 
-int main() {
+int main(int argc, char **argv) {
     try {
         unchangedFramesRecomputeNothing();
         hierarchyChangesRebuild();
+        rebuildsKeepTheRowsOfWhatDidNotChange();
+        randomRebuildsMatchTablesBuiltAgain(argc > 1 ? static_cast<unsigned>(std::atoi(argv[1])) : 60);
         portalInstancesFollowTheirModel();
         matchedReplayFollowsItsSourcesAncestors();
         movingChildUpdatesAncestors();

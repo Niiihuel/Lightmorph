@@ -639,6 +639,13 @@ static bool sameBounds(const ProjectionBounds &a, const ProjectionBounds &b) {
 }
 
 void SceneSnapshot::clearNodeTable() {
+    clearNodeRows();
+    instances_.clear();
+}
+
+void SceneSnapshot::clearNodeRows() {
+    ++table_;
+    previousTable_ = nullptr; // Left by a walk that threw.
     recursivePortal_ = false;
     firstAffectedDraws_.clear();
     frameTransforms_.clear();
@@ -651,7 +658,6 @@ void SceneSnapshot::clearNodeTable() {
     unresolvedPortalSources_.clear();
     hasReferences_ = false;
     layers_.clear();
-    nodeIDs_.clear();
     filterSources_.clear();
     resolvedSources_.clear();
     children_.clear();
@@ -660,7 +666,7 @@ void SceneSnapshot::clearNodeTable() {
     walkFailed_.clear();
     walkHasReferences_ = false;
     retainedLayers_.clear();
-    instances_.clear();
+    instanceEntries_.clear();
     outputContentNodes_.clear();
     fieldAndPortalNodes_.clear();
     previousLive_.clear();
@@ -677,6 +683,9 @@ void SceneSnapshot::beginFrame() {
 }
 
 void SceneSnapshot::beginIncrementalFrame() {
+    if (!layers_.empty()) {
+        tableRetained_ = false; // The last frame was never released, so what it left cannot be trusted.
+    }
     if (composition_.valid) {
         previousLive_.resize(composition_.nodes.size());
         for (size_t index = 0; index < composition_.nodes.size(); ++index) {
@@ -697,9 +706,6 @@ void SceneSnapshot::releaseFrame() {
     filterSources_.clear();
     keepLayerShapes();
     previousFrame_.reset();
-    if (tableRetained_ && retainedLayers_.empty()) { // A rebuilt table emptied it (`clearNodeTable`).
-        retainedLayers_.assign(layers_.begin(), layers_.end());
-    }
     layers_.clear();
 }
 
@@ -712,15 +718,18 @@ void SceneSnapshot::noteChange(const Layer &changed, LayerChange change) {
 
 std::span<const NodeID> SceneSnapshot::instances(const Layer &layer) const {
     const auto found = instances_.find(&layer);
-    if (found == instances_.end()) {
+    if (found == instances_.end() || found->second.table != table_) {
         return {};
     }
-    return found->second;
+    const auto &[first, table, several] = found->second;
+    return several.empty() ? std::span(&first, 1) : std::span(several);
 }
 
-NodeID SceneSnapshot::subtreeEnd(NodeID node) const {
-    while (node < children_.size()) {
-        const auto &children = children_[node];
+NodeID SceneSnapshot::subtreeEnd(NodeID node) const { return subtreeEnd(children_, node); }
+
+NodeID SceneSnapshot::subtreeEnd(const std::vector<NodeChildren> &table, NodeID node) {
+    while (node < table.size()) {
+        const auto &children = table[node];
         if (children.mask != noNode) {
             node = children.mask;
         } else if (!children.sublayers.empty()) {
@@ -760,11 +769,11 @@ void SceneSnapshot::walkLayers(
     pendingChanges_.clear();
     recomputedNodeList_.clear();
     keepsConservativeComposition_ = keepsCulling_ = compositionCurrent_ = false;
-    enteredLayers_.assign(1, {});
+    openScopes_.assign(1, noNode);
     if (root) {
         prepareLayer(root, noNode, prepareContent, finishLayer, renderScale);
     }
-    enteredLayers_.clear();
+    openScopes_.clear();
     walkNodes_ = nodes_;
     walkFailed_ = failed_;
     walkHasReferences_ = hasReferences_;
@@ -774,8 +783,150 @@ void SceneSnapshot::walkLayers(
     recomputedNodes_ = nodes_.size();
 }
 
+SceneSnapshot::PreviousTable SceneSnapshot::takeNodeTable() {
+    PreviousTable previous;
+    const size_t count = walkNodes_.size();
+    previous.layers.resize(count);
+    for (NodeID node = 0; node < count; ++node) {
+        previous.layers[node] = retainedLayers_[node].lock();
+    }
+    previous.changes.assign(count, 0);
+    for (const auto &[layer, bits] : pendingChanges_) {
+        for (const NodeID node : instances(*layer)) {
+            previous.changes[node] |= bits;
+        }
+    }
+    previous.replayed.assign(count, false);
+    if (walkHasReferences_) {
+        for (NodeID node = 0; node < count; ++node) {
+            previous.replayed[node] = !instanceEntries_[node]->second.several.empty();
+        }
+    }
+    previous.retained = std::move(retainedLayers_);
+    previous.nodes = std::move(walkNodes_);
+    previous.compositionInputs = std::move(compositionInputs_);
+    previous.children = std::move(children_);
+    previous.geometry = std::move(geometry_);
+    previous.replayPlacements = std::move(replayPlacements_);
+    previous.scopes = std::move(scopes_);
+    previous.fieldsAndPortals = std::move(fieldAndPortalNodes_);
+    previous.instanceEntries = std::move(instanceEntries_);
+    previous.table = table_;
+    previous.frameBounds = std::move(frameBounds_);
+    previous.frameTransforms = std::move(frameTransforms_);
+    previous.sublayerSpreads = std::move(sublayerSpreads_);
+    previous.meshedAncestors = std::move(meshedAncestors_);
+    previous.next.assign(count, noNode);
+    clearNodeRows();
+    return previous;
+}
+
+void SceneSnapshot::findKeptSubtrees(PreviousTable &previous) const {
+    const size_t count = previous.nodes.size();
+    previous.walks.assign(count, false);
+    std::vector<bool> reattached(count, false);
+    for (NodeID node = 0; node < count; ++node) {
+        const auto &flags = previous.nodes[node];
+        // What changed below a layer while it was out of the tree was told to nobody.
+        reattached[node] = (previous.changes[node] & changeBit(LayerChange::Attachment)) != 0 ||
+                           (flags.parent != noNode && reattached[flags.parent]);
+        // What a replay, an output or such a filter shows follows layers all over the scene.
+        previous.walks[node] = node == 0 || !previous.layers[node] || previous.changes[node] != 0 || reattached[node] ||
+                               flags.replaysSource || flags.drawsOutput ||
+                               (flags.hasFilters && outputRegionReadsOtherLayers(*previous.layers[node]));
+    }
+    for (NodeID node = count; node-- > 1;) {
+        if (previous.walks[node]) {
+            previous.walks[previous.nodes[node].parent] = true;
+        }
+    }
+}
+
+NodeID SceneSnapshot::previousNode(const Layer &layer, NodeID parent) const {
+    const auto &previous = *previousTable_;
+    const auto found = instances_.find(&layer);
+    if (found == instances_.end() || found->second.table != previous.table || (parent != noNode && scopes_[parent] != noNode)) {
+        return noNode;
+    }
+    const NodeID node = found->second.first;
+    const bool isMask = parent != noNode && layer.maskedLayer() != nullptr;
+    // Another layer may stand where a freed one did.
+    const bool same = previous.layers[node].get() == &layer && previous.scopes[node] == noNode && previous.nodes[node].isMask == isMask &&
+                      previous.parentLayer(node) == (parent == noNode ? nullptr : layers_[parent].get());
+    return same ? node : noNode;
+}
+
+NodeID SceneSnapshot::keepSubtree(NodeID from, NodeID parent) {
+    auto &previous = *previousTable_;
+    const NodeID to = nodes_.size();
+    const NodeID end = subtreeEnd(previous.children, from);
+    const NodeID shift = to - from; // It wraps around for a subtree that moves up, and so does adding it.
+    const auto renumber = [&](NodeID &node) {
+        if (node != noNode) {
+            node += shift;
+        }
+    };
+    for (NodeID node = from; node < end; ++node) {
+        const NodeID kept = node + shift;
+        nodes_.push_back(previous.nodes[node]);
+        renumber(nodes_.back().parent);
+        compositionInputs_.push_back(previous.compositionInputs[node]);
+        geometry_.push_back(previous.geometry[node]);
+        geometry_.back().node = kept;
+        auto &children = children_.emplace_back(std::move(previous.children[node]));
+        if (shift != 0) {
+            renumber(children.background);
+            renumber(children.source);
+            renumber(children.mask);
+            std::ranges::for_each(children.sublayers, renumber);
+        }
+        instanceEntries_.push_back(previous.instanceEntries[node]);
+        auto &nodes = instanceEntries_.back()->second;
+        nodes.first = kept;
+        nodes.table = table_;
+        nodes.several.clear();
+        retainedLayers_.push_back(std::move(previous.retained[node]));
+        const auto &layer = layers_.emplace_back(std::move(previous.layers[node]));
+        for (const auto &filter : layer->filters()) {
+            for (const auto &source : resolvedSourceLayers(*filter, renderTree_)) {
+                filterSources_.push_back({source, layer, filter, kept});
+            }
+        }
+        previous.next[node] = kept;
+        previous.last.push_back(node);
+    }
+    nodes_[to].parent = parent;
+    const size_t count = nodes_.size();
+    previous.keeps.resize(count, true);
+    replayRoots_.resize(count, false);
+    replayPlacements_.resize(count);
+    sourceHidden_.resize(count, false);
+    failed_.resize(count, false);
+    unresolvedPortalSources_.resize(count, false);
+    scopes_.resize(count, noNode);
+    const auto &fields = previous.fieldsAndPortals;
+    for (auto field = std::ranges::lower_bound(fields, from); field != fields.end() && *field < end; ++field) {
+        fieldAndPortalNodes_.push_back(*field + shift);
+    }
+    previous.kept->keep(from, to, end - from);
+    return to;
+}
+
+void SceneSnapshot::forgetRemovedLayers(const PreviousTable &previous) {
+    // A layer's first node comes last here, and its entry goes with it.
+    for (NodeID node = previous.instanceEntries.size(); node-- > 0;) {
+        if (previous.next[node] != noNode) {
+            continue;
+        }
+        const auto &[layer, nodes] = *previous.instanceEntries[node];
+        if (nodes.table != table_ && nodes.first == node) {
+            instances_.erase(layer);
+        }
+    }
+}
+
 bool SceneSnapshot::sourceEntered(const Layer &source) const {
-    if (enteredLayers_.empty() || layers_.empty()) {
+    if (openScopes_.empty() || layers_.empty()) {
         return true;
     }
     // Sources outside the walked scene tree remain replayable.
@@ -783,8 +934,8 @@ bool SceneSnapshot::sourceEntered(const Layer &source) const {
     if (&source != root && !source.isDescendantOfLayer(root)) {
         return true;
     }
-    return std::any_of(enteredLayers_.rbegin(), enteredLayers_.rend(), [&](const auto &entered) {
-        return entered.contains(&source);
+    return std::ranges::any_of(instances(source), [&](NodeID node) {
+        return std::ranges::find(openScopes_, scopes_[node]) != openScopes_.end();
     });
 }
 
@@ -796,11 +947,19 @@ ProjectionBounds SceneSnapshot::prepareLayer(
     double renderScale,
     const std::optional<ReplayPlacement> &replay
 ) {
-    const auto node = appendLayer(layer, parent);
-    if (!enteredLayers_.empty()) {
-        enteredLayers_.back().insert(layer.get());
-    }
     const bool replayRoot = replay.has_value();
+    if (previousTable_) {
+        const NodeID previous = replayRoot ? noNode : previousNode(*layer, parent);
+        if (previous != noNode && !previousTable_->walks[previous]) {
+            return geometry_[keepSubtree(previous, parent)].boundingBox;
+        }
+        if (previous != noNode) {
+            previousTable_->next[previous] = nodes_.size();
+        }
+        previousTable_->last.push_back(previous);
+        previousTable_->keeps.push_back(false);
+    }
+    const auto node = appendLayer(layer, parent);
     replayRoots_[node] = replayRoot;
     scopes_[node] = replayRoot ? node : (parent == noNode ? noNode : scopes_[parent]);
     if (replayRoot) {
@@ -841,7 +1000,7 @@ ProjectionBounds SceneSnapshot::prepareLayer(
             const NodeID sourceNode = nodes_.size();
             children_[node].source = sourceNode;
             // The replay prepares its source in a dependence group of its own, released after it.
-            enteredLayers_.emplace_back();
+            openScopes_.push_back(sourceNode);
             const auto bounds = prepareLayer(
                 source,
                 node,
@@ -850,7 +1009,7 @@ ProjectionBounds SceneSnapshot::prepareLayer(
                 renderScale,
                 replayPlacementForPortal(node, *source)
             );
-            enteredLayers_.pop_back();
+            openScopes_.pop_back();
             geometry.includeSublayer(
                 geometryTransform(sourceNode),
                 anchor(sourceNode),
@@ -893,7 +1052,8 @@ bool SceneSnapshot::prepareLayersIncrementally(
     const std::shared_ptr<Layer> &root,
     const PrepareNodeContent &prepareContent,
     const FinishLayer &finishLayer,
-    double renderScale
+    double renderScale,
+    const KeptNodes *kept
 ) {
     bool reuse = tableRetained_ && !rebuildPending_ && !recursivePortal_ && !sceneFullRebuildRequested() && root &&
         root.get() == retainedRoot_ && renderScale == retainedScale_ && retainedLayers_.size() == walkNodes_.size();
@@ -909,12 +1069,12 @@ bool SceneSnapshot::prepareLayersIncrementally(
     if (reuse) {
         changes.assign(count, 0);
         for (const auto &[layer, bits] : pendingChanges_) {
-            const auto found = instances_.find(layer);
-            if (found == instances_.end()) {
+            const auto nodes = instances(*layer);
+            if (nodes.empty()) {
                 reuse = false;
                 break;
             }
-            for (const NodeID node : found->second) {
+            for (const NodeID node : nodes) {
                 changes[node] |= bits;
             }
         }
@@ -954,76 +1114,31 @@ bool SceneSnapshot::prepareLayersIncrementally(
             !recursivePortal_ && !sceneFullRebuildRequested() && !wholeFrameInvalidated_ &&
             !frameBounds_.empty() && frameBounds_.size() == walkNodes_.size() &&
             frameTransforms_.size() == walkNodes_.size() && retainedLayers_.size() == walkNodes_.size();
-        struct PreviousNode {
-            const Layer *layer = nullptr;
-            const Layer *parent = nullptr;
-            NodeID oldNode = noNode;
-            PixelBounds bounds{};
-            ProjectionMatrix transform{};
-            SceneNode flags{};
-            std::optional<ReplayPlacement> replay;
-            uint8_t pendingBits = 0;
-        };
-        std::vector<std::shared_ptr<Layer>> keepAlive;
-        std::vector<NodeID> previousParents;
+        PreviousTable previous;
         std::vector<bool> wasReferencedSource;
-        std::vector<PreviousNode> previousNodes;
-        std::vector<PixelBounds> expiredBounds;
-        std::vector<NodeID> expiredParents;
-        std::vector<bool> expiredCrossOrder;
         const PixelBounds previousExtent = frameExtent_;
+        const bool shapesKept = std::exchange(shapesComplete_, false) && shapes_.size() == count;
+        keptShapes_.clear();
         if (canPreserveDamage) {
-            keepAlive.resize(count);
-            previousParents.resize(count, noNode);
+            previous = takeNodeTable();
             wasReferencedSource.assign(count, false);
             for (const auto &binding : previousBindings_) {
                 if (binding.source < count) {
                     wasReferencedSource[binding.source] = true;
                 }
             }
-            previousNodes.reserve(count);
-            for (NodeID node = 0; node < count; ++node) {
-                keepAlive[node] = retainedLayers_[node].lock();
-                previousParents[node] = walkNodes_[node].parent;
+            if (kept) {
+                findKeptSubtrees(previous);
+                previous.kept = kept;
+                previousTable_ = &previous;
+                kept->begin();
             }
-            for (NodeID node = 0; node < count; ++node) {
-                const Layer *layerPtr = keepAlive[node].get();
-                if (!layerPtr) {
-                    expiredBounds.push_back(frameBounds_[node]);
-                    expiredParents.push_back(walkNodes_[node].parent);
-                    const auto &flags = walkNodes_[node];
-                    expiredCrossOrder.push_back(
-                        flags.drawsField || flags.replaysSource || flags.isMask || wasReferencedSource[node]
-                    );
-                    continue;
-                }
-                const NodeID parentNode = walkNodes_[node].parent;
-                const Layer *parentPtr = parentNode != noNode && parentNode < count ? keepAlive[parentNode].get() : nullptr;
-                uint8_t bits = 0;
-                if (const auto found = pendingChanges_.find(layerPtr); found != pendingChanges_.end()) {
-                    bits = found->second;
-                }
-                previousNodes.push_back({
-                    layerPtr,
-                    parentPtr,
-                    node,
-                    frameBounds_[node],
-                    frameTransforms_[node],
-                    walkNodes_[node],
-                    node < replayPlacements_.size() ? replayPlacements_[node] : std::nullopt,
-                    bits,
-                });
-            }
+        } else {
+            clearNodeTable();
         }
-        PreviousFrame previousFrame;
-        if (canPreserveDamage) {
-            previousFrame.bounds = std::move(frameBounds_);
-            previousFrame.transforms = std::move(frameTransforms_);
-        }
-        shapesComplete_ = false;
-        clearNodeTable();
         sourceHidden_.clear();
         walkLayers(root, prepareContent, finishLayer, renderScale);
+        previousTable_ = nullptr;
         if (!root) {
             damage_.clear();
             fullDamage_ = true;
@@ -1033,11 +1148,51 @@ bool SceneSnapshot::prepareLayersIncrementally(
             damageWholeFrame(*root, renderScale);
             return false;
         }
-        updateFrameBounds(*root, renderScale);
+        forgetRemovedLayers(previous);
+        const size_t newCount = layers_.size();
+        if (kept) {
+            recomputedNodes_ = static_cast<size_t>(std::count(previous.keeps.begin(), previous.keeps.end(), false));
+            // Every node starts where it was: one that was nowhere has a transform that no layer has, so its sublayers
+            // are placed again.
+            frameBounds_.assign(newCount, {});
+            frameTransforms_.assign(newCount, {});
+            sublayerSpreads_.assign(newCount, 0);
+            meshedAncestors_.assign(newCount, noNode);
+            std::vector<bool> stale(newCount);
+            for (NodeID node = 0; node < newCount; ++node) {
+                stale[node] = !previous.keeps[node];
+                if (const NodeID last = previous.last[node]; last != noNode) {
+                    frameBounds_[node] = previous.frameBounds[last];
+                    frameTransforms_[node] = previous.frameTransforms[last];
+                    sublayerSpreads_[node] = previous.sublayerSpreads[last];
+                    const NodeID mesh = previous.meshedAncestors[last];
+                    meshedAncestors_[node] = mesh == noNode ? noNode : previous.next[mesh];
+                }
+            }
+            if (shapesKept) {
+                keptShapes_.resize(newCount);
+                for (NodeID node = 0; node < newCount; ++node) {
+                    keptShapes_[node] = previous.keeps[node] ? previous.last[node] : noNode;
+                }
+            }
+            updateFrameBounds(*root, renderScale, &stale);
+        } else {
+            previous.last.assign(newCount, noNode);
+            previous.keeps.assign(newCount, false);
+            updateFrameBounds(*root, renderScale);
+        }
+        PreviousFrame previousFrame;
         if (frameExtent_ != previousExtent) {
             damagePreparedFrame();
             return false;
         }
+        const auto previousLayer = [&](NodeID node) -> const Layer * {
+            if (const Layer *layer = previous.layers[node].get()) {
+                return layer;
+            }
+            const NodeID next = previous.next[node];
+            return next == noNode ? nullptr : layers_[next].get();
+        };
         const auto isPassThrough = [](const SceneNode &node) {
             return !node.clipsToBounds && !node.hasContent && !node.hasGradient && !node.hasShadow && !node.hasFilters &&
                    !node.hasImageShadow && !node.hasMask && !node.meshed && !node.blendsSubtree &&
@@ -1065,19 +1220,39 @@ bool SceneSnapshot::prepareLayersIncrementally(
                 return h1 ^ (h2 + 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2));
             }
         };
-        using NodeKey = std::pair<const Layer *, const Layer *>;
-        std::unordered_map<NodeKey, std::vector<size_t>, KeyHash> oldByKey;
-        oldByKey.reserve(previousNodes.size());
-        for (size_t index = 0; index < previousNodes.size(); ++index) {
-            oldByKey[{previousNodes[index].layer, previousNodes[index].parent}].push_back(index);
+        // The nodes to tell apart by their layer and its parent; a kept one is known unless its layer has several.
+        struct Group {
+            std::vector<NodeID> before;
+            std::vector<NodeID> now;
+        };
+        std::unordered_map<std::pair<const Layer *, const Layer *>, Group, KeyHash> groups;
+        const auto isKnown = [&](NodeID node) {
+            return previous.keeps[node] && !previous.replayed[previous.last[node]] && instanceEntries_[node]->second.several.empty();
+        };
+        const auto previousGroup = [&](NodeID node) -> Group * {
+            const Layer *layer = previousLayer(node);
+            if (!layer || (previous.next[node] != noNode && isKnown(previous.next[node]))) {
+                return nullptr;
+            }
+            const NodeID parent = previous.nodes[node].parent;
+            return &groups[{layer, parent != noNode ? previousLayer(parent) : nullptr}];
+        };
+        for (NodeID node = 0; node < count; ++node) {
+            if (Group *group = previousGroup(node)) {
+                group->before.push_back(node);
+            }
         }
-        const size_t newCount = layers_.size();
-        std::unordered_map<NodeKey, std::vector<NodeID>, KeyHash> newByKey;
-        newByKey.reserve(newCount);
+        std::vector<NodeID> matchedOldNode(newCount, noNode);
         for (NodeID node = 0; node < newCount; ++node) {
+            if (isKnown(node)) {
+                matchedOldNode[node] = previous.last[node];
+                continue;
+            }
             const NodeID parent = nodes_[node].parent;
-            const Layer *parentPtr = parent != noNode ? layers_[parent].get() : nullptr;
-            newByKey[{layers_[node].get(), parentPtr}].push_back(node);
+            const auto found = groups.find({layers_[node].get(), parent != noNode ? layers_[parent].get() : nullptr});
+            if (found != groups.end()) {
+                found->second.now.push_back(node);
+            }
         }
         damage_.clear();
         fullDamage_ = false;
@@ -1128,71 +1303,67 @@ bool SceneSnapshot::prepareLayersIncrementally(
                 return;
             }
             markSubtreeAncestors(parentPtr);
-            if (const auto found = instances_.find(parentPtr); found != instances_.end()) {
-                for (const NodeID parentNode : found->second) {
-                    propagateToEnclosingFieldOrMask(parentNode);
-                }
+            for (const NodeID parentNode : instances(*parentPtr)) {
+                propagateToEnclosingFieldOrMask(parentNode);
             }
         };
         const auto liveAncestorBackdropNode = [&](NodeID oldParent) -> NodeID {
-            for (NodeID cur = oldParent; cur != noNode && cur < keepAlive.size(); cur = previousParents[cur]) {
-                const Layer *ancestorPtr = keepAlive[cur].get();
+            for (NodeID cur = oldParent; cur != noNode; cur = previous.nodes[cur].parent) {
+                const Layer *ancestorPtr = previousLayer(cur);
                 if (!ancestorPtr) {
                     continue;
                 }
-                if (const auto found = instances_.find(ancestorPtr); found != instances_.end() && !found->second.empty()) {
-                    return *std::min_element(found->second.begin(), found->second.end());
+                if (const auto nodes = instances(*ancestorPtr); !nodes.empty()) {
+                    return nodes.front();
                 }
             }
             return 0;
         };
-        for (size_t index = 0; index < expiredBounds.size(); ++index) {
-            damage_.add(expiredBounds[index]);
-            const NodeID parent = expiredParents[index];
-            const NodeID backdropNode = expiredCrossOrder[index] ? 0 : liveAncestorBackdropNode(parent);
-            addBackdropDamage(backdropNode, expiredBounds[index]);
-            previousFrame.removed.push_back({expiredBounds[index], liveAncestorBackdropNode(parent)});
-            if (parent != noNode && parent < keepAlive.size() && keepAlive[parent]) {
-                propagateRemovedToLiveParent(keepAlive[parent].get());
+        const auto wasCrossOrderCapable = [&](NodeID node) {
+            const auto &flags = previous.nodes[node];
+            return flags.drawsField || flags.replaysSource || flags.isMask || wasReferencedSource[node];
+        };
+        // In the order of the last table, for the damage to be the same whenever the change is.
+        const auto damageRemovedNode = [&](NodeID node) {
+            const PixelBounds bounds = previous.frameBounds[node];
+            const NodeID parent = previous.nodes[node].parent;
+            const NodeID ancestor = liveAncestorBackdropNode(parent);
+            damage_.add(bounds);
+            addBackdropDamage(wasCrossOrderCapable(node) ? 0 : ancestor, bounds);
+            previousFrame.removed.push_back({bounds, ancestor});
+            if (parent != noNode) {
+                propagateRemovedToLiveParent(previousLayer(parent));
+            }
+        };
+        for (NodeID node = 0; node < count; ++node) {
+            if (!previousLayer(node)) {
+                damageRemovedNode(node);
             }
         }
-        // Check sibling order among kept children of each parent.
-        std::vector<NodeID> matchedOldNode(newCount, noNode);
-        std::vector<size_t> matchedPrevIndex(newCount, SIZE_MAX);
-        for (const auto &[key, oldIndices] : oldByKey) {
-            const auto found = newByKey.find(key);
-            if (found == newByKey.end()) {
-                for (const size_t prevIndex : oldIndices) {
-                    const auto &prev = previousNodes[prevIndex];
-                    damage_.add(prev.bounds);
-                    const bool crossOrderCapable =
-                        prev.flags.drawsField || prev.flags.replaysSource || prev.flags.isMask ||
-                        (prev.oldNode < wasReferencedSource.size() && wasReferencedSource[prev.oldNode]);
-                    const NodeID oldParent = prev.oldNode < previousParents.size() ? previousParents[prev.oldNode] : noNode;
-                    const NodeID backdropNode = crossOrderCapable ? 0 : liveAncestorBackdropNode(oldParent);
-                    addBackdropDamage(backdropNode, prev.bounds);
-                    previousFrame.removed.push_back({prev.bounds, liveAncestorBackdropNode(oldParent)});
-                    changedLayers.insert(prev.layer);
-                    propagateRemovedToLiveParent(prev.parent);
-                }
+        for (NodeID node = 0; node < count; ++node) {
+            const Group *group = groups.empty() ? nullptr : previousGroup(node);
+            if (!group || group->before.front() != node) {
                 continue;
             }
-            const auto &newNodes = found->second;
-            if (oldIndices.size() != newNodes.size()) {
-                for (const size_t prevIndex : oldIndices) {
-                    damage_.add(previousNodes[prevIndex].bounds);
-                    addBackdropDamage(0, previousNodes[prevIndex].bounds);
-                    previousFrame.removed.push_back({previousNodes[prevIndex].bounds, 0});
+            if (group->now.empty()) {
+                for (const NodeID removed : group->before) {
+                    damageRemovedNode(removed);
+                    changedLayers.insert(previousLayer(removed));
                 }
-                for (const NodeID newNode : newNodes) {
-                    damageNewNode(newNode, 0);
-                    propagateToEnclosingFieldOrMask(newNode);
+            } else if (group->before.size() != group->now.size()) {
+                for (const NodeID before : group->before) {
+                    damage_.add(previous.frameBounds[before]);
+                    addBackdropDamage(0, previous.frameBounds[before]);
+                    previousFrame.removed.push_back({previous.frameBounds[before], 0});
                 }
-                continue;
-            }
-            for (size_t slot = 0; slot < oldIndices.size(); ++slot) {
-                matchedPrevIndex[newNodes[slot]] = oldIndices[slot];
-                matchedOldNode[newNodes[slot]] = previousNodes[oldIndices[slot]].oldNode;
+                for (const NodeID now : group->now) {
+                    damageNewNode(now, 0);
+                    propagateToEnclosingFieldOrMask(now);
+                }
+            } else {
+                for (size_t slot = 0; slot < group->before.size(); ++slot) {
+                    matchedOldNode[group->now[slot]] = group->before[slot];
+                }
             }
         }
         // The most kept children that follow one another as before keep what they draw: only what the others drew,
@@ -1235,47 +1406,54 @@ bool SceneSnapshot::prepareLayersIncrementally(
         }
         previousFrame.changes.assign(newCount, 0);
         for (NodeID newNode = 0; newNode < newCount; ++newNode) {
-            const size_t prevIndex = matchedPrevIndex[newNode];
-            if (prevIndex == SIZE_MAX) {
+            const NodeID last = matchedOldNode[newNode];
+            if (last == noNode) {
                 // Added or reparented node.
                 damageNewNode(newNode, newNode);
                 propagateToEnclosingFieldOrMask(newNode);
                 continue;
             }
-            const auto &prev = previousNodes[prevIndex];
+            const PixelBounds &previousBounds = previous.frameBounds[last];
+            const bool moved = previous.frameTransforms[last] != frameTransforms_[newNode];
+            if (previous.keeps[newNode] && !reordered[newNode] && !moved && previousBounds == frameBounds_[newNode]) {
+                continue;
+            }
+            const auto &previousFlags = previous.nodes[last];
             const auto &curr = nodes_[newNode];
-            const uint8_t nonHierarchyBits = static_cast<uint8_t>(prev.pendingBits & ~changeBit(LayerChange::Hierarchy));
-            const bool hierarchyPending = (prev.pendingBits & changeBit(LayerChange::Hierarchy)) != 0;
-            const bool passThrough = isPassThrough(prev.flags) && isPassThrough(curr);
-            bool changed = reordered[newNode] || !flagsMatch(prev.flags, curr) ||
-                           prev.flags.clipsToBounds != curr.clipsToBounds || prev.replay != replayPlacements_[newNode];
-            previousFrame.changes[newNode] = prev.pendingBits | (changed ? redrawn : 0);
+            const uint8_t bits = previous.changes[last];
+            const uint8_t nonHierarchyBits = static_cast<uint8_t>(bits & ~changeBit(LayerChange::Hierarchy));
+            const bool hierarchyPending = (bits & changeBit(LayerChange::Hierarchy)) != 0;
+            const bool passThrough = isPassThrough(previousFlags) && isPassThrough(curr);
+            bool changed = reordered[newNode] || !flagsMatch(previousFlags, curr) ||
+                           previousFlags.clipsToBounds != curr.clipsToBounds ||
+                           previous.replayPlacements[last] != replayPlacements_[newNode];
+            previousFrame.changes[newNode] = bits | (changed ? redrawn : 0);
             if (!changed) {
                 if (passThrough) {
                     changed = nonHierarchyBits != 0 &&
-                              (nonHierarchyBits != changeBit(LayerChange::Layout) || prev.transform != frameTransforms_[newNode]);
+                              (nonHierarchyBits != changeBit(LayerChange::Layout) || moved);
                 } else {
                     const bool containerNeedsFullRedraw =
                         hierarchyPending &&
                         (curr.hasFilters || curr.hasImageShadow || curr.hasMask || curr.meshed ||
                             curr.blendsSubtree || curr.isolatesCompositing || curr.groupsBlending ||
-                            curr.drawsField || curr.translucent || prev.flags.hasFilters ||
-                            prev.flags.hasImageShadow || prev.flags.hasMask || prev.flags.meshed ||
-                            prev.flags.blendsSubtree || prev.flags.isolatesCompositing ||
-                            prev.flags.groupsBlending || prev.flags.drawsField || prev.flags.translucent);
+                            curr.drawsField || curr.translucent || previousFlags.hasFilters ||
+                            previousFlags.hasImageShadow || previousFlags.hasMask || previousFlags.meshed ||
+                            previousFlags.blendsSubtree || previousFlags.isolatesCompositing ||
+                            previousFlags.groupsBlending || previousFlags.drawsField || previousFlags.translucent);
                     changed = nonHierarchyBits != 0 || containerNeedsFullRedraw ||
-                              prev.bounds != frameBounds_[newNode] || prev.transform != frameTransforms_[newNode];
+                              previousBounds != frameBounds_[newNode] || moved;
                 }
             }
-            if (!changed && prev.bounds != frameBounds_[newNode] && outputRegionReadsOtherLayers(*layers_[newNode])) {
+            if (!changed && previousBounds != frameBounds_[newNode] && outputRegionReadsOtherLayers(*layers_[newNode])) {
                 changed = true;
             }
             if (changed) {
                 const NodeID backdropNode =
                     reordered[newNode] ? (nodes_[newNode].parent != noNode ? nodes_[newNode].parent : 0) : newNode;
-                if (prev.bounds != frameBounds_[newNode]) {
-                    damage_.add(prev.bounds);
-                    addBackdropDamage(backdropNode, prev.bounds);
+                if (previousBounds != frameBounds_[newNode]) {
+                    damage_.add(previousBounds);
+                    addBackdropDamage(backdropNode, previousBounds);
                 }
                 damageNewNode(newNode, backdropNode);
                 propagateToEnclosingFieldOrMask(newNode);
@@ -1302,6 +1480,8 @@ bool SceneSnapshot::prepareLayersIncrementally(
             }
         }
         damage_.intersect(frameExtent_);
+        previousFrame.bounds = std::move(previous.frameBounds);
+        previousFrame.transforms = std::move(previous.frameTransforms);
         previousFrame.matches = matchedOldNode;
         previousFrame_ = std::move(previousFrame);
         rematchedNodes_ = std::move(matchedOldNode);
@@ -2087,8 +2267,20 @@ NodeID SceneSnapshot::appendLayer(const std::shared_ptr<Layer> &layer, NodeID pa
     }
     compositionInputs_.push_back(compositionInputs(*layer, layer->opacity()));
     layers_.push_back(layer);
-    nodeIDs_.try_emplace(layer.get(), index);
-    instances_[layer.get()].push_back(index);
+    retainedLayers_.push_back(layer);
+    auto &entry = *instances_.try_emplace(layer.get()).first;
+    instanceEntries_.push_back(&entry);
+    auto &nodes = entry.second;
+    if (nodes.table != table_) {
+        nodes.first = index;
+        nodes.table = table_;
+        nodes.several.clear();
+    } else {
+        if (nodes.several.empty()) {
+            nodes.several.push_back(nodes.first);
+        }
+        nodes.several.push_back(index);
+    }
     replayRoots_.push_back(false);
     replayPlacements_.emplace_back();
     sourceHidden_.push_back(false);
@@ -2106,8 +2298,8 @@ NodeID SceneSnapshot::appendLayer(const std::shared_ptr<Layer> &layer, NodeID pa
 }
 
 NodeID SceneSnapshot::nodeID(const std::shared_ptr<Layer> &layer) const {
-    const auto entry = nodeIDs_.find(layer.get());
-    return entry == nodeIDs_.end() ? noNode : entry->second;
+    const auto nodes = layer ? instances(*layer) : std::span<const NodeID>{};
+    return nodes.empty() ? noNode : nodes.front();
 }
 
 // Descending into a portal's replay marks the replay's layers private unless the portal allows

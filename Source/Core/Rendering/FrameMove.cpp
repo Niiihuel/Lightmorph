@@ -101,10 +101,12 @@ void SceneSnapshot::keepLayerShapes() {
         }
         return;
     }
-    shapes_.resize(layers_.size());
+    const auto previous = std::exchange(shapes_, std::vector<LayerShape>(layers_.size()));
     for (NodeID node = 0; node < layers_.size(); ++node) {
-        shapes_[node] = layerShape(*layers_[node]);
+        const NodeID kept = keptShapes_.empty() ? noNode : keptShapes_[node];
+        shapes_[node] = kept == noNode ? layerShape(*layers_[node]) : previous[kept];
     }
+    keptShapes_.clear();
 }
 
 std::optional<FrameMove> SceneSnapshot::frameMove() const {
