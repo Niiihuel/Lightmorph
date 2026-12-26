@@ -15,6 +15,7 @@
 #include "Scene/SDFElementLayer.h"
 #include "Scene/SDFLayer.h"
 #include "Scene/VariableBlurFilter.h"
+#include "Scene/VibrantColorMatrixFilter.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -293,6 +294,26 @@ void backdropContainerTransformRoundTrip() {
     require(!identity.projected && !identity.mapped, "the container is direct again");
 }
 
+void portalsKeepTurnedVibrantLayersDeferred() {
+    Scene scene;
+    auto glyph = makeLayer({0, 0, 20, 20}, {50, 50});
+    glyph->setFilters({std::make_shared<VibrantColorMatrixFilter>()});
+    glyph->setTransform(rotation(1.5));
+    scene.root->addSublayer(glyph);
+    scene.frame();
+    require(scene.snapshot.composition().nodes[scene.node(glyph)].deferredProjection,
+        "a turned vibrant layer waits for the pixels beneath it");
+    auto source = makeLayer({0, 0, 30, 30}, {150, 150});
+    auto portal = std::make_shared<PortalLayer>();
+    portal->setBounds({0, 0, 30, 30});
+    portal->setSourceLayer(source);
+    scene.root->addSublayer(source);
+    scene.root->addSublayer(portal);
+    scene.frame();
+    require(scene.snapshot.composition().nodes[scene.node(glyph)].deferredProjection,
+        "and so it does in a scene with a portal");
+}
+
 void colorOnlyChangeKeepsExtents() {
     Scene scene;
     auto container = makeLayer({0, 0, 60, 60}, {30, 30}, false);
@@ -476,6 +497,7 @@ int main() {
         movingChildUpdatesAncestors();
         contentOffsetShiftsSublayers();
         backdropContainerTransformRoundTrip();
+        portalsKeepTurnedVibrantLayersDeferred();
         colorOnlyChangeKeepsExtents();
         opacityChangesTheRoute();
         filterSourceSwitch();

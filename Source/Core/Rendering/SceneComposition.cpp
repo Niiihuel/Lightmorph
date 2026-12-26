@@ -42,6 +42,14 @@ bool meshReadsDestination(const SceneNode &node) {
     return node.meshed && node.capturesBackdrop;
 }
 
+bool defersProjection(const SceneNode &node, const CompositionNode &composition) {
+    // Transformed containers capture beneath their children at composition time. A meshed group holding
+    // a backdrop is drawn whole before its mesh, its backdrops reading the group's surface, unless the
+    // group's own layer is the backdrop (`meshReadsDestination`).
+    return composition.projected && !node.hasRasterizer && composition.containsBackdrop &&
+           !node.isolatesCompositing && (!node.meshed || meshReadsDestination(node));
+}
+
 SceneComposition buildSceneComposition(
     const std::vector<SceneNode> &nodes,
     const std::vector<SourceBinding> &bindings,
@@ -294,11 +302,7 @@ SceneComposition buildSceneComposition(
             }
             childHasActiveMappedScale[i] = nextScaled;
         }
-        // Transformed containers capture beneath their children at composition time. A meshed group holding
-        // a backdrop is drawn whole before its mesh, its backdrops reading the group's surface, unless the
-        // group's own layer is the backdrop (`meshReadsDestination`).
-        output.deferredProjection = output.projected && !input.hasRasterizer && output.containsBackdrop &&
-                                    !input.isolatesCompositing && (!input.meshed || meshReadsDestination(input));
+        output.deferredProjection = defersProjection(input, output);
         output.deferredComposite =
             output.route == RenderRoute::Backdrop ||
             (output.route == RenderRoute::Offscreen && output.containsBackdrop &&

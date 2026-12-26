@@ -2403,10 +2403,7 @@ void SceneSnapshot::applyCompositionCulling(const CulledSubtrees &culled) {
                 if (entry.live && entry.projected != previous.projected) {
                     entry.projected = previous.projected;
                     entry.mapped = previous.mapped;
-                    entry.deferredProjection = ((!nodes_[node].capturesBackdrop && !nodes_[node].meshed) ||
-                                                   meshReadsDestination(nodes_[node])) &&
-                                               !nodes_[node].hasRasterizer && entry.projected &&
-                                               entry.containsBackdrop && !nodes_[node].isolatesCompositing;
+                    entry.deferredProjection = defersProjection(nodes_[node], entry);
                     entry.deferredComposite = entry.route == RenderRoute::Backdrop ||
                                               (entry.route == RenderRoute::Offscreen && entry.containsBackdrop &&
                                                   (!entry.projected || entry.deferredProjection) &&
@@ -2474,9 +2471,7 @@ void SceneSnapshot::propagateOutputBackdrops() {
             entry.containsBackdrop |=
                 composition_.nodes[child].live && composition_.nodes[child].containsBackdrop;
         }
-        entry.deferredProjection = ((!nodes_[node].capturesBackdrop && !nodes_[node].meshed) || meshReadsDestination(nodes_[node])) &&
-                                   !nodes_[node].hasRasterizer && entry.projected && entry.containsBackdrop &&
-                                   !nodes_[node].isolatesCompositing;
+        entry.deferredProjection = defersProjection(nodes_[node], entry);
         if ((entry.route == RenderRoute::Offscreen || entry.route == RenderRoute::Field) &&
             entry.containsBackdrop && (!entry.projected || entry.deferredProjection)) {
             entry.deferredComposite = true;

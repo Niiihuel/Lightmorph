@@ -192,4 +192,7 @@ RenderPassReason offscreenReason(const SceneNode &node, const CompositionNode &c
 
 bool meshReadsDestination(const SceneNode &node);
 
+/// Whether the node waits for the pixels beneath it, which it or its subtree reads, to be projected.
+bool defersProjection(const SceneNode &node, const CompositionNode &composition);
+
 } // namespace ipr::rendering
