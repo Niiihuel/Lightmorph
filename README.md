@@ -122,6 +122,22 @@ ctest --test-dir build --output-on-failure
 
 This builds `IPRCore` and runs the portable native test suite (`Tests/Native`) with no graphics SDK dependency.
 
+#### An app to release
+
+An app that draws one frame and sleeps until the next runs mostly code that has left the caches, so where that code lies in the program counts for more than how many instructions it takes. Build the app and IPR together with Clang, link-time optimization and a profile of the app in use:
+
+```sh
+# 1. A build that records which code runs. Use it for a while, and quit it: it writes its profile on exit.
+cmake -S . -B build-record -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ \
+    -DCMAKE_CXX_FLAGS="-fprofile-generate" -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld"
+LLVM_PROFILE_FILE="$PWD/app-%p.profraw" ./build-record/YourApp
+llvm-profdata merge -o app.profdata app-*.profraw
+# 2. The build to release. Start from an empty folder when the profile changes.
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ \
+    -DCMAKE_CXX_FLAGS="-fprofile-use=$PWD/app.profdata -flto=thin -ffunction-sections -fdata-sections" \
+    -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld -flto=thin -Wl,--gc-sections -Wl,--icf=safe -Wl,-z,keep-text-section-prefix"
+```
+
 ### Android (Vulkan)
 
 The Android build compiles `IPRCore`, `IPRVulkan`, `IPRAndroid`, the native/GPU CTest suites, and the Android example app using CMake and the Android NDK (29+). See [Example/Android/README.md](Example/Android/README.md) and [Documentation/Backends.md](Documentation/Backends.md) for toolchain versions, Gradle commands, and Android test execution.
