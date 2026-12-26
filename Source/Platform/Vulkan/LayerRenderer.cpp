@@ -2484,6 +2484,13 @@ bool LayerRenderer::prepare(VkFormat format) {
     return usable;
 }
 
+void LayerRenderer::trimIdleResources() {
+    pool_.purge();
+    // The images are destroyed with the submissions that used them, and leave their memory empty.
+    device_->pollCompletedSubmissions();
+    device_->imageMemory().trimEmptySlabs();
+}
+
 void LayerRenderer::releaseTransientResources() {
     frameBuilder_.discardBackdropBuffers();
     pool_.purge();

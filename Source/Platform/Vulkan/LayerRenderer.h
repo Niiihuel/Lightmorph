@@ -69,6 +69,9 @@ public:
 
     /// Releases pooled and transient resources between frames.
     void releaseTransientResources();
+    /// Frees the pooled textures of the frames before. The pool trims itself as frames are drawn, so the
+    /// host calls this once nothing has moved for a while. What shows stays, and no frame is drawn.
+    void trimIdleResources();
 
     /// Synchronously reads back the most recently rendered logical output into `outRGBA` as RGBA8.
     bool readbackOutputRGBA8(std::vector<uint8_t> &outRGBA, uint32_t &outWidth, uint32_t &outHeight);
