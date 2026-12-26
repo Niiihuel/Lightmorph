@@ -23,15 +23,13 @@ public:
     std::optional<RasterInputs> rasterInputs() const override { return RasterInputs{content_.revision()}; }
 private:
     CGSize pixelSize() const;
-    /// Makes the image's bitmap once, with whether every pixel of it has alpha 255.
-    bool makeNativeBitmap(size_t width, size_t height);
+    /// Makes the image's bitmap and notes whether every pixel of it has alpha 255. The source keeps
+    /// the image and the texture gets it: a third copy here would only hold memory.
+    bool makeNativeBitmap(size_t width, size_t height, std::vector<uint8_t> &pixels);
     /// Writes the target's BGRA8 pixels into its region of the CPU-writable staging texture.
     static bool upload(const std::vector<uint8_t> &pixels, const StagingTarget &target);
     ipr::ImageContent &content_;
     std::vector<std::pair<id<MTLDevice>, id<MTLTexture>>> mipmappedTextures_;
-    std::vector<uint8_t> nativeBitmap_;
-    /// Every pixel of `nativeBitmap_` has alpha 255 and the source can be opaque.
-    bool nativeBitmapOpaque_ = false;
     /// Whether the last whole-image rasterization had alpha 255 in every pixel; a region
     /// rasterization clears it.
     bool opaque_ = false;

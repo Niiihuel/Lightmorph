@@ -27,16 +27,12 @@ static bool allPixelsOpaque(const std::vector<uint8_t> &pixels) {
     return !pixels.empty();
 }
 
-bool ImageContent::makeNativeBitmap(size_t width, size_t height) {
-    if (!nativeBitmap_.empty()) {
-        return true;
-    }
-    if (!content_.copyPixels(width, height, nativeBitmap_)) {
+bool ImageContent::makeNativeBitmap(size_t width, size_t height, std::vector<uint8_t> &pixels) {
+    if (!content_.copyPixels(width, height, pixels)) {
         return false;
     }
-    // Checked once, with the bitmap, and only for a source that can be opaque: what is uploaded is
-    // what is checked.
-    nativeBitmapOpaque_ = content_.source()->isOpaque() && allPixelsOpaque(nativeBitmap_);
+    // Only for a source that can be opaque: what is uploaded is what is checked.
+    opaque_ = content_.source()->isOpaque() && allPixelsOpaque(pixels);
     return true;
 }
 
@@ -62,11 +58,8 @@ bool ImageContent::rasterize(const StagingTarget &target, const std::optional<ip
     if (width == 0 || height == 0 || contentSize.width <= 0 || contentSize.height <= 0) {
         return NO;
     }
-    if (!makeNativeBitmap(width, height)) {
-        return NO;
-    }
-    opaque_ = nativeBitmapOpaque_;
-    return upload(nativeBitmap_, target);
+    std::vector<uint8_t> pixels;
+    return makeNativeBitmap(width, height, pixels) && upload(pixels, target);
 }
 
 bool ImageContent::upload(const std::vector<uint8_t> &pixels, const StagingTarget &target) {
@@ -101,7 +94,8 @@ id<MTLTexture> ImageContent::standaloneTexture(CGSize targetPixelSize, RenderCon
 
     const size_t width = (size_t)pixelSize.width;
     const size_t height = (size_t)pixelSize.height;
-    if (!makeNativeBitmap(width, height)) {
+    std::vector<uint8_t> pixels;
+    if (!makeNativeBitmap(width, height, pixels)) {
         return nil;
     }
 
@@ -123,7 +117,7 @@ id<MTLTexture> ImageContent::standaloneTexture(CGSize targetPixelSize, RenderCon
     if (!staging) {
         return nil;
     }
-    [staging replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:nativeBitmap_.data() bytesPerRow:width * 4];
+    [staging replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:0 withBytes:pixels.data() bytesPerRow:width * 4];
 
     // Mipmaps are generated on this image's own texture only, never across a packed atlas.
     const auto surface = context.surface(mipTexture);
@@ -139,14 +133,11 @@ id<MTLTexture> ImageContent::standaloneTexture(CGSize targetPixelSize, RenderCon
 
 void ImageContent::releaseTransientResources() {
     mipmappedTextures_.clear();
-    nativeBitmap_.clear();
-    nativeBitmap_.shrink_to_fit();
-    nativeBitmapOpaque_ = false;
 }
 
 void ImageContent::discardUnrenderedTextures() {
     // A mipmapped texture is stored when it is requested and its levels are written by the frame's
-    // compute and blit tasks. The bitmap is made on the CPU and stays.
+    // compute and blit tasks.
     mipmappedTextures_.clear();
 }
 
