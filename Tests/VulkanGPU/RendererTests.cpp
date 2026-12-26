@@ -1555,6 +1555,33 @@ void testGradientLayerAxialRadialAndConic() {
     }
 }
 
+// One pixel of what is behind, as an eyedropper reads it.
+void testBackdropMeasuresTheColorOfAPixel() {
+    Fixture fixture;
+    const uint64_t baseline = fixture.device->validationIssueCount();
+    fixture.root->addSublayer(Fixture::layer(Rect(0, 0, 64, 64), Color{0.2f, 0.4f, 0.6f, 1}));
+    fixture.root->addSublayer(Fixture::layer(Rect(20, 30, 1, 1), Color{1, 0.6f, 0, 1}));
+    auto backdrop = std::make_shared<BackdropLayer>();
+    backdrop->setFrame(Rect(18, 28, 8, 8));
+    backdrop->setEnabled(false);
+    backdrop->setTracksLuma(true);
+    backdrop->setLumaUpdateRate(0);
+    std::optional<Color> measured;
+    backdrop->setColorMeasuredHandler([&](Color color) { measured = color; });
+    fixture.root->addSublayer(backdrop);
+    const auto measures = [&](Rect subrect, Color expected) {
+        measured.reset();
+        backdrop->setLumaSubrect(subrect);
+        fixture.render();
+        CHECK(measured && std::abs(measured->red - expected.red) < 0.003f);
+        CHECK(measured && std::abs(measured->green - expected.green) < 0.003f);
+        CHECK(measured && std::abs(measured->blue - expected.blue) < 0.003f);
+    };
+    measures({2, 2, 1, 1}, {1, 0.6f, 0, 1});
+    measures({3, 2, 1, 1}, {0.2f, 0.4f, 0.6f, 1});
+    requireNoValidationIssues(baseline);
+}
+
 void testBackdropTracksLuma() {
     Fixture fixture;
     const uint64_t baseline = fixture.device->validationIssueCount();
@@ -1831,6 +1858,7 @@ int main() {
         {"MeshTransformAndBackdropMeshReferences", testMeshTransformAndBackdropMeshReferences},
         {"GradientLayerAxialRadialAndConic", testGradientLayerAxialRadialAndConic},
         {"BackdropTracksLuma", testBackdropTracksLuma},
+        {"BackdropMeasuresTheColorOfAPixel", testBackdropMeasuresTheColorOfAPixel},
         {"GlassMarginsStayCleanAcrossScroll", testGlassMarginsStayCleanAcrossScroll},
     });
 }

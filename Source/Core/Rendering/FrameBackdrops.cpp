@@ -875,7 +875,7 @@ void FrameBuilder::captureBackdrop(const DeferredGroup &member, const CaptureTar
             }
             const auto &recordLayer = scene_.layers()[record.node];
             const auto *recordBackdrop = dynamic_cast<const BackdropLayer *>(recordLayer.get());
-            if (!recordBackdrop || !recordBackdrop->tracksLuma() || !recordBackdrop->hasLumaChangedHandler()) {
+            if (!recordBackdrop || !recordBackdrop->tracksLuma() || !recordBackdrop->hasMeasureHandler()) {
                 continue;
             }
             const double lumaRate =
@@ -953,9 +953,16 @@ void FrameBuilder::captureBackdrop(const DeferredGroup &member, const CaptureTar
             record.state->lastLumaTime = now;
             record.state->lastLumaSubrect = recordBackdrop->lumaSubrect();
             auto trackedLayer = std::static_pointer_cast<const BackdropLayer>(recordLayer);
-            backend.encodeBackdropLumaMeasurement(surface, lumaRegion, [trackedLayer](float value) {
-                const float luma = std::round(value * 64.0f) * 0.015625f;
+            backend.encodeBackdropLumaMeasurement(surface, lumaRegion, [trackedLayer](const std::array<float, 4> &sums) {
+                const double alpha = sums[3];
+                if (!(alpha > 0) || !std::isfinite(alpha)) {
+                    return;
+                }
+                const Color color{(float)(sums[0] / alpha), (float)(sums[1] / alpha), (float)(sums[2] / alpha), 1};
+                const double value = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue;
+                const float luma = std::round((float)value * 64.0f) * 0.015625f;
                 if (std::isfinite(luma) && luma >= 0.0f) {
+                    trackedLayer->notifyColorMeasured(color);
                     trackedLayer->notifyLumaChanged(static_cast<double>(luma));
                 }
             });

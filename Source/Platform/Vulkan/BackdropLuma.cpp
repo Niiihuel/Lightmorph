@@ -7,7 +7,6 @@
 #include "Vulkan/Image.h"
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstring>
 
 namespace ipr::vulkan {
@@ -186,7 +185,7 @@ void BackdropLumaPipelines::record(
     uint32_t storageOffsetAlignment,
     const rendering::SurfaceRef &surface,
     const rendering::PixelBounds &region,
-    std::function<void(float)> completion,
+    rendering::BackdropMeasureCompletion completion,
     std::vector<PendingBackdropLumaMeasurement> &pending
 ) {
     Image *sourceImage = image(surface);
@@ -324,29 +323,20 @@ void BackdropLumaPipelines::submitPending(Device &device, std::vector<PendingBac
         ++readbackPool_->inFlight;
         std::shared_ptr<ReadbackPool> pool = readbackPool_;
         std::shared_ptr<MappedBuffer> buffer = std::move(entry.resultBuffer);
-        std::function<void(float)> completion = std::move(entry.completion);
+        rendering::BackdropMeasureCompletion completion = std::move(entry.completion);
         device.retire([pool = std::move(pool), buffer = std::move(buffer), completion = std::move(completion)]() mutable {
             if (pool && pool->inFlight > 0) {
                 --pool->inFlight;
             }
-            float rawLuma = -1.0f;
+            std::array<float, 4> sums{};
             if (buffer && buffer->contents()) {
-                float sums[4]{};
-                std::memcpy(sums, buffer->contents(), sizeof(sums));
-                const float alpha = sums[3];
-                if (alpha > 0.0f && std::isfinite(alpha)) {
-                    const double weighted =
-                        0.2126 * static_cast<double>(sums[0]) +
-                        0.7152 * static_cast<double>(sums[1]) +
-                        0.0722 * static_cast<double>(sums[2]);
-                    rawLuma = static_cast<float>(weighted / static_cast<double>(alpha));
-                }
+                std::memcpy(sums.data(), buffer->contents(), sizeof(sums));
             }
             if (pool) {
                 pool->recycle(std::move(buffer));
             }
             if (completion) {
-                completion(rawLuma);
+                completion(sums);
             }
         });
     }

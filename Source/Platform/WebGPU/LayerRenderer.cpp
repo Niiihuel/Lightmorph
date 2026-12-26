@@ -531,7 +531,7 @@ public:
     void encodeBackdropLumaMeasurement(
         const SurfaceRef &surface,
         const PixelBounds &region,
-        std::function<void(float)> completion
+        rendering::BackdropMeasureCompletion completion
     ) override {
         endPass();
         renderer_.backdropLuma_.record(

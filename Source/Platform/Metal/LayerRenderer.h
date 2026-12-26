@@ -253,7 +253,7 @@ public:
     void encodeBackdropLumaMeasurement(
         const ipr::rendering::SurfaceRef &surface,
         const ipr::rendering::PixelBounds &region,
-        std::function<void(float)> completion,
+        ipr::rendering::BackdropMeasureCompletion completion,
         RenderContext &context
     );
     id<MTLRenderPipelineState> projectionPipelineForFormat(MTLPixelFormat format);
@@ -628,7 +628,7 @@ private:
         void encodeBackdropLumaMeasurement(
             const ipr::rendering::SurfaceRef &surface,
             const ipr::rendering::PixelBounds &region,
-            std::function<void(float)> completion
+            ipr::rendering::BackdropMeasureCompletion completion
         ) override;
         std::optional<ipr::rendering::BackdropChain> prepareGlassChain(
             const ipr::rendering::SurfaceRef &output,
@@ -741,12 +741,12 @@ private:
     };
     struct FrameLumaMeasurement {
         LumaBufferPair buffers;
-        std::function<void(float)> completion;
+        ipr::rendering::BackdropMeasureCompletion completion;
     };
     struct PendingLumaMeasurement {
         uint64_t submission = 0;
         LumaBufferPair buffers;
-        std::function<void(float)> completion;
+        ipr::rendering::BackdropMeasureCompletion completion;
     };
     std::vector<LumaBufferPair> lumaBufferPool_;
     std::vector<FrameLumaMeasurement> frameLumaMeasurements_;

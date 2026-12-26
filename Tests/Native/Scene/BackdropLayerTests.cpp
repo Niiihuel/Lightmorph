@@ -131,6 +131,23 @@ int main() {
                 survivingRenderCopy = std::static_pointer_cast<ipr::BackdropLayer>(tracked->makeRenderCopy());
                 survivingRenderCopy->copyRenderState(*tracked);
             }
+            // The color of what is measured, with a handler of its own.
+            std::optional<ipr::Color> observedColor;
+            tracked->setLumaChangedHandler(nullptr);
+            require(!tracked->hasMeasureHandler(), "nothing is measured for nobody");
+            tracked->setColorMeasuredHandler([&](ipr::Color color) { observedColor = color; });
+            require(
+                tracked->hasMeasureHandler() && !tracked->hasLumaChangedHandler(), "a color handler is enough to measure"
+            );
+            survivingRenderCopy->notifyColorMeasured({0.25f, 0.5f, 0.75f, 1});
+            require(
+                observedColor && observedColor->green == 0.5f && callbackCount == 1, "render copy delivers colors to the model"
+            );
+            tracked->setLumaChangedHandler([&](double luma) {
+                observedLuma = luma;
+                ++callbackCount;
+            });
+
             // Destroying a render copy must not clear the model's handler.
             require(tracked->hasLumaChangedHandler(), "render copy destruction preserves model handler");
             survivingRenderCopy->notifyLumaChanged(0.25);

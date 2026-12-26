@@ -892,14 +892,13 @@ public:
     /// Encodes a backdrop capture's copy; false when nothing could be encoded (a missing pipeline, a
     /// pass that cannot begin).
     virtual bool encodeBackdropCopy(const BackdropCopy &copy) = 0;
-    /// Encodes an average-luma measurement over `region` (in `surface`'s texels, texel (0, 0) at the
-    /// buffer rect's origin) of `surface` and invokes `completion` with the
-    /// unquantized weighted luminance once the GPU finishes, or a negative value when alpha is not
-    /// positive. Backends that do not measure luma keep the default no-op.
+    /// Encodes a measurement over `region` (in `surface`'s texels, texel (0, 0) at the buffer rect's
+    /// origin) of `surface` and invokes `completion` with the sum of its texels once the GPU finishes,
+    /// or zeros when it could not be read. Backends that do not measure keep the default no-op.
     virtual void encodeBackdropLumaMeasurement(
         const SurfaceRef &surface,
         const PixelBounds &region,
-        std::function<void(float)> completion
+        BackdropMeasureCompletion completion
     ) {
         (void)surface;
         (void)region;

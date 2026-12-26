@@ -8,10 +8,14 @@
 #include "Rendering/Projection.h"
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
 namespace ipr::rendering {
+
+/// Takes the sums of the red, green, blue and alpha of the texels of a backdrop, premultiplied as they are.
+using BackdropMeasureCompletion = std::function<void(const std::array<float, 4> &sums)>;
 
 /// Snap each edge to floor(float(edge) + 0.5). Treat a rectangle as infinite once its larger side reaches 2³⁰ − 4.
 PixelBounds rasterRoundRect(const Rect &rect);

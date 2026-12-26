@@ -410,7 +410,7 @@ public:
     void encodeBackdropLumaMeasurement(
         const SurfaceRef &,
         const PixelBounds &,
-        std::function<void(float)>
+        BackdropMeasureCompletion
     ) override {
         calls.push_back("luma");
         lumaMeasurements += 1;

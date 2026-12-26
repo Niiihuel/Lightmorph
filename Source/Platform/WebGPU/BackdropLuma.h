@@ -23,7 +23,7 @@ struct PendingBackdropLumaMeasurement {
     uint64_t id = 0;
     BufferHandle resultBuffer;
     BufferHandle readbackBuffer;
-    std::function<void(float)> completion;
+    rendering::BackdropMeasureCompletion completion;
 };
 
 /// Two-pass compute reduction of a captured backdrop surface's average luminance.
@@ -42,7 +42,7 @@ public:
         uint32_t storageOffsetAlignment,
         const rendering::SurfaceRef &surface,
         const rendering::PixelBounds &region,
-        std::function<void(float)> completion,
+        rendering::BackdropMeasureCompletion completion,
         std::vector<PendingBackdropLumaMeasurement> &pending
     );
 

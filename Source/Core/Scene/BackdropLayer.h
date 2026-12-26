@@ -38,6 +38,7 @@ enum BackdropLayerFlag : uint32_t {
 class BackdropLayer : public Layer {
 public:
     using LumaChangedHandler = std::function<void(double)>;
+    using ColorMeasuredHandler = std::function<void(Color)>;
 
     BackdropLayer() = default;
     ~BackdropLayer() override;
@@ -111,6 +112,12 @@ public:
     bool hasLumaChangedHandler() const;
     void notifyLumaChanged(double luma) const;
 
+    /// The average color of what `tracksLuma` measures, opaque and as the capture has it; over a
+    /// `lumaSubrect` of one pixel, the pixel. Whoever only wants it needs no luma handler.
+    void setColorMeasuredHandler(ColorMeasuredHandler handler);
+    void notifyColorMeasured(Color color) const;
+    bool hasMeasureHandler() const;
+
     /// Captures for other members of the group without drawing. Default: NO.
     bool captureOnly() const { return flag(backdropLayerCaptureOnly); }
     bool setCaptureOnly(bool value) { return setFlag(backdropLayerCaptureOnly, value); }
@@ -150,7 +157,9 @@ private:
     struct LumaObserver {
         std::mutex mutex;
         LumaChangedHandler handler;
+        ColorMeasuredHandler colorHandler;
     };
+    template <typename Handler> void observe(Handler LumaObserver::*member, Handler handler);
     template <typename T> bool assignProperty(T &field, T value) {
         if (field == value) {
             return false;

@@ -948,7 +948,7 @@ void LayerRenderer::processCompletedFrames() {
     }
     processingCompletedFrames_ = true;
     std::vector<ipr::FrameMetrics> finished;
-    std::vector<std::pair<std::function<void(float)>, float>> completedLuma;
+    std::vector<std::pair<ipr::rendering::BackdropMeasureCompletion, std::array<float, 4>>> completedLuma;
     for (const auto &record : submissions_->takeCompleted()) {
         while (!retiredTextures_.empty() && retiredTextures_.front().submission <= record.submission) {
             retiredInFlightBytes_ -= retiredTextures_.front().bytes;
@@ -970,17 +970,11 @@ void LayerRenderer::processCompletedFrames() {
             pendingLumaMeasurements_.pop_front();
             if (entry.submission == record.submission && record.status == ipr::FrameStatus::completed &&
                 entry.buffers.result && entry.completion) {
-                const auto *sums = static_cast<const float *>([entry.buffers.result contents]);
-                float rawLuma = -1.0f;
-                const float alpha = sums ? sums[3] : 0.0f;
-                if (sums && alpha > 0.0f && std::isfinite(alpha)) {
-                    const double weighted =
-                        0.2126 * static_cast<double>(sums[0]) +
-                        0.7152 * static_cast<double>(sums[1]) +
-                        0.0722 * static_cast<double>(sums[2]);
-                    rawLuma = static_cast<float>(weighted / static_cast<double>(alpha));
+                std::array<float, 4> sums{};
+                if (const void *contents = [entry.buffers.result contents]) {
+                    std::memcpy(sums.data(), contents, sizeof(sums));
                 }
-                completedLuma.emplace_back(std::move(entry.completion), rawLuma);
+                completedLuma.emplace_back(std::move(entry.completion), sums);
             }
             lumaBufferPool_.push_back(std::move(entry.buffers));
         }
@@ -1015,8 +1009,8 @@ void LayerRenderer::processCompletedFrames() {
         if (threadingMode() == ipr::ThreadingMode::RenderThread) {
             for (auto &item : completedLuma) {
                 completedLumaNotifications_.emplace_back(
-                    [completion = std::move(item.first), luma = item.second] {
-                        completion(luma);
+                    [completion = std::move(item.first), sums = item.second] {
+                        completion(sums);
                     }
                 );
             }
@@ -1733,7 +1727,7 @@ bool LayerRenderer::encodeBackdropCopy(const ipr::rendering::BackdropCopy &copy,
 void LayerRenderer::encodeBackdropLumaMeasurement(
     const ipr::rendering::SurfaceRef &surface,
     const ipr::rendering::PixelBounds &region,
-    std::function<void(float)> completion,
+    ipr::rendering::BackdropMeasureCompletion completion,
     RenderContext &context
 ) {
     id<MTLTexture> surfaceTexture = texture(surface);
@@ -2991,7 +2985,7 @@ bool LayerRenderer::DrawListExecution::encodeBackdropCopy(const ipr::rendering::
 void LayerRenderer::DrawListExecution::encodeBackdropLumaMeasurement(
     const ipr::rendering::SurfaceRef &surface,
     const ipr::rendering::PixelBounds &region,
-    std::function<void(float)> completion
+    ipr::rendering::BackdropMeasureCompletion completion
 ) {
     renderer_.encodeBackdropLumaMeasurement(surface, region, std::move(completion), *context_);
 }

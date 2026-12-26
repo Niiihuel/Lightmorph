@@ -8,7 +8,7 @@
 #include "WebGL/ShaderSources.h"
 #include "WebGL/Texture.h"
 #include <algorithm>
-#include <cmath>
+#include <array>
 
 namespace ipr::webgl {
 
@@ -34,19 +34,6 @@ ProgramCache::Builder lumaBuilder() {
         description.blocks = {{"BackdropLumaUniforms", kParameterBinding}};
         return description;
     };
-}
-
-/// Rec. 709 luminance of the summed colour over the summed alpha; negative when alpha is not positive.
-float luminance(const float *sums) {
-    const float alpha = sums[3];
-    if (alpha <= 0.0f || !std::isfinite(alpha)) {
-        return -1.0f;
-    }
-    const double weighted =
-        0.2126 * static_cast<double>(sums[0]) +
-        0.7152 * static_cast<double>(sums[1]) +
-        0.0722 * static_cast<double>(sums[2]);
-    return static_cast<float>(weighted / static_cast<double>(alpha));
 }
 
 } // namespace
@@ -75,7 +62,7 @@ void BackdropLumaPrograms::record(
     BackdropLumaSurfaces &surfaces,
     const rendering::SurfaceRef &surface,
     const rendering::PixelBounds &region,
-    std::function<void(float)> completion
+    rendering::BackdropMeasureCompletion completion
 ) {
     const Texture *sourceTexture = texture(surface);
     if (!sourceTexture || region.width <= 0 || region.height <= 0 || !completion) {
@@ -192,17 +179,15 @@ void BackdropLumaPrograms::submitPending() {
             glDeleteSync(readback->fence);
             readback->fence = nullptr;
             --*inFlight;
-            float sums[4] = {0, 0, 0, 0};
-            float luma = -1.0f;
+            std::array<float, 4> sums{};
             if (status != GL_WAIT_FAILED) {
                 glBindBuffer(GL_PIXEL_PACK_BUFFER, readback->buffer);
-                glGetBufferSubData(GL_PIXEL_PACK_BUFFER, 0, sizeof(sums), sums);
+                glGetBufferSubData(GL_PIXEL_PACK_BUFFER, 0, sizeof(sums), sums.data());
                 glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-                luma = luminance(sums);
             }
             buffers->push_back(readback->buffer);
             if (readback->completion) {
-                readback->completion(luma);
+                readback->completion(sums);
             }
             return true;
         });

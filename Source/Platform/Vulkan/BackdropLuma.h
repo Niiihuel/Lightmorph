@@ -23,7 +23,7 @@ namespace ipr::vulkan {
 /// One recorded backdrop luma measurement awaiting GPU submission or unsubmitted cleanup.
 struct PendingBackdropLumaMeasurement {
     std::shared_ptr<MappedBuffer> resultBuffer;
-    std::function<void(float)> completion;
+    rendering::BackdropMeasureCompletion completion;
 };
 
 /// Two-pass compute reduction of a captured backdrop surface's average luminance (`Shaders/BackdropLuma.comp`).
@@ -45,7 +45,7 @@ public:
         uint32_t storageOffsetAlignment,
         const rendering::SurfaceRef &surface,
         const rendering::PixelBounds &region,
-        std::function<void(float)> completion,
+        rendering::BackdropMeasureCompletion completion,
         std::vector<PendingBackdropLumaMeasurement> &pending
     );
 

@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cmath>
 #include <cstring>
 
 namespace ipr::webgpu {
@@ -189,7 +188,7 @@ void BackdropLumaPipelines::record(
     uint32_t storageOffsetAlignment,
     const rendering::SurfaceRef &surface,
     const rendering::PixelBounds &region,
-    std::function<void(float)> completion,
+    rendering::BackdropMeasureCompletion completion,
     std::vector<PendingBackdropLumaMeasurement> &pending
 ) {
     Texture *sourceTexture = texture(surface);
@@ -330,7 +329,7 @@ void BackdropLumaPipelines::submitPending(std::vector<PendingBackdropLumaMeasure
     struct MapContext {
         std::shared_ptr<ReadbackPool> pool;
         BufferPair pair;
-        std::function<void(float)> completion;
+        rendering::BackdropMeasureCompletion completion;
     };
     std::vector<PendingBackdropLumaMeasurement> submitted;
     submitted.swap(pending);
@@ -359,26 +358,17 @@ void BackdropLumaPipelines::submitPending(std::vector<PendingBackdropLumaMeasure
                 IPR_REPORT_ERROR("WebGPU", "mapping a backdrop luma buffer failed: ", string(message));
                 return;
             }
-            const auto *sums = static_cast<const float *>(
-                wgpuBufferGetConstMappedRange(context->pair.readbackBuffer.get(), 0, kResultBytes)
-            );
-            float rawLuma = -1.0f;
-            if (sums) {
-                const float alpha = sums[3];
-                if (alpha > 0.0f && std::isfinite(alpha)) {
-                    const double weighted =
-                        0.2126 * static_cast<double>(sums[0]) +
-                        0.7152 * static_cast<double>(sums[1]) +
-                        0.0722 * static_cast<double>(sums[2]);
-                    rawLuma = static_cast<float>(weighted / static_cast<double>(alpha));
-                }
+            std::array<float, 4> sums{};
+            if (const void *mapped =
+                    wgpuBufferGetConstMappedRange(context->pair.readbackBuffer.get(), 0, kResultBytes)) {
+                std::memcpy(sums.data(), mapped, sizeof(sums));
             }
             wgpuBufferUnmap(context->pair.readbackBuffer.get());
             if (context->pool) {
                 context->pool->recycle(std::move(context->pair));
             }
             if (context->completion) {
-                context->completion(rawLuma);
+                context->completion(sums);
             }
         };
         callback.userdata1 = context.release();

@@ -12,6 +12,7 @@ BackdropLayer::~BackdropLayer() {
     if (!isRenderCopy_ && lumaObserver_) {
         std::lock_guard<std::mutex> lock(lumaObserver_->mutex);
         lumaObserver_->handler = nullptr;
+        lumaObserver_->colorHandler = nullptr;
     }
 }
 
@@ -56,7 +57,7 @@ void BackdropLayer::copyRenderState(const Layer &source) {
     assignProperty(flags_, backdrop.flags_);
 }
 
-void BackdropLayer::setLumaChangedHandler(LumaChangedHandler handler) {
+template <typename Handler> void BackdropLayer::observe(Handler LumaObserver::*member, Handler handler) {
     if (!lumaObserver_) {
         if (!handler) {
             return;
@@ -65,10 +66,40 @@ void BackdropLayer::setLumaChangedHandler(LumaChangedHandler handler) {
     }
     {
         std::lock_guard<std::mutex> lock(lumaObserver_->mutex);
-        lumaObserver_->handler = std::move(handler);
+        (*lumaObserver_).*member = std::move(handler);
     }
     ++backdropRevision_;
     setNeedsRedraw();
+}
+
+void BackdropLayer::setLumaChangedHandler(LumaChangedHandler handler) {
+    observe(&LumaObserver::handler, std::move(handler));
+}
+
+void BackdropLayer::setColorMeasuredHandler(ColorMeasuredHandler handler) {
+    observe(&LumaObserver::colorHandler, std::move(handler));
+}
+
+bool BackdropLayer::hasMeasureHandler() const {
+    if (!lumaObserver_) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(lumaObserver_->mutex);
+    return lumaObserver_->handler || lumaObserver_->colorHandler;
+}
+
+void BackdropLayer::notifyColorMeasured(Color color) const {
+    if (!lumaObserver_) {
+        return;
+    }
+    ColorMeasuredHandler handler;
+    {
+        std::lock_guard<std::mutex> lock(lumaObserver_->mutex);
+        handler = lumaObserver_->colorHandler;
+    }
+    if (handler) {
+        handler(color);
+    }
 }
 
 bool BackdropLayer::hasLumaChangedHandler() const {

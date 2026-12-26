@@ -43,7 +43,7 @@ public:
         BackdropLumaSurfaces &surfaces,
         const rendering::SurfaceRef &surface,
         const rendering::PixelBounds &region,
-        std::function<void(float)> completion
+        rendering::BackdropMeasureCompletion completion
     );
     /// Starts polling the readbacks the frame's commands issued; call once they have run.
     void submitPending();
@@ -58,7 +58,7 @@ private:
     struct Readback {
         GLuint buffer = 0;
         GLsync fence = nullptr;
-        std::function<void(float)> completion;
+        rendering::BackdropMeasureCompletion completion;
     };
 
     Program *program();
