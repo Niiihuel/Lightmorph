@@ -4,6 +4,7 @@
 //
 
 #include "Rendering/BackdropUpdate.h"
+#include "Rendering/BackdropCapture.h"
 #include "Rendering/DamageRegion.h"
 #include "Rendering/GlassDraw.h"
 #include "Rendering/ProjectedClipGeometry.h"
@@ -459,6 +460,9 @@ void BackdropUpdate::invalidateBackdrops(
         if (group.retainsSharedInput) {
             continue;
         }
+        const float scale = std::clamp(group.scale(), 0.01f, 1.0f);
+        // What the capture copies: the member's bounds, and past them what a reduced texel averages.
+        const PixelBounds sampled = outsetBounds(state.rootBounds, backdropSamplingOutset(scale));
         // The input is sampled before its member draws. A later independent leaf can change
         // the displayed frame without changing any sample of a capture whose members all precede
         // `firstAffected`; changes to an optical field or filter source pull `firstAffected` to or
@@ -489,7 +493,7 @@ void BackdropUpdate::invalidateBackdrops(
                 (earliestVisible == noNode || capturingItem->node <= earliestVisible) &&
                 capturingItem->transform == group.buffer->geometry.bufferTransform) {
                 group.buffer->capturingNode = capturingItem->node;
-                if (hasArea(intersected(damage, state.rootBounds))) {
+                if (hasArea(intersected(damage, sampled))) {
                     group.keepsCaptureInDrawOrder = true;
                 }
                 continue;
@@ -505,8 +509,7 @@ void BackdropUpdate::invalidateBackdrops(
         if (source && source->group.get() == &group) {
             continue;
         }
-        const float scale = std::clamp(group.scale(), 0.01f, 1.0f);
-        PixelBounds reached = intersected(damage, state.rootBounds);
+        PixelBounds reached = intersected(damage, sampled);
         if (!hasArea(reached)) {
             continue;
         }

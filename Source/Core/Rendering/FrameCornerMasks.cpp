@@ -394,8 +394,14 @@ ContentList FrameBuilder::clipEntriesToRoundedBounds(
     group->cornerClip = *clip;
     group->cornerMask = cornerInput;
     group->maskedCorners = maskedCorners;
-    if (masksAfterContents) {
+    if (masksAfterContents && programmableBlending) {
         group->children = clipped(childClip(*clip), childClip, layer->hasExplicitCornerRadii());
+    } else if (masksAfterContents) {
+        // The restore covers the edges within a corner's quad: the background's own clip leaves them to it, or an
+        // edge between pixels would be softened twice there, and once where `directRoundedClip` draws it.
+        group->children = clipped(childClip(*clip), [&](const auto &own) {
+            return withMaskRegions(own, regions);
+        });
     } else {
         group->cornerRegions = regions;
         group->children = clipped(withMaskRegions(*clip, regions), [&](const auto &own) {

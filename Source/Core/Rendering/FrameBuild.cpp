@@ -165,6 +165,27 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
             }
         }
     }
+    // How a rounded container clips its sublayers depends on which of them reach its corners
+    // (`clipEntriesToRoundedBounds`): in a partial redraw one that does is drawn wherever it lies, or the
+    // container's edge would change with the region drawn.
+    const auto reachesRoundedCorner = [&](NodeID node) {
+        for (NodeID above = nodes[node].parent; above != noNode && !culledNodes_[above]; above = nodes[above].parent) {
+            const auto clip = nodes[above].clipsRoundedBounds && context(above)
+                ? roundedClipOfLayer(*scene_.layers()[above], context(above)->mapping)
+                : std::nullopt;
+            for (size_t corner = 0; clip && corner < 4; ++corner) {
+                const Rect square = roundedClipCornerSquare(*clip, corner);
+                const double scale = context(above)->renderScale;
+                const PixelBounds pixels = exteriorOf(
+                    {square.origin.x * scale, square.origin.y * scale, square.size.width * scale, square.size.height * scale}
+                );
+                if (pixelBoundsIntersect(scene_.frameBounds(node), pixels.grownByAPixel())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
     for (NodeID node = 0; node < count; ++node) {
         const NodeID parent = nodes[node].parent;
         const bool readByAnother = (node < composition.size() && composition[node].hasConsumers) || nodes[node].isMask;
@@ -172,7 +193,7 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
             drawsWhole[node] = true;
             continue;
         }
-        if (!pixelBoundsIntersect(scene_.frameBounds(node), clip)) {
+        if (!pixelBoundsIntersect(scene_.frameBounds(node), clip) && !(drawClip_ && reachesRoundedCorner(node))) {
             culledNodes_[node] = node != 0;
             continue;
         }
@@ -181,6 +202,12 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
                            (node < composition.size() && (composition[node].meshed || (!drawClip_ && composition[node].rastersOffscreen())));
     }
     if (drawClip_) {
+        // An instance that draws the raster of another one (`sharedOffscreenSource_`) needs that one's subtree.
+        for (NodeID node = 0; node < sharedOffscreenSource_.size(); ++node) {
+            if (const NodeID source = sharedOffscreenSource_[node]; source != noNode && !culledNodes_[node]) {
+                std::fill(culledNodes_.begin() + source, culledNodes_.begin() + scene_.subtreeEnd(source), false);
+            }
+        }
         return;
     }
     // A source may be reached through an ancestor whose own frame bounds are empty.
@@ -365,7 +392,9 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
             const double scale = root.renderScale;
             const PixelBounds clip = surfaceClip;
             std::erase_if(contents, [&](const std::shared_ptr<RenderContent> &entry) {
-                if (!entry || entry->pooled || entry->maskDraw || entry->referencedOutput || entry->transparentSourceClip) {
+                // A group drawn later makes its shadow then, and draws it past its frame.
+                if (!entry || entry->pooled || entry->maskDraw || entry->referencedOutput || entry->transparentSourceClip ||
+                    (entry->deferredGroup && scene_.nodes()[entry->deferredGroup->context.instance].hasImageShadow)) {
                     return false;
                 }
                 const Rect frame = standardized(entry->frame);

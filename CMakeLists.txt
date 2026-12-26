@@ -250,7 +250,7 @@ if(IPR_VULKAN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/Tests/VulkanGPU/Shaders/EncodedContentTest.frag"
             VERBATIM
         )
-        foreach(topic Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent)
+        foreach(topic Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent Damage)
             add_executable(Vulkan${topic}Tests Tests/VulkanGPU/${topic}Tests.cpp)
             target_link_libraries(Vulkan${topic}Tests PRIVATE IPRVulkan IPRTestSupport)
             add_test(NAME Vulkan${topic}Tests COMMAND Vulkan${topic}Tests)

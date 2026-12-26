@@ -26,6 +26,7 @@
 #include "Rendering/RenderDependencies.h"
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <functional>
 #include <cstdlib>
 #include <cstring>
@@ -945,7 +946,6 @@ bool SceneSnapshot::prepareLayersIncrementally(
             SceneNode flags{};
             std::optional<ReplayPlacement> replay;
             uint8_t pendingBits = 0;
-            bool clipsToBounds = false;
         };
         std::vector<std::shared_ptr<Layer>> keepAlive;
         std::vector<NodeID> previousParents;
@@ -995,7 +995,6 @@ bool SceneSnapshot::prepareLayersIncrementally(
                     walkNodes_[node],
                     node < replayPlacements_.size() ? replayPlacements_[node] : std::nullopt,
                     bits,
-                    layerPtr->clipToBounds(),
                 });
             }
         }
@@ -1016,8 +1015,8 @@ bool SceneSnapshot::prepareLayersIncrementally(
             damagePreparedFrame();
             return false;
         }
-        const auto isPassThrough = [](const SceneNode &node, bool clipsToBounds) {
-            return !clipsToBounds && !node.hasContent && !node.hasGradient && !node.hasShadow && !node.hasFilters &&
+        const auto isPassThrough = [](const SceneNode &node) {
+            return !node.clipsToBounds && !node.hasContent && !node.hasGradient && !node.hasShadow && !node.hasFilters &&
                    !node.hasImageShadow && !node.hasMask && !node.meshed && !node.blendsSubtree &&
                    !node.isolatesCompositing && !node.groupsBlending && !node.capturesBackdrop && !node.drawsField &&
                    !node.translucent && !node.clipsRoundedBounds && !node.drawsOutput && !node.replaysSource &&
@@ -1204,12 +1203,11 @@ bool SceneSnapshot::prepareLayersIncrementally(
             }
             const auto &prev = previousNodes[prevIndex];
             const auto &curr = nodes_[newNode];
-            const bool currClips = layers_[newNode]->clipToBounds();
             const uint8_t nonHierarchyBits = static_cast<uint8_t>(prev.pendingBits & ~changeBit(LayerChange::Hierarchy));
             const bool hierarchyPending = (prev.pendingBits & changeBit(LayerChange::Hierarchy)) != 0;
-            const bool passThrough = isPassThrough(prev.flags, prev.clipsToBounds) && isPassThrough(curr, currClips);
+            const bool passThrough = isPassThrough(prev.flags) && isPassThrough(curr);
             bool changed = reordered[newNode] || !flagsMatch(prev.flags, curr) ||
-                           prev.clipsToBounds != currClips || prev.replay != replayPlacements_[newNode];
+                           prev.flags.clipsToBounds != curr.clipsToBounds || prev.replay != replayPlacements_[newNode];
             if (!changed) {
                 if (passThrough) {
                     changed = nonHierarchyBits != 0 &&
@@ -1262,6 +1260,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
             }
         }
         damage_.intersect(frameExtent_);
+        rematchedNodes_ = std::move(matchedOldNode);
         return false;
     }
     pendingChanges_.clear();
@@ -1935,7 +1934,8 @@ SceneNode SceneSnapshot::nodeFlags(const Layer &layer, NodeID parent, const Repl
     node.translucent = (replay ? replay->opacity : layer.opacity()) < 1 || chain.foldSetsOpacityFlags;
     node.blendsSubtree = layer.compositingMode() != CompositingMode::SourceOver;
     node.isolatesCompositing = layer.isolatesCompositing();
-    node.clipsRoundedBounds = layer.clipToBounds() && layer.hasRoundedCorners();
+    node.clipsToBounds = layer.clipToBounds();
+    node.clipsRoundedBounds = node.clipsToBounds && layer.hasRoundedCorners();
     node.hasMask = layer.mask() != nullptr;
     node.invertsMask = layer.invertsMask();
     // A mask reached from its layer, not a portal's replay root (which is placed as a sublayer is).
@@ -2181,6 +2181,23 @@ SceneSnapshot::updateBackdrops(double time, PixelBounds bounds, double renderSca
             }
             backdropUpdate_->invalidateBackdrops(rect, nullptr, 0, first == noNode ? 0 : first);
         }
+        // A backdrop that captures again draws other pixels over all it covers, which another may capture.
+        const auto &records = backdropUpdate_->records();
+        std::vector<bool> spread(records.size(), records.size() < 2);
+        for (bool reached = true; reached;) {
+            reached = false;
+            for (size_t index = 0; index < records.size(); ++index) {
+                const auto &record = records[index];
+                if (spread[index] || !backdropUpdate_->invalidated(record)) {
+                    continue;
+                }
+                spread[index] = reached = true;
+                backdropUpdate_->invalidateBackdrops(
+                    frameBounds_[record.node], record.state.get(), 0,
+                    record.node < firstAffectedDraws_.size() ? firstAffectedDraws_[record.node] : 0
+                );
+            }
+        }
     }
     backdropUpdate_->addedAllContexts();
     return *backdropUpdate_;
@@ -2261,6 +2278,45 @@ void SceneSnapshot::updateComposition(double opacityCullThreshold) {
         previousLayerHiddenCulled_ = culled.layerHidden;
         previousSourceHidden_ = sourceHidden_;
     }
+    damageRouteChanges();
+}
+
+uint64_t SceneSnapshot::routeSignature(NodeID node) const {
+    const auto &entry = composition_.nodes[node];
+    const auto &flags = nodes_[node];
+    uint64_t signature = static_cast<uint64_t>(entry.route);
+    for (const bool bit : {entry.live, entry.groupsOpacity, entry.projected, entry.mapped, entry.deferredComposite,
+             entry.deferredProjection, entry.meshed, entry.mask != noNode, flags.groupsBlending, flags.restoresUnitScale,
+             flags.drawsBackdropMesh, flags.masksCornersInPlace, flags.drawsOwnRoundedShapes}) {
+        signature = signature << 1 | (bit ? 1 : 0);
+    }
+    // A projection samples the group's surface, whose end cuts the edges that lie on it; a rounded shape's
+    // coverage takes derivatives over the surface's own two by two pixel blocks.
+    if ((entry.projected || entry.rastersOffscreen()) && geometry_[node].boundingBox.kind == ProjectionBoundsKind::Finite) {
+        const Rect &box = geometry_[node].boundingBox.rect;
+        for (const double value : {box.origin.x, box.origin.y, box.size.width, box.size.height}) {
+            signature = (signature ^ std::bit_cast<uint64_t>(value)) * 1099511628211ull;
+            signature ^= signature >> 32;
+        }
+    }
+    return signature;
+}
+
+void SceneSnapshot::damageRouteChanges() {
+    const auto rematched = std::exchange(rematchedNodes_, {});
+    const size_t count = nodes_.size();
+    if (!compositionChanged_ && recomputedNodes_ == 0 && previousRoutes_.size() == count) {
+        return;
+    }
+    std::vector<uint64_t> routes(count);
+    for (NodeID node = 0; node < count; ++node) {
+        routes[node] = routeSignature(node);
+        const NodeID previous = rematched.empty() ? node : rematched[node];
+        if (previous < previousRoutes_.size() && previousRoutes_[previous] != routes[node]) {
+            damagePreparedNode(node);
+        }
+    }
+    previousRoutes_ = std::move(routes);
 }
 
 SceneSnapshot::CulledSubtrees SceneSnapshot::culledSubtrees(double threshold) const {
@@ -2681,8 +2737,12 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
     for (const auto &reference : filterSources_) {
         binding(resolveSource(reference.source, reference.consumerNode), reference.consumerNode);
     }
+    std::vector<bool> readAsOutput(count, false);
     for (const auto &use : outputUses_) {
         binding(use.source, use.consumer);
+        if (use.source < count) {
+            readAsOutput[use.source] = true;
+        }
     }
     for (NodeID node = count; node-- > 0;) {
         const auto &entry = composition_.nodes[node];
@@ -2695,6 +2755,9 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
         mix(entry.live);
         mix(entry.mapped);
         mix(sourceHidden_[node]);
+        // Read by anything but a composite, the raster holds its last filter's output; for a composite alone
+        // it may leave that filter to it (`FrameBuilder::compositesFilterResultOnly`).
+        mix(entry.projected || entry.hasConsumers || readAsOutput[node]);
         NodeID descendantReaderMin = noNode, descendantReaderMax = 0;
         bool deterministic = reusable[node] && !failed_[node] && !entry.containsBackdrop;
         for (const auto &filter : layers_[node]->filters()) {

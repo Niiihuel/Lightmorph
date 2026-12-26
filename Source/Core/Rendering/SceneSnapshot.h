@@ -352,6 +352,12 @@ struct NodeChildren {
 
     void updateSourceHiding();
     void updateConservativeComposition();
+    /// What decides how a node's pixels are produced besides its own properties: its route and the flags
+    /// that depend on what is around or below it, and the extent of a group whose edges depend on it.
+    uint64_t routeSignature(NodeID node) const;
+    /// Damages the nodes drawn another way than in the last frame. A group and a direct draw of the same
+    /// layers round, clip and cover their edges differently, although no layer of theirs changed.
+    void damageRouteChanges();
     void propagateOutputBackdrops();
     CulledSubtrees culledSubtrees(double threshold) const;
     void applyCompositionCulling(const CulledSubtrees &culled);
@@ -432,6 +438,10 @@ struct NodeChildren {
     /// The first node whose visibility, routing or dependencies may have changed this frame.
     NodeID firstCompositionChange_ = 0;
     uint64_t dependencyBuilds_ = 0;
+    /// How each node was drawn in the last frame, as `routeSignature` packs it.
+    std::vector<uint64_t> previousRoutes_;
+    /// The last frame's node of each node, when this frame rebuilt the table (`noNode`: it is new).
+    std::vector<NodeID> rematchedNodes_;
 
     // The node table kept between frames. `walkNodes_`, `walkFailed_` and `walkHasReferences_`
     // are the walk's results before `updateComposition` adjusts them.

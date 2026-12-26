@@ -1,0 +1,415 @@
+//
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+// A frame that redraws only its damage shows what a whole redraw of the same tree shows. Random scenes change a
+// few properties per frame; one renderer keeps its frame, and another redraws everything.
+//     VulkanDamageTests [first seed] [scenes]
+// `IPR_DAMAGE_TRACE=1` prints the fewest steps that still fail, for each failing seed.
+
+#include "Path/Path.h"
+#include "Scene/BackdropLayer.h"
+#include "Scene/BlurFilter.h"
+#include "Scene/ColorMatrixFilter.h"
+#include "Scene/GlassBackgroundFilter.h"
+#include "Scene/GradientLayer.h"
+#include "Scene/PortalLayer.h"
+#include "Scene/SDFEffect.h"
+#include "Scene/SDFElementLayer.h"
+#include "Scene/SDFLayer.h"
+#include "Scene/ShapeLayer.h"
+#include "Support/VulkanTestSupport.h"
+#include "Vulkan/LayerRenderer.h"
+#include "Vulkan/RenderOutput.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+using namespace ipr;
+using iprtest::ReadbackContents;
+using iprtest::sharedDevicePtr;
+
+namespace {
+
+constexpr uint32_t kSize = 160;
+
+bool traces = false;
+
+/// One step of a scene. Each has a seed of its own, so that a failure stays while others are left out.
+struct Step {
+    enum class Kind { Add, Change, Frame } kind;
+    unsigned seed;
+};
+
+struct Renderer {
+    std::shared_ptr<vulkan::OffscreenOutput> output;
+    vulkan::LayerRenderer renderer{sharedDevicePtr()};
+
+    explicit Renderer(const std::shared_ptr<Layer> &root)
+        : output(std::make_shared<vulkan::OffscreenOutput>(*sharedDevicePtr(), kSize, kSize)) {
+        renderer.setLayer(root);
+        renderer.setOutput(output);
+    }
+
+    ReadbackContents render(double time) {
+        renderer.setUpdateTime(time);
+        renderer.renderIfNeeded();
+        auto contents = iprtest::readImageLevel(*sharedDevicePtr(), *output->image());
+        iprtest::require(contents.has_value(), "the output could not be read back");
+        return std::move(*contents);
+    }
+};
+
+class Scene {
+public:
+    Scene() {
+        root = std::make_shared<Layer>();
+        root->setFrame(Rect(0, 0, kSize, kSize));
+        root->setBackgroundColor({1, 1, 1, 1});
+    }
+
+    void apply(const Step &step) {
+        random_.seed(step.seed);
+        if (step.kind == Step::Kind::Add) {
+            add();
+        } else if (!layers_.empty()) {
+            change();
+        }
+    }
+
+    std::shared_ptr<Layer> root;
+
+private:
+    void change() {
+        const auto &layer = layers_[static_cast<size_t>(integer(0, static_cast<int>(layers_.size()) - 1))];
+        const int kind = integer(0, 11);
+        if (traces) {
+            std::printf("  layer %llu change %d\n", static_cast<unsigned long long>(layer->renderID()), kind);
+        }
+        switch (kind) {
+            case 0:
+            case 1:
+            case 2: {
+                const Point position = layer->position();
+                layer->setPosition(Point(position.x + integer(-20, 20), position.y + integer(-20, 20)));
+                break;
+            }
+            case 3:
+                layer->setOpacity(integer(0, 4) * 0.25);
+                break;
+            case 4:
+                layer->setBackgroundColor(color());
+                break;
+            case 5:
+                layer->setCornerRadius(integer(0, 16));
+                break;
+            case 6:
+                layer->setClipToBounds(!layer->clipToBounds());
+                break;
+            case 7:
+                layer->setShadowOpacity(layer->shadowOpacity() > 0 ? 0 : 0.5f);
+                layer->setShadowRadius(integer(0, 6));
+                break;
+            case 8:
+                layer->setTransform(integer(0, 1) ? Transform3D::rotation(integer(1, 8) * 0.2, 0, 0, 1) : Transform3D{});
+                break;
+            case 9:
+                layer->setBounds(Rect(0, 0, integer(8, 80), integer(8, 80)));
+                break;
+            case 10:
+                add();
+                break;
+            default:
+                if (layer->superlayer()) {
+                    layer->removeFromSuperlayer();
+                } else {
+                    root->addSublayer(layer);
+                }
+                break;
+        }
+    }
+
+    int integer(int low, int high) { return std::uniform_int_distribution<int>(low, high)(random_); }
+
+    float channel(int low) { return static_cast<float>(integer(low, 4)) * 0.25f; }
+
+    Color color() {
+        const float red = channel(0);
+        const float green = channel(0);
+        const float blue = channel(0);
+        return {red, green, blue, channel(1)};
+    }
+
+    Rect frame() { return Rect(integer(-10, 130), integer(-10, 130), integer(8, 90), integer(8, 90)); }
+
+    void add() {
+        std::shared_ptr<Layer> layer;
+        const int kind = integer(0, 9);
+        switch (kind) {
+            case 0: {
+                auto shape = std::make_shared<ShapeLayer>();
+                shape->setPath(Path::ellipse(Rect(0, 0, integer(8, 60), integer(8, 60))).data());
+                shape->setFillColor(color());
+                layer = shape;
+                break;
+            }
+            case 1: {
+                auto backdrop = std::make_shared<BackdropLayer>();
+                auto blur = std::make_shared<BlurFilter>();
+                blur->setRadius(integer(1, 8));
+                backdrop->setFilters({blur});
+                layer = backdrop;
+                break;
+            }
+            case 2: {
+                auto portal = std::make_shared<PortalLayer>();
+                if (!layers_.empty()) {
+                    portal->setSourceLayer(layers_[static_cast<size_t>(integer(0, static_cast<int>(layers_.size()) - 1))]);
+                }
+                root->addSublayer(portal);
+                portal->setFrame(frame());
+                layers_.push_back(portal);
+                if (traces && portal->sourceLayer()) {
+                    std::printf("  portal of %llu\n", static_cast<unsigned long long>(portal->sourceLayer()->renderID()));
+                }
+                trace(kind, *portal);
+                return;
+            }
+            case 3: {
+                layer = std::make_shared<Layer>();
+                auto matrix = std::make_shared<ColorMatrixFilter>();
+                ColorMatrix values;
+                values.m11 = 0;
+                values.m13 = 1;
+                values.m31 = 1;
+                values.m33 = 0;
+                matrix->setColorMatrix(values);
+                layer->setFilters({matrix});
+                break;
+            }
+            case 4: {
+                layer = std::make_shared<Layer>();
+                auto blur = std::make_shared<BlurFilter>();
+                blur->setRadius(integer(1, 6));
+                layer->setFilters({blur});
+                break;
+            }
+            case 5: {
+                const Rect place = frame();
+                auto field = std::make_shared<SDFLayer>();
+                field->setFrame(place);
+                field->setEffect(SDFOutputEffect{});
+                field->setCompositesInParent(false);
+                auto element = std::make_shared<SDFElementLayer>();
+                element->setFrame(Rect(0, 0, place.size.width, place.size.height));
+                element->setCornerRadius(6);
+                field->addSublayer(element);
+                root->addSublayer(field);
+                auto glass = std::make_shared<GlassBackgroundFilter>();
+                glass->setShape(field);
+                auto backdrop = std::make_shared<BackdropLayer>();
+                backdrop->setFrame(place);
+                backdrop->setFilters({glass});
+                root->addSublayer(backdrop);
+                layers_.push_back(field);
+                layers_.push_back(backdrop);
+                trace(kind, *field);
+                trace(kind, *backdrop);
+                return;
+            }
+            default:
+                layer = std::make_shared<Layer>();
+                break;
+        }
+        layer->setFrame(frame());
+        if (kind != 1) {
+            layer->setBackgroundColor(color());
+        }
+        if (integer(0, 3) == 0) {
+            layer->setOpacity(0.5);
+        }
+        if (integer(0, 3) == 0) {
+            layer->setCornerRadius(integer(2, 16));
+            layer->setClipToBounds(true);
+        }
+        // A plain layer holds others, so that groups, clips and filters have something in them.
+        Layer *parent = root.get();
+        if (!layers_.empty() && integer(0, 1)) {
+            Layer *candidate = layers_[static_cast<size_t>(integer(0, static_cast<int>(layers_.size()) - 1))].get();
+            if (!dynamic_cast<SDFLayer *>(candidate) && !dynamic_cast<PortalLayer *>(candidate) &&
+                !dynamic_cast<BackdropLayer *>(candidate)) {
+                parent = candidate;
+            }
+        }
+        parent->addSublayer(layer);
+        layers_.push_back(layer);
+        trace(kind, *layer);
+    }
+
+    static void trace(int kind, const Layer &layer) {
+        if (traces) {
+            const Rect bounds = layer.bounds();
+            std::printf("  add %llu of kind %d in %llu: center %g %g, size %g %g, opacity %g, radius %g, clips %d\n",
+                static_cast<unsigned long long>(layer.renderID()), kind,
+                static_cast<unsigned long long>(layer.superlayer()->renderID()), layer.position().x, layer.position().y,
+                bounds.size.width, bounds.size.height, layer.opacity(), layer.cornerRadius(), layer.clipToBounds());
+        }
+    }
+
+    std::mt19937 random_;
+    std::vector<std::shared_ptr<Layer>> layers_;
+};
+
+struct Difference {
+    uint32_t x = 0;
+    uint32_t y = 0;
+    int largest = 0;
+    size_t texels = 0;
+};
+
+Difference difference(const ReadbackContents &a, const ReadbackContents &b) {
+    Difference result;
+    for (uint32_t y = 0; y < a.height; ++y) {
+        for (uint32_t x = 0; x < a.width; ++x) {
+            const auto first = a.rgba(x, y);
+            const auto second = b.rgba(x, y);
+            int largest = 0;
+            for (size_t channel = 0; channel < 4; ++channel) {
+                largest = std::max(largest, std::abs(int(first[channel]) - int(second[channel])));
+            }
+            result.texels += largest > 0 ? 1 : 0;
+            if (largest > result.largest) {
+                result = {x, y, largest, result.texels};
+            }
+        }
+    }
+    return result;
+}
+
+std::vector<Step> stepsForSeed(unsigned seed) {
+    std::mt19937 random(seed);
+    std::vector<Step> steps(4 + random() % 9, Step{Step::Kind::Add, 0});
+    for (int frame = 0; frame < 9; ++frame) {
+        steps.push_back({Step::Kind::Frame, 0});
+        steps.push_back({Step::Kind::Change, 0});
+        if (frame % 2) {
+            steps.push_back({Step::Kind::Change, 0});
+        }
+    }
+    steps.push_back({Step::Kind::Frame, 0});
+    for (Step &step : steps) {
+        step.seed = static_cast<unsigned>(random());
+    }
+    return steps;
+}
+
+/// The first frame that shows something else than a whole redraw; nothing when all agree.
+std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_t &partial) {
+    // Rounding may differ where a blur or a glass resolves its fragments at another origin.
+    // What may differ: a blur within a rotated group samples from its surface's origin, which follows the region
+    // drawn (up to 5), and a corner's antialiasing changes with the way its container clips.
+    constexpr int tolerance = 8;
+    Scene scene;
+    Renderer kept(scene.root);
+    Renderer whole(scene.root);
+    int frame = 0;
+    for (const Step &step : steps) {
+        if (step.kind != Step::Kind::Frame) {
+            scene.apply(step);
+            continue;
+        }
+        const double time = 1 + frame * 0.1;
+        const auto actual = kept.render(time);
+        const auto drawn = kept.renderer.frameMetrics().damageDrawnPixels;
+        partial += drawn < uint64_t{kSize} * kSize ? 1 : 0;
+        whole.renderer.setNeedsRedraw();
+        const auto expected = whole.render(time);
+        const Difference found = difference(actual, expected);
+        if (traces) {
+            std::printf("  frame %d, %llu pixels drawn\n", frame, static_cast<unsigned long long>(drawn));
+        }
+        if (found.largest > tolerance && traces) {
+            for (uint32_t y = 0; y < kSize; ++y) {
+                uint32_t begin = kSize, end = 0;
+                for (uint32_t x = 0; x < kSize; ++x) {
+                    if (actual.rgba(x, y) != expected.rgba(x, y)) {
+                        begin = std::min(begin, x);
+                        end = x;
+                    }
+                }
+                if (begin < kSize) {
+                    std::printf("  row %u differs in %u...%u\n", y, begin, end);
+                }
+            }
+        }
+        if (found.largest > tolerance) {
+            const auto a = actual.rgba(found.x, found.y);
+            const auto b = expected.rgba(found.x, found.y);
+            const auto c = Renderer(scene.root).render(time).rgba(found.x, found.y);
+            char text[240];
+            std::snprintf(text, sizeof text,
+                "frame %d: %zu texels differ; (%u, %u) is %d %d %d %d, a whole redraw gives %d %d %d %d and a new renderer "
+                "%d %d %d %d",
+                frame, found.texels, found.x, found.y, a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3], c[0], c[1], c[2], c[3]);
+            return text;
+        }
+        ++frame;
+    }
+    return std::nullopt;
+}
+
+/// Leaves out every step the difference does not need.
+std::vector<Step> reduced(std::vector<Step> steps) {
+    size_t partial = 0;
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (size_t index = steps.size(); index-- > 0;) {
+            auto fewer = steps;
+            fewer.erase(fewer.begin() + static_cast<ptrdiff_t>(index));
+            if (firstDifference(fewer, partial)) {
+                steps = std::move(fewer);
+                changed = true;
+            }
+        }
+    }
+    return steps;
+}
+
+} // namespace
+
+int main(int argc, char **argv) {
+    const unsigned first = argc > 1 ? static_cast<unsigned>(std::strtoul(argv[1], nullptr, 10)) : 0;
+    const unsigned scenes = argc > 2 ? static_cast<unsigned>(std::strtoul(argv[2], nullptr, 10)) : 100;
+    // Random scenes ask for what is not built, on purpose; that is not what this test is about.
+    ipr::ScopedDiagnosticSink quiet([](const ipr::Diagnostic &) {});
+    unsigned failures = 0;
+    size_t partial = 0;
+    const uint64_t issues = sharedDevicePtr()->validationIssueCount();
+    for (unsigned seed = first; seed < first + scenes; ++seed) {
+        const auto steps = stepsForSeed(seed);
+        const auto found = firstDifference(steps, partial);
+        if (!found) {
+            continue;
+        }
+        ++failures;
+        std::fprintf(stderr, "seed %u %s\n", seed, found->c_str());
+        if (std::getenv("IPR_DAMAGE_TRACE")) {
+            const auto fewer = reduced(steps);
+            traces = true;
+            size_t ignored = 0;
+            std::printf("%s\n", firstDifference(fewer, ignored)->c_str());
+            traces = false;
+        }
+    }
+    std::printf("%u scenes, %zu partial frames, %u failures\n", scenes, partial, failures);
+    if (sharedDevicePtr()->validationIssueCount() != issues) {
+        std::fprintf(stderr, "Vulkan validation reported a warning or error\n");
+        return 1;
+    }
+    return failures || partial == 0 ? 1 : 0;
+}

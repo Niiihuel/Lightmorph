@@ -58,6 +58,8 @@ struct SceneNode {
     /// (`SceneSnapshot::admitBlendingGroups`). Unlike `isolatesCompositing` it sets no backdrop capture
     /// scope: a backdrop in the group captures as in any other group.
     bool groupsBlending = false;
+    /// The layer clips what it draws to its bounds.
+    bool clipsToBounds = false;
     bool clipsRoundedBounds = false;
     bool bracketsRoundedClip = false;
     /// A rounded-clip container IPR's own policy draws in place with its corners masked: an entry

@@ -790,7 +790,8 @@ void FrameBuilder::captureBackdrop(const DeferredGroup &member, const CaptureTar
         }
     } else {
         std::vector<BackdropCopyQuad> quads;
-        if (geometry->edgesBounded && !geometry->edgesNormalized) {
+        const bool replicatesEdges = geometry->edgesBounded && !geometry->edgesNormalized;
+        if (replicatesEdges) {
             // Replicate edges beyond the valid region within the capture rect before copying.
             const PixelBounds capture = exteriorOf(geometry->unscaledRect);
             std::vector<PixelBounds> valid;
@@ -807,8 +808,14 @@ void FrameBuilder::captureBackdrop(const DeferredGroup &member, const CaptureTar
                 appendBackdropEdgeStrips(rect, valid, source, geometry->scale, quads);
             }
         }
+        // The visible region reaches past the capture rect, and a pooled surface past the buffer: what were
+        // drawn there would reach the filters that read the buffer, by as much as this surface happens to hold.
+        const PixelBounds captured = exteriorOf(geometry->unscaledRect);
         for (const auto &rect : region) {
-            appendBackdropCopyQuads(rect, source, geometry->scale, geometry->unscaledRect, quads);
+            appendBackdropCopyQuads(
+                replicatesEdges ? rect : intersectedPixelBounds(rect, captured),
+                source, geometry->scale, geometry->unscaledRect, quads
+            );
         }
         copy.mode = backdropDownsampleMode(s);
         // Positions on the buffer's grid less the buffer's origin, six vertices a quad.

@@ -1766,6 +1766,10 @@ private:
     /// beneath them as this frame draws it), within the frame. Nothing when the frame draws whole.
     std::optional<PixelBounds> damageDrawClip(const PixelBounds &extent) const;
     PixelBounds damageSurfaceClip(const PixelBounds &copyClip, const PixelBounds &extent, double renderScale) const;
+    /// Whether the frame leaves out part of `node`'s subtree.
+    bool culledIn(size_t node) const;
+    /// `box`, what the frame draws of `node`'s group, with a pixel towards the rest of the group's bounds.
+    Rect reachingWholeGroup(size_t node, Rect box, double pixel) const;
     /// Marks the nodes outside `clip` that no other node reads (`culledNodes_`).
     void cullNodesOutside(PixelBounds clip);
     /// Clears composition contexts (and marks `culledNodes_` when active) for nodes that neither

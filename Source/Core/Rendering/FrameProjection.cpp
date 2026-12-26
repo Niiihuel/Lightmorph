@@ -260,6 +260,27 @@ ContentList FrameBuilder::renderProjectedLayer(size_t node, const RenderContext 
     return projectContents(layer, std::move(contents), matrix, context, nullptr, *execution);
 }
 
+// The projection samples a group's surface: an edge of the group is smooth where the surface goes on beyond
+// it, and cut where the surface ends. A sublayer left out because the frame does not show it must not move
+// the surface's end onto an edge the frame shows, so the surface keeps a pixel towards the whole group.
+Rect FrameBuilder::reachingWholeGroup(size_t node, Rect box, double pixel) const {
+    if (isNullRect(box) || isEmptyRect(box)) {
+        return box;
+    }
+    const Rect whole = layerBounds_.at(node).boundingBox;
+    if (isNullRect(whole) || isInfiniteRect(whole)) {
+        return box;
+    }
+    const auto towards = [&](double edge, double limit, double step) {
+        return step < 0 ? std::min(edge, std::max(limit, edge + step)) : std::max(edge, std::min(limit, edge + step));
+    };
+    const double minX = towards(rectMinX(box), rectMinX(whole), -pixel);
+    const double minY = towards(rectMinY(box), rectMinY(whole), -pixel);
+    const double maxX = towards(rectMaxX(box), rectMaxX(whole), pixel);
+    const double maxY = towards(rectMaxY(box), rectMaxY(whole), pixel);
+    return {minX, minY, maxX - minX, maxY - minY};
+}
+
 ContentList FrameBuilder::projectContents(
     const std::shared_ptr<Layer> &layer,
     ContentList contents,
@@ -311,6 +332,7 @@ ContentList FrameBuilder::projectContents(
         for (const auto &content : list) {
             box = unionRects(box, content->frame);
         }
+        box = reachingWholeGroup(context.instance, box, 1 / scale);
         const RasterRect raster = rasterRectForRect(box, scale, maximumTextureDimension_);
         const double x = raster.pixelMinX;
         const double y = raster.pixelMinY;

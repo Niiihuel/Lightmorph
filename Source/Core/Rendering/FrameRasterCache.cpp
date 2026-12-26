@@ -16,6 +16,15 @@ double rasterRegenerationCost(const RasterRect &raster, size_t layers) {
     return static_cast<double>(raster.pixelWidth) * raster.pixelHeight * static_cast<double>(std::max<size_t>(layers, 1));
 }
 
+bool FrameBuilder::culledIn(size_t node) const {
+    if (culledNodes_.empty()) {
+        return false;
+    }
+    const auto begin = culledNodes_.begin() + static_cast<ptrdiff_t>(node);
+    const auto end = culledNodes_.begin() + static_cast<ptrdiff_t>(scene_.subtreeEnd(node));
+    return std::find(begin, end, true) != end;
+}
+
 std::shared_ptr<RenderContent> FrameBuilder::reuseRaster(size_t node, const RenderContext &context) {
     if (!scene_.composition().nodes[node].rastersOffscreen()) {
         return nullptr;
@@ -112,6 +121,10 @@ void FrameBuilder::rememberRaster(
         return;
     }
     if (result->sdfEffect || !result->surface) {
+        return;
+    }
+    // A redraw of the damage alone leaves out what lies elsewhere in the subtree: the raster is not whole.
+    if (drawClip_ && culledIn(node)) {
         return;
     }
     // An image shadow is drawn from the result each frame (`imageShadowContent`); a reused raster would draw

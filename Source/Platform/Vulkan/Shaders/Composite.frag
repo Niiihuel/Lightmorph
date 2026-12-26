@@ -23,7 +23,9 @@ layout(location = 2) flat in vec4 vPixelMap;
 layout(location = 3) flat in vec4 vEdgeCoverage;
 layout(location = 4) flat in vec4 vTint;
 layout(location = 5) flat in vec2 vLocalSize;
-layout(location = 6) flat in float vOpacity;
+// Not `flat`, though a quad's vertices share it: RADV shades a fragment shader whose inputs are all flat at 2 x 2 (RDNA
+// 2 and later, `RADV_DEBUG=novrsflatshading`), and overlapping solid quads then lose texels.
+layout(location = 6) in float vOpacity;
 layout(location = 7) flat in uint vClipOffset;
 layout(location = 8) flat in uint vClipCount;
 

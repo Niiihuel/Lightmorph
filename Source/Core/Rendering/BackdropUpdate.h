@@ -75,6 +75,12 @@ class BackdropUpdate {
         PixelBounds damage, const BackdropState *source, uint32_t before, NodeID firstAffected = 0
     );
 
+    /// Whether damage has reached the record's group in this update.
+    bool invalidated(const BackdropRecord &record) const {
+        const auto entry = damage_.find(record.state->group.get());
+        return entry != damage_.end() && !entry->second.empty();
+    }
+
     /// Update group membership, bounds, merged filters, and recapture regions. Capture the whole group when damage or a configuration change invalidates it.
     void addedAllContexts();
 
