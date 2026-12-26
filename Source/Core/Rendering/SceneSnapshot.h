@@ -207,7 +207,8 @@ public:
     bool canCompositeBackdropFilter(NodeID node) const;
 
     /// A downstream operation needs effect pixels rather than the retained SDF input.
-    /// Ordinary SDF effects draw on the destination; filters, published output and projection consume a surface.
+    /// Ordinary SDF effects draw on the destination; filters, published output, projection, an image shadow
+    /// and a blend with what lies behind consume a surface.
     bool retainsSDFEffect(NodeID node) const;
 
     bool retainsSDFEffectForOpacity(NodeID node) const;

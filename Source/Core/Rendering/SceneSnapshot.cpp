@@ -165,8 +165,9 @@ bool SceneSnapshot::retainsSDFEffectForOpacity(NodeID node) const {
 }
 
 bool SceneSnapshot::retainsSDFEffect(NodeID node) const {
-    if (!layers_[node]->filters().empty() || composition_.nodes[node].projected ||
-        retainsSDFEffectForOpacity(node)) {
+    const auto &flags = nodes_[node];
+    if (!layers_[node]->filters().empty() || composition_.nodes[node].projected || flags.hasImageShadow ||
+        flags.blendsSubtree || retainsSDFEffectForOpacity(node)) {
         return true;
     }
     for (const auto &use : outputUses_) {

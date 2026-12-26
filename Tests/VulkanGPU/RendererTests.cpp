@@ -904,6 +904,48 @@ void testAllSDFFieldVariants() {
     }
 }
 
+// What a layer does to its drawn pixels, it does to an SDF effect's, not to the field the effect reads: the same as
+// a plain layer around the field.
+void testSDFEffectsAreShadowedAndBlended() {
+    for (const bool shadowed : {false, true}) {
+        for (const auto mode : {CompositingMode::SourceOver, CompositingMode::Multiply}) {
+            const auto draw = [&](bool wrapped) {
+                Fixture fixture(96, 96);
+                fixture.root->setBackgroundColor(Color(0.4, 0.6, 0.8, 1));
+                auto field = std::make_shared<SDFLayer>();
+                field->setFrame(Rect(0, 0, 70, 80));
+                SDFKeyFillHighlightEffect effect;
+                effect.keyColor = Color(1, 0, 0, 1);
+                field->setEffect(effect);
+                field->addSublayer(sdfElement(Rect(6, 8, 40, 36), 8));
+                field->addSublayer(sdfElement(Rect(20, 36, 30, 32), 6));
+                std::shared_ptr<Layer> owner = field;
+                if (wrapped) {
+                    owner = Fixture::layer(Rect(0, 0, 70, 80));
+                    owner->addSublayer(field);
+                }
+                owner->setFrame(Rect(12, 8, 70, 80));
+                owner->setCompositingMode(mode);
+                if (shadowed) {
+                    owner->setShadowOpacity(1);
+                    owner->setShadowRadius(3);
+                    owner->setShadowOffset(Point(4, 5));
+                }
+                fixture.root->addSublayer(owner);
+                return fixture.render();
+            };
+            const auto actual = draw(false);
+            const auto expected = draw(true);
+            for (uint32_t y = 0; y < 96; ++y) {
+                for (uint32_t x = 0; x < 96; ++x) {
+                    const auto rgba = expected.rgba(x, y);
+                    CHECK(nearRGBA(actual, x, y, {rgba[0], rgba[1], rgba[2], rgba[3]}));
+                }
+            }
+        }
+    }
+}
+
 void testBoundedBackdropAccumulatorsDrawInBounds() {
     {
         Fixture fixture(128, 128);
@@ -1978,6 +2020,7 @@ int main() {
         {"VariableBlurAndImageShadow", testVariableBlurAndImageShadow},
         {"GlassBackgroundAndForeground", testGlassBackgroundAndForeground},
         {"AllSDFFieldVariants", testAllSDFFieldVariants},
+        {"SDFEffectsAreShadowedAndBlended", testSDFEffectsAreShadowedAndBlended},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
         {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},
         {"MeshTransformAndBackdropMeshReferences", testMeshTransformAndBackdropMeshReferences},
