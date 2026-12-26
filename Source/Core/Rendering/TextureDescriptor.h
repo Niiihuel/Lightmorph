@@ -7,7 +7,7 @@
 
 #include <cstdint>
 
-namespace ipr {
+namespace lightmorph {
 
 enum class PixelFormat {
     Invalid,
@@ -74,4 +74,4 @@ struct TextureDescriptor {
     TextureUsage usage = TextureUsage::ShaderRead;
 };
 
-} // namespace ipr
+} // namespace lightmorph

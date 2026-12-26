@@ -8,8 +8,8 @@
 #include "Support/TestSupport.h"
 #include <memory>
 
-using namespace ipr::rendering;
-using ipr::RenderPassReason;
+using namespace lightmorph::rendering;
+using lightmorph::RenderPassReason;
 
 namespace {
 
@@ -257,7 +257,7 @@ void attributionNests() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"aliasesThroughThePoolShareOneResource", aliasesThroughThePoolShareOneResource},
         {"readAndWriteHazardsBecomeEdges", readAndWriteHazardsBecomeEdges},
         {"computeJoinsAndTransfersHaveTheirUsages", computeJoinsAndTransfersHaveTheirUsages},

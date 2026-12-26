@@ -5,7 +5,7 @@
 
 #pragma once
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Whether execution objects created on the calling thread may read only frozen state: true on
 /// a render thread (`RenderThread`), where the registries skip factories that do not declare
@@ -23,4 +23,4 @@ void checkFactoryRegistration(bool frozenInput, const char *registry);
 /// frozen-input support: hosts select `ThreadingMode::RenderThread` only then.
 bool registeredFactoriesAcceptFrozenInput();
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

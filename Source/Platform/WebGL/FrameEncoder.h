@@ -17,7 +17,7 @@
 #include <span>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// What a draw body renders into: the pass's output and the extent of it the pass is valid for.
 struct DrawTarget {
@@ -197,7 +197,7 @@ private:
     rendering::FrameRecorder frame_;
     std::vector<OperationBody> bodies_;
     CommandList commands_;
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     bool validatesUsages_ = true;
     bool auditsDeclarations_ = true;
     #else
@@ -235,4 +235,4 @@ void blitRegion(
     uint32_t destinationY
 );
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

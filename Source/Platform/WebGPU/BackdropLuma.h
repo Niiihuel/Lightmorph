@@ -16,7 +16,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// One recorded backdrop luma readback awaiting submission or cleanup.
 struct PendingBackdropLumaMeasurement {
@@ -91,4 +91,4 @@ private:
     BindGroupCache bindGroups_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

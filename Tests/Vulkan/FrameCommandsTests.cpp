@@ -86,7 +86,7 @@ void partialCreationNeverPublishesFailedHandles() {
         creates = 0;
         failureIndex = failure;
         invalidRelease = false;
-        auto commands = std::make_unique<ipr::vulkan::FrameCommands>(kDevice);
+        auto commands = std::make_unique<lightmorph::vulkan::FrameCommands>(kDevice);
         CHECK_EQUAL(commands->create(3), failure < 4 ? VK_ERROR_OUT_OF_HOST_MEMORY : VK_SUCCESS);
         CHECK_EQUAL(creates, failure < 4 ? failure + 1 : 4);
         CHECK_EQUAL(commands->buffer(), failure > 1 ? handle<VkCommandBuffer>(1) : VK_NULL_HANDLE);
@@ -106,7 +106,7 @@ void partialCreationNeverPublishesFailedHandles() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"Partial command creation releases only owned native resources", partialCreationNeverPublishesFailedHandles},
     });
 }

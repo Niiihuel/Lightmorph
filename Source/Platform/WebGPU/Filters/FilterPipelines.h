@@ -16,7 +16,7 @@
 #include <span>
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Metal's `shader::InputRegion` in WGSL's storage layout: how a pass reads an entry's region.
 struct InputRegionData {
@@ -100,4 +100,4 @@ private:
     BindGroupCache bindGroups_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

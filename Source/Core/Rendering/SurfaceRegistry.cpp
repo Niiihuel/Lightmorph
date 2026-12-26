@@ -5,7 +5,7 @@
 
 #include "Rendering/SurfaceRegistry.h"
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct Surface::State {
     struct Slot {
@@ -136,4 +136,4 @@ size_t SurfaceRegistry::endFrame() const {
     return liveCount(SurfaceLifetime::frame);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

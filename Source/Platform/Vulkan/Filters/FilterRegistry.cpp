@@ -13,7 +13,7 @@
 #include <variant>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 using rendering::FilterInputs;
 using rendering::FilterOutput;
@@ -200,7 +200,7 @@ bool registeredFilterPassFactoriesAcceptFrozenInput() {
     return true;
 }
 
-std::unique_ptr<FilterPass> filterPassForFilter(const ipr::Filter &filter) {
+std::unique_ptr<FilterPass> filterPassForFilter(const lightmorph::Filter &filter) {
     std::lock_guard<std::mutex> lock(registryMutex());
     for (const FilterPassFactory &factory : registeredFactories()) {
         if (factory.matches(filter)) {
@@ -497,4 +497,4 @@ std::optional<FilterOutput> drawColorMatrixNode(
     return recordFilterPass(Kind::colorMatrix, context, input, nullptr, bytes(parameters));
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

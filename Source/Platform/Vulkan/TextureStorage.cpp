@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <bit>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 VkResult Texture::createStorage(
     VkPhysicalDevice physicalDevice,
@@ -87,4 +87,4 @@ VkResult Texture::createStorage(
     return result;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

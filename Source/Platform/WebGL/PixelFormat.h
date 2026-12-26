@@ -9,7 +9,7 @@
 #include "WebGL/Device.h"
 #include <cstdint>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// The texture formats the backend allocates.
 /// WebGL 2 has no BGRA8 format: Core's BGRA8Unorm is `RGBA8`, and host bytes in BGRA order are swizzled
@@ -62,4 +62,4 @@ TextureUsage coreUsage(uint8_t usage);
 /// Copies `count` BGRA8 texels into `rgba` in RGBA order.
 void swizzleBGRA8(const uint8_t *bgra, uint8_t *rgba, size_t count);
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

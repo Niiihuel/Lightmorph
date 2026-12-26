@@ -14,7 +14,7 @@
 #include <span>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// The composite draws of a draw list as Core values: the entries are batched into instanced draws in painter's order, and each run of
 /// batches a list flushes into its pass is one `CompositeRun`, which a backend turns into its
@@ -122,4 +122,4 @@ inline std::span<const CompositeBatch> compositeRunBatches(const std::vector<Com
     return std::span<const CompositeBatch>(storage.data() + run.firstBatch, run.batchCount);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

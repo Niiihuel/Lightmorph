@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <limits>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 namespace {
 
 bool swapsAxes(VkSurfaceTransformFlagBitsKHR transform) {
@@ -75,4 +75,4 @@ VkCompositeAlphaFlagBitsKHR surfaceCompositeAlpha(VkCompositeAlphaFlagsKHR suppo
     return VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

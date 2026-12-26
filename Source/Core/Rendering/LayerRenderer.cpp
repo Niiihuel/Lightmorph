@@ -8,12 +8,12 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace ipr {
+namespace lightmorph {
 
 namespace {
 
 bool sceneCommitRequested() {
-    const char *value = std::getenv("IPR_SCENE_COMMIT");
+    const char *value = std::getenv("LIGHTMORPH_SCENE_COMMIT");
     return value && std::strcmp(value, "1") == 0;
 }
 
@@ -34,7 +34,7 @@ LayerRenderer::~LayerRenderer() {
 
 void LayerRenderer::setLayer(std::shared_ptr<Layer> layer) {
     if (threadingMode_ == ThreadingMode::RenderThread) {
-        IPR_REPORT_ERROR("Renderer", "a render thread's renderer draws commits; setLayer is ignored");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "a render thread's renderer draws commits; setLayer is ignored");
         return;
     }
     if (layer_ == layer) {
@@ -63,7 +63,7 @@ void LayerRenderer::setCommitsScene(bool commits) {
         return;
     }
     if (threadingMode_ == ThreadingMode::RenderThread) {
-        IPR_REPORT_ERROR("Renderer", "a render thread's renderer always draws commits");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "a render thread's renderer always draws commits");
         return;
     }
     commitsScene_ = commits;
@@ -110,7 +110,7 @@ void LayerRenderer::commitScene() {
 
 void LayerRenderer::applyCommit(const rendering::SceneCommit &commit) {
     if (threadingMode_ != ThreadingMode::RenderThread) {
-        IPR_REPORT_ERROR("Renderer", "only a render thread's renderer is given commits");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "only a render thread's renderer is given commits");
         return;
     }
     applyToRenderTree(commit);
@@ -220,4 +220,4 @@ bool LayerRenderer::renderIfNeeded() {
     return rendered;
 }
 
-} // namespace ipr
+} // namespace lightmorph

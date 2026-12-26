@@ -19,7 +19,7 @@
 #include <memory>
 #include <string>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 using rendering::CompositeVariant;
 
@@ -68,7 +68,7 @@ CompositePipelines::CompositePipelines(WGPUDevice device) : device_(device) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR composite");
+    shaderDescriptor.label = stringView("Lightmorph composite");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     WGPUBindGroupLayoutEntry clipEntry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
@@ -109,7 +109,7 @@ CompositePipelines::CompositePipelines(WGPUDevice device) : device_(device) {
     shadowSource.code = {shadowCode.data(), shadowCode.size()};
     WGPUShaderModuleDescriptor shadowDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shadowDescriptor.nextInChain = &shadowSource.chain;
-    shadowDescriptor.label = stringView("IPR shadow composite");
+    shadowDescriptor.label = stringView("Lightmorph shadow composite");
     shadowShader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shadowDescriptor));
     WGPUBindGroupLayoutEntry shadowEntries[5];
     for (uint32_t binding = 0; binding < 5; ++binding) {
@@ -145,7 +145,7 @@ CompositePipelines::CompositePipelines(WGPUDevice device) : device_(device) {
     colorMatrixSource.code = {colorMatrixCode.data(), colorMatrixCode.size()};
     WGPUShaderModuleDescriptor colorMatrixDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     colorMatrixDescriptor.nextInChain = &colorMatrixSource.chain;
-    colorMatrixDescriptor.label = stringView("IPR color matrix composite");
+    colorMatrixDescriptor.label = stringView("Lightmorph color matrix composite");
     colorMatrixShader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &colorMatrixDescriptor));
     WGPUBindGroupLayoutEntry colorMatrixEntries[3] = {sourceEntries[0], sourceEntries[1], WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
     colorMatrixEntries[2].binding = 2;
@@ -170,7 +170,7 @@ CompositePipelines::CompositePipelines(WGPUDevice device) : device_(device) {
     gradientSource.code = {gradientCode.data(), gradientCode.size()};
     WGPUShaderModuleDescriptor gradientDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     gradientDescriptor.nextInChain = &gradientSource.chain;
-    gradientDescriptor.label = stringView("IPR gradient composite");
+    gradientDescriptor.label = stringView("Lightmorph gradient composite");
     gradientShader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &gradientDescriptor));
     WGPUBindGroupLayoutEntry gradientEntries[4] = {sourceEntries[0], sourceEntries[1], WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
         WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
@@ -199,7 +199,7 @@ CompositePipelines::CompositePipelines(WGPUDevice device) : device_(device) {
     maskSource.code = {maskCode.data(), maskCode.size()};
     WGPUShaderModuleDescriptor maskDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     maskDescriptor.nextInChain = &maskSource.chain;
-    maskDescriptor.label = stringView("IPR masked composite");
+    maskDescriptor.label = stringView("Lightmorph masked composite");
     maskShader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &maskDescriptor));
     WGPUBindGroupLayoutEntry maskEntries[5] = {sourceEntries[0], sourceEntries[1], sourceEntries[0], sourceEntries[1],
         WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
@@ -225,7 +225,7 @@ CompositePipelines::CompositePipelines(WGPUDevice device) : device_(device) {
     sdfEffectSource.code = {sdfEffectCode.data(), sdfEffectCode.size()};
     WGPUShaderModuleDescriptor sdfEffectDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     sdfEffectDescriptor.nextInChain = &sdfEffectSource.chain;
-    sdfEffectDescriptor.label = stringView("IPR SDF effect composite");
+    sdfEffectDescriptor.label = stringView("Lightmorph SDF effect composite");
     sdfEffectShader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &sdfEffectDescriptor));
     for (uint32_t kind = 0; kind < 4; ++kind) {
         WGPUBindGroupLayoutEntry entries[4] = {sourceEntries[0], sourceEntries[1], WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
@@ -359,7 +359,7 @@ bool withShadowPipelineDescriptor(
     fragment.targetCount = 1;
     fragment.targets = &target;
     WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    descriptor.label = stringView(mesh ? "IPR shadow mesh" : "IPR shadow");
+    descriptor.label = stringView(mesh ? "Lightmorph shadow mesh" : "Lightmorph shadow");
     descriptor.layout = layout;
     descriptor.vertex.module = shader;
     descriptor.vertex.entryPoint = stringView(mesh ? "layerShadowMeshVertex" : "compositeVertex");
@@ -516,7 +516,7 @@ WGPURenderPipeline CompositePipelines::colorMatrixPipeline(WGPUTextureFormat for
         colorMatrixShader_.get(),
         colorMatrixPipelineLayout_.get(),
         "compositeColorMatrixFragment",
-        "IPR color matrix composite",
+        "Lightmorph color matrix composite",
         format,
         mode,
         [&](const WGPURenderPipelineDescriptor &descriptor) {
@@ -542,7 +542,7 @@ WGPURenderPipeline CompositePipelines::gradientPipeline(WGPUTextureFormat format
         gradientShader_.get(),
         gradientPipelineLayout_.get(),
         "compositeGradientFragment",
-        "IPR gradient composite",
+        "Lightmorph gradient composite",
         format,
         mode,
         [&](const WGPURenderPipelineDescriptor &descriptor) {
@@ -568,7 +568,7 @@ WGPURenderPipeline CompositePipelines::maskedPipeline(WGPUTextureFormat format, 
         maskShader_.get(),
         maskPipelineLayout_.get(),
         "compositeMaskedFragment",
-        "IPR masked composite",
+        "Lightmorph masked composite",
         format,
         mode,
         [&](const WGPURenderPipelineDescriptor &descriptor) {
@@ -600,7 +600,7 @@ WGPUTextureView CompositePipelines::gradientNoiseView() {
     if (!gradientNoiseView_) {
         using rendering::kGradientNoiseWidth;
         WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
-        descriptor.label = stringView("IPR gradient noise");
+        descriptor.label = stringView("Lightmorph gradient noise");
         descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
         descriptor.size = {kGradientNoiseWidth, kGradientNoiseWidth, 1};
         descriptor.format = WGPUTextureFormat_BGRA8Unorm;
@@ -775,7 +775,7 @@ void CompositePipelines::prepareAsync(WGPUTextureFormat format, PipelinePreparat
                     colorMatrixShader_.get(),
                     colorMatrixPipelineLayout_.get(),
                     "compositeColorMatrixFragment",
-                    "IPR color matrix composite",
+                    "Lightmorph color matrix composite",
                     format,
                     mode,
                     [&](const WGPURenderPipelineDescriptor &descriptor) {
@@ -793,7 +793,7 @@ void CompositePipelines::prepareAsync(WGPUTextureFormat format, PipelinePreparat
                     gradientShader_.get(),
                     gradientPipelineLayout_.get(),
                     "compositeGradientFragment",
-                    "IPR gradient composite",
+                    "Lightmorph gradient composite",
                     format,
                     mode,
                     [&](const WGPURenderPipelineDescriptor &descriptor) {
@@ -811,7 +811,7 @@ void CompositePipelines::prepareAsync(WGPUTextureFormat format, PipelinePreparat
                     maskShader_.get(),
                     maskPipelineLayout_.get(),
                     "compositeMaskedFragment",
-                    "IPR masked composite",
+                    "Lightmorph masked composite",
                     format,
                     mode,
                     [&](const WGPURenderPipelineDescriptor &descriptor) {
@@ -903,7 +903,7 @@ WGPUTextureView CompositePipelines::transparentView() {
     if (!transparentView_) {
         // WebGPU initializes texture contents to zero: transparent black.
         WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
-        descriptor.label = stringView("IPR transparent placeholder");
+        descriptor.label = stringView("Lightmorph transparent placeholder");
         descriptor.usage = WGPUTextureUsage_TextureBinding;
         descriptor.size = {1, 1, 1};
         descriptor.format = WGPUTextureFormat_RGBA8Unorm;
@@ -1525,4 +1525,4 @@ PreparedCompositeRun prepareCompositeRun(
     return prepared;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

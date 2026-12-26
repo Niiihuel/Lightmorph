@@ -15,7 +15,7 @@
 #include <cstring>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 class RendererTestAccess {
 public:
@@ -50,7 +50,7 @@ public:
     }
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan
 
 namespace {
 
@@ -61,10 +61,10 @@ struct DeviceResources {
     VkImage image_ = VK_NULL_HANDLE;
     VkDeviceMemory memory_ = VK_NULL_HANDLE;
     bool mapped_ = false;
-    std::unique_ptr<ipr::vulkan::MappedBuffer> readback_;
-    std::unique_ptr<ipr::vulkan::FrameCommands> commands_;
-    std::unique_ptr<ipr::vulkan::Texture> texture_;
-    std::unique_ptr<ipr::vulkan::TextureSampling> sampling_;
+    std::unique_ptr<lightmorph::vulkan::MappedBuffer> readback_;
+    std::unique_ptr<lightmorph::vulkan::FrameCommands> commands_;
+    std::unique_ptr<lightmorph::vulkan::Texture> texture_;
+    std::unique_ptr<lightmorph::vulkan::TextureSampling> sampling_;
     VkRenderPass renderPass_ = VK_NULL_HANDLE;
     uint32_t family_ = 0;
 
@@ -140,7 +140,7 @@ void nativeAllocation() {
         CHECK_EQUAL(vkCreateBuffer(resources.device_, &buffer, nullptr, &resources.buffer_), VK_SUCCESS);
         VkMemoryRequirements requirements{};
         vkGetBufferMemoryRequirements(resources.device_, resources.buffer_, &requirements);
-        CHECK_EQUAL(ipr::vulkan::allocateDeviceMemory(resources.device_, memoryProperties, requirements,
+        CHECK_EQUAL(lightmorph::vulkan::allocateDeviceMemory(resources.device_, memoryProperties, requirements,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, resources.memory_), VK_SUCCESS);
         CHECK_EQUAL(vkBindBufferMemory(resources.device_, resources.buffer_, resources.memory_, 0), VK_SUCCESS);
         void *mapped = nullptr;
@@ -162,7 +162,7 @@ void nativeAllocation() {
         image.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         CHECK_EQUAL(vkCreateImage(resources.device_, &image, nullptr, &resources.image_), VK_SUCCESS);
         vkGetImageMemoryRequirements(resources.device_, resources.image_, &requirements);
-        CHECK_EQUAL(ipr::vulkan::allocateDeviceMemory(resources.device_, memoryProperties, requirements,
+        CHECK_EQUAL(lightmorph::vulkan::allocateDeviceMemory(resources.device_, memoryProperties, requirements,
             VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, resources.memory_), VK_SUCCESS);
         CHECK_EQUAL(vkBindImageMemory(resources.device_, resources.image_, resources.memory_, 0), VK_SUCCESS);
         resources.releaseStorage();
@@ -187,10 +187,10 @@ void nativeUploadFormat(
         VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
     CHECK_EQUAL(format.optimalTilingFeatures & required, required);
     const uint32_t levels = std::bit_width(std::max(width, height));
-    resources.texture_ = ipr::vulkan::RendererTestAccess::texture(resources.device_, physical, pixelFormat, levels, false, width, height);
-    resources.sampling_ = std::make_unique<ipr::vulkan::TextureSampling>(resources.device_);
+    resources.texture_ = lightmorph::vulkan::RendererTestAccess::texture(resources.device_, physical, pixelFormat, levels, false, width, height);
+    resources.sampling_ = std::make_unique<lightmorph::vulkan::TextureSampling>(resources.device_);
     CHECK_EQUAL(resources.sampling_->create(), VK_SUCCESS);
-    ipr::vulkan::RendererTestAccess::createDescriptors(*resources.texture_, *resources.sampling_);
+    lightmorph::vulkan::RendererTestAccess::createDescriptors(*resources.texture_, *resources.sampling_);
     const size_t pixelBytes = 4 * componentBytes;
     // An affine color field has a closed-form value at each destination texel center.
     // The chosen dimensions and coefficients keep every expected normalized value integral;
@@ -212,17 +212,17 @@ void nativeUploadFormat(
             }
         }
     }
-    ipr::vulkan::RendererTestAccess::stage(*resources.texture_, physical, input, inputBytes);
-    resources.readback_ = std::make_unique<ipr::vulkan::MappedBuffer>(resources.device_);
+    lightmorph::vulkan::RendererTestAccess::stage(*resources.texture_, physical, input, inputBytes);
+    resources.readback_ = std::make_unique<lightmorph::vulkan::MappedBuffer>(resources.device_);
     CHECK_EQUAL(resources.readback_->create(physical, 4096, VK_BUFFER_USAGE_TRANSFER_DST_BIT), VK_SUCCESS);
-    resources.commands_ = std::make_unique<ipr::vulkan::FrameCommands>(resources.device_);
+    resources.commands_ = std::make_unique<lightmorph::vulkan::FrameCommands>(resources.device_);
     CHECK_EQUAL(resources.commands_->create(resources.family_), VK_SUCCESS);
     const auto commands = resources.commands_->buffer();
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     CHECK_EQUAL(vkBeginCommandBuffer(commands, &begin), VK_SUCCESS);
-    ipr::vulkan::RendererTestAccess::encodeUpload(*resources.texture_, commands);
+    lightmorph::vulkan::RendererTestAccess::encodeUpload(*resources.texture_, commands);
     VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
-    barrier.image = ipr::vulkan::RendererTestAccess::imageHandle(*resources.texture_);
+    barrier.image = lightmorph::vulkan::RendererTestAccess::imageHandle(*resources.texture_);
     barrier.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
@@ -280,7 +280,7 @@ void nativeFramebufferFormats() {
     for (auto format : {VK_FORMAT_R16G16B16A16_UNORM, VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_R32G32B32A32_SFLOAT}) {
         DeviceResources resources;
         const auto physical = createDevice(resources);
-        resources.texture_ = ipr::vulkan::RendererTestAccess::texture(resources.device_, physical, format, 1, true);
+        resources.texture_ = lightmorph::vulkan::RendererTestAccess::texture(resources.device_, physical, format, 1, true);
         VkAttachmentDescription attachment{};
         attachment.format = format;
         attachment.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -303,13 +303,13 @@ void nativeFramebufferFormats() {
         VkRenderPass candidate = VK_NULL_HANDLE;
         CHECK_EQUAL(vkCreateRenderPass(resources.device_, &info, nullptr, &candidate), VK_SUCCESS);
         resources.renderPass_ = candidate;
-        auto sampled = ipr::vulkan::RendererTestAccess::texture(resources.device_, physical, format, 1);
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createFramebuffer(*sampled, resources.renderPass_), VK_ERROR_INITIALIZATION_FAILED);
+        auto sampled = lightmorph::vulkan::RendererTestAccess::texture(resources.device_, physical, format, 1);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createFramebuffer(*sampled, resources.renderPass_), VK_ERROR_INITIALIZATION_FAILED);
         sampled.reset();
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createFramebuffer(*resources.texture_, resources.renderPass_), VK_SUCCESS);
-        resources.commands_ = std::make_unique<ipr::vulkan::FrameCommands>(resources.device_);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createFramebuffer(*resources.texture_, resources.renderPass_), VK_SUCCESS);
+        resources.commands_ = std::make_unique<lightmorph::vulkan::FrameCommands>(resources.device_);
         CHECK_EQUAL(resources.commands_->create(resources.family_), VK_SUCCESS);
-        resources.readback_ = std::make_unique<ipr::vulkan::MappedBuffer>(resources.device_);
+        resources.readback_ = std::make_unique<lightmorph::vulkan::MappedBuffer>(resources.device_);
         CHECK_EQUAL(resources.readback_->create(physical, 4096, VK_BUFFER_USAGE_TRANSFER_DST_BIT), VK_SUCCESS);
         VkQueue queue = VK_NULL_HANDLE;
         vkGetDeviceQueue(resources.device_, resources.family_, 0, &queue);
@@ -324,7 +324,7 @@ void nativeFramebufferFormats() {
             std::copy(colors[iteration % 2].begin(), colors[iteration % 2].end(), clear.color.float32);
             VkRenderPassBeginInfo pass{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
             pass.renderPass = resources.renderPass_;
-            pass.framebuffer = ipr::vulkan::RendererTestAccess::framebufferHandle(*resources.texture_);
+            pass.framebuffer = lightmorph::vulkan::RendererTestAccess::framebufferHandle(*resources.texture_);
             pass.renderArea.extent = {9, 5};
             pass.clearValueCount = 1;
             pass.pClearValues = &clear;
@@ -336,7 +336,7 @@ void nativeFramebufferFormats() {
             vkCmdClearAttachments(commands.buffer(), 1, &rectangle, 1, &region);
             vkCmdEndRenderPass(commands.buffer());
             VkImageMemoryBarrier image{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
-            image.image = ipr::vulkan::RendererTestAccess::imageHandle(*resources.texture_);
+            image.image = lightmorph::vulkan::RendererTestAccess::imageHandle(*resources.texture_);
             image.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
             image.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
             image.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
@@ -393,7 +393,7 @@ void nativeFramebufferFormats() {
 void nativeCommandReuse() {
     DeviceResources resources;
     createDevice(resources);
-    resources.commands_ = std::make_unique<ipr::vulkan::FrameCommands>(resources.device_);
+    resources.commands_ = std::make_unique<lightmorph::vulkan::FrameCommands>(resources.device_);
     CHECK_EQUAL(resources.commands_->create(resources.family_), VK_SUCCESS);
     VkQueue queue = VK_NULL_HANDLE;
     vkGetDeviceQueue(resources.device_, resources.family_, 0, &queue);
@@ -437,7 +437,7 @@ void nativeSpatialUpload() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"Native staging and image allocations", nativeAllocation},
         {"Native upload and mipmap readback", nativeUpload},
         {"Native spatial and one-dimensional mipmap readback", nativeSpatialUpload},

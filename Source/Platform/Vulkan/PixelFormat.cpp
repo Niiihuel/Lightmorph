@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <bit>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 VkFormat imageFormat(PixelFormat format, const DeviceCapabilities &capabilities) {
     const VkImageUsageFlags baseUsage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
@@ -189,4 +189,4 @@ uint32_t mipLevelCountForSize(uint32_t width, uint32_t height) {
     return largest > 0 ? static_cast<uint32_t>(std::bit_width(largest)) : 1u;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

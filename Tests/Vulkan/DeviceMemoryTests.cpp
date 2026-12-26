@@ -32,7 +32,7 @@ void reset() {
 }
 
 VkResult allocate(VkDeviceMemory &memory, VkMemoryPropertyFlags flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) {
-    return ipr::vulkan::allocateDeviceMemory(kDevice, properties, requirements, flags, memory);
+    return lightmorph::vulkan::allocateDeviceMemory(kDevice, properties, requirements, flags, memory);
 }
 
 void compatibleTypesOnly() {
@@ -137,7 +137,7 @@ extern "C" VKAPI_ATTR VkResult VKAPI_CALL vkAllocateMemory(
 }
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"Only compatible types are allocated", compatibleTypesOnly},
         {"Device exhaustion tries remaining types", exhaustedTypeTriesNext},
         {"Heap capacity is checked before allocation", undersizedHeapsAreSkipped},

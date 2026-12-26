@@ -16,7 +16,7 @@
 #include <map>
 #include <utility>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -419,4 +419,4 @@ std::optional<FrameMove> SceneSnapshot::frameMove() const {
     return move;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

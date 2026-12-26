@@ -8,7 +8,7 @@
 #include "Scene/GlassBackgroundInputs.h"
 #include <unordered_map>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// A backdrop node's record in the current update.
 struct BackdropRecord {
@@ -123,4 +123,4 @@ bool isOneToOne(const Filter &filter);
 /// The maximum displacement of the bleed, shadow, or refraction with aberration.
 double glassFilterMaxDisplacement(const GlassBackgroundInputs &inputs);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

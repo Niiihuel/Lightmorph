@@ -8,7 +8,7 @@
 #include <webgpu/webgpu.h>
 #include <utility>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Owns one reference to a `webgpu.h` object and releases it with `Release`. Moving transfers the
 /// reference; `retain` takes an additional one on an object someone else owns.
@@ -78,4 +78,4 @@ inline WGPUStringView stringView(const char *text) {
     return WGPUStringView{text, WGPU_STRLEN};
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

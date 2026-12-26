@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -159,4 +159,4 @@ double gaussianExpansionFactor(double amount) {
     return std::min(2.0, std::sqrt(std::max(0.0, std::log(clamped / kVisibilityThreshold))));
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

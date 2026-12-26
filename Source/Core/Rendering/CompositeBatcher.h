@@ -8,7 +8,7 @@
 #include "Rendering/CompositeDraw.h"
 #include "Rendering/DrawBatcher.h"
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// The Core batcher over composite instances, keyed by texture, sampling, variant and effect.
 class CompositeBatcher : public DrawBatcher<CompositeDrawItem, CompositeBatchKey> {
@@ -36,4 +36,4 @@ private:
     std::vector<CompositeInstance> instances_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

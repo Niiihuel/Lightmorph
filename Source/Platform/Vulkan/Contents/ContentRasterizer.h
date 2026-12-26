@@ -20,7 +20,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Prepared path segments and premultiplied fill/stroke colors for `PathFieldRasterizer`.
 struct PathFieldInput {
@@ -47,7 +47,7 @@ inline void swapBGRA8AndRGBA8(std::vector<uint8_t> &pixels) {
     }
 }
 
-/// Vulkan execution counterpart of an `ipr::LayerContent` (`Metal/Contents/ContentRasterizer.h`).
+/// Vulkan execution counterpart of a `lightmorph::LayerContent` (`Metal/Contents/ContentRasterizer.h`).
 /// References its model without owning it; `LayerRenderer` caches one per live model and prunes
 /// expired entries each frame.
 class ContentRasterizer {
@@ -147,4 +147,4 @@ public:
     }
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

@@ -23,14 +23,14 @@ layout(std140) uniform ProjectionParameters {
     vec2 drawableSize;
 } u;
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 // A four-vertex triangle strip over the whole target.
 void main() {
-    gl_Position = iprPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
 }
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 uniform sampler2D sourceTexture;
 layout(location = 0) out vec4 fragColor;

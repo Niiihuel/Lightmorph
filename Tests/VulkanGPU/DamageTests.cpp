@@ -6,7 +6,7 @@
 // A frame that redraws only its damage shows what a whole redraw of the same tree shows. Random scenes change a
 // few properties per frame; one renderer keeps its frame, and another redraws everything.
 //     VulkanDamageTests [first seed] [scenes] [step between seeds]
-// `IPR_DAMAGE_TRACE=1` prints the fewest steps that still fail, for each failing seed.
+// `LIGHTMORPH_DAMAGE_TRACE=1` prints the fewest steps that still fail, for each failing seed.
 
 #include "Path/Path.h"
 #include "Rendering/SceneSnapshot.h"
@@ -31,9 +31,9 @@
 #include <string>
 #include <vector>
 
-using namespace ipr;
-using iprtest::ReadbackContents;
-using iprtest::sharedDevicePtr;
+using namespace lightmorph;
+using lightmorphtest::ReadbackContents;
+using lightmorphtest::sharedDevicePtr;
 
 namespace {
 
@@ -60,8 +60,8 @@ struct Renderer {
     ReadbackContents render(double time) {
         renderer.setUpdateTime(time);
         renderer.renderIfNeeded();
-        auto contents = iprtest::readImageLevel(*sharedDevicePtr(), *output->image());
-        iprtest::require(contents.has_value(), "the output could not be read back");
+        auto contents = lightmorphtest::readImageLevel(*sharedDevicePtr(), *output->image());
+        lightmorphtest::require(contents.has_value(), "the output could not be read back");
         return std::move(*contents);
     }
 };
@@ -565,7 +565,7 @@ int main(int argc, char **argv) {
     const unsigned scenes = argc > 2 ? static_cast<unsigned>(std::strtoul(argv[2], nullptr, 10)) : 100;
     const unsigned step = argc > 3 ? static_cast<unsigned>(std::strtoul(argv[3], nullptr, 10)) : 1;
     // Random scenes ask for what is not built, on purpose; that is not what this test is about.
-    ipr::ScopedDiagnosticSink quiet([](const ipr::Diagnostic &) {});
+    lightmorph::ScopedDiagnosticSink quiet([](const lightmorph::Diagnostic &) {});
     unsigned failures = 0;
     size_t partial = 0;
     size_t moving = 0;
@@ -579,7 +579,7 @@ int main(int argc, char **argv) {
         }
         ++failures;
         std::fprintf(stderr, "seed %u %s\n", seed, found->c_str());
-        if (std::getenv("IPR_DAMAGE_TRACE")) {
+        if (std::getenv("LIGHTMORPH_DAMAGE_TRACE")) {
             const auto fewer = reduced(steps);
             traces = true;
             size_t ignored = 0;

@@ -8,7 +8,7 @@
 #include <span>
 #include <vulkan/vulkan.h>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Owns a shader module while pipelines are created. Completed pipelines do not retain the
 /// module; the device must remain valid through this object's lifetime. No code cache is owned.
@@ -26,4 +26,4 @@ private:
     VkShaderModule handle_ = VK_NULL_HANDLE;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

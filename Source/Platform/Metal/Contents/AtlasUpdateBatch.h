@@ -11,7 +11,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Reports, once per kernel, that a pipeline a content's rasterization needs is unavailable.
 void reportMissingRasterPipeline(const char *function);
@@ -54,7 +54,7 @@ public:
         ContentRasterizer &content,
         id<MTLTexture> destination,
         CGRect rect,
-        std::optional<ipr::Rect> region,
+        std::optional<lightmorph::Rect> region,
         RenderContext &context,
         Completion completion
     );
@@ -72,7 +72,7 @@ private:
         MTLOrigin destinationOrigin = {0, 0, 0};
         uint32_t width = 0;
         uint32_t height = 0;
-        std::optional<ipr::Rect> region;
+        std::optional<lightmorph::Rect> region;
         Completion completion;
         /// The result of a content that wrote its slot when it was added.
         bool rendered = false;
@@ -83,4 +83,4 @@ private:
     std::vector<Item> items_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

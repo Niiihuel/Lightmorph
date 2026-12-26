@@ -5,9 +5,9 @@
 
 #pragma once
 
-namespace ipr::android {
+namespace lightmorph::android {
 
 /// Installs the Android log sink for the shared diagnostics facility.
 void installDiagnosticSink();
 
-} // namespace ipr::android
+} // namespace lightmorph::android

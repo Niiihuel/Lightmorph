@@ -12,14 +12,14 @@
 #include "WebGPU/FrameEncoder.h"
 #include "WebGPU/UploadArena.h"
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
-/// The WebGPU execution of an encoded content (`ipr::EncodedContent`), as Metal's `metal::EncodedContent`:
+/// The WebGPU execution of an encoded content (`lightmorph::EncodedContent`), as Metal's `metal::EncodedContent`:
 /// records the content's render task (`rendering::EncodedContentDraw`) as one draw operation whose native
 /// draw is the client encoder registered for the content on the renderer's device (`ContentEncoder`).
 class EncodedContent final : public ContentRasterizer {
 public:
-    explicit EncodedContent(ipr::EncodedContent &content) : content_(content) {}
+    explicit EncodedContent(lightmorph::EncodedContent &content) : content_(content) {}
     LayerContent &model() const override { return content_; }
     /// Records the task into `encoder`: the parameter block copied into `parameters` (a uniform arena the
     /// renderer flushes before it submits; offsets aligned to `uniformAlignment`), then the pass that clears
@@ -35,8 +35,8 @@ public:
     );
 
 private:
-    ipr::EncodedContent &content_;
+    lightmorph::EncodedContent &content_;
     DiagnosticGate encoderGate_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

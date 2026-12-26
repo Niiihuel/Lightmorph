@@ -14,7 +14,7 @@
 #include <limits>
 #include <type_traits>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -402,4 +402,4 @@ BlurPassSequence sdfGaussianBlurSequence(
     return createBlurPassSequence(parameters, surfaces, capabilities);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

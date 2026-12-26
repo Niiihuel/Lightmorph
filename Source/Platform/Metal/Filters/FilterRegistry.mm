@@ -23,28 +23,28 @@
 #include <mutex>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
 template <typename Model, typename Pass>
-std::unique_ptr<FilterPass> createPass(const ipr::Filter &filter) {
+std::unique_ptr<FilterPass> createPass(const lightmorph::Filter &filter) {
     return std::make_unique<Pass>(static_cast<const Model &>(filter));
 }
 
 const FilterPassFactory builtInFactories[] = {
-    {matchesFilter<ipr::GlassForegroundFilter>, createPass<ipr::GlassForegroundFilter, GlassForegroundFilter>},
-    {matchesFilter<ipr::DisplacementMapFilter>, createPass<ipr::DisplacementMapFilter, PointwiseFilter>},
-    {matchesFilter<ipr::BlurFilter>, createPass<ipr::BlurFilter, BlurFilter>},
-    {matchesFilter<ipr::VariableBlurFilter>, createPass<ipr::VariableBlurFilter, VariableBlurFilter>},
-    {matchesFilter<ipr::AlphaThresholdFilter>, createPass<ipr::AlphaThresholdFilter, PointwiseFilter>},
-    {matchesFilter<ipr::AlphaSmoothThresholdFilter>, createPass<ipr::AlphaSmoothThresholdFilter, PointwiseFilter>},
-    {matchesFilter<ipr::OpacityPairFilter>, createPass<ipr::OpacityPairFilter, PointwiseFilter>},
-    {matchesFilter<ipr::LuminanceCurveMapFilter>, createPass<ipr::LuminanceCurveMapFilter, PointwiseFilter>},
-    {matchesFilter<ipr::LuminanceColorMapFilter>, createPass<ipr::LuminanceColorMapFilter, PointwiseFilter>},
-    {matchesFilter<ipr::ChromaticAberrationFilter>, createPass<ipr::ChromaticAberrationFilter, PointwiseFilter>},
-    {matchesFilter<ipr::VibrantColorMatrixFilter>, createPass<ipr::VibrantColorMatrixFilter, PointwiseFilter>},
-    {matchesFilter<ipr::GlassBackgroundFilter>, createPass<ipr::GlassBackgroundFilter, GlassBackgroundFilter>},
+    {matchesFilter<lightmorph::GlassForegroundFilter>, createPass<lightmorph::GlassForegroundFilter, GlassForegroundFilter>},
+    {matchesFilter<lightmorph::DisplacementMapFilter>, createPass<lightmorph::DisplacementMapFilter, PointwiseFilter>},
+    {matchesFilter<lightmorph::BlurFilter>, createPass<lightmorph::BlurFilter, BlurFilter>},
+    {matchesFilter<lightmorph::VariableBlurFilter>, createPass<lightmorph::VariableBlurFilter, VariableBlurFilter>},
+    {matchesFilter<lightmorph::AlphaThresholdFilter>, createPass<lightmorph::AlphaThresholdFilter, PointwiseFilter>},
+    {matchesFilter<lightmorph::AlphaSmoothThresholdFilter>, createPass<lightmorph::AlphaSmoothThresholdFilter, PointwiseFilter>},
+    {matchesFilter<lightmorph::OpacityPairFilter>, createPass<lightmorph::OpacityPairFilter, PointwiseFilter>},
+    {matchesFilter<lightmorph::LuminanceCurveMapFilter>, createPass<lightmorph::LuminanceCurveMapFilter, PointwiseFilter>},
+    {matchesFilter<lightmorph::LuminanceColorMapFilter>, createPass<lightmorph::LuminanceColorMapFilter, PointwiseFilter>},
+    {matchesFilter<lightmorph::ChromaticAberrationFilter>, createPass<lightmorph::ChromaticAberrationFilter, PointwiseFilter>},
+    {matchesFilter<lightmorph::VibrantColorMatrixFilter>, createPass<lightmorph::VibrantColorMatrixFilter, PointwiseFilter>},
+    {matchesFilter<lightmorph::GlassBackgroundFilter>, createPass<lightmorph::GlassBackgroundFilter, GlassBackgroundFilter>},
 };
 
 struct RegisteredFactories {
@@ -59,7 +59,7 @@ RegisteredFactories &registeredFactories() {
 
 } // namespace
 
-std::unique_ptr<FilterPass> filterPassForFilter(const ipr::Filter &filter) {
+std::unique_ptr<FilterPass> filterPassForFilter(const lightmorph::Filter &filter) {
     for (const auto &factory : builtInFactories) {
         if (factory.matches(filter)) {
             return factory.create(filter);
@@ -95,8 +95,8 @@ bool registeredFilterPassFactoriesAcceptFrozenInput() {
     });
 }
 
-CGRect outputBounds(const ipr::Filter &filter, CGRect bounds) {
+CGRect outputBounds(const lightmorph::Filter &filter, CGRect bounds) {
     return rect(filter.outputBounds(rect(bounds)));
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

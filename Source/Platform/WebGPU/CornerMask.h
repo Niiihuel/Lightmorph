@@ -16,7 +16,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The parameters of the restore in `Shaders/CornerMask.wgsl` (Metal's `shader::CornerMaskParameters`
 /// with the projection), in WGSL's storage layout.
@@ -80,4 +80,4 @@ private:
     BindGroupCache bindGroups_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -12,8 +12,8 @@
 
 int main() {
     try {
-        using iprtest::require;
-        ipr::GlassHighlightResponse highlight;
+        using lightmorphtest::require;
+        lightmorph::GlassHighlightResponse highlight;
         highlight.offset = -1;
         highlight.height = 1;
         require(highlight.strokeMode(), "negative cancelling height selects stroke mode");

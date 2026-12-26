@@ -8,7 +8,7 @@
 #include "Scene/Layer.h"
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// True upward rounding of a pixel extent computed in double. No epsilon.
 inline double pixelCeil(double value) {
@@ -101,4 +101,4 @@ inline ClipSpaceRect clipSpaceRect(const Rect &frame, double renderScale, Size t
     };
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

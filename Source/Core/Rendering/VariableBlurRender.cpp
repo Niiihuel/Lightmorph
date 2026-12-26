@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 double variableBlurLodForSigma(double sigma) {
     if (!(sigma > 0.0)) {
@@ -145,4 +145,4 @@ std::optional<FilterOutput> drawVariableBlur(
     return FilterOutput{output, colorEncoding()};
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

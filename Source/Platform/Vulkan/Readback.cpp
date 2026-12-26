@@ -9,7 +9,7 @@
 #include "Vulkan/PixelFormat.h"
 #include <cstring>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 bool readImage(Device &device, Image &image, std::vector<uint8_t> &outBytes) {
     const uint32_t texelBytes = bytesPerPixel(image.format());
@@ -17,14 +17,14 @@ bool readImage(Device &device, Image &image, std::vector<uint8_t> &outBytes) {
         return false;
     }
     if ((image.usage() & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) == 0) {
-        IPR_REPORT_ERROR("VulkanReadback", "Image was not created with VK_IMAGE_USAGE_TRANSFER_SRC_BIT");
+        LIGHTMORPH_REPORT_ERROR("VulkanReadback", "Image was not created with VK_IMAGE_USAGE_TRANSFER_SRC_BIT");
         return false;
     }
 
     const size_t totalBytes = size_t(image.width()) * size_t(image.height()) * size_t(texelBytes);
     MappedBuffer staging(device.device());
     if (staging.create(device.physicalDevice(), totalBytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT) != VK_SUCCESS) {
-        IPR_REPORT_ERROR("VulkanReadback", "Failed to allocate host readback buffer");
+        LIGHTMORPH_REPORT_ERROR("VulkanReadback", "Failed to allocate host readback buffer");
         return false;
     }
 
@@ -127,4 +127,4 @@ bool readImageRGBA8(Device &device, Image &image, std::vector<uint8_t> &outRGBA)
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

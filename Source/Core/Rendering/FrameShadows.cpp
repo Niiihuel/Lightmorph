@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -457,4 +457,4 @@ std::shared_ptr<RenderContent> FrameBuilder::imageShadowContent(
     return content;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

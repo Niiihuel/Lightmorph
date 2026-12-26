@@ -7,7 +7,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace ipr {
+namespace lightmorph {
 
 enum class ColorMatrixMode : uint8_t {
     Unpremultiplied,
@@ -53,4 +53,4 @@ struct ColorMatrix {
 
 ColorMatrix concat(const ColorMatrix &incoming, const ColorMatrix &existing);
 
-} // namespace ipr
+} // namespace lightmorph

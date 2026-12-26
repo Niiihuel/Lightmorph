@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 
 class SDFLayer : public Layer {
 public:
@@ -86,4 +86,4 @@ private:
     SDFEffect effect_ = SDFVisualizationEffect{};
 };
 
-} // namespace ipr
+} // namespace lightmorph

@@ -10,7 +10,7 @@
 #include "SDFMath.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 template <typename T>
 static inline float3 sdfCornerT(float2 p, float2 halfSize, float radius, float2 blend) {

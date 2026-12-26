@@ -7,7 +7,7 @@
 #include <array>
 #include <bit>
 
-namespace ipr {
+namespace lightmorph {
 
 ColorMatrix concat(const ColorMatrix &incoming, const ColorMatrix &existing) {
     static_assert(sizeof(ColorMatrix) == 20 * sizeof(float));
@@ -73,4 +73,4 @@ ColorMatrix ColorMatrix::contrast(float amount) {
     return matrix;
 }
 
-} // namespace ipr
+} // namespace lightmorph

@@ -9,7 +9,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -773,4 +773,4 @@ bool FilterPipelines::recordBatch(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

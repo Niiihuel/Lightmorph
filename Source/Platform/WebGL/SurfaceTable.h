@@ -10,7 +10,7 @@
 #include <memory>
 #include <unordered_map>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// The WebGL side of Core's surface identities, as `webgpu::SurfaceTable`: registers textures with the
 /// renderer's `rendering::SurfaceRegistry` and keeps one surface per texture while it is referenced. A
@@ -45,4 +45,4 @@ private:
     size_t pruneThreshold_ = 1024;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

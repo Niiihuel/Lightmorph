@@ -8,7 +8,7 @@
 #include <array>
 #include <cstring>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -305,4 +305,4 @@ bool BackdropCopyPipelines::record(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

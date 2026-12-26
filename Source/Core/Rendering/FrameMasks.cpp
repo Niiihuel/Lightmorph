@@ -11,7 +11,7 @@
 // rendering, and surface release. The mask is laid out as a sublayer in the masked layer's raster
 // (with white tint, opacity 1, and no clip) and sampled during composition (`LayerMaskDraw`).
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 std::shared_ptr<RenderContext> FrameBuilder::maskContextForLayer(size_t node, const RenderContext &layerContext) const {
     const NodeID mask = scene_.composition().nodes[node].mask;
@@ -301,4 +301,4 @@ ContentList FrameBuilder::combineSplitLayerMask(
     return result;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

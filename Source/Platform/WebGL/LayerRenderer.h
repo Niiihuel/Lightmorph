@@ -34,7 +34,7 @@
 #include <set>
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 class FrameExecution;
 class TraversalExecution;
@@ -47,7 +47,7 @@ class ShadowExecution;
 /// The WebGL 2 renderer: executes the frames Core builds (`rendering::FrameBuilder`) on a WebGL 2.0 context
 ///. It renders on its
 /// owning thread (`ThreadingMode::Synchronous`).
-class LayerRenderer final : public ipr::LayerRenderer {
+class LayerRenderer final : public lightmorph::LayerRenderer {
 public:
     explicit LayerRenderer(std::shared_ptr<Device> device);
     ~LayerRenderer() override;
@@ -222,4 +222,4 @@ private:
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

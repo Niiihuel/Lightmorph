@@ -12,7 +12,7 @@
 #include "Rendering/Projection.h"
 
 // Platform geometry and SIMD conversions for Core value types.
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 inline Rect rect(CGRect value) {
     return {value.origin.x, value.origin.y, value.size.width, value.size.height};
@@ -89,4 +89,4 @@ inline CGRect visibleBounds(CGRect rect, simd_double3x3 matrix, CGRect clip) {
     return projectionBounds(rendering::visibleBounds(projectionBounds(rect), projectionMatrix(matrix), projectionBounds(clip)));
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

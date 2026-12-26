@@ -8,7 +8,7 @@
 #include <mutex>
 #include <utility>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -87,4 +87,4 @@ std::shared_ptr<const ContentEncoder> contentEncoder(VkDevice device, const std:
     return found != registry.encoders.end() ? found->second : nullptr;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

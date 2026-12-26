@@ -10,7 +10,7 @@
 #include <cmath>
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// The same rect with a non-negative size.
 inline Rect standardized(const Rect &rect) {
@@ -193,4 +193,4 @@ inline Rect intersectRects(const Rect &a, const Rect &b) {
     return {x0, y0, width, height};
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

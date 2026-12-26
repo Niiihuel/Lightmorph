@@ -12,7 +12,7 @@
 #include <mutex>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// One committed frame whose GPU execution the renderer has not processed yet.
 struct FrameSubmissionRecord {
@@ -123,4 +123,4 @@ private:
     uint64_t submissions_ = 0;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

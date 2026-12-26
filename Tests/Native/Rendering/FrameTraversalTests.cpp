@@ -21,9 +21,9 @@
 #include <unordered_set>
 #include <vector>
 
-using namespace ipr::rendering;
-using ipr::Layer;
-using ipr::Rect;
+using namespace lightmorph::rendering;
+using lightmorph::Layer;
+using lightmorph::Rect;
 
 namespace {
 
@@ -53,15 +53,15 @@ std::shared_ptr<Layer> layer(Rect frame, bool content) {
 class RecordingRaster final : public RasterExecution {
 public:
     RecordingRaster(
-        const ipr::RenderContext &context,
+        const lightmorph::RenderContext &context,
         SurfaceRegistry &surfaces,
         std::vector<std::string> &calls,
         const FrameRecorder *recorder = nullptr,
-        std::vector<std::pair<size_t, ipr::RenderPassReason>> *listReasons = nullptr
+        std::vector<std::pair<size_t, lightmorph::RenderPassReason>> *listReasons = nullptr
     )
         : context_(context), surfaces_(surfaces), calls_(calls), recorder_(recorder), listReasons_(listReasons) {}
-    const ipr::RenderContext &context() const override { return context_; }
-    std::optional<FilterOutput> applyFilter(const std::shared_ptr<ipr::Filter> &, const FilterInputs &) override { return std::nullopt; }
+    const lightmorph::RenderContext &context() const override { return context_; }
+    std::optional<FilterOutput> applyFilter(const std::shared_ptr<lightmorph::Filter> &, const FilterInputs &) override { return std::nullopt; }
     std::optional<FilterOutput> drawColorMatrix(const FilterChainNode &, const RenderContent &, bool) override { return std::nullopt; }
     void releaseSurface(const SurfaceRef &) override {}
     bool isPlaceholderSurface(const SurfaceRef &) const override { return false; }
@@ -84,54 +84,54 @@ public:
         calls_.push_back("sdf field " + std::to_string(width) + "x" + std::to_string(height));
         return surface(width, height);
     }
-    SurfaceRef allocateRetainedFieldSurface(const ipr::rendering::PixelBounds &) override {
+    SurfaceRef allocateRetainedFieldSurface(const lightmorph::rendering::PixelBounds &) override {
         calls_.push_back("retained sdf field");
         return nullptr;
     }
-    bool drawSDFField(const ipr::rendering::SDFFieldDraw &draw, const SurfaceRef &) override {
+    bool drawSDFField(const lightmorph::rendering::SDFFieldDraw &draw, const SurfaceRef &) override {
         lastFieldDraw = draw;
         return true;
     }
-    std::optional<ipr::rendering::SDFFieldDraw> lastFieldDraw;
-    std::optional<ipr::rendering::SDFEffectDraws> lastEffectDraws;
-    ipr::DestinationPrecision destinationPrecision() const override {
-        return ipr::DestinationPrecision::Unknown;
+    std::optional<lightmorph::rendering::SDFFieldDraw> lastFieldDraw;
+    std::optional<lightmorph::rendering::SDFEffectDraws> lastEffectDraws;
+    lightmorph::DestinationPrecision destinationPrecision() const override {
+        return lightmorph::DestinationPrecision::Unknown;
     }
-    SurfaceRef prepareBlurSource(const RenderContent &, const ipr::rendering::PixelBounds &) override {
+    SurfaceRef prepareBlurSource(const RenderContent &, const lightmorph::rendering::PixelBounds &) override {
         return nullptr;
     }
-    ipr::rendering::BlurCapabilities blurCapabilities() const override {
+    lightmorph::rendering::BlurCapabilities blurCapabilities() const override {
         return {};
     }
-    SurfaceRef drawBlur(const ipr::rendering::BlurDraw &blur) override {
+    SurfaceRef drawBlur(const lightmorph::rendering::BlurDraw &blur) override {
         const auto &region = blur.destinationBounds;
         calls_.push_back("draw blur " + std::to_string(region.x) + " " + std::to_string(region.y) + " " +
             std::to_string(region.width) + " " + std::to_string(region.height));
         return surface((size_t)region.width, (size_t)region.height);
     }
-    SurfaceRef drawVariableBlur(const ipr::rendering::VariableBlurDraw &) override {
+    SurfaceRef drawVariableBlur(const lightmorph::rendering::VariableBlurDraw &) override {
         calls_.push_back("draw variable blur");
         return nullptr;
     }
-    const ipr::rendering::BackdropChain *backdropChainFor(const SurfaceRef &) const override {
+    const lightmorph::rendering::BackdropChain *backdropChainFor(const SurfaceRef &) const override {
         return nullptr;
     }
-    SurfaceRef drawPointwiseFilter(const ipr::rendering::PointwiseFilterDraw &) override {
+    SurfaceRef drawPointwiseFilter(const lightmorph::rendering::PointwiseFilterDraw &) override {
         return nullptr;
     }
-    SurfaceRef drawGlassBackground(const ipr::rendering::GlassBackgroundFilterDraw &) override {
+    SurfaceRef drawGlassBackground(const lightmorph::rendering::GlassBackgroundFilterDraw &) override {
         calls_.push_back("draw glass background");
         return nullptr;
     }
-    SurfaceRef drawGlassForeground(const ipr::rendering::GlassForegroundFilterDraw &) override {
+    SurfaceRef drawGlassForeground(const lightmorph::rendering::GlassForegroundFilterDraw &) override {
         calls_.push_back("draw glass foreground");
         return nullptr;
     }
     SurfaceRef drawSDFEffect(
-        const ipr::rendering::SDFEffectDraws &draws,
+        const lightmorph::rendering::SDFEffectDraws &draws,
         const RenderContent &,
         const std::array<uint32_t, 4> &scissor,
-        const ipr::RenderContext &
+        const lightmorph::RenderContext &
     ) override {
         calls_.push_back("sdf effect " + std::to_string(scissor[2]) + "x" + std::to_string(scissor[3]));
         lastEffectDraws = draws;
@@ -146,11 +146,11 @@ public:
     }
 
 private:
-    ipr::RenderContext context_;
+    lightmorph::RenderContext context_;
     SurfaceRegistry &surfaces_;
     std::vector<std::string> &calls_;
     const FrameRecorder *recorder_ = nullptr;
-    std::vector<std::pair<size_t, ipr::RenderPassReason>> *listReasons_ = nullptr;
+    std::vector<std::pair<size_t, lightmorph::RenderPassReason>> *listReasons_ = nullptr;
 };
 
 /// Records the traversal's calls into the backend; a layer's content is a solid fill.
@@ -159,11 +159,11 @@ public:
     std::vector<std::string> calls;
     SurfaceRegistry surfaces;
 
-    std::unique_ptr<RasterExecution> rasterExecution(const ipr::RenderContext &context) override {
+    std::unique_ptr<RasterExecution> rasterExecution(const lightmorph::RenderContext &context) override {
         return std::make_unique<RecordingRaster>(context, surfaces, calls, &recorder, &listReasons);
     }
     /// Each raster list drawn, by its context's node, and the reason it was attributed to.
-    std::vector<std::pair<size_t, ipr::RenderPassReason>> listReasons;
+    std::vector<std::pair<size_t, lightmorph::RenderPassReason>> listReasons;
     SurfaceRef transparentSurface() override { return nullptr; }
     uint64_t allocatedBytes(const SurfaceRef &) const override { return 4096; }
     bool retainSurfaceForCache(const SurfaceRef &) override {
@@ -174,17 +174,17 @@ public:
     /// The frame's recorder (`FrameBuilder::setFrameRecorder`) and the reason the last projection draw
     /// was attributed to.
     FrameRecorder recorder;
-    ipr::RenderPassReason projectionReason = ipr::RenderPassReason::unattributed;
+    lightmorph::RenderPassReason projectionReason = lightmorph::RenderPassReason::unattributed;
     std::optional<MeshDraw> lastMesh;
-    ipr::RenderPassReason meshReason = ipr::RenderPassReason::unattributed;
+    lightmorph::RenderPassReason meshReason = lightmorph::RenderPassReason::unattributed;
     std::unique_ptr<ProjectionBackend> projection() override {
-        return std::make_unique<iprtest::TestProjection>(
+        return std::make_unique<lightmorphtest::TestProjection>(
             surfaces, calls, &lastProjection, &recorder, &projectionReason, &lastMesh, &meshReason
         );
     }
-    iprtest::TestShadows testShadows;
+    lightmorphtest::TestShadows testShadows;
     ShadowBackend &shadows() override { return testShadows; }
-    iprtest::SolidContents solid;
+    lightmorphtest::SolidContents solid;
     ContentBackend &contents() override { return solid; }
     SurfaceRef errorSurface() override { return nullptr; }
 };
@@ -238,7 +238,7 @@ struct Frame {
         for (const auto &layer : unsupported) {
             builder.markUnsupported(layer);
         }
-        ipr::RenderContext rootContext;
+        lightmorph::RenderContext rootContext;
         rootContext.targetSize = {100, 100};
         rootContext.drawablePixelSize = {100, 100};
         rootContext.targetBounds = Rect{0, 0, 100, 100};
@@ -361,7 +361,7 @@ void edgeAntialiasingMovesEdgesOut() {
     auto root = layer({0, 0, 100, 100}, false);
     auto content = layer({10.25, 10.5, 20, 20}, true);
     content->setAllowsEdgeAntialiasing(true);
-    content->setEdgeAntialiasingMask(ipr::EdgeAntialiasingAllEdges);
+    content->setEdgeAntialiasingMask(lightmorph::EdgeAntialiasingAllEdges);
     root->addSublayer(content);
     Frame frame(root);
     const auto &entries = frame.builder.results(0);
@@ -411,7 +411,7 @@ void reusedRasterCutsTheSubtree() {
     const auto &entries = frame.builder.results(0);
     CHECK(entries.size() == 1 && entries[0]->layer.lock() == group && near(entries[0]->opacity, 0.5) && entries[0]->surface);
     // A new revision misses: the subtree is drawn again.
-    first->setBackgroundColor(ipr::Color{0, 0, 1, 1});
+    first->setBackgroundColor(lightmorph::Color{0, 0, 1, 1});
     frame.render(root, {}, true);
     CHECK(!frame.builder.reusesRaster(node));
     // Without caching nothing is reused.
@@ -429,7 +429,7 @@ void unsupportedLayersFail() {
     root->addSublayer(broken);
     Frame frame(root, {broken});
     const auto &entries = frame.builder.results(0);
-    CHECK(entries.size() == 1 && entries[0]->state == ipr::RenderState::Failed && entries[0]->layer.lock() == broken);
+    CHECK(entries.size() == 1 && entries[0]->state == lightmorph::RenderState::Failed && entries[0]->layer.lock() == broken);
     CHECK(frame.call("content " + std::to_string(frame.node(broken))) == SIZE_MAX);
 }
 
@@ -437,7 +437,7 @@ void unsupportedLayersFail() {
 
 // MARK: - Shadows
 
-std::shared_ptr<Layer> shadowedLayer(Rect frame, ipr::Point offset = {0, 0}) {
+std::shared_ptr<Layer> shadowedLayer(Rect frame, lightmorph::Point offset = {0, 0}) {
     auto result = layer(frame, true);
     result->setShadowOpacity(1);
     result->setShadowRadius(2);
@@ -463,7 +463,7 @@ void rectangleShadowsShareTheLookup() {
     auto root = layer({0, 0, 100, 100}, false);
     auto a = shadowedLayer({10, 10, 20, 20});
     auto b = shadowedLayer({50, 50, 20, 20});
-    a->setShadowColor(ipr::Color{1, 0, 0, 1});
+    a->setShadowColor(lightmorph::Color{1, 0, 0, 1});
     a->setShadowOpacity(0.5f);
     root->addSublayer(a);
     root->addSublayer(b);
@@ -532,7 +532,7 @@ void punchoutShadowsDrawOneMesh() {
     frame.render(root);
     bool failedEntry = false;
     for (const auto &entry : frame.builder.results(0)) {
-        failedEntry = failedEntry || (entry->layer.lock() == a && entry->state == ipr::RenderState::Failed);
+        failedEntry = failedEntry || (entry->layer.lock() == a && entry->state == lightmorph::RenderState::Failed);
     }
     CHECK(failedEntry);
     CHECK(shadowEntries(frame.builder.results(0), a).empty());
@@ -545,7 +545,7 @@ void pathShadowsDrawTheirMask() {
     auto a = layer({10, 10, 40, 40}, true);
     a->setShadowOpacity(1);
     a->setShadowRadius(2);
-    a->setShadowPath(ipr::Path::ellipse({0, 0, 40, 40}).data());
+    a->setShadowPath(lightmorph::Path::ellipse({0, 0, 40, 40}).data());
     a->setPunchoutShadow(true);
     root->addSublayer(a);
     Frame frame(root);
@@ -563,7 +563,7 @@ void pathShadowsDrawTheirMask() {
     auto b = layer({10, 10, 40, 40}, true);
     b->setShadowOpacity(1);
     b->setShadowRadius(3);
-    b->setShadowPath(ipr::Path::ellipse({0, 0, 40, 40}).data());
+    b->setShadowPath(lightmorph::Path::ellipse({0, 0, 40, 40}).data());
     failing->addSublayer(b);
     Frame failed(failing);
     // A new radius needs a new mask, whose surfaces now fail.
@@ -572,7 +572,7 @@ void pathShadowsDrawTheirMask() {
     failed.render(failing);
     bool failedEntry = false;
     for (const auto &entry : failed.builder.results(0)) {
-        failedEntry = failedEntry || (entry->layer.lock() == b && entry->state == ipr::RenderState::Failed);
+        failedEntry = failedEntry || (entry->layer.lock() == b && entry->state == lightmorph::RenderState::Failed);
     }
     CHECK(failedEntry);
 }
@@ -598,9 +598,9 @@ void shadowPartsAreCropped() {
 // MARK: - Projection
 
 /// A row-vector rotation by `degrees` (`Layer::setTransform`).
-ipr::Transform3D rotation(double degrees, double scale = 1) {
+lightmorph::Transform3D rotation(double degrees, double scale = 1) {
     const double radians = degrees * std::numbers::pi / 180;
-    return ipr::Transform3D::rotation(radians, 0, 0, 1).scaled(scale, scale);
+    return lightmorph::Transform3D::rotation(radians, 0, 0, 1).scaled(scale, scale);
 }
 
 // A rotated layer is projected through its matrix: its solid fill rastered, a raster of its projected
@@ -625,7 +625,7 @@ void projectedLayersDrawThroughTheirMatrix() {
     CHECK(draw.inverse[2][2] != 0 && draw.inverse[0][3] == 0);
     CHECK(draw.clipRect[0] == 0 && draw.clipRect[2] == draw.drawableSize[0]);
     // The projection draw is attributed to the projection; every attribution was closed.
-    CHECK(frame.backend.projectionReason == ipr::RenderPassReason::projection);
+    CHECK(frame.backend.projectionReason == lightmorph::RenderPassReason::projection);
     CHECK(frame.backend.recorder.attributionDepth() == 0);
 }
 
@@ -652,12 +652,12 @@ void trilinearMinificationTakesTheMipChain() {
     auto root = layer({0, 0, 100, 100}, false);
     auto a = layer({30, 30, 40, 40}, true);
     a->setTransform(rotation(10, 0.5));
-    a->setMinificationFilter(ipr::ContentFilter::Trilinear);
+    a->setMinificationFilter(lightmorph::ContentFilter::Trilinear);
     root->addSublayer(a);
     Frame frame(root);
     CHECK(frame.call("mip 512x512") != SIZE_MAX && frame.call("mip chain") != SIZE_MAX);
     CHECK(frame.backend.lastProjection->source->mipmapped);
-    CHECK(frame.backend.lastProjection->minificationFilter == ipr::ContentFilter::Trilinear);
+    CHECK(frame.backend.lastProjection->minificationFilter == lightmorph::ContentFilter::Trilinear);
     CHECK(frame.call("release") > frame.call("projection"));
 
     auto linearRoot = layer({0, 0, 100, 100}, false);
@@ -670,14 +670,14 @@ void trilinearMinificationTakesTheMipChain() {
 
 /// A one-face mesh over the whole layer whose `to` corners are its `from` corners scaled by `grow` about
 /// the middle (normalized coordinates).
-std::shared_ptr<const ipr::MeshTransform> grownMesh(float grow, bool replicates = false) {
-    std::vector<ipr::MeshVertex> vertices;
+std::shared_ptr<const lightmorph::MeshTransform> grownMesh(float grow, bool replicates = false) {
+    std::vector<lightmorph::MeshVertex> vertices;
     for (const float y : {0.0f, 1.0f}) {
         for (const float x : {0.0f, 1.0f}) {
             vertices.push_back({{x, y}, {0.5f + (x - 0.5f) * grow, 0.5f + (y - 0.5f) * grow, 0}});
         }
     }
-    return ipr::MeshTransform::create(std::move(vertices), {{{0, 1, 3, 2}, {0, 0, 0, 0}}}, ipr::MeshDepthNormalization::None, -1, replicates);
+    return lightmorph::MeshTransform::create(std::move(vertices), {{{0, 1, 3, 2}, {0, 0, 0, 0}}}, lightmorph::MeshDepthNormalization::None, -1, replicates);
 }
 
 // A meshed layer is drawn as a group (its raster), then through its mesh into a raster of the mesh's
@@ -694,7 +694,7 @@ void meshedLayersDrawThroughTheirMesh() {
     CHECK(frame.scene.composition().nodes[frame.node(a)].route == RenderRoute::Offscreen);
     const auto mesh = frame.call("mesh");
     CHECK(mesh != SIZE_MAX && frame.call("projection") == SIZE_MAX);
-    CHECK(frame.backend.meshReason == ipr::RenderPassReason::mesh);
+    CHECK(frame.backend.meshReason == lightmorph::RenderPassReason::mesh);
     CHECK(frame.backend.recorder.attributionDepth() == 0);
     // The 40-point layer grown by half about its middle covers (10, 10, 60, 60).
     CHECK(entries[0]->frame == Rect(10, 10, 60, 60) && entries[0]->pooled && entries[0]->layer.lock() == a);
@@ -728,8 +728,8 @@ void meshedLayersDrawThroughTheirMesh() {
 void invalidMeshesDrawAsNoMesh() {
     auto root = layer({0, 0, 100, 100}, false);
     auto a = layer({20, 20, 40, 40}, true);
-    std::vector<ipr::MeshVertex> vertices(4);
-    a->setMeshTransform(ipr::MeshTransform::create(std::move(vertices), {{{0, 1, 2, 7}, {0, 0, 0, 0}}}));
+    std::vector<lightmorph::MeshVertex> vertices(4);
+    a->setMeshTransform(lightmorph::MeshTransform::create(std::move(vertices), {{{0, 1, 2, 7}, {0, 0, 0, 0}}}));
     root->addSublayer(a);
     Frame frame(root);
     CHECK(frame.call("mesh") == SIZE_MAX);
@@ -755,14 +755,14 @@ void maskedLayersSampleTheirMask() {
     CHECK(frame.scene.nodes()[masked].hasMask && frame.scene.nodes()[maskNode].isMask);
     CHECK(composition[masked].mask == maskNode && composition[masked].children.size() == 1);
     CHECK(composition[masked].route == RenderRoute::Offscreen);
-    CHECK(frame.scene.passReason(masked) == ipr::RenderPassReason::mask);
+    CHECK(frame.scene.passReason(masked) == lightmorph::RenderPassReason::mask);
     // The mask is no entry of the layer: its content and one sublayer draw into the raster.
     CHECK(composition[masked].drawnEntries == 2);
     CHECK(frame.call("offscreen " + std::to_string(masked) + " entries 2") != SIZE_MAX);
     CHECK(frame.call("offscreen " + std::to_string(maskNode) + " entries 1") != SIZE_MAX);
     bool attributed = false;
     for (const auto &[node, reason] : frame.backend.listReasons) {
-        attributed = attributed || (node == maskNode && reason == ipr::RenderPassReason::mask);
+        attributed = attributed || (node == maskNode && reason == lightmorph::RenderPassReason::mask);
     }
     CHECK(attributed);
     const auto &entries = frame.builder.results(0);
@@ -865,27 +865,27 @@ void unprojectableSourcesFail() {
     root->addSublayer(a);
     Frame frame(root);
     std::vector<std::string> calls;
-    iprtest::TestProjection projection(frame.backend.surfaces, calls);
-    ipr::RenderContext context;
+    lightmorphtest::TestProjection projection(frame.backend.surfaces, calls);
+    lightmorph::RenderContext context;
     context.renderScale = 1;
     auto empty = std::make_shared<RenderContent>();
     empty->frame = {0, 0, 10, 10};
     auto failed = frame.builder.projectContent(a, empty, {1, 0, 0, 0, 1, 0, 0, 0, 1}, context, projection);
-    CHECK(failed.size() == 1 && failed[0]->state == ipr::RenderState::Failed);
+    CHECK(failed.size() == 1 && failed[0]->state == lightmorph::RenderState::Failed);
     auto field = std::make_shared<RenderContent>(*empty);
-    field->encoding = ipr::fieldEncoding();
+    field->encoding = lightmorph::fieldEncoding();
     failed = frame.builder.projectContent(a, field, {1, 0, 0, 0, 1, 0, 0, 0, 1}, context, projection);
-    CHECK(failed.size() == 1 && failed[0]->state == ipr::RenderState::Failed && failed[0]->encoding.kind == ipr::RenderContentKind::Field);
+    CHECK(failed.size() == 1 && failed[0]->state == lightmorph::RenderState::Failed && failed[0]->encoding.kind == lightmorph::RenderContentKind::Field);
     CHECK(calls.empty());
 }
 
 /// An SDF layer of one 40-point element at (30, 30) in a 100-point square, with `gaussianRadius`.
-std::shared_ptr<ipr::SDFLayer> sdfLayer(double gaussianRadius) {
-    auto field = std::make_shared<ipr::SDFLayer>();
+std::shared_ptr<lightmorph::SDFLayer> sdfLayer(double gaussianRadius) {
+    auto field = std::make_shared<lightmorph::SDFLayer>();
     field->setFrame({0, 0, 100, 100});
-    field->setEffect(ipr::SDFVisualizationEffect{});
+    field->setEffect(lightmorph::SDFVisualizationEffect{});
     field->setGaussianRadius(gaussianRadius);
-    auto element = std::make_shared<ipr::SDFElementLayer>();
+    auto element = std::make_shared<lightmorph::SDFElementLayer>();
     element->setFrame({30, 30, 40, 40});
     field->addSublayer(element);
     return field;
@@ -895,9 +895,9 @@ std::shared_ptr<ipr::SDFLayer> sdfLayer(double gaussianRadius) {
 struct SDFResult {
     std::shared_ptr<RenderContent> content;
     std::vector<std::string> calls;
-    std::shared_ptr<ipr::FrameMetrics> metrics = std::make_shared<ipr::FrameMetrics>();
+    std::shared_ptr<lightmorph::FrameMetrics> metrics = std::make_shared<lightmorph::FrameMetrics>();
     /// The field draw the raster was asked for, if any.
-    std::optional<ipr::rendering::SDFFieldDraw> fieldDraw;
+    std::optional<lightmorph::rendering::SDFFieldDraw> fieldDraw;
 };
 
 SDFResult renderSDF(Frame &frame, const std::shared_ptr<Layer> &field) {
@@ -908,7 +908,7 @@ SDFResult renderSDF(Frame &frame, const std::shared_ptr<Layer> &field) {
             node = index;
         }
     }
-    ipr::RenderContext context;
+    lightmorph::RenderContext context;
     context.renderScale = 1;
     context.targetSize = {100, 100};
     context.drawablePixelSize = {100, 100};
@@ -932,13 +932,13 @@ void sdfElementsInlineWithoutABlur() {
     CHECK(result.metrics->sdfInlinedFields == 1);
     const auto &draw = result.content->sdfEffectDraw;
     CHECK(draw && draw->field && draw->field->sdfElement.has_value());
-    CHECK(draw->field->encoding.kind == ipr::RenderContentKind::Field);
+    CHECK(draw->field->encoding.kind == lightmorph::RenderContentKind::Field);
     // The effect's draw reads the inlined element: one visualization draw at frequency 0.1.
     CHECK(draw->draws && draw->draws->field.present && draw->draws->field.inlined);
     CHECK(draw->draws && draw->draws->operations.size() == 1 &&
-        std::get_if<ipr::rendering::SDFVisualizationDraw>(&draw->draws->operations.front()) &&
-        std::get<ipr::rendering::SDFVisualizationDraw>(draw->draws->operations.front()).frequency == 0.1f);
-    CHECK(result.content->encoding.kind == ipr::RenderContentKind::Color && !result.content->sdfElement);
+        std::get_if<lightmorph::rendering::SDFVisualizationDraw>(&draw->draws->operations.front()) &&
+        std::get<lightmorph::rendering::SDFVisualizationDraw>(draw->draws->operations.front()).frequency == 0.1f);
+    CHECK(result.content->encoding.kind == lightmorph::RenderContentKind::Color && !result.content->sdfElement);
     CHECK(result.content->sdfEffect && !result.content->sdfEffect->normalizesDistance);
 }
 
@@ -967,7 +967,7 @@ void sdfGaussianBlursTheField() {
 }
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"directLayersDrawInOrder", directLayersDrawInOrder},
         {"sdfElementsInlineWithoutABlur", sdfElementsInlineWithoutABlur},
         {"sdfGaussianBlursTheField", sdfGaussianBlursTheField},

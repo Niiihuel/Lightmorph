@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <span>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// Metal's `shader::InputRegion` in `std140`: how a pass reads an entry's region.
 struct InputRegionData {
@@ -91,4 +91,4 @@ private:
     GLuint sampler_ = 0;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

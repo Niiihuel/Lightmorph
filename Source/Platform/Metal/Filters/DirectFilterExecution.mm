@@ -17,37 +17,37 @@
 #include <limits>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
-ipr::DestinationPrecision DirectFilterExecution::destinationPrecision() const {
-    return ipr::metal::destinationPrecision(context_.destinationPixelFormat);
+lightmorph::DestinationPrecision DirectFilterExecution::destinationPrecision() const {
+    return lightmorph::metal::destinationPrecision(context_.destinationPixelFormat);
 }
 
-ipr::rendering::BlurCapabilities DirectFilterExecution::blurCapabilities() const {
+lightmorph::rendering::BlurCapabilities DirectFilterExecution::blurCapabilities() const {
     ShaderResources *resources = context_.shaderResources.get();
-    return resources ? ipr::metal::blurCapabilities(*resources) : ipr::rendering::BlurCapabilities{};
+    return resources ? lightmorph::metal::blurCapabilities(*resources) : lightmorph::rendering::BlurCapabilities{};
 }
 
-ipr::rendering::SurfaceRef DirectFilterExecution::prepareBlurSource(
+lightmorph::rendering::SurfaceRef DirectFilterExecution::prepareBlurSource(
     const RenderContent &input,
-    const ipr::rendering::PixelBounds &bounds
+    const lightmorph::rendering::PixelBounds &bounds
 ) {
     return prepareBlurSourceSurface(input, bounds, context_);
 }
 
-ipr::rendering::SurfaceRef DirectFilterExecution::drawBlur(const ipr::rendering::BlurDraw &blur) {
+lightmorph::rendering::SurfaceRef DirectFilterExecution::drawBlur(const lightmorph::rendering::BlurDraw &blur) {
     return drawBlurSurface(blur, context_, failure);
 }
 
-ipr::rendering::SurfaceRef DirectFilterExecution::drawVariableBlur(const ipr::rendering::VariableBlurDraw &draw) {
+lightmorph::rendering::SurfaceRef DirectFilterExecution::drawVariableBlur(const lightmorph::rendering::VariableBlurDraw &draw) {
     return drawVariableBlurSurface(draw, context_, failure);
 }
 
-ipr::rendering::SurfaceRef DirectFilterExecution::drawPointwiseFilter(const ipr::rendering::PointwiseFilterDraw &draw) {
+lightmorph::rendering::SurfaceRef DirectFilterExecution::drawPointwiseFilter(const lightmorph::rendering::PointwiseFilterDraw &draw) {
     return drawPointwiseFilterSurface(draw, context_);
 }
 
-ipr::rendering::SurfaceRef DirectFilterExecution::colorMapSurface(const std::shared_ptr<const ipr::ImageSource> &source) {
+lightmorph::rendering::SurfaceRef DirectFilterExecution::colorMapSurface(const std::shared_ptr<const lightmorph::ImageSource> &source) {
     if (!source || !context_.device) {
         return nullptr;
     }
@@ -70,16 +70,16 @@ ipr::rendering::SurfaceRef DirectFilterExecution::colorMapSurface(const std::sha
     return texture ? context_.surface(texture) : nullptr;
 }
 
-const ipr::rendering::BackdropChain *DirectFilterExecution::backdropChainFor(const ipr::rendering::SurfaceRef &surface) const {
+const lightmorph::rendering::BackdropChain *DirectFilterExecution::backdropChainFor(const lightmorph::rendering::SurfaceRef &surface) const {
     return context_.backdropChainFor(surface);
 }
 
-ipr::rendering::SurfaceRef DirectFilterExecution::drawGlassBackground(const ipr::rendering::GlassBackgroundFilterDraw &draw) {
+lightmorph::rendering::SurfaceRef DirectFilterExecution::drawGlassBackground(const lightmorph::rendering::GlassBackgroundFilterDraw &draw) {
     return drawGlassBackgroundSurface(draw, context_, failure);
 }
 
-ipr::rendering::SurfaceRef DirectFilterExecution::drawGlassForeground(const ipr::rendering::GlassForegroundFilterDraw &draw) {
+lightmorph::rendering::SurfaceRef DirectFilterExecution::drawGlassForeground(const lightmorph::rendering::GlassForegroundFilterDraw &draw) {
     return drawGlassForegroundSurface(draw, context_, failure);
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

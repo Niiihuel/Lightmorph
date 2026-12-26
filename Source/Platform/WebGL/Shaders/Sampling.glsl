@@ -5,7 +5,7 @@
 
 // ShaderTypes.h `clampUVToSampleRect` (Sampling.wgsl): linear filtering never reads outside the
 // initialized texels.
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 vec2 clampUVToSampleRect(vec2 uv, vec4 sampleRect, vec2 textureSize) {
     vec2 halfTexel = 0.5 / textureSize;

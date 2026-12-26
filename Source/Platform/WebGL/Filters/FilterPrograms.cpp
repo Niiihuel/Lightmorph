@@ -13,7 +13,7 @@
 #include <memory>
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -23,7 +23,7 @@ constexpr uint32_t kParameterBinding = 0;
 
 ProgramCache::Builder filterBuilder(uint32_t kind) {
     return [kind]() {
-        const std::string kindDefine = "IPR_FILTER_KIND " + std::to_string(kind);
+        const std::string kindDefine = "LIGHTMORPH_FILTER_KIND " + std::to_string(kind);
         ProgramDescription description;
         description.label = "filter " + std::to_string(kind);
         description.vertex = shaderSource(false, {kindDefine},
@@ -202,4 +202,4 @@ bool FilterPrograms::recordBatch(
     return true;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

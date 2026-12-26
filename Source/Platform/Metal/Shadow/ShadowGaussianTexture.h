@@ -6,8 +6,8 @@
 #pragma once
 #import <Metal/Metal.h>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 id<MTLTexture> createShadowGaussianTexture(id<MTLDevice> device);
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

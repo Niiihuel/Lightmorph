@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 // The SDF shaders' uniform blocks (`Shaders/SDFElement.glsl`, `SDFEffect.glsl`, `SDFField.glsl` and
 // `CompositeSDFEffect.glsl`) in `std140`, with Metal's conversions (`fieldInput`, `SDFFieldPass.mm`'s
@@ -216,4 +216,4 @@ struct SDFInputSizeData {
 };
 static_assert(sizeof(SDFInputSizeData) == 16);
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

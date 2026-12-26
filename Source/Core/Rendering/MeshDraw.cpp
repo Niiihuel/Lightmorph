@@ -14,7 +14,7 @@
 #include <cmath>
 #include <numeric>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -419,4 +419,4 @@ std::optional<MeshDrawGeometry> meshDrawGeometry(
     return geometry;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

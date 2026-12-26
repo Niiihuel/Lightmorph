@@ -10,7 +10,7 @@
 #include <cstring>
 #include <limits>
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -76,7 +76,7 @@ void testMatchesNativeConversion() {
         const float value = floatFromBits(bits);
         if (halfBits(value) != nativeHalfBits(value)) {
             std::fprintf(stderr, "float 0x%08x: portable 0x%04x, native 0x%04x\n", bits, halfBits(value), nativeHalfBits(value));
-            iprtest::require(false, "the portable conversion differs from _Float16");
+            lightmorphtest::require(false, "the portable conversion differs from _Float16");
         }
         ++compared;
     };
@@ -118,7 +118,7 @@ void testValuesMatchNativeConversion() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"KnownValues", testKnownValues},
         {"EveryHalfRoundTrips", testEveryHalfRoundTrips},
         #if defined(__FLT16_MAX__)

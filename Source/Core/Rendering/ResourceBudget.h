@@ -11,7 +11,7 @@
 #include <functional>
 #include <unordered_map>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// The renderer's resident resources, by owner.
 enum class ResourceCategory : uint8_t {
@@ -160,7 +160,7 @@ class ResourceBudget {
 };
 
 /// The default total for a device with `physicalMemory` bytes: a sixteenth of it, between 256 MB
-/// and 1 GB. `IPR_RESOURCE_BUDGET_MB` overrides it.
+/// and 1 GB. `LIGHTMORPH_RESOURCE_BUDGET_MB` overrides it.
 uint64_t defaultResourceBudgetBytes(uint64_t physicalMemory);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

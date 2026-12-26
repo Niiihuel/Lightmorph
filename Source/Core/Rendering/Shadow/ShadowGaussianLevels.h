@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <numbers>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 inline constexpr size_t kShadowGaussianSize = 32;
 inline constexpr size_t kShadowGaussianLevelCount = 6;
@@ -78,4 +78,4 @@ inline const std::array<uint8_t, kShadowGaussianByteCount> &shadowGaussianLevels
     return kLevels;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

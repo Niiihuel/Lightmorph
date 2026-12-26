@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 std::vector<uint8_t> resampleShadowMask(
     const std::vector<uint8_t> &pixels,
@@ -25,4 +25,4 @@ void convolveShadowMask(std::vector<uint8_t> &mask, int width, int height, const
 
 std::vector<uint8_t> blurredPathShadowMask(const PathShadowRaster &raster);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

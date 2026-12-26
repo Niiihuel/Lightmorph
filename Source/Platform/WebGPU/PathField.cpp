@@ -9,7 +9,7 @@
 #include <memory>
 #include <type_traits>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 static_assert(std::is_trivially_copyable_v<path::PathSegment>);
 static_assert(sizeof(path::PathSegment) == 24, "WGSL's storage layout of PathSegment");
@@ -43,7 +43,7 @@ PathFieldRasterizer::PathFieldRasterizer(WGPUDevice device) : device_(device) {
     source.code = stringView(kPathFieldShader);
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR path field");
+    shaderDescriptor.label = stringView("Lightmorph path field");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     WGPUBindGroupLayoutEntry entries[3] = {WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
@@ -84,7 +84,7 @@ void PathFieldRasterizer::prepareAsync(WGPUTextureFormat format, PipelinePrepara
     constant.key = stringView("outputFormat");
     constant.value = static_cast<double>(output);
     WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
-    descriptor.label = stringView("IPR path field");
+    descriptor.label = stringView("Lightmorph path field");
     descriptor.layout = pipelineLayout_.get();
     descriptor.compute.module = shader_.get();
     descriptor.compute.entryPoint = stringView("pathFieldKernel");
@@ -108,7 +108,7 @@ WGPUComputePipeline PathFieldRasterizer::pipeline(WGPUTextureFormat format) {
         constant.key = stringView("outputFormat");
         constant.value = static_cast<double>(output);
         WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
-        descriptor.label = stringView("IPR path field");
+        descriptor.label = stringView("Lightmorph path field");
         descriptor.layout = pipelineLayout_.get();
         descriptor.compute.module = shader_.get();
         descriptor.compute.entryPoint = stringView("pathFieldKernel");
@@ -195,4 +195,4 @@ NativeBlit PathFieldRasterizer::record(
     };
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

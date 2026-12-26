@@ -7,7 +7,7 @@
 #include "Scene/LayerContent.h"
 #include "Diagnostics/Diagnostics.h"
 
-namespace ipr {
+namespace lightmorph {
 enum class LayerOutputUpdateMode { Live, Manual };
 
 class LayerOutput {
@@ -129,4 +129,4 @@ private:
     std::shared_ptr<LayerOutput> output_;
     Size size_;
 };
-} // namespace ipr
+} // namespace lightmorph

@@ -11,7 +11,7 @@
 #include "Scene/SDFLayer.h"
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Foreground glass refraction and spectral dispersion filter: resamples its input along the shape's
 /// gradient, masked by silhouette coverage and an edge opacity ramp. Non-finite inputs are ignored.
@@ -197,4 +197,4 @@ class GlassForegroundFilter : public Filter {
     GlassForegroundInputs inputs_;
 };
 
-} // namespace ipr
+} // namespace lightmorph

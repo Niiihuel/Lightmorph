@@ -13,11 +13,11 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
-class MarginFilter : public ipr::Filter {
+class MarginFilter : public lightmorph::Filter {
 public:
     explicit MarginFilter(double margin) : margin_(margin) {}
     double inputMargin() const override { return margin_; }
@@ -25,11 +25,11 @@ private:
     double margin_;
 };
 
-ipr::ContentEncoding field() {
-    return ipr::fieldEncoding();
+lightmorph::ContentEncoding field() {
+    return lightmorph::fieldEncoding();
 }
 
-bool overlaps(const ipr::Rect &a, const ipr::Rect &b) {
+bool overlaps(const lightmorph::Rect &a, const lightmorph::Rect &b) {
     return a.origin.x < b.origin.x + b.size.width && b.origin.x < a.origin.x + a.size.width &&
         a.origin.y < b.origin.y + b.size.height && b.origin.y < a.origin.y + a.size.height;
 }
@@ -426,7 +426,7 @@ void rasterHelpers() {
 }
 
 void marginOfChain() {
-    const auto layer = std::make_shared<ipr::Layer>();
+    const auto layer = std::make_shared<lightmorph::Layer>();
     CHECK_EQUAL(chainInputMargin(*layer), 0);
     layer->setFilters({std::make_shared<MarginFilter>(4), std::make_shared<MarginFilter>(9), std::make_shared<MarginFilter>(2)});
     CHECK_EQUAL(chainInputMargin(*layer), 9);
@@ -434,18 +434,18 @@ void marginOfChain() {
     CHECK_EQUAL(chainInputMargin(*layer), 0);
 }
 
-double area(const ipr::Rect &rect) {
+double area(const lightmorph::Rect &rect) {
     return rect.size.width * rect.size.height;
 }
 
 /// Every raster has its size, on a page within the limit, apart from every other raster.
-void checkStagingLayout(const std::vector<ipr::Size> &sizes, int maxDimension) {
+void checkStagingLayout(const std::vector<lightmorph::Size> &sizes, int maxDimension) {
     const StagingLayout layout = layoutStagingRegions(sizes, maxDimension);
     CHECK_EQUAL(layout.rects.size(), sizes.size());
     for (size_t page = 0; page < layout.pages.size(); ++page) {
         const StagingPage &extent = layout.pages[page];
         CHECK(extent.width <= maxDimension && extent.height <= maxDimension);
-        std::vector<ipr::Rect> rects;
+        std::vector<lightmorph::Rect> rects;
         for (size_t index = 0; index < sizes.size(); ++index) {
             if (layout.pageOfRequest[index] == page) {
                 CHECK_EQUAL(layout.rects[index].size.width, sizes[index].width);
@@ -455,7 +455,7 @@ void checkStagingLayout(const std::vector<ipr::Size> &sizes, int maxDimension) {
         }
         double covered = 0;
         for (size_t a = 0; a < rects.size(); ++a) {
-            const ipr::Rect &rect = rects[a];
+            const lightmorph::Rect &rect = rects[a];
             CHECK(rect.origin.x >= 0 && rect.origin.y >= 0);
             CHECK(rect.origin.x + rect.size.width <= extent.width && rect.origin.y + rect.size.height <= extent.height);
             covered += area(rect);
@@ -473,7 +473,7 @@ void stagingLayoutPlacesEveryRaster() {
     checkStagingLayout({{16, 16}, {16, 16}, {16, 16}, {16, 16}}, 64);
     checkStagingLayout({{7, 9}, {13, 2}, {1, 1}, {30, 5}, {3, 17}, {64, 1}, {1, 64}}, 64);
     // Rasters taller than one page holds together start new pages.
-    const std::vector<ipr::Size> tall = {{40, 50}, {40, 50}, {40, 50}, {10, 3}};
+    const std::vector<lightmorph::Size> tall = {{40, 50}, {40, 50}, {40, 50}, {10, 3}};
     checkStagingLayout(tall, 64);
     CHECK(layoutStagingRegions(tall, 64).pages.size() >= 2);
     uint32_t seed = 12345;
@@ -482,7 +482,7 @@ void stagingLayoutPlacesEveryRaster() {
         return 1 + static_cast<int>((seed >> 8) % static_cast<uint32_t>(limit));
     };
     for (int trial = 0; trial < 40; ++trial) {
-        std::vector<ipr::Size> sizes;
+        std::vector<lightmorph::Size> sizes;
         const int count = next(60);
         for (int index = 0; index < count; ++index) {
             sizes.push_back({static_cast<double>(next(120)), static_cast<double>(next(90))});
@@ -494,7 +494,7 @@ void stagingLayoutPlacesEveryRaster() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"slotDimensions", slotDimensions},
         {"admission", admission},
         {"atlasKinds", atlasKinds},

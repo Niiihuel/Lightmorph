@@ -8,7 +8,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 kernel void backdropAverageLumaKernel(
     texture2d<float, access::read> source [[texture(0)]],

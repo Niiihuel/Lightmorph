@@ -10,7 +10,7 @@
 #include <array>
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct CornerMaskPoint {
     float x = 0;
@@ -76,4 +76,4 @@ MaskCornersInput maskCornersInputInPixels(
     Rect clip
 );
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

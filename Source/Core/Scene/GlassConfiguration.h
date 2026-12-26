@@ -7,7 +7,7 @@
 
 #include "Scene/Color.h"
 
-namespace ipr {
+namespace lightmorph {
 
 /// Signed SDF distances in points for a contribution ramp from zero to one.
 /// Reversed endpoints reverse the ramp; equal endpoints form a step.
@@ -96,13 +96,13 @@ struct GlassDropShadow {
     double radius;
     double offsetX;
     double offsetY;
-    ipr::Color color;
+    lightmorph::Color color;
     bool operator==(const GlassDropShadow &) const = default;
 };
 
 struct GlassFace {
     ColorTransfer colorTransfer;
-    ipr::Color fillColor = {0, 0, 0, 0};
+    lightmorph::Color fillColor = {0, 0, 0, 0};
     double opacity;
     double maxLuminanceComplement = 0;
     bool operator==(const GlassFace &) const = default;
@@ -111,8 +111,8 @@ struct GlassFace {
 /// Colors the face by its luminance: `shade` where it has none, `light` where it has all of it. The two may
 /// lie outside of the displayed range. Drawn over the face, its edge bleed included.
 struct GlassTint {
-    ipr::Color shade = {0, 0, 0, 1};
-    ipr::Color light = {1, 1, 1, 1};
+    lightmorph::Color shade = {0, 0, 0, 1};
+    lightmorph::Color light = {1, 1, 1, 1};
     double opacity = 0;
     /// Whether it colors the band of the key-fill light outside of the shape as well.
     bool coversRim = false;
@@ -165,4 +165,4 @@ static inline GlassBleed defaultGlassBleed(void) {
     return value;
 }
 
-} // namespace ipr
+} // namespace lightmorph

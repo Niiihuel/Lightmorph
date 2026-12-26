@@ -36,7 +36,7 @@
 #include <string>
 #include <unordered_set>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -375,7 +375,7 @@ bool SceneSnapshot::readerReachesMaskedCorner(NodeID node, const SceneCompositio
 }
 
 void SceneSnapshot::admitBackdropMeshes() {
-    // IPR routes before its backdrop update, so count members sharing a named group here in the same
+    // Lightmorph routes before its backdrop update, so count members sharing a named group here in the same
     // way `updateBackdrops` joins them; any ungrouped backdrop is alone in its own group.
     using GroupKey = std::tuple<std::string, BackdropGroupNamespace, float>;
     const auto groupKey = [&](NodeID node) -> std::optional<GroupKey> {
@@ -603,7 +603,7 @@ void SceneSnapshot::admitCornerMasks(const std::vector<SourceBinding> &bindings)
 
 static std::atomic<int> &sceneVerificationState() {
     static std::atomic<int> state = [] {
-        const char *value = std::getenv("IPR_SCENE_VERIFY");
+        const char *value = std::getenv("LIGHTMORPH_SCENE_VERIFY");
         return value && std::strcmp(value, "1") == 0 ? 1 : 0;
     }();
     return state;
@@ -629,7 +629,7 @@ void recordSceneVerificationFailures(uint64_t count) {
 
 bool sceneFullRebuildRequested() {
     static const bool requested = [] {
-        const char *value = std::getenv("IPR_SCENE_FULL_REBUILD");
+        const char *value = std::getenv("LIGHTMORPH_SCENE_FULL_REBUILD");
         return value && std::strcmp(value, "1") == 0;
     }();
     return requested;
@@ -995,7 +995,7 @@ ProjectionBounds SceneSnapshot::prepareLayer(
             // A portal replays only a source already entered during traversal (innermost replay
             // scope outward); a portal drawn before its source displays nothing and hides nothing.
             unresolvedPortalSources_[node] = true;
-            IPR_TRACE("SceneSnapshot", "Portal ", layer->name().value_or("unnamed layer"), " cannot find source ",
+            LIGHTMORPH_TRACE("SceneSnapshot", "Portal ", layer->name().value_or("unnamed layer"), " cannot find source ",
                 source->name().value_or("unnamed layer"));
         } else if (source) {
             const NodeID sourceNode = nodes_.size();
@@ -3244,4 +3244,4 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
     }
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

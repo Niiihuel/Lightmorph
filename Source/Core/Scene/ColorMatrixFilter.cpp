@@ -5,8 +5,8 @@
 
 #include "Scene/ColorMatrixFilter.h"
 
-namespace ipr {
+namespace lightmorph {
 bool ColorMatrixFilter::setColorMatrix(ColorMatrix value) {
     return value.isFinite() && assign(colorMatrix_, value);
 }
-} // namespace ipr
+} // namespace lightmorph

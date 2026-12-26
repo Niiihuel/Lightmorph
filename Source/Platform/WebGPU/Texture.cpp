@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <atomic>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -174,4 +174,4 @@ WGPUTextureView Texture::levelView(uint32_t level) {
     return view.get();
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

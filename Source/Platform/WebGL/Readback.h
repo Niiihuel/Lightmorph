@@ -11,7 +11,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// A level's texels, rows top first and tightly packed, in the texture's own format (RGBA8 for 8-bit
 /// textures, half floats for RGBA16F).
@@ -35,4 +35,4 @@ std::optional<TextureContents> readTexture(Device &device, Texture &texture, uin
 /// bottom-up rows so row 0 is the visual top row of the canvas. For tests only.
 std::optional<TextureContents> readDefaultFramebuffer(Device &device, uint32_t width, uint32_t height);
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

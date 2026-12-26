@@ -8,24 +8,24 @@
 #include "Vulkan/Filters/FilterPass.h"
 #include <memory>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
-/// Factory matching and creating a `vulkan::FilterPass` for an `ipr::Filter` model type.
+/// Factory matching and creating a `vulkan::FilterPass` for a `lightmorph::Filter` model type.
 struct FilterPassFactory {
-    bool (*matches)(const ipr::Filter &filter) = nullptr;
-    std::unique_ptr<FilterPass> (*create)(const ipr::Filter &filter) = nullptr;
+    bool (*matches)(const lightmorph::Filter &filter) = nullptr;
+    std::unique_ptr<FilterPass> (*create)(const lightmorph::Filter &filter) = nullptr;
     bool frozenInput = false;
 };
 
 template <typename Model>
-bool matchesFilter(const ipr::Filter &filter) {
+bool matchesFilter(const lightmorph::Filter &filter) {
     return dynamic_cast<const Model *>(&filter) != nullptr;
 }
 
-std::unique_ptr<FilterPass> filterPassForFilter(const ipr::Filter &filter);
+std::unique_ptr<FilterPass> filterPassForFilter(const lightmorph::Filter &filter);
 
 void registerFilterPassFactory(FilterPassFactory factory);
 
 bool registeredFilterPassFactoriesAcceptFrozenInput();
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

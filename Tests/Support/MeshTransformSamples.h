@@ -11,7 +11,7 @@
 #include <random>
 #include <vector>
 
-namespace iprtest::mesh {
+namespace lightmorphtest::mesh {
 
 struct Sample {
     // from x, from y, to x, to y, to z.
@@ -121,4 +121,4 @@ inline const std::vector<std::array<double, 4>> &geometryRects() {
     return rects;
 }
 
-} // namespace iprtest::mesh
+} // namespace lightmorphtest::mesh

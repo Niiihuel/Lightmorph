@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct FrameDescription;
 enum class FrameOperationKind : uint8_t;
@@ -201,4 +201,4 @@ private:
     std::vector<Access> accesses_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

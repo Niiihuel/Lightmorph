@@ -8,7 +8,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 // Schlick's bias for a gain strictly between 0 and 1: the denominator stays positive on [0, 1].
 static inline float smoothThresholdBias(float x, float k) {

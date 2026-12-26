@@ -7,7 +7,7 @@
 
 #include <cstdint>
 
-namespace ipr {
+namespace lightmorph {
 
 // Same-name value matching only; content, filters and hierarchy are not copied.
 enum class LayerProperty : uint32_t {
@@ -40,4 +40,4 @@ constexpr LayerProperty operator&(LayerProperty lhs, LayerProperty rhs) {
                                     static_cast<uint32_t>(rhs));
 }
 
-} // namespace ipr
+} // namespace lightmorph

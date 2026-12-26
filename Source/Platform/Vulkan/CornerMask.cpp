@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 static_assert(sizeof(rendering::CornerMaskVertex) == 24, "CornerMaskVertex vertex layout");
 
@@ -771,4 +771,4 @@ bool CornerMaskPipelines::recordRestore(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

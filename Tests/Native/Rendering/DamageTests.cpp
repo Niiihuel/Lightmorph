@@ -18,9 +18,9 @@
 #include <cmath>
 #include <memory>
 
-using namespace ipr;
-using namespace ipr::rendering;
-using iprtest::require;
+using namespace lightmorph;
+using namespace lightmorph::rendering;
+using lightmorphtest::require;
 
 namespace {
 
@@ -424,7 +424,7 @@ void hiddenPortalSourceAtTreeStartPreservesEarlierBackdrop() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"regionHoldsRectangles", regionHoldsRectangles},
         {"regionCollapsesAtSixtyFiveRectangles", regionCollapsesAtSixtyFiveRectangles},
         {"regionUnitesWhatIsClose", regionUnitesWhatIsClose},

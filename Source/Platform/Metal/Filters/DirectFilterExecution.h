@@ -11,35 +11,35 @@
 #include "Rendering/FrameBuilder.h"
 #include <string>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// The execution a built-in filter that runs in Core (`drawGaussianBlur`, `drawVariableBlur`, the glass) needs when its
-/// pass is applied directly (`IPRBuiltInFilter`'s `applyWithInputs:context:`), outside the renderer's
+/// pass is applied directly (`LightmorphBuiltInFilter`'s `applyWithInputs:context:`), outside the renderer's
 /// filter chain: Core's function runs against the pass's context with the helpers the renderer's execution
 /// uses. A failure the helpers describe is left in `failure`.
-class DirectFilterExecution final : public ipr::rendering::FilterChainBackend {
+class DirectFilterExecution final : public lightmorph::rendering::FilterChainBackend {
 public:
     explicit DirectFilterExecution(RenderContext &context) : context_(context) {}
-    const ipr::RenderContext &context() const override { return context_; }
-    std::optional<FilterOutput> applyFilter(const std::shared_ptr<ipr::Filter> &, const FilterInputs &) override {
+    const lightmorph::RenderContext &context() const override { return context_; }
+    std::optional<FilterOutput> applyFilter(const std::shared_ptr<lightmorph::Filter> &, const FilterInputs &) override {
         return std::nullopt;
     }
-    std::optional<FilterOutput> drawColorMatrix(const ipr::rendering::FilterChainNode &, const RenderContent &, bool) override {
+    std::optional<FilterOutput> drawColorMatrix(const lightmorph::rendering::FilterChainNode &, const RenderContent &, bool) override {
         return std::nullopt;
     }
-    void releaseSurface(const ipr::rendering::SurfaceRef &surface) override { context_.releaseSurface(surface); }
-    bool isPlaceholderSurface(const ipr::rendering::SurfaceRef &) const override { return false; }
+    void releaseSurface(const lightmorph::rendering::SurfaceRef &surface) override { context_.releaseSurface(surface); }
+    bool isPlaceholderSurface(const lightmorph::rendering::SurfaceRef &) const override { return false; }
     bool supportsProgrammableBlending() const override { return false; }
-    ipr::DestinationPrecision destinationPrecision() const override;
-    ipr::rendering::BlurCapabilities blurCapabilities() const override;
-    ipr::rendering::SurfaceRef prepareBlurSource(const RenderContent &input, const ipr::rendering::PixelBounds &bounds) override;
-    ipr::rendering::SurfaceRef drawBlur(const ipr::rendering::BlurDraw &blur) override;
-    ipr::rendering::SurfaceRef drawVariableBlur(const ipr::rendering::VariableBlurDraw &draw) override;
-    ipr::rendering::SurfaceRef drawPointwiseFilter(const ipr::rendering::PointwiseFilterDraw &draw) override;
-    ipr::rendering::SurfaceRef colorMapSurface(const std::shared_ptr<const ipr::ImageSource> &source) override;
-    const ipr::rendering::BackdropChain *backdropChainFor(const ipr::rendering::SurfaceRef &surface) const override;
-    ipr::rendering::SurfaceRef drawGlassBackground(const ipr::rendering::GlassBackgroundFilterDraw &draw) override;
-    ipr::rendering::SurfaceRef drawGlassForeground(const ipr::rendering::GlassForegroundFilterDraw &draw) override;
+    lightmorph::DestinationPrecision destinationPrecision() const override;
+    lightmorph::rendering::BlurCapabilities blurCapabilities() const override;
+    lightmorph::rendering::SurfaceRef prepareBlurSource(const RenderContent &input, const lightmorph::rendering::PixelBounds &bounds) override;
+    lightmorph::rendering::SurfaceRef drawBlur(const lightmorph::rendering::BlurDraw &blur) override;
+    lightmorph::rendering::SurfaceRef drawVariableBlur(const lightmorph::rendering::VariableBlurDraw &draw) override;
+    lightmorph::rendering::SurfaceRef drawPointwiseFilter(const lightmorph::rendering::PointwiseFilterDraw &draw) override;
+    lightmorph::rendering::SurfaceRef colorMapSurface(const std::shared_ptr<const lightmorph::ImageSource> &source) override;
+    const lightmorph::rendering::BackdropChain *backdropChainFor(const lightmorph::rendering::SurfaceRef &surface) const override;
+    lightmorph::rendering::SurfaceRef drawGlassBackground(const lightmorph::rendering::GlassBackgroundFilterDraw &draw) override;
+    lightmorph::rendering::SurfaceRef drawGlassForeground(const lightmorph::rendering::GlassForegroundFilterDraw &draw) override;
 
     std::string failure;
 
@@ -47,4 +47,4 @@ private:
     RenderContext &context_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

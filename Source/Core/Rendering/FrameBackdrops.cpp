@@ -25,7 +25,7 @@
 // capture decisions, geometry, group buffer state, and draw routing. The backend executes copies,
 // blur chains, in-place stages, and nested lists.
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -2266,4 +2266,4 @@ bool FrameBuilder::executeMaterialBlurBatch(
     return true;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

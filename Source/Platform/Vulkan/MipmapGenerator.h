@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Populates mip levels `[1, mipLevelCount)` from level 0 using `vkCmdBlitImage` when the format
 /// supports linear blits, falling back to a 2x2 box-filter fragment pass for unfilterable float formats.
@@ -47,4 +47,4 @@ private:
     bool initializedShaders_ = false;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

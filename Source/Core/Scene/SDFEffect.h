@@ -8,7 +8,7 @@
 #include "Scene/Color.h"
 #include <variant>
 
-namespace ipr {
+namespace lightmorph {
 
 struct SDFVisualizationEffect {
     bool operator==(const SDFVisualizationEffect &) const = default;
@@ -57,4 +57,4 @@ struct SDFKeyFillHighlightEffect {
 
 using SDFEffect = std::variant<SDFVisualizationEffect, SDFOutputEffect, SDFGlassDisplacementEffect, SDFKeyFillHighlightEffect>;
 
-} // namespace ipr
+} // namespace lightmorph

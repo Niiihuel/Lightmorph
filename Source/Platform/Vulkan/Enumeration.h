@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Queries a Vulkan count/data list without publishing partial results. The list may change
 /// between queries; bounded retries allow the caller to recover instead of blocking forever.
@@ -53,4 +53,4 @@ VkResult enumerate(std::vector<T> &values, Query query) {
     return VK_INCOMPLETE;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

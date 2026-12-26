@@ -23,7 +23,7 @@
 #include <limits>
 #include <utility>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -94,7 +94,7 @@ void FrameBuilder::reportOnceForLayer(const std::shared_ptr<Layer> &layer, unsig
     if (!layer || !shouldReportLayerDiagnostic(layer, diagnostic)) {
         return;
     }
-    IPR_REPORT_MISUSE("Renderer", static_cast<const void *>(layer.get()), " ", message);
+    LIGHTMORPH_REPORT_MISUSE("Renderer", static_cast<const void *>(layer.get()), " ", message);
 }
 
 void FrameBuilder::clearLayerDiagnostic(const std::shared_ptr<Layer> &layer, unsigned diagnostic) {
@@ -169,13 +169,13 @@ void FrameBuilder::verifyScene(FrameBuildBackend &backend, double renderScale) {
     }
     recordSceneVerificationFailures(differences.size());
     for (const auto &difference : differences) {
-        IPR_REPORT_ERROR("SceneVerification", difference);
+        LIGHTMORPH_REPORT_ERROR("SceneVerification", difference);
     }
 }
 
 void FrameBuilder::buildSceneComposition() {
     scene_.updateComposition(opacityCullThreshold_);
-    IPR_ASSERT(scene_.composition().valid, "Renderer must supply a single parent-before-child tree");
+    LIGHTMORPH_ASSERT(scene_.composition().valid, "Renderer must supply a single parent-before-child tree");
     filterBindings_.build(scene_, [&](const SceneSnapshot::FilterSource &binding, BindingStatus status) {
         switch (status) {
             case BindingStatus::Accepted:
@@ -507,7 +507,7 @@ std::shared_ptr<RenderContent> FrameBuilder::renderFilterNodes(
         if (node.colorMatrix) {
             FilterChainNode appended;
             appended.colorMatrix = node.colorMatrix;
-            appended.colorMatrixMode = ipr::ColorMatrixMode::Unpremultiplied;
+            appended.colorMatrixMode = lightmorph::ColorMatrixMode::Unpremultiplied;
             appended.allowsInPlace = true;
             if (!drawMatrix(appended, last)) {
                 return nullptr;
@@ -928,4 +928,4 @@ std::vector<SurfaceRef> FrameBuilder::colorMapSurfaces() const {
     return surfaces;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

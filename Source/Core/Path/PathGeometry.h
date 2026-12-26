@@ -13,7 +13,7 @@
 
 #include "clipper2/clipper.h"
 
-namespace ipr::path {
+namespace lightmorph::path {
 
 // MARK: - Vectors and cubics
 
@@ -219,4 +219,4 @@ GridPolygons booleanWithRepair(BooleanOperation op,
                                int maxRefinements,
                                BooleanReport &report);
 
-}  // namespace ipr::path
+}  // namespace lightmorph::path

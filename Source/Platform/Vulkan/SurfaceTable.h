@@ -11,7 +11,7 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Registers `Image` objects with Core's `rendering::SurfaceRegistry` and keeps one surface per
 /// `Image` while referenced, using `image->root()` as the hazard identity so subset views alias
@@ -69,4 +69,4 @@ inline std::shared_ptr<Image> sharedImage(const rendering::SurfaceRef &surface) 
     return *static_cast<std::shared_ptr<Image> *>(surface->backendObject());
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

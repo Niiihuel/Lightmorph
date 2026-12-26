@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -57,7 +57,7 @@ bool UploadArena::allocateChunk(size_t minimumBytes, Chunk &outChunk) {
 
     VkBuffer buffer = VK_NULL_HANDLE;
     if (vkCreateBuffer(device_.device(), &bufferInfo, nullptr, &buffer) != VK_SUCCESS) {
-        IPR_REPORT_ERROR(kCategory, "vkCreateBuffer failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateBuffer failed");
         return false;
     }
 
@@ -77,14 +77,14 @@ bool UploadArena::allocateChunk(size_t minimumBytes, Chunk &outChunk) {
             memory
         ) != VK_SUCCESS) {
         vkDestroyBuffer(device_.device(), buffer, nullptr);
-        IPR_REPORT_ERROR(kCategory, "allocateDeviceMemory failed for VkBuffer");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "allocateDeviceMemory failed for VkBuffer");
         return false;
     }
 
     if (vkBindBufferMemory(device_.device(), buffer, memory, 0) != VK_SUCCESS) {
         vkFreeMemory(device_.device(), memory, nullptr);
         vkDestroyBuffer(device_.device(), buffer, nullptr);
-        IPR_REPORT_ERROR(kCategory, "vkBindBufferMemory failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkBindBufferMemory failed");
         return false;
     }
 
@@ -93,7 +93,7 @@ bool UploadArena::allocateChunk(size_t minimumBytes, Chunk &outChunk) {
         if (vkMapMemory(device_.device(), memory, 0, capacity, 0, &mapped) != VK_SUCCESS || !mapped) {
             vkFreeMemory(device_.device(), memory, nullptr);
             vkDestroyBuffer(device_.device(), buffer, nullptr);
-            IPR_REPORT_ERROR(kCategory, "vkMapMemory failed");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "vkMapMemory failed");
             return false;
         }
     }
@@ -228,4 +228,4 @@ void UploadArena::purge() {
     poolState_->freeChunks.clear();
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

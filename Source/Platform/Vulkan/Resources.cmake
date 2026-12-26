@@ -4,7 +4,7 @@
 # Concrete Vulkan resource execution, independent of scene models and Core scheduling.
 # Android supplies Vulkan headers and the loader; elsewhere they come from the system or the Vulkan SDK. Host contract tests supply headers and
 # instrumented Vulkan entry points without requiring a driver.
-add_library(IPRVulkanResources STATIC
+add_library(LightmorphVulkanResources STATIC
     "${CMAKE_CURRENT_LIST_DIR}/FrameCommands.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/ShaderModule.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Texture.cpp"
@@ -16,14 +16,14 @@ add_library(IPRVulkanResources STATIC
     "${CMAKE_CURRENT_LIST_DIR}/MappedBuffer.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Surface.cpp"
 )
-get_filename_component(IPR_VULKAN_PLATFORM_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
-target_include_directories(IPRVulkanResources PUBLIC "${IPR_VULKAN_PLATFORM_ROOT}")
-target_compile_features(IPRVulkanResources PUBLIC cxx_std_20)
-target_compile_definitions(IPRVulkanResources PRIVATE $<$<CONFIG:Debug>:IPR_DEBUG=1>)
-set_target_properties(IPRVulkanResources PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
+get_filename_component(LIGHTMORPH_VULKAN_PLATFORM_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+target_include_directories(LightmorphVulkanResources PUBLIC "${LIGHTMORPH_VULKAN_PLATFORM_ROOT}")
+target_compile_features(LightmorphVulkanResources PUBLIC cxx_std_20)
+target_compile_definitions(LightmorphVulkanResources PRIVATE $<$<CONFIG:Debug>:LIGHTMORPH_DEBUG=1>)
+set_target_properties(LightmorphVulkanResources PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 if(ANDROID)
-    target_link_libraries(IPRVulkanResources PUBLIC vulkan)
+    target_link_libraries(LightmorphVulkanResources PUBLIC vulkan)
 else()
     find_package(Vulkan REQUIRED)
-    target_link_libraries(IPRVulkanResources PUBLIC Vulkan::Vulkan)
+    target_link_libraries(LightmorphVulkanResources PUBLIC Vulkan::Vulkan)
 endif()

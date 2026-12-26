@@ -8,7 +8,7 @@
 #include "AnalyticImage.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 struct CornerMaskVertexOut {
     float4 position [[position]];

@@ -11,7 +11,7 @@ namespace {
 void emptyListNeedsOneQuery() {
     std::vector<int> values{99};
     unsigned calls = 0;
-    auto result = ipr::vulkan::enumerate(values, [&](uint32_t *count, int *data) {
+    auto result = lightmorph::vulkan::enumerate(values, [&](uint32_t *count, int *data) {
         CHECK_EQUAL(data, nullptr);
         ++calls;
         *count = 0;
@@ -25,7 +25,7 @@ void emptyListNeedsOneQuery() {
 void growingListRetriesWithoutPartialOutput() {
     std::vector<int> values{99};
     unsigned fills = 0;
-    auto result = ipr::vulkan::enumerate(values, [&](uint32_t *count, int *data) {
+    auto result = lightmorph::vulkan::enumerate(values, [&](uint32_t *count, int *data) {
         CHECK(values.empty());
         if (!data) {
             *count = fills ? 2 : 1;
@@ -46,7 +46,7 @@ void growingListRetriesWithoutPartialOutput() {
 
 void shrinkingListPublishesOnlyWrittenItems() {
     std::vector<int> values;
-    auto result = ipr::vulkan::enumerate(values, [](uint32_t *count, int *data) {
+    auto result = lightmorph::vulkan::enumerate(values, [](uint32_t *count, int *data) {
         if (!data) {
             *count = 3;
         } else {
@@ -62,7 +62,7 @@ void shrinkingListPublishesOnlyWrittenItems() {
 void driverFailureClearsOutput() {
     for (bool failsCount : {false, true}) {
         std::vector<int> values{99};
-        auto result = ipr::vulkan::enumerate(values, [&](uint32_t *count, int *data) {
+        auto result = lightmorph::vulkan::enumerate(values, [&](uint32_t *count, int *data) {
             if (failsCount || data) {
                 return VK_ERROR_DEVICE_LOST;
             }
@@ -77,7 +77,7 @@ void driverFailureClearsOutput() {
 void unstableListHasBoundedRetries() {
     std::vector<int> values{99};
     unsigned calls = 0;
-    auto result = ipr::vulkan::enumerate(values, [&](uint32_t *count, int *data) {
+    auto result = lightmorph::vulkan::enumerate(values, [&](uint32_t *count, int *data) {
         ++calls;
         CHECK_LESS_EQUAL(calls, 16u);
         if (!data) {
@@ -93,7 +93,7 @@ void unstableListHasBoundedRetries() {
 
 void oversizedReturnedCountCannotPublishDefaultHandles() {
     std::vector<int> values;
-    auto result = ipr::vulkan::enumerate(values, [](uint32_t *count, int *data) {
+    auto result = lightmorph::vulkan::enumerate(values, [](uint32_t *count, int *data) {
         *count = data ? 2 : 1;
         return VK_SUCCESS;
     });
@@ -104,7 +104,7 @@ void oversizedReturnedCountCannotPublishDefaultHandles() {
 void allocationFailureUsesNativeError() {
     for (bool lengthFailure : {false, true}) {
         std::vector<int> values{99};
-        auto result = ipr::vulkan::enumerate(values, [&](uint32_t *, int *) -> VkResult {
+        auto result = lightmorph::vulkan::enumerate(values, [&](uint32_t *, int *) -> VkResult {
             if (lengthFailure) {
                 throw std::length_error("Injected allocation capacity failure");
             }
@@ -118,7 +118,7 @@ void allocationFailureUsesNativeError() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"Empty lists do not repeat the count query", emptyListNeedsOneQuery},
         {"Growth retries before publishing data", growingListRetriesWithoutPartialOutput},
         {"Shrinkage excludes unwritten entries", shrinkingListPublishesOnlyWrittenItems},

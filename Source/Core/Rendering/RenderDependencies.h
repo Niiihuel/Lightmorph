@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Nodes are execution instances, not model identities. Each list contains the inputs that
 /// must complete before that instance. Declaration order breaks ties deterministically.
@@ -44,4 +44,4 @@ std::vector<size_t> orderCompositeAccesses(std::span<const CompositeAccess> acce
 /// Invalid input indices fail their consumer. No GPU work occurs during ordering.
 DependencyOrder orderRenderDependencies(const RenderDependencies &dependencies);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

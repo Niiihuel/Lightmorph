@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// The entry points of the shader library (Metal/Shaders); the only place the host spells them.
 namespace shaderFunction {
@@ -191,4 +191,4 @@ private:
     std::unordered_map<std::string, id<MTLComputePipelineState>> computePipelines_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

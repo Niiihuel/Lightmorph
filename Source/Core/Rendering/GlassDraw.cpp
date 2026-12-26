@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 GlassBlurRadii glassBlurRadii(const GlassBackgroundInputs &in) {
     GlassBlurRadii radii;
@@ -414,4 +414,4 @@ std::optional<FilterOutput> drawGlassForeground(
     return FilterOutput{output, colorEncoding()};
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

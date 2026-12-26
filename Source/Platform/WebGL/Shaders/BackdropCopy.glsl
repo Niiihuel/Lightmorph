@@ -4,7 +4,7 @@
 //
 
 // Render-form backdrop capture copy (direct copy, 4-tap downsample, or 16-tap downsample),
-// selected by `IPR_BACKDROP_DOWNSAMPLE_MODE`. Assembled after Common.glsl.
+// selected by `LIGHTMORPH_BACKDROP_DOWNSAMPLE_MODE`. Assembled after Common.glsl.
 
 // Metal's `BackdropCopyUniforms`: the buffer's and the source's texture sizes and the downsample taps in source
 // texels.
@@ -15,7 +15,7 @@ layout(std140) uniform BackdropCopyUniforms {
     vec4 weights;
 } u;
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 layout(location = 0) in vec2 inPosition;
 layout(location = 1) in vec2 inTexcoord;
 
@@ -23,20 +23,20 @@ out vec2 vTexcoord;
 
 void main() {
     vec2 clip = inPosition / u.targetSize * 2.0 - 1.0;
-    gl_Position = iprPosition(vec4(clip.x, -clip.y, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(clip.x, -clip.y, 0.0, 1.0));
     vTexcoord = inTexcoord / u.sourceSize;
 }
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 uniform sampler2D source;
 in vec2 vTexcoord;
 layout(location = 0) out vec4 fragColor;
 
 void main() {
-    #if IPR_BACKDROP_DOWNSAMPLE_MODE == 0
+    #if LIGHTMORPH_BACKDROP_DOWNSAMPLE_MODE == 0
         fragColor = textureLod(source, vTexcoord, 0.0);
-    #elif IPR_BACKDROP_DOWNSAMPLE_MODE == 1
+    #elif LIGHTMORPH_BACKDROP_DOWNSAMPLE_MODE == 1
         vec2 texel = 1.0 / u.sourceSize;
         vec4 sum = vec4(0.0);
         for (int index = 0; index < 4; index++) {

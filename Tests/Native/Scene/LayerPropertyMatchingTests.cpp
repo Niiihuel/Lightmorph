@@ -8,9 +8,9 @@
 #include <iostream>
 #include <stdexcept>
 
-using ipr::Layer;
-using ipr::LayerProperty;
-using iprtest::require;
+using lightmorph::Layer;
+using lightmorph::LayerProperty;
+using lightmorphtest::require;
 
 namespace {
 
@@ -20,20 +20,20 @@ void selectedValues() {
   source->setBounds({4, 5, 100, 90});
   source->setPosition({30, 40});
   source->setAnchorPoint({0.1, 0.2});
-  ipr::Transform3D transform;
+  lightmorph::Transform3D transform;
   transform.m11 = 2;
   transform.m41 = 7;
   source->setTransform(transform);
   source->setOpacity(0.4);
   source->setCornerRadii({1, 2, 3, 4});
-  source->setCornerCurve(ipr::CornerCurve::Circular);
+  source->setCornerCurve(lightmorph::CornerCurve::Circular);
   source->setClipToBounds(true);
   source->setCompositesInParent(false);
-  source->setCompositingMode(ipr::CompositingMode::DestinationOut);
+  source->setCompositingMode(lightmorph::CompositingMode::DestinationOut);
   source->setIsolatesCompositing(true);
-  source->setContentGravity(ipr::ContentGravity::Center);
-  source->setMinificationFilter(ipr::ContentFilter::Trilinear);
-  source->setMagnificationFilter(ipr::ContentFilter::Nearest);
+  source->setContentGravity(lightmorph::ContentGravity::Center);
+  source->setMinificationFilter(lightmorph::ContentFilter::Trilinear);
+  source->setMagnificationFilter(lightmorph::ContentFilter::Nearest);
   target->setPropertyMatch(source, LayerProperty::All);
   require(target->bounds() == source->bounds() &&
               target->position() == source->position(),
@@ -44,18 +44,18 @@ void selectedValues() {
   require(target->opacity() == 0.4 &&
               target->cornerRadii() == source->cornerRadii(),
           "matched opacity and corners");
-  require(target->cornerCurve() == ipr::CornerCurve::Circular &&
+  require(target->cornerCurve() == lightmorph::CornerCurve::Circular &&
               target->clipToBounds(),
           "matched clipping");
   require(!target->compositesInParent() &&
               target->compositingMode() ==
-                  ipr::CompositingMode::DestinationOut &&
+                  lightmorph::CompositingMode::DestinationOut &&
               target->isolatesCompositing(),
           "matched composition");
-  require(target->contentGravity() == ipr::ContentGravity::Center,
+  require(target->contentGravity() == lightmorph::ContentGravity::Center,
           "matched content gravity");
-  require(target->minificationFilter() == ipr::ContentFilter::Trilinear &&
-              target->magnificationFilter() == ipr::ContentFilter::Nearest,
+  require(target->minificationFilter() == lightmorph::ContentFilter::Trilinear &&
+              target->magnificationFilter() == lightmorph::ContentFilter::Nearest,
           "matched content filters");
   const auto revision = target->rasterRevision();
   source->setNeedsRedraw();
@@ -147,7 +147,7 @@ void reentrancy() {
   source->setBounds({0, 0, 10, 20});
   source->setOpacity(0.2);
   replacement->setOpacity(0.7);
-  target->setChangeHandler([&](ipr::LayerChange) {
+  target->setChangeHandler([&](lightmorph::LayerChange) {
     target->setPropertyMatch(replacement, LayerProperty::Opacity);
   });
   target->setPropertyMatch(source,
@@ -158,7 +158,7 @@ void reentrancy() {
           "stale initial callback overwrote replacement");
   target->setChangeHandler(nullptr);
   target->setPropertyMatch(source, LayerProperty::CornerRadii);
-  target->setChangeHandler([&](ipr::LayerChange) {
+  target->setChangeHandler([&](lightmorph::LayerChange) {
     target->removePropertyMatches(LayerProperty::CornerRadii);
   });
   source->setCornerRadius(8);
@@ -171,7 +171,7 @@ void reentrancy() {
   const auto root = std::make_shared<Layer>();
   root->addSublayer(source);
   int changes = 0;
-  root->setChangeHandler([&](ipr::LayerChange) { ++changes; });
+  root->setChangeHandler([&](lightmorph::LayerChange) { ++changes; });
   target->setPropertyMatch(source, LayerProperty::CornerRadii);
   source->setCornerRadius(10);
   require(changes > 0 && target->cornerRadius() == 10,

@@ -17,8 +17,8 @@
 #include "Path/PathValidity.h"
 #include "Support/PolygonReference.h"
 
-using namespace ipr::polygon;
-using namespace iprtest;
+using namespace lightmorph::polygon;
+using namespace lightmorphtest;
 
 
 
@@ -316,7 +316,7 @@ static void testValidatorTimingOnGlyphDenseInput() {
 
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"testPositiveSquareIsValid", testPositiveSquareIsValid},
         {"testReversedSquareHasWindingMinusOne", testReversedSquareHasWindingMinusOne},
         {"testOuterWithHoleIsValid", testOuterWithHoleIsValid},

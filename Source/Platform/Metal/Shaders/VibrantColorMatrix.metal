@@ -9,7 +9,7 @@
 #include "RoundedClipCoverage.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 static inline float4 vibrantColor(
     float4 d, float2 position, texture2d<float, access::sample> coverage,

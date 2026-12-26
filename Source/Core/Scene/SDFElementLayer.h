@@ -8,7 +8,7 @@
 #include "Scene/Layer.h"
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 
 /// How an element combines with the field drawn before it.
 enum class SDFElementOperation : uint8_t {
@@ -56,4 +56,4 @@ private:
     bool hitTestsAsFill_ = false;
 };
 
-} // namespace ipr
+} // namespace lightmorph

@@ -7,7 +7,7 @@
 #include "WebGL/ShaderSources.h"
 #include <algorithm>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -63,4 +63,4 @@ bool MipmapGenerator::encode(StateCache &state, Texture &texture) {
     return true;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

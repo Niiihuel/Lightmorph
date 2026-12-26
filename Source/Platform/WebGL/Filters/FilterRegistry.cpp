@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <variant>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 using rendering::FilterInputs;
 using rendering::FilterOutput;
@@ -427,4 +427,4 @@ std::optional<FilterOutput> drawColorMatrixNode(const rendering::FilterChainNode
     return pass(Kind::colorMatrix, context, input, nullptr, bytes(parameters));
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

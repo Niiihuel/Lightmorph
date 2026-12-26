@@ -17,7 +17,7 @@ layout(std140) uniform MeshParameters {
     uint clipPlaneCount;
 } u;
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 
 // Metal's `shader::MeshVertex`.
 layout(location = 0) in vec4 inPosition;
@@ -27,13 +27,13 @@ out vec2 vTexcoord;
 
 void main() {
     mat4 matrix = mat4(u.matrix[0], u.matrix[1], u.matrix[2], u.matrix[3]);
-    gl_Position = iprPosition(matrix * inPosition);
+    gl_Position = lightmorphPosition(matrix * inPosition);
     vTexcoord = inTexcoord;
 }
 
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 in vec2 vTexcoord;
 uniform sampler2D sourceTexture;

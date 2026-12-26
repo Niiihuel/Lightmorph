@@ -10,13 +10,13 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using ipr::shader::BlurKeptSourceVertex;
-using ipr::shader::BlurKeptSourceVertexUniforms;
-using ipr::shader::BlurPassFragmentUniforms;
-using ipr::shader::BlurPassVertex;
-using ipr::shader::BlurPassVertexUniforms;
-using ipr::shader::BlurRenderFragmentUniforms;
-using ipr::shader::BlurSurroundUniforms;
+using lightmorph::shader::BlurKeptSourceVertex;
+using lightmorph::shader::BlurKeptSourceVertexUniforms;
+using lightmorph::shader::BlurPassFragmentUniforms;
+using lightmorph::shader::BlurPassVertex;
+using lightmorph::shader::BlurPassVertexUniforms;
+using lightmorph::shader::BlurRenderFragmentUniforms;
+using lightmorph::shader::BlurSurroundUniforms;
 
 struct BlurPassOut {
     float4 position [[position]];

@@ -13,10 +13,10 @@
 #include <memory>
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// Arguments handed to a client's WebGL 2 content encoder for one encoded content's render task
-/// (`ipr::EncodedContent`).
+/// (`lightmorph::EncodedContent`).
 struct ContentEncoderArguments {
     /// The bound draw framebuffer: one color attachment of `format` (`internalFormat`), cleared to transparent
     /// black, no depth or stencil. Viewport and scissor cover `(0, 0, width, height)` in the offscreen FBO's
@@ -38,7 +38,7 @@ struct ContentEncoderArguments {
 
 /// A client's drawing of encoded contents with WebGL 2. Programs, textures, samplers and buffers are created on
 /// the device's context before registration, never while a frame is encoded. The renderer invalidates its GL
-/// state cache after `encode` returns so client state mutations do not leak into subsequent IPR passes.
+/// state cache after `encode` returns so client state mutations do not leak into subsequent Lightmorph passes.
 struct ContentEncoder {
     std::function<void(const ContentEncoderArguments &arguments)> encode;
 };
@@ -55,4 +55,4 @@ void unregisterContentEncoders(Device &device);
 /// The encoder registered for `identifier` on `device`, or null.
 std::shared_ptr<const ContentEncoder> contentEncoder(Device &device, const std::string &identifier);
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

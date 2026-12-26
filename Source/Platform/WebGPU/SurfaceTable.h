@@ -11,7 +11,7 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The WebGPU side of Core's surface identities, as `metal::SurfaceTable` is Metal's: registers
 /// textures with the renderer's `rendering::SurfaceRegistry` and keeps one surface per texture while it
@@ -55,4 +55,4 @@ private:
     size_t pruneThreshold_ = 1024;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

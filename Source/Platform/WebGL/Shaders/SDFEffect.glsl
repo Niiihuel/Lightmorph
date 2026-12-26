@@ -44,7 +44,7 @@ struct SDFVisualizationUniforms {
     float effectOffset;
 };
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 struct NormalizedSDFField {
     vec2 gradient;
@@ -169,27 +169,27 @@ vec4 sdfVisualizationColor(vec4 texel, SDFVisualizationUniforms u) {
     return vec4(gradientColor * band, (distance < 0.0) ? 0.5 : 1.0, 1.0);
 }
 
-#ifdef IPR_SDF_EFFECT_KIND
-    #if IPR_SDF_EFFECT_KIND == 0
+#ifdef LIGHTMORPH_SDF_EFFECT_KIND
+    #if LIGHTMORPH_SDF_EFFECT_KIND == 0
         layout(std140) uniform SDFEffectParameters {
             SDFGlassDisplacementUniforms effect;
         };
-        #define IPR_SDF_EFFECT_COLOR(texel) sdfGlassDisplacementColor(texel, effect)
-    #elif IPR_SDF_EFFECT_KIND == 1
+        #define LIGHTMORPH_SDF_EFFECT_COLOR(texel) sdfGlassDisplacementColor(texel, effect)
+    #elif LIGHTMORPH_SDF_EFFECT_KIND == 1
         layout(std140) uniform SDFEffectParameters {
             SDFKeyFillHighlightUniforms effect;
         };
-        #define IPR_SDF_EFFECT_COLOR(texel) sdfKeyFillHighlightColor(texel, effect)
-    #elif IPR_SDF_EFFECT_KIND == 2
+        #define LIGHTMORPH_SDF_EFFECT_COLOR(texel) sdfKeyFillHighlightColor(texel, effect)
+    #elif LIGHTMORPH_SDF_EFFECT_KIND == 2
         layout(std140) uniform SDFEffectParameters {
             SDFDiffuseKeyFillHighlightUniforms effect;
         };
-        #define IPR_SDF_EFFECT_COLOR(texel) sdfDiffuseKeyFillHighlightColor(texel, effect)
+        #define LIGHTMORPH_SDF_EFFECT_COLOR(texel) sdfDiffuseKeyFillHighlightColor(texel, effect)
     #else
         layout(std140) uniform SDFEffectParameters {
             SDFVisualizationUniforms effect;
         };
-        #define IPR_SDF_EFFECT_COLOR(texel) sdfVisualizationColor(texel, effect)
+        #define LIGHTMORPH_SDF_EFFECT_COLOR(texel) sdfVisualizationColor(texel, effect)
     #endif
 #endif
 

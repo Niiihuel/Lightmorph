@@ -8,10 +8,10 @@
 #include "Vulkan/SurfaceTable.h"
 #include "Vulkan/TexturePool.h"
 
-using namespace ipr;
-using namespace ipr::vulkan;
-using iprtest::requireNoValidationIssues;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::vulkan;
+using lightmorphtest::requireNoValidationIssues;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -119,7 +119,7 @@ void testSurfacesDescribeImagesAndAliasLeadingLevels() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"PooledImagesShareSampledAndRenderTargetClass", testPooledImagesShareSampledAndRenderTargetClass},
         {"MissingFormatsReportOnceAndReturnNull", testMissingFormatsReportOnceAndReturnNull},
         {"MipmappedImagesHaveExactExtentAndFullChain", testMipmappedImagesHaveExactExtentAndFullChain},

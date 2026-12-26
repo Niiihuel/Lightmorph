@@ -2,11 +2,11 @@
 # Copyright (c) 2026 ktiays. All rights reserved.
 
 # Android platform services for the engine: the diagnostic sink and bitmap image sources.
-add_library(IPRAndroid STATIC
+add_library(LightmorphAndroid STATIC
     Diagnostics.cpp
     BitmapImageSource.cpp
 )
-target_include_directories(IPRAndroid PUBLIC "${PROJECT_SOURCE_DIR}/Source/Platform")
-target_compile_features(IPRAndroid PUBLIC cxx_std_20)
-target_link_libraries(IPRAndroid PUBLIC IPRCore android log jnigraphics)
-set_target_properties(IPRAndroid PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
+target_include_directories(LightmorphAndroid PUBLIC "${PROJECT_SOURCE_DIR}/Source/Platform")
+target_compile_features(LightmorphAndroid PUBLIC cxx_std_20)
+target_link_libraries(LightmorphAndroid PUBLIC LightmorphCore android log jnigraphics)
+set_target_properties(LightmorphAndroid PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)

@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Storage-buffer layout of `CornerMaskParameters` (`Shaders/CornerMask*.frag`).
 struct CornerMaskParameters {
@@ -108,4 +108,4 @@ private:
     std::unordered_map<uint64_t, VkPipeline> pipelines_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

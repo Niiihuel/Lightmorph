@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-// Encoded contents on WebGPU, as IPREncodedContentTests checks
+// Encoded contents on WebGPU, as LightmorphEncodedContentTests checks
 // them on Metal: a registered encoder's output composites like any content, under a destination-in layer, a
 // filter and a mesh transform; luminance-alpha and ten-bit contents read according to their image
 // formats; contents sharing an encoder in one frame keep their own parameter blocks; a new block draws the
@@ -25,10 +25,10 @@
 #include <string>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgpu;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgpu;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -167,8 +167,8 @@ struct Fixture {
 
     TextureContents render() {
         CHECK(renderer.renderIfNeeded());
-        auto contents = iprtest::readTexture(*device, *output->texture());
-        iprtest::require(contents.has_value(), "the output could not be read back");
+        auto contents = lightmorphtest::readTexture(*device, *output->texture());
+        lightmorphtest::require(contents.has_value(), "the output could not be read back");
         return std::move(*contents);
     }
 };
@@ -300,7 +300,7 @@ void testNewParameterBlockDrawsTheNextFrame() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"EncoderOutputCompositesLikeContents", testEncoderOutputCompositesLikeContents},
         {"DestinationInLayerMasksEncodedContent", testDestinationInLayerMasksEncodedContent},
         {"FilterAppliesToEncodedContent", testFilterAppliesToEncodedContent},

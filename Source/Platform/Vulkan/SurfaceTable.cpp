@@ -7,7 +7,7 @@
 #include "Vulkan/PixelFormat.h"
 #include <algorithm>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -110,4 +110,4 @@ void SurfaceTable::pruneIfLarge() {
     pruneThreshold_ = std::max<size_t>(1024, byImage_.size() * 2);
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

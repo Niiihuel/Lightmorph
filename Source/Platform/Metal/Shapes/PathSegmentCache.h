@@ -7,7 +7,7 @@
 #include "Path/PathSegmentCache.h"
 #import <Metal/Metal.h>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 struct PathCacheStatistics {
     size_t preparations;
@@ -37,4 +37,4 @@ private:
     size_t uploadCount_ = 0;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

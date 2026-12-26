@@ -6,7 +6,7 @@
 #include "WebGPU/TexturePool.h"
 #include "WebGPU/PixelFormat.h"
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 using rendering::TexturePoolKey;
 
@@ -40,7 +40,7 @@ std::shared_ptr<Texture> TexturePool::acquireTexture(size_t width, size_t height
     const WGPUTextureFormat format = textureFormat(descriptor.pixelFormat, capabilities_);
     if (format == WGPUTextureFormat_Undefined) {
         if (unsupported_.shouldReport(static_cast<uint64_t>(descriptor.pixelFormat), kUnsupportedFormat)) {
-            IPR_REPORT_ERROR("WebGPU", "the device has no texture format for Core format ", static_cast<int>(descriptor.pixelFormat));
+            LIGHTMORPH_REPORT_ERROR("WebGPU", "the device has no texture format for Core format ", static_cast<int>(descriptor.pixelFormat));
         }
         return nullptr;
     }
@@ -57,12 +57,12 @@ std::shared_ptr<Texture> TexturePool::acquireTexture(
     const WGPUTextureUsage native = creationUsage(format, usage, capabilities_);
     if (native == WGPUTextureUsage_None) {
         if (unsupported_.shouldReport(static_cast<uint64_t>(format), kUnsupportedStorage)) {
-            IPR_REPORT_ERROR("WebGPU", "the device cannot write texture format ", static_cast<int>(format), " from shaders");
+            LIGHTMORPH_REPORT_ERROR("WebGPU", "the device cannot write texture format ", static_cast<int>(format), " from shaders");
         }
         return nullptr;
     }
     if (width > capabilities_.maxTextureDimension2D || height > capabilities_.maxTextureDimension2D) {
-        IPR_REPORT_ERROR("WebGPU", "a ", width, " x ", height, " texture exceeds the device's limit of ", capabilities_.maxTextureDimension2D);
+        LIGHTMORPH_REPORT_ERROR("WebGPU", "a ", width, " x ", height, " texture exceeds the device's limit of ", capabilities_.maxTextureDimension2D);
         return nullptr;
     }
     return textures_.acquire(
@@ -74,7 +74,7 @@ std::shared_ptr<Texture> TexturePool::acquireTexture(
             descriptor.format = static_cast<WGPUTextureFormat>(key.format);
             descriptor.usage = static_cast<WGPUTextureUsage>(key.usage);
             descriptor.mipLevelCount = flags.mipmapped ? mipLevelCount(descriptor.width, descriptor.height) : 1;
-            descriptor.label = "IPR pooled texture";
+            descriptor.label = "Lightmorph pooled texture";
             return Texture::create(device_, descriptor);
         },
         [](const std::shared_ptr<Texture> &texture) { return texture->allocatedBytes(); },
@@ -124,4 +124,4 @@ size_t TexturePool::totalCachedTextures() const {
     return textures_.count();
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

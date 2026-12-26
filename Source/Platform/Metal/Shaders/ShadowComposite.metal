@@ -10,7 +10,7 @@
 #include "GaussianMath.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 static inline half roundedShadowCoverage(float2 coordinate, constant LayerShadowUniforms &u) {
     const float radius = length(coordinate);

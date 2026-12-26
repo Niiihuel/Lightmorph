@@ -8,7 +8,7 @@
 #include "WebGL/StateCache.h"
 #include <algorithm>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -48,7 +48,7 @@ UploadAllocation UploadArena::allocate(uint64_t size, uint64_t alignment) {
     chunk.capacity = alignUp(std::max(chunkSize_, size), 16);
     glGenBuffers(1, &chunk.buffer);
     if (!chunk.buffer) {
-        IPR_REPORT_ERROR("WebGL", "could not create a ", chunk.capacity, "-byte upload buffer");
+        LIGHTMORPH_REPORT_ERROR("WebGL", "could not create a ", chunk.capacity, "-byte upload buffer");
         return {};
     }
     // The buffer's first binding fixes its kind in WebGL: an index buffer is bound as one from the start.
@@ -107,4 +107,4 @@ uint64_t UploadArena::residentBytes() const {
     return bytes;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 enum class BlendFunction : uint8_t {
     Clear = 0,
@@ -40,7 +40,7 @@ struct FilterNode {
     const FilterChainNode *node = nullptr;
     /// Blend operation applied on the chain's last node.
     BlendFunction operation = BlendFunction::SourceOver;
-    /// Whether the draw state carries non-rectilinear clip planes (handled via projection in IPR).
+    /// Whether the draw state carries non-rectilinear clip planes (handled via projection in Lightmorph).
     bool clipPlanes = false;
 
     bool needsSurface() const;
@@ -85,4 +85,4 @@ ColorMatrixDraw colorMatrixFunction(const ColorMatrix &matrix, bool opaque, Colo
 ColorMatrixDraw emitColorMatrix(const ColorMatrix &matrix, ColorMatrixMode mode, const std::array<float, 4> &color,
     bool opaque);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

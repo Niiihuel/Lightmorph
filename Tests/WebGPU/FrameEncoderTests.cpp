@@ -10,10 +10,10 @@
 #include <array>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgpu;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgpu;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -70,7 +70,7 @@ void testClearedDrawFillsTheOutput() {
     CHECK(schedule.transitions[0].after == rendering::ResourceUsage::colorAttachment);
     CHECK_FALSE(schedule.transitions[0].preservesContents);
     fixture.submit();
-    const auto contents = iprtest::readTexture(fixture.device, *texture(target));
+    const auto contents = lightmorphtest::readTexture(fixture.device, *texture(target));
     CHECK(contents.has_value());
     CHECK(bgra(*contents, 0, 0) == (std::array<uint8_t, 4>{0, 0, 255, 255}));
     CHECK(bgra(*contents, 127, 63) == (std::array<uint8_t, 4>{0, 0, 255, 255}));
@@ -94,7 +94,7 @@ void testLoadedDrawKeepsThePreviousFrame() {
     CHECK_EQUAL(fixture.encoder.frame().description().drawSteps.size(), 1u);
     fixture.submit();
     CHECK(drew);
-    const auto contents = iprtest::readTexture(fixture.device, *texture(target));
+    const auto contents = lightmorphtest::readTexture(fixture.device, *texture(target));
     CHECK(contents.has_value());
     CHECK(bgra(*contents, 10, 10) == (std::array<uint8_t, 4>{0, 255, 0, 255}));
     requireNoDeviceErrors(errors);
@@ -153,18 +153,18 @@ void testCopiesAndMipmaps() {
     CHECK_EQUAL(fixture.encoder.invalidBlitStepCount(), 0u);
     CHECK_EQUAL(fixture.encoder.failedOperationCount(), 0u);
 
-    const auto copied = iprtest::readTexture(fixture.device, *texture(copy));
+    const auto copied = lightmorphtest::readTexture(fixture.device, *texture(copy));
     CHECK(copied.has_value());
     CHECK(bgra(*copied, 10, 20) == (std::array<uint8_t, 4>{200, 40, 80, 255}));
     CHECK(bgra(*copied, 11, 21) == (std::array<uint8_t, 4>{200, 40, 80, 255}));
     // Each texel is the mean of the 2 x 2 block above it.
-    const auto level1 = iprtest::readTexture(fixture.device, chainTexture, 1);
+    const auto level1 = lightmorphtest::readTexture(fixture.device, chainTexture, 1);
     CHECK(level1.has_value());
     CHECK_EQUAL(level1->width, 2u);
     CHECK_EQUAL(level1->height, 1u);
     CHECK(bgra(*level1, 0, 0) == (std::array<uint8_t, 4>{0, 40, 80, 255}));
     CHECK(bgra(*level1, 1, 0) == (std::array<uint8_t, 4>{200, 40, 80, 255}));
-    const auto level2 = iprtest::readTexture(fixture.device, chainTexture, 2);
+    const auto level2 = lightmorphtest::readTexture(fixture.device, chainTexture, 2);
     CHECK(level2.has_value());
     CHECK(bgra(*level2, 0, 0) == (std::array<uint8_t, 4>{100, 40, 80, 255}));
     requireNoDeviceErrors(errors);
@@ -233,7 +233,7 @@ void testRequiredUsages() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"ClearedDrawFillsTheOutput", testClearedDrawFillsTheOutput},
         {"LoadedDrawKeepsThePreviousFrame", testLoadedDrawKeepsThePreviousFrame},
         {"OpenDrawIsNotEncoded", testOpenDrawIsNotEncoded},

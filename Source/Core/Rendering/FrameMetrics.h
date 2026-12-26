@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Why the renderer opened an encoder. Every encoder of a frame carries exactly one; an encoder
 /// that reaches the factory outside any attribution is `unattributed`, which the frame metrics
@@ -52,7 +52,7 @@ enum class RenderPassReason : uint8_t {
     field,
     /// A pass that only clears a target.
     clear,
-    /// Released pool textures overwritten under `IPR_POISON_RELEASED`.
+    /// Released pool textures overwritten under `LIGHTMORPH_POISON_RELEASED`.
     poison,
     /// A rounded-clip container's corner mask: the copy of the corner
     /// squares its overlapping entries reach and their restoration with the corner's coverage.
@@ -190,7 +190,7 @@ struct FrameMetrics {
     uint64_t culledLayers = 0;
     /// The pixels the frame copied from where the last one showed them (`SceneSnapshot::frameMove`).
     uint64_t movedPixels = 0;
-    /// Scene verification (`IPR_SCENE_VERIFY=1`): differences from a full walk.
+    /// Scene verification (`LIGHTMORPH_SCENE_VERIFY=1`): differences from a full walk.
     uint64_t sceneVerifyMismatches = 0;
     /// Subtree roots rejected by composition analysis, including roots below projected
     /// backdrops, reused rasters or unavailable contexts; independent of preparation traversal.
@@ -288,7 +288,7 @@ struct FrameMetrics {
     /// Offscreen nodes the raster cache could not hold this frame.
     uint64_t rasterCacheIneligible = 0;
     uint64_t rasterCacheBytes = 0;
-    /// `IPR_FRAME_DIGEST=1` only: the 64-bit FNV-1a hash of the frame's final pixels, row by row;
+    /// `LIGHTMORPH_FRAME_DIGEST=1` only: the 64-bit FNV-1a hash of the frame's final pixels, row by row;
     /// 0 when the frame was not hashed (a framebuffer-only drawable drawn directly).
     uint64_t frameDigest = 0;
     /// Bytes of the content atlases resident at the end of the frame.
@@ -352,7 +352,7 @@ struct FrameMetrics {
     /// Render encoders that load the attachment the encoder just before them rendered to, with
     /// no other encoder between: passes one encoder could have served. Counted with pass details.
     uint64_t reopenedPasses = 0;
-    /// Attachment verification (`IPR_ATTACHMENT_VERIFY=1`): reads of a discarded or memoryless
+    /// Attachment verification (`LIGHTMORPH_ATTACHMENT_VERIFY=1`): reads of a discarded or memoryless
     /// attachment after its pass, and stored attachment writes nothing read.
     uint64_t attachmentViolations = 0;
     uint64_t unreadAttachmentWrites = 0;
@@ -403,4 +403,4 @@ const char *description(FrameStatus status);
 /// The metrics as `key=value` pairs in the order of the frame trace line.
 std::string description(const FrameMetrics &metrics);
 
-} // namespace ipr
+} // namespace lightmorph

@@ -5,7 +5,7 @@
 
 #pragma once
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The WGSL of `Shaders/<name>.wgsl`, embedded by the build (Source/Platform/WebGPU/CMakeLists.txt).
 /// Most files are modules only after the shared files they are assembled with (RoundedClipCoverage,
@@ -35,4 +35,4 @@ extern const char *const kCompositeSDFEffectShader;
 extern const char *const kPathFieldShader;
 extern const char *const kMipmapShader;
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

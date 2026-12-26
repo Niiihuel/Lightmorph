@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Collects root `Image *` pointers touched by native draw, blit, or compute bodies when auditing is enabled.
 struct AuditRecord {
@@ -301,7 +301,7 @@ private:
     std::vector<std::shared_ptr<Image>> auxiliaryAttachments_;
     VkCommandBuffer commandBuffer_ = VK_NULL_HANDLE;
 
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     bool validatesUsages_ = true;
     #else
     bool validatesUsages_ = false;
@@ -328,4 +328,4 @@ private:
 
 VkImageUsageFlags requiredImageUsage(rendering::ResourceUsage usage);
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

@@ -9,7 +9,7 @@
 #include <cstring>
 #include <memory>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -21,7 +21,7 @@ constexpr uint32_t kRowAlignment = 256;
 void readTexture(Device &device, const Texture &texture, uint32_t level, ReadbackCompletion completion) {
     const uint32_t texelBytes = bytesPerTexel(texture.format());
     if (level >= texture.mipLevelCount() || texelBytes == 0 || (texture.usage() & WGPUTextureUsage_CopySrc) == 0) {
-        IPR_REPORT_ERROR("WebGPU", "a texture of format ", static_cast<int>(texture.format()), " cannot be read back at level ", level);
+        LIGHTMORPH_REPORT_ERROR("WebGPU", "a texture of format ", static_cast<int>(texture.format()), " cannot be read back at level ", level);
         completion(std::nullopt);
         return;
     }
@@ -44,7 +44,7 @@ void readTexture(Device &device, const Texture &texture, uint32_t level, Readbac
     pending->completion = std::move(completion);
 
     WGPUBufferDescriptor bufferDescriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    bufferDescriptor.label = stringView("IPR readback");
+    bufferDescriptor.label = stringView("Lightmorph readback");
     bufferDescriptor.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
     bufferDescriptor.size = pending->size;
     pending->buffer = BufferHandle(wgpuDeviceCreateBuffer(device.device(), &bufferDescriptor));
@@ -74,7 +74,7 @@ void readTexture(Device &device, const Texture &texture, uint32_t level, Readbac
     callback.callback = [](WGPUMapAsyncStatus status, WGPUStringView message, void *userdata, void *) {
         std::unique_ptr<Pending> pending(static_cast<Pending *>(userdata));
         if (status != WGPUMapAsyncStatus_Success) {
-            IPR_REPORT_ERROR("WebGPU", "mapping a readback buffer failed: ", string(message));
+            LIGHTMORPH_REPORT_ERROR("WebGPU", "mapping a readback buffer failed: ", string(message));
             pending->completion(std::nullopt);
             return;
         }
@@ -97,4 +97,4 @@ void readTexture(Device &device, const Texture &texture, uint32_t level, Readbac
     wgpuBufferMapAsync(buffer, WGPUMapMode_Read, 0, size, callback);
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

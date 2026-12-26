@@ -6,7 +6,7 @@
 #include "Scene/LuminanceCurveMapFilter.h"
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 
 LuminanceCurveMapFilter::LuminanceCurveMapFilter(std::array<double, 4> values, double amount) {
     setValues(values);
@@ -29,4 +29,4 @@ bool LuminanceCurveMapFilter::setAmount(double value) {
     return assign(amount_, value);
 }
 
-} // namespace ipr
+} // namespace lightmorph

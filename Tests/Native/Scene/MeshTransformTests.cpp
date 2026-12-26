@@ -11,10 +11,10 @@
 #include <cmath>
 #include <memory>
 
-using ipr::MeshDepthNormalization;
-using ipr::MeshTransform;
-using iprtest::mesh::Sample;
-using iprtest::mesh::transformSample;
+using lightmorph::MeshDepthNormalization;
+using lightmorph::MeshTransform;
+using lightmorphtest::mesh::Sample;
+using lightmorphtest::mesh::transformSample;
 
 namespace {
 
@@ -25,13 +25,13 @@ std::shared_ptr<const MeshTransform> makeMesh(
     bool replicatesEdges = true,
     bool preallocatesBounds = false
 ) {
-    std::vector<ipr::MeshVertex> vertices;
+    std::vector<lightmorph::MeshVertex> vertices;
     for (const auto &values : sample.vertices) {
         vertices.push_back({{values[0], values[1]}, {values[2], values[3], values[4]}});
     }
-    std::vector<ipr::MeshFace> faces;
+    std::vector<lightmorph::MeshFace> faces;
     for (size_t index = 0; index < sample.faces.size(); index++) {
-        ipr::MeshFace face;
+        lightmorph::MeshFace face;
         face.indices = sample.faces[index];
         for (size_t corner = 0; corner < 4; corner++) {
             face.weights[corner] = sample.weights[4 * index + corner];
@@ -45,8 +45,8 @@ MeshDepthNormalization normalizationOf(uint32_t value) {
     return static_cast<MeshDepthNormalization>(value);
 }
 
-ipr::Rect rectOf(const std::array<double, 4> &values) {
-    return ipr::Rect(values[0], values[1], values[2], values[3]);
+lightmorph::Rect rectOf(const std::array<double, 4> &values) {
+    return lightmorph::Rect(values[0], values[1], values[2], values[3]);
 }
 
 bool meshVerticesMatch(const MeshTransform &a, const MeshTransform &b, float tolerance = 1e-6f) {
@@ -117,70 +117,70 @@ void validation() {
 }
 
 void geometry() {
-    const ipr::Rect standard(10, -20, 100, 50);
+    const lightmorph::Rect standard(10, -20, 100, 50);
     for (uint32_t normalization = 0; normalization < 7; normalization++) {
         const auto mode = normalizationOf(normalization);
         const auto mesh = makeMesh(transformSample(3, 2, 100 + normalization), mode);
-        const ipr::Rect outBounds = mesh->bounds(standard);
-        const ipr::Volume outFrame = mesh->frame(standard);
+        const lightmorph::Rect outBounds = mesh->bounds(standard);
+        const lightmorph::Volume outFrame = mesh->frame(standard);
         CHECK(outBounds.size.width > 0.0 && outBounds.size.height > 0.0);
         CHECK(outFrame.minimum[0] < outFrame.maximum[0]);
         CHECK(outFrame.minimum[1] < outFrame.maximum[1]);
         CHECK(outFrame.minimum[2] <= outFrame.maximum[2]);
         // A clip overlapping the mapped source bounds maps to the mesh's transformed 2D frame.
-        const ipr::Rect overlappingClip(
+        const lightmorph::Rect overlappingClip(
             outBounds.origin.x + outBounds.size.width * 0.25,
             outBounds.origin.y + outBounds.size.height * 0.25,
             outBounds.size.width * 0.5,
             outBounds.size.height * 0.5
         );
-        const ipr::Rect applied = mesh->applyRect(overlappingClip, standard);
+        const lightmorph::Rect applied = mesh->applyRect(overlappingClip, standard);
         CHECK_NEAR(applied.origin.x, outFrame.minimum[0], 1e-4);
         CHECK_NEAR(applied.origin.y, outFrame.minimum[1], 1e-4);
         CHECK_NEAR(applied.size.width, outFrame.maximum[0] - outFrame.minimum[0], 1e-4);
         CHECK_NEAR(applied.size.height, outFrame.maximum[1] - outFrame.minimum[1], 1e-4);
         // A disjoint clip yields an empty rect and null volume.
-        const ipr::Rect disjoint(outBounds.origin.x + outBounds.size.width + 100.0, outBounds.origin.y, 10.0, 10.0);
-        CHECK(mesh->applyRect(disjoint, standard) == ipr::Rect());
-        CHECK(mesh->applyVolume(disjoint, standard) == ipr::Volume::null());
+        const lightmorph::Rect disjoint(outBounds.origin.x + outBounds.size.width + 100.0, outBounds.origin.y, 10.0, 10.0);
+        CHECK(mesh->applyRect(disjoint, standard) == lightmorph::Rect());
+        CHECK(mesh->applyVolume(disjoint, standard) == lightmorph::Volume::null());
         // Every standard or degenerate rect executes without crashing.
-        for (const auto &layerValues : iprtest::mesh::geometryRects()) {
-            const ipr::Rect layerBounds = rectOf(layerValues);
+        for (const auto &layerValues : lightmorphtest::mesh::geometryRects()) {
+            const lightmorph::Rect layerBounds = rectOf(layerValues);
             (void)mesh->bounds(layerBounds);
             (void)mesh->frame(layerBounds);
-            for (const auto &clipValues : iprtest::mesh::geometryRects()) {
-                const ipr::Rect clip = rectOf(clipValues);
+            for (const auto &clipValues : lightmorphtest::mesh::geometryRects()) {
+                const lightmorph::Rect clip = rectOf(clipValues);
                 (void)mesh->applyRect(clip, layerBounds);
                 (void)mesh->applyVolume(clip, layerBounds);
             }
         }
     }
     const auto empty = MeshTransform::create({}, {});
-    CHECK(empty->fromBounds() == ipr::Rect());
-    CHECK(empty->toVolume() == ipr::Volume::null());
+    CHECK(empty->fromBounds() == lightmorph::Rect());
+    CHECK(empty->toVolume() == lightmorph::Volume::null());
 }
 
 void unapply() {
-    const ipr::Rect standard(10, -20, 100, 50);
+    const lightmorph::Rect standard(10, -20, 100, 50);
     for (uint32_t normalization = 0; normalization < 7; normalization++) {
         const auto mesh = makeMesh(transformSample(3, 2, 300 + normalization), normalizationOf(normalization));
-        const ipr::Rect outBounds = mesh->bounds(standard);
-        const ipr::Rect clip(
+        const lightmorph::Rect outBounds = mesh->bounds(standard);
+        const lightmorph::Rect clip(
             outBounds.origin.x + outBounds.size.width * 0.25,
             outBounds.origin.y + outBounds.size.height * 0.25,
             outBounds.size.width * 0.5,
             outBounds.size.height * 0.5
         );
-        const ipr::Rect forward = mesh->applyRect(clip, standard);
-        const ipr::Rect back = mesh->unapplyRect(forward, standard);
+        const lightmorph::Rect forward = mesh->applyRect(clip, standard);
+        const lightmorph::Rect back = mesh->unapplyRect(forward, standard);
         CHECK_NEAR(back.origin.x, outBounds.origin.x, 1e-4);
         CHECK_NEAR(back.origin.y, outBounds.origin.y, 1e-4);
         CHECK_NEAR(back.size.width, outBounds.size.width, 1e-4);
         CHECK_NEAR(back.size.height, outBounds.size.height, 1e-4);
-        const ipr::Rect disjoint(forward.origin.x + forward.size.width + 100.0, forward.origin.y, 10.0, 10.0);
-        CHECK(mesh->unapplyRect(disjoint, standard) == ipr::Rect());
-        for (const auto &layerValues : iprtest::mesh::geometryRects()) {
-            for (const auto &clipValues : iprtest::mesh::geometryRects()) {
+        const lightmorph::Rect disjoint(forward.origin.x + forward.size.width + 100.0, forward.origin.y, 10.0, 10.0);
+        CHECK(mesh->unapplyRect(disjoint, standard) == lightmorph::Rect());
+        for (const auto &layerValues : lightmorphtest::mesh::geometryRects()) {
+            for (const auto &clipValues : lightmorphtest::mesh::geometryRects()) {
                 (void)mesh->unapplyRect(rectOf(clipValues), rectOf(layerValues));
             }
         }
@@ -202,11 +202,11 @@ void distance() {
 }
 
 void evaluation() {
-    const ipr::Rect rects[] = {ipr::Rect(0, 0, 100, 50), ipr::Rect(-20, 30, 64, 200)};
+    const lightmorph::Rect rects[] = {lightmorph::Rect(0, 0, 100, 50), lightmorph::Rect(-20, 30, 64, 200)};
     for (uint32_t normalization = 0; normalization < 7; normalization++) {
         const auto from = makeMesh(transformSample(3, 2, 10 * normalization + 2), normalizationOf(normalization));
         const auto to = makeMesh(transformSample(3, 2, 10 * normalization + 3), normalizationOf((normalization + 1) % 7));
-        for (const ipr::Rect &rect : rects) {
+        for (const lightmorph::Rect &rect : rects) {
             const auto at0 = MeshTransform::evaluateInterpolation(from, to, 0.0, rect);
             const auto atHalf = MeshTransform::evaluateInterpolation(from, to, 0.5, rect);
             const auto at1 = MeshTransform::evaluateInterpolation(from, to, 1.0, rect);
@@ -237,7 +237,7 @@ void evaluation() {
 }
 
 void mixing() {
-    const ipr::Rect rect(0, 0, 100, 50);
+    const lightmorph::Rect rect(0, 0, 100, 50);
     const auto from = makeMesh(transformSample(3, 2, 11), MeshDepthNormalization::Width);
     const auto to = makeMesh(transformSample(3, 2, 12), MeshDepthNormalization::Height);
     CHECK(MeshTransform::mix(nullptr, to, 0.5, rect) == nullptr);
@@ -265,20 +265,20 @@ void defaults() {
 }
 
 void layerProperty() {
-    const auto layer = std::make_shared<ipr::Layer>();
+    const auto layer = std::make_shared<lightmorph::Layer>();
     CHECK(layer->meshTransform() == nullptr);
     const auto mesh = makeMesh(transformSample(3, 2, 1), MeshDepthNormalization::None);
     const auto counts = layer->changeCounts();
     CHECK(layer->setMeshTransform(mesh));
     CHECK_FALSE(layer->setMeshTransform(mesh));
     CHECK(layer->meshTransform() == mesh);
-    const auto composition = static_cast<size_t>(ipr::LayerChange::Composition);
+    const auto composition = static_cast<size_t>(lightmorph::LayerChange::Composition);
     CHECK(layer->changeCounts()[composition] == counts[composition] + 1);
     const auto copy = layer->makeRenderCopy();
     copy->copyRenderState(*layer);
     CHECK(copy->meshTransform() == mesh);
-    const auto target = std::make_shared<ipr::Layer>();
-    target->setPropertyMatch(layer, ipr::LayerProperty::MeshTransform);
+    const auto target = std::make_shared<lightmorph::Layer>();
+    target->setPropertyMatch(layer, lightmorph::LayerProperty::MeshTransform);
     CHECK(target->meshTransform() == mesh);
     CHECK(layer->setMeshTransform(nullptr));
     CHECK(target->meshTransform() == nullptr);
@@ -287,7 +287,7 @@ void layerProperty() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"recomputation", recomputation},
         {"validation", validation},
         {"geometry", geometry},

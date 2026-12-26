@@ -11,13 +11,13 @@
 #include "Rendering/GlassDraw.h"
 #include <string>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Executes Core's glass foreground (`rendering::GlassForegroundFilterDraw`): one draw of `glassForeground` or
 /// `glassForegroundSDF` in the device's precision family, into a pooled surface of the context's drawable
 /// size. Null when a resource is missing.
-ipr::rendering::SurfaceRef drawGlassForegroundSurface(
-    const ipr::rendering::GlassForegroundFilterDraw &draw,
+lightmorph::rendering::SurfaceRef drawGlassForegroundSurface(
+    const lightmorph::rendering::GlassForegroundFilterDraw &draw,
     RenderContext &context,
     std::string &failure
 );
@@ -26,11 +26,11 @@ ipr::rendering::SurfaceRef drawGlassForegroundSurface(
 /// context.
 class GlassForegroundFilter : public FilterPass {
 public:
-    explicit GlassForegroundFilter(const ipr::GlassForegroundFilter &filter) : filter_(filter) {}
+    explicit GlassForegroundFilter(const lightmorph::GlassForegroundFilter &filter) : filter_(filter) {}
     std::optional<FilterOutput> apply(const FilterInputs &inputs, RenderContext &context) override;
 private:
-    const ipr::GlassForegroundFilter &filter_;
-    ipr::DiagnosticGate gate_;
+    const lightmorph::GlassForegroundFilter &filter_;
+    lightmorph::DiagnosticGate gate_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

@@ -13,7 +13,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 using rendering::SurfaceRef;
 
@@ -80,7 +80,7 @@ GlassPipelines::GlassPipelines(WGPUDevice device) : device_(device) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR glass");
+    shaderDescriptor.label = stringView("Lightmorph glass");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     // Trilinear clamped sampler for the source; bilinear clamped sampler for the shape surface.
@@ -357,4 +357,4 @@ SurfaceRef GlassPipelines::drawForeground(
     return output;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

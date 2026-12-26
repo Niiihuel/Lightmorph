@@ -16,15 +16,15 @@
 #include <string>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
-using ipr::rendering::BlurPass;
-using ipr::rendering::BlurPassKind;
-using ipr::rendering::BlurPassSequence;
-using ipr::rendering::BlurPassTarget;
-using ipr::rendering::PixelBounds;
+using lightmorph::rendering::BlurPass;
+using lightmorph::rendering::BlurPassKind;
+using lightmorph::rendering::BlurPassSequence;
+using lightmorph::rendering::BlurPassTarget;
+using lightmorph::rendering::PixelBounds;
 
 constexpr int kSourceLevel = -1;
 
@@ -130,7 +130,7 @@ public:
                 consumed = {};
             }
         }
-        if (sequence_.outcome == ipr::rendering::BlurOutcome::upsample && sequence_.upsample) {
+        if (sequence_.outcome == lightmorph::rendering::BlurOutcome::upsample && sequence_.upsample) {
             for (int levelIndex = 0; levelIndex < 2; ++levelIndex) {
                 if (sequence_.upsample->readLevel != levelIndex) {
                     TrackedSurface &unused = levels_[static_cast<size_t>(levelIndex)];
@@ -187,7 +187,7 @@ private:
                 return false;
             }
         }
-        if (sequence_.outcome == ipr::rendering::BlurOutcome::upsample &&
+        if (sequence_.outcome == lightmorph::rendering::BlurOutcome::upsample &&
             sequence_.upsample &&
             sequence_.upsample->readLevel == level) {
             return true;
@@ -227,10 +227,10 @@ private:
         TrackedSurface &level = levels_[static_cast<size_t>(pass.writeLevel)];
         const PixelBounds &bounds = pass.levelSurfaceBounds;
         const NSUInteger reqWidth = static_cast<NSUInteger>(
-            ipr::rendering::pooledTextureDimension(static_cast<size_t>(std::max(bounds.width, 1)))
+            lightmorph::rendering::pooledTextureDimension(static_cast<size_t>(std::max(bounds.width, 1)))
         );
         const NSUInteger reqHeight = static_cast<NSUInteger>(
-            ipr::rendering::pooledTextureDimension(static_cast<size_t>(std::max(bounds.height, 1)))
+            lightmorph::rendering::pooledTextureDimension(static_cast<size_t>(std::max(bounds.height, 1)))
         );
         const uint64_t reqArea = static_cast<uint64_t>(reqWidth) * static_cast<uint64_t>(reqHeight);
         const uint64_t curArea = level.texture
@@ -271,7 +271,7 @@ private:
                 default:
                     break;
             }
-            if (ipr::rendering::blurRenderFragment(pass) == ipr::rendering::BlurRenderFragment::unsupported) {
+            if (lightmorph::rendering::blurRenderFragment(pass) == lightmorph::rendering::BlurRenderFragment::unsupported) {
                 failure = "unsupported blur pass fragment";
                 return false;
             }
@@ -280,10 +280,10 @@ private:
                 return false;
             }
         }
-        if (sequence_.outcome == ipr::rendering::BlurOutcome::upsample && sequence_.upsample) {
+        if (sequence_.outcome == lightmorph::rendering::BlurOutcome::upsample && sequence_.upsample) {
             const auto &upsample = *sequence_.upsample;
-            using Function = ipr::rendering::BlurUpsampleFunction;
-            using Composite = ipr::rendering::BlurCompositeFunction;
+            using Function = lightmorph::rendering::BlurUpsampleFunction;
+            using Composite = lightmorph::rendering::BlurCompositeFunction;
             if (upsample.reinterpretsRead) {
                 failure = "reinterpreted upsample read is not supported";
                 return false;
@@ -392,7 +392,7 @@ private:
         bool clears,
         bool clampToZero = false
     ) {
-        ipr::FrameMetrics *metrics = context_.frameMetrics.get();
+        lightmorph::FrameMetrics *metrics = context_.frameMetrics.get();
         MTLRenderPassDescriptor *descriptor = makeRenderPassDescriptor(metrics);
         descriptor.colorAttachments[0].texture = target.texture;
         descriptor.colorAttachments[0].loadAction = clears ? MTLLoadActionClear : MTLLoadActionLoad;
@@ -449,7 +449,7 @@ private:
             }
         });
         task.end();
-        recordTextureRead(read.texture, ipr::rendering::AttachmentRead::sample);
+        recordTextureRead(read.texture, lightmorph::rendering::AttachmentRead::sample);
         target.drawn = true;
     }
 
@@ -480,7 +480,7 @@ private:
         uniforms.divide = pass.divides ? 1.0f : 0.0f;
         uniforms.edrScale = 1.0f;
         std::vector<shader::BlurPassVertex> vertices;
-        for (const auto &quad : ipr::rendering::blurPassQuads(pass)) {
+        for (const auto &quad : lightmorph::rendering::blurPassQuads(pass)) {
             appendQuad(vertices, quad.rect, quad.texcoords);
         }
         const bool clears = pass.target == BlurPassTarget::level ? pass.clearsOnAttach : !target.drawn;
@@ -490,18 +490,18 @@ private:
     }
 
     static NSString *renderFormFragment(const BlurPass &pass) {
-        switch (ipr::rendering::blurRenderFragment(pass)) {
-            case ipr::rendering::BlurRenderFragment::sample:
+        switch (lightmorph::rendering::blurRenderFragment(pass)) {
+            case lightmorph::rendering::BlurRenderFragment::sample:
                 return shaderFunction::blurUpsampleFragment;
-            case ipr::rendering::BlurRenderFragment::boxDownsampleByFour:
+            case lightmorph::rendering::BlurRenderFragment::boxDownsampleByFour:
                 return shaderFunction::blurDownsample4Fragment;
-            case ipr::rendering::BlurRenderFragment::boxDownsampleByEight:
+            case lightmorph::rendering::BlurRenderFragment::boxDownsampleByEight:
                 return shaderFunction::blurDownsample8Fragment;
-            case ipr::rendering::BlurRenderFragment::separableBlur:
+            case lightmorph::rendering::BlurRenderFragment::separableBlur:
                 return shaderFunction::blurSeparableFragment;
-            case ipr::rendering::BlurRenderFragment::singlePassBlur:
+            case lightmorph::rendering::BlurRenderFragment::singlePassBlur:
                 return shaderFunction::singlePassBlurFragment;
-            case ipr::rendering::BlurRenderFragment::unsupported:
+            case lightmorph::rendering::BlurRenderFragment::unsupported:
                 return nil;
         }
         return nil;
@@ -516,9 +516,9 @@ private:
         }
         const bool clears = pass.target == BlurPassTarget::level ? pass.clearsOnAttach : !target.drawn;
         std::vector<RenderDraw> draws;
-        if (pass.edges == ipr::rendering::BlurEdgeTreatment::replicate ||
-            (pass.edges == ipr::rendering::BlurEdgeTreatment::clear && !clears)) {
-            const bool replicate = pass.edges == ipr::rendering::BlurEdgeTreatment::replicate;
+        if (pass.edges == lightmorph::rendering::BlurEdgeTreatment::replicate ||
+            (pass.edges == lightmorph::rendering::BlurEdgeTreatment::clear && !clears)) {
+            const bool replicate = pass.edges == lightmorph::rendering::BlurEdgeTreatment::replicate;
             NSString *edgeFragment = replicate ? shaderFunction::blurUpsampleFragment : shaderFunction::blurClearEdgeFragment;
             id<MTLRenderPipelineState> edgePipeline = renderPipeline(edgeFragment, target.texture.pixelFormat);
             if (!edgePipeline) {
@@ -527,12 +527,12 @@ private:
             }
             RenderDraw edges;
             edges.pipeline = edgePipeline;
-            for (const auto &quad : ipr::rendering::blurEdgeQuads(pass)) {
+            for (const auto &quad : lightmorph::rendering::blurEdgeQuads(pass)) {
                 appendQuad(edges.vertices, quad.rect, quad.texcoords);
             }
             draws.push_back(std::move(edges));
         }
-        const auto arguments = ipr::rendering::blurRenderUniforms(pass, read.allocatedWidth, read.allocatedHeight);
+        const auto arguments = lightmorph::rendering::blurRenderUniforms(pass, read.allocatedWidth, read.allocatedHeight);
         shader::BlurRenderFragmentUniforms uniforms = {};
         for (size_t index = 0; index < 8; ++index) {
             uniforms.offset[index] = simd_make_float2(arguments.offsets[2 * index], arguments.offsets[2 * index + 1]);
@@ -545,14 +545,14 @@ private:
         uniforms.hasCenter = arguments.hasCenter;
         RenderDraw main;
         main.pipeline = pipeline;
-        for (const auto &quad : ipr::rendering::blurPassQuads(pass)) {
+        for (const auto &quad : lightmorph::rendering::blurPassQuads(pass)) {
             appendQuad(main.vertices, quad.rect, quad.texcoords);
         }
         const auto *bytes = reinterpret_cast<const uint8_t *>(&uniforms);
         main.fragmentUniforms.assign(bytes, bytes + sizeof(uniforms));
         draws.push_back(std::move(main));
         const bool clampToZero =
-            pass.readLevel == kSourceLevel && pass.edges != ipr::rendering::BlurEdgeTreatment::replicate;
+            pass.readLevel == kSourceLevel && pass.edges != lightmorph::rendering::BlurEdgeTreatment::replicate;
         encodeRenderDraws(target, read, std::move(draws), clears, clampToZero);
         return true;
     }
@@ -573,7 +573,7 @@ private:
         };
     }
 
-    bool encodeUpsample(const ipr::rendering::BlurUpsample &upsample, std::string &failure) {
+    bool encodeUpsample(const lightmorph::rendering::BlurUpsample &upsample, std::string &failure) {
         TrackedSurface *read = surfaceAt(upsample.readLevel);
         if (!read->texture) {
             failure = "the upsample reads a level that was not written";
@@ -582,20 +582,20 @@ private:
         if (!ensureDestination(failure)) {
             return false;
         }
-        if (upsample.function == ipr::rendering::BlurUpsampleFunction::keptSourceMask) {
+        if (upsample.function == lightmorph::rendering::BlurUpsampleFunction::keptSourceMask) {
             return encodeKeptSourceUpsample(upsample, *read, failure);
         }
         if (upsample.drawsSurround) {
             return encodeSurroundUpsample(upsample, *read, failure);
         }
         NSString *fragment = shaderFunction::blurUpsampleFragment;
-        const bool tinted = upsample.function == ipr::rendering::BlurUpsampleFunction::asGiven &&
-            upsample.composite == ipr::rendering::BlurCompositeFunction::colorTimesSourceAlpha;
+        const bool tinted = upsample.function == lightmorph::rendering::BlurUpsampleFunction::asGiven &&
+            upsample.composite == lightmorph::rendering::BlurCompositeFunction::colorTimesSourceAlpha;
         if (tinted) {
             fragment = shaderFunction::blurShadowUpsampleFragment;
-        } else if (upsample.function == ipr::rendering::BlurUpsampleFunction::fieldResolve) {
+        } else if (upsample.function == lightmorph::rendering::BlurUpsampleFunction::fieldResolve) {
             fragment = shaderFunction::blurFieldResolveFragment;
-        } else if (upsample.function == ipr::rendering::BlurUpsampleFunction::unpremultipliedSource) {
+        } else if (upsample.function == lightmorph::rendering::BlurUpsampleFunction::unpremultipliedSource) {
             fragment = shaderFunction::blurUnpremultipliedUpsampleFragment;
         }
         id<MTLRenderPipelineState> pipeline = renderPipeline(fragment, destination_.texture.pixelFormat, upsample.blends);
@@ -616,7 +616,7 @@ private:
         return true;
     }
 
-    bool encodeSurroundUpsample(const ipr::rendering::BlurUpsample &upsample, const TrackedSurface &read, std::string &failure) {
+    bool encodeSurroundUpsample(const lightmorph::rendering::BlurUpsample &upsample, const TrackedSurface &read, std::string &failure) {
         id<MTLRenderPipelineState> pipeline = renderPipeline(
             shaderFunction::blurInverseShadowUpsampleFragment,
             destination_.texture.pixelFormat,
@@ -658,7 +658,7 @@ private:
         return true;
     }
 
-    bool encodeKeptSourceUpsample(const ipr::rendering::BlurUpsample &upsample, const TrackedSurface &read, std::string &failure) {
+    bool encodeKeptSourceUpsample(const lightmorph::rendering::BlurUpsample &upsample, const TrackedSurface &read, std::string &failure) {
         id<MTLRenderPipelineState> pipeline = renderPipeline(
             shaderFunction::blurKeptSourceUpsampleFragment,
             destination_.texture.pixelFormat,
@@ -707,7 +707,7 @@ private:
         bindings->linear = resources_->sampler(false);
         bindings->nearest = nearest;
         bindings->pipeline = pipeline;
-        ipr::FrameMetrics *metrics = context_.frameMetrics.get();
+        lightmorph::FrameMetrics *metrics = context_.frameMetrics.get();
         MTLRenderPassDescriptor *descriptor = makeRenderPassDescriptor(metrics);
         descriptor.colorAttachments[0].texture = destination_.texture;
         descriptor.colorAttachments[0].loadAction = destination_.drawn ? MTLLoadActionLoad : MTLLoadActionClear;
@@ -737,8 +737,8 @@ private:
             }
         });
         task.end();
-        recordTextureRead(read.texture, ipr::rendering::AttachmentRead::sample);
-        recordTextureRead(source_.texture, ipr::rendering::AttachmentRead::sample);
+        recordTextureRead(read.texture, lightmorph::rendering::AttachmentRead::sample);
+        recordTextureRead(source_.texture, lightmorph::rendering::AttachmentRead::sample);
         destination_.drawn = true;
         return true;
     }
@@ -760,15 +760,15 @@ std::optional<BlurSurfaceTexture> prepareBlurSource(
         return std::nullopt;
     }
     id<MTLTexture> texture = context.acquireTemporaryTexture(
-        static_cast<NSUInteger>(bounds.width + ipr::rendering::kBlurSourceMargin),
-        static_cast<NSUInteger>(bounds.height + ipr::rendering::kBlurSourceMargin),
+        static_cast<NSUInteger>(bounds.width + lightmorph::rendering::kBlurSourceMargin),
+        static_cast<NSUInteger>(bounds.height + lightmorph::rendering::kBlurSourceMargin),
         input.pixelFormat,
         MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsageRenderTarget
     );
     if (!texture) {
         return std::nullopt;
     }
-    ipr::FrameMetrics *metrics = context.frameMetrics.get();
+    lightmorph::FrameMetrics *metrics = context.frameMetrics.get();
     MTLRenderPassDescriptor *descriptor = makeRenderPassDescriptor(metrics);
     descriptor.colorAttachments[0].texture = texture;
     descriptor.colorAttachments[0].loadAction = MTLLoadActionClear;
@@ -795,12 +795,12 @@ std::optional<BlurSurfaceTexture> prepareBlurSource(
         [encoder setBytes:&uniforms length:sizeof(uniforms) atIndex:0];
         [encoder dispatchThreadgroups:copyGroups threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
     });
-    recordTextureRead(source, ipr::rendering::AttachmentRead::sample);
+    recordTextureRead(source, lightmorph::rendering::AttachmentRead::sample);
     return BlurSurfaceTexture{texture, bounds};
 }
 
-ipr::rendering::SurfaceRef prepareBlurSourceSurface(
-    const ipr::rendering::RenderContent &input,
+lightmorph::rendering::SurfaceRef prepareBlurSourceSurface(
+    const lightmorph::rendering::RenderContent &input,
     const PixelBounds &bounds,
     RenderContext &context
 ) {
@@ -808,8 +808,8 @@ ipr::rendering::SurfaceRef prepareBlurSourceSurface(
         return nullptr;
     }
     BlurSourceInput source;
-    source.texture = ipr::metal::texture(input.surface);
-    source.region = ipr::metal::contentRegion(input, context.renderScale).inputRegion();
+    source.texture = lightmorph::metal::texture(input.surface);
+    source.region = lightmorph::metal::contentRegion(input, context.renderScale).inputRegion();
     source.mipmapped = input.mipmapped;
     const auto anchor = context.targetPixelGridAnchor();
     source.anchor = simd_make_int2(anchor[0], anchor[1]);
@@ -818,12 +818,12 @@ ipr::rendering::SurfaceRef prepareBlurSourceSurface(
     return prepared ? context.surface(prepared->texture) : nullptr;
 }
 
-ipr::rendering::SurfaceRef drawBlurSurface(
-    const ipr::rendering::BlurDraw &blur,
+lightmorph::rendering::SurfaceRef drawBlurSurface(
+    const lightmorph::rendering::BlurDraw &blur,
     RenderContext &context,
     std::string &failure
 ) {
-    id<MTLTexture> source = ipr::metal::texture(blur.source);
+    id<MTLTexture> source = lightmorph::metal::texture(blur.source);
     const MTLPixelFormat destinationFormat = pixelFormat(blur.destinationFormat);
     const MTLPixelFormat levelFormat = pixelFormat(blur.levelFormat);
     const PixelBounds &bounds = blur.destinationBounds;
@@ -849,7 +849,7 @@ ipr::rendering::SurfaceRef drawBlurSurface(
     return output ? context.surface(output) : nullptr;
 }
 
-ipr::rendering::BlurCapabilities blurCapabilities(ShaderResources &) {
+lightmorph::rendering::BlurCapabilities blurCapabilities(ShaderResources &) {
     return {};
 }
 
@@ -871,4 +871,4 @@ bool encodeBlurPassSequence(
     return encoded;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

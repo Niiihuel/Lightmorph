@@ -6,12 +6,12 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
-#ifndef IPR_STORAGE_FORMAT
-#define IPR_STORAGE_FORMAT rgba8
+#ifndef LIGHTMORPH_STORAGE_FORMAT
+#define LIGHTMORPH_STORAGE_FORMAT rgba8
 #endif
 
-#ifndef IPR_MIRROR_COPY
-#define IPR_MIRROR_COPY 0
+#ifndef LIGHTMORPH_MIRROR_COPY
+#define LIGHTMORPH_MIRROR_COPY 0
 #endif
 
 #include "Sampling.glsl"
@@ -26,7 +26,7 @@ struct InputRegion {
 };
 
 layout(set = 0, binding = 0) uniform sampler2D chainInput;
-layout(IPR_STORAGE_FORMAT, set = 0, binding = 1) writeonly uniform image2D chainLevel;
+layout(LIGHTMORPH_STORAGE_FORMAT, set = 0, binding = 1) writeonly uniform image2D chainLevel;
 
 vec2 inputLocal(InputRegion region, vec2 position) {
     return (position - region.frameMin) / (region.frameMax - region.frameMin);
@@ -36,7 +36,7 @@ vec2 inputUV(InputRegion region, vec2 local, vec2 texSize) {
     return clampUVToSampleRect(mix(region.atlasRect.xy, region.atlasRect.zw, local), region.sampleRect, texSize);
 }
 
-#if IPR_MIRROR_COPY == 0
+#if LIGHTMORPH_MIRROR_COPY == 0
 
 layout(std430, set = 0, binding = 2) readonly buffer CopyUniformBuffer {
     InputRegion inputRegion;

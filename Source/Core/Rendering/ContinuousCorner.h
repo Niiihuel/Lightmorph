@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Continuous corner geometry derived from a symmetric curvature-continuous corner composed of a
 /// central 50-degree circular arc of radius r_arc = 0.90 * R passing through the nominal circular
@@ -69,4 +69,4 @@ inline double continuousCornerCircularBlendForExpandedRadius(double sideLength, 
     );
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

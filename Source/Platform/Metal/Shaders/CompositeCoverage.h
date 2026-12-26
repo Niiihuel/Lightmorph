@@ -9,7 +9,7 @@
 #include "RoundedClipCoverage.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 static float edgeAntialiasingCoverage(float2 p, float2 size, float4 edges, float2 footprint) {
     float2 extent = 0.5f * max(footprint, float2(1e-6f));

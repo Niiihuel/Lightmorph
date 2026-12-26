@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 // The SDF shaders' storage buffers (`Shaders/SDFElement.wgsl`, `SDFEffect.wgsl`, `SDFField.wgsl` and
 // `CompositeSDFEffect.wgsl`) in WGSL's storage layout, with Metal's conversions (`fieldInput`,
@@ -215,4 +215,4 @@ struct SDFInputSizeData {
 };
 static_assert(sizeof(SDFInputSizeData) == 16);
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

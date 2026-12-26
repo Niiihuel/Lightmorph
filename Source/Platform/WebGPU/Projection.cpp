@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -34,7 +34,7 @@ bool withPipelineDescriptor(
     fragment.targetCount = 1;
     fragment.targets = &target;
     WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    descriptor.label = stringView("IPR projection");
+    descriptor.label = stringView("Lightmorph projection");
     descriptor.layout = layout;
     descriptor.vertex.module = shader;
     descriptor.vertex.entryPoint = stringView("projectionVertex");
@@ -54,7 +54,7 @@ ProjectionPipelines::ProjectionPipelines(WGPUDevice device) : device_(device) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR projection");
+    shaderDescriptor.label = stringView("Lightmorph projection");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     WGPUBindGroupLayoutEntry clipEntry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
@@ -210,4 +210,4 @@ bool ProjectionPipelines::record(
     return true;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

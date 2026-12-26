@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// The parameters of the restore in `Shaders/CornerMask.glsl` (Metal's `shader::CornerMaskParameters` with the
 /// projection) in `std140`.
@@ -72,4 +72,4 @@ private:
     GLuint restoreArray_ = 0;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

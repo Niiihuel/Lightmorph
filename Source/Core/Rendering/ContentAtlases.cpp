@@ -17,7 +17,7 @@
 #include <limits>
 #include <utility>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 void ContentAtlases::clear() {
     for (auto &atlas : atlases_) {
@@ -475,4 +475,4 @@ void ContentAtlases::renderAtlasItems(const std::vector<size_t> &itemIndices, Co
     }
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

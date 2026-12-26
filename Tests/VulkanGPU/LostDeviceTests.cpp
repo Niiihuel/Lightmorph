@@ -10,8 +10,8 @@
 #include <chrono>
 #include <dlfcn.h>
 
-using namespace ipr;
-using namespace iprtest;
+using namespace lightmorph;
+using namespace lightmorphtest;
 
 namespace {
 

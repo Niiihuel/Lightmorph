@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 struct SDFEffectOperationData {
     uint32_t kind = 0;
@@ -102,4 +102,4 @@ private:
     std::unordered_map<uint64_t, VkPipeline> pipelines_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

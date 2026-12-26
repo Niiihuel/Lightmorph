@@ -13,9 +13,9 @@
 #include <memory>
 #include <string>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
-/// Arguments handed to a client encoder for one encoded content's render task (`ipr::EncodedContent`), matching Metal's and WebGPU's `ContentEncoderArguments`.
+/// Arguments handed to a client encoder for one encoded content's render task (`lightmorph::EncodedContent`), matching Metal's and WebGPU's `ContentEncoderArguments`.
 struct ContentEncoderArguments {
     /// Primary command buffer inside the active render pass: one color attachment of `format`, cleared to
     /// transparent black and stored, sample count one, no depth or stencil. The viewport and scissor cover
@@ -38,7 +38,7 @@ struct ContentEncoderArguments {
     VkDeviceSize parameterSize = 0;
 };
 
-/// Client drawing callback for `ipr::EncodedContent` on Vulkan.
+/// Client drawing callback for `lightmorph::EncodedContent` on Vulkan.
 struct ContentEncoder {
     std::function<void(const ContentEncoderArguments &arguments)> encode;
 };
@@ -56,4 +56,4 @@ void unregisterContentEncoder(VkDevice device, const std::string &identifier);
 /// Returns the encoder registered for `identifier` on `device`, or null.
 std::shared_ptr<const ContentEncoder> contentEncoder(VkDevice device, const std::string &identifier);
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

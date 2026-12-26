@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Render-form backdrop capture copy pipelines (`Shaders/BackdropCopy.*`).
 class BackdropCopyPipelines {
@@ -58,4 +58,4 @@ private:
     std::unordered_map<uint64_t, VkPipeline> pipelines_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

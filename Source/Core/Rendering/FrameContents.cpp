@@ -12,7 +12,7 @@
 #include "Rendering/RectGeometry.h"
 #include "Scene/EncodedContent.h"
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 ProjectionBounds FrameBuilder::prepareContent(
     const std::shared_ptr<Layer> &layer,
@@ -322,4 +322,4 @@ LayerContentSource FrameBuilder::contentSource(size_t node, ContentBackend &back
     return source;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -6,7 +6,7 @@
 #pragma once
 #include "Scene/LayerContent.h"
 
-namespace ipr {
+namespace lightmorph {
 
 // Immutable image input. Rasterization writes top-down, premultiplied BGRA8 pixels.
 // The image covers contentSize pixels; ImageContent supplies edge replication for padding.
@@ -57,4 +57,4 @@ private:
     std::shared_ptr<const ImageSource> source_;
     double scale_ = 1;
 };
-} // namespace ipr
+} // namespace lightmorph

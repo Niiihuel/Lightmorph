@@ -7,7 +7,7 @@
 #include "Scene/Filter.h"
 #include "Scene/Color.h"
 
-namespace ipr {
+namespace lightmorph {
 
 /// Adds a constant color to every texel of its input: the color, premultiplied by its own alpha,
 /// is scaled by the texel's alpha and added to the texel's premultiplied color; the alpha is
@@ -36,4 +36,4 @@ private:
     Color color_ = {0, 0, 0, 0};
 };
 
-} // namespace ipr
+} // namespace lightmorph

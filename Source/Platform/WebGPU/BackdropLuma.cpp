@@ -11,7 +11,7 @@
 #include <atomic>
 #include <cstring>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -40,7 +40,7 @@ BackdropLumaPipelines::BackdropLumaPipelines(WGPUDevice device) : device_(device
     source.code = stringView(kBackdropLumaShader);
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR backdrop luma");
+    shaderDescriptor.label = stringView("Lightmorph backdrop luma");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     WGPUBindGroupLayoutEntry averageEntries[3] = {
@@ -106,7 +106,7 @@ BackdropLumaPipelines::BackdropLumaPipelines(WGPUDevice device) : device_(device
 WGPUComputePipeline BackdropLumaPipelines::averagePipeline() {
     if (!averagePipeline_ && shader_ && averagePipelineLayout_) {
         WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
-        descriptor.label = stringView("IPR backdrop average luma");
+        descriptor.label = stringView("Lightmorph backdrop average luma");
         descriptor.layout = averagePipelineLayout_.get();
         descriptor.compute.module = shader_.get();
         descriptor.compute.entryPoint = stringView("backdropAverageLumaKernel");
@@ -118,7 +118,7 @@ WGPUComputePipeline BackdropLumaPipelines::averagePipeline() {
 WGPUComputePipeline BackdropLumaPipelines::sumPipeline() {
     if (!sumPipeline_ && shader_ && sumPipelineLayout_) {
         WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
-        descriptor.label = stringView("IPR backdrop sum luma");
+        descriptor.label = stringView("Lightmorph backdrop sum luma");
         descriptor.layout = sumPipelineLayout_.get();
         descriptor.compute.module = shader_.get();
         descriptor.compute.entryPoint = stringView("backdropSumLumaKernel");
@@ -134,7 +134,7 @@ void BackdropLumaPipelines::prepareAsync(PipelinePreparation &preparation) {
     }
     if (!averagePipeline_) {
         WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
-        descriptor.label = stringView("IPR backdrop average luma");
+        descriptor.label = stringView("Lightmorph backdrop average luma");
         descriptor.layout = averagePipelineLayout_.get();
         descriptor.compute.module = shader_.get();
         descriptor.compute.entryPoint = stringView("backdropAverageLumaKernel");
@@ -146,7 +146,7 @@ void BackdropLumaPipelines::prepareAsync(PipelinePreparation &preparation) {
     }
     if (!sumPipeline_) {
         WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
-        descriptor.label = stringView("IPR backdrop sum luma");
+        descriptor.label = stringView("Lightmorph backdrop sum luma");
         descriptor.layout = sumPipelineLayout_.get();
         descriptor.compute.module = shader_.get();
         descriptor.compute.entryPoint = stringView("backdropSumLumaKernel");
@@ -165,12 +165,12 @@ BackdropLumaPipelines::BufferPair BackdropLumaPipelines::acquireBufferPair() {
         return reused;
     }
     WGPUBufferDescriptor resultDescriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    resultDescriptor.label = stringView("IPR backdrop luma result");
+    resultDescriptor.label = stringView("Lightmorph backdrop luma result");
     resultDescriptor.usage = WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc;
     resultDescriptor.size = kResultBytes;
 
     WGPUBufferDescriptor readbackDescriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    readbackDescriptor.label = stringView("IPR backdrop luma readback");
+    readbackDescriptor.label = stringView("Lightmorph backdrop luma readback");
     readbackDescriptor.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
     readbackDescriptor.size = kResultBytes;
 
@@ -355,7 +355,7 @@ void BackdropLumaPipelines::submitPending(std::vector<PendingBackdropLumaMeasure
                 return;
             }
             if (status != WGPUMapAsyncStatus_Success) {
-                IPR_REPORT_ERROR("WebGPU", "mapping a backdrop luma buffer failed: ", string(message));
+                LIGHTMORPH_REPORT_ERROR("WebGPU", "mapping a backdrop luma buffer failed: ", string(message));
                 return;
             }
             std::array<float, 4> sums{};
@@ -383,4 +383,4 @@ void BackdropLumaPipelines::discardPending(std::vector<PendingBackdropLumaMeasur
     pending.clear();
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

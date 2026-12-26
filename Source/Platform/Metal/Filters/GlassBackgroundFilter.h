@@ -12,14 +12,14 @@
 #include "Rendering/GlassDraw.h"
 #include <string>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Executes Core's glass background (`rendering::GlassBackgroundFilterDraw`): the chain of its input when it
 /// asks for one (`prepareBlurMipmap`), then one draw of `glassBackground` or `glassBackgroundSDF` in its
 /// variant and the device's precision family, into a pooled surface of the context's drawable size. Null when
 /// a resource is missing; `failure` names it when known.
-ipr::rendering::SurfaceRef drawGlassBackgroundSurface(
-    const ipr::rendering::GlassBackgroundFilterDraw &draw,
+lightmorph::rendering::SurfaceRef drawGlassBackgroundSurface(
+    const lightmorph::rendering::GlassBackgroundFilterDraw &draw,
     RenderContext &context,
     std::string &failure
 );
@@ -28,10 +28,10 @@ ipr::rendering::SurfaceRef drawGlassBackgroundSurface(
 /// context.
 class GlassBackgroundFilter : public FilterPass {
 public:
-    explicit GlassBackgroundFilter(const ipr::GlassBackgroundFilter &filter) : filter_(filter) {}
+    explicit GlassBackgroundFilter(const lightmorph::GlassBackgroundFilter &filter) : filter_(filter) {}
     std::optional<FilterOutput> apply(const FilterInputs &inputs, RenderContext &context) override;
 private:
-    const ipr::GlassBackgroundFilter &filter_;
-    ipr::DiagnosticGate gate_;
+    const lightmorph::GlassBackgroundFilter &filter_;
+    lightmorph::DiagnosticGate gate_;
 };
-} // namespace ipr::metal
+} // namespace lightmorph::metal

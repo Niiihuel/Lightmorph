@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Native limits and per-format optimal-tiling feature bits queried from `VkPhysicalDevice`.
 struct DeviceCapabilities {
@@ -234,4 +234,4 @@ private:
     bool pollingSubmissions_ = false;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

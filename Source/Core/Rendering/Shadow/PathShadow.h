@@ -10,7 +10,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct ShadowInterval {
     double start = 0;
@@ -44,4 +44,4 @@ rasterizeShadowPath(const Path &path, double radius, double contentsScale, bool 
 
 std::vector<float> shadowGaussianKernel(float sigma);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

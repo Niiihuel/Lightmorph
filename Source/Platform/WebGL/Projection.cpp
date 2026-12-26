@@ -8,7 +8,7 @@
 #include "WebGL/ShaderSources.h"
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -93,4 +93,4 @@ bool ProjectionPrograms::record(
     return true;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

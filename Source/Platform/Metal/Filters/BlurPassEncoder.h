@@ -15,16 +15,16 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 class RenderContext;
 class ShaderResources;
 
-ipr::rendering::BlurCapabilities blurCapabilities(ShaderResources &resources);
+lightmorph::rendering::BlurCapabilities blurCapabilities(ShaderResources &resources);
 
 struct BlurSurfaceTexture {
     id<MTLTexture> _Nullable texture = nil;
-    ipr::rendering::PixelBounds bounds;
+    lightmorph::rendering::PixelBounds bounds;
 };
 
 struct BlurSourceInput {
@@ -37,12 +37,12 @@ struct BlurSourceInput {
 
 std::optional<BlurSurfaceTexture> prepareBlurSource(
     const BlurSourceInput &input,
-    const ipr::rendering::PixelBounds &bounds,
+    const lightmorph::rendering::PixelBounds &bounds,
     RenderContext &context
 );
 
 bool encodeBlurPassSequence(
-    const ipr::rendering::BlurPassSequence &sequence,
+    const lightmorph::rendering::BlurPassSequence &sequence,
     const BlurSurfaceTexture &source,
     const BlurSurfaceTexture &destination,
     MTLPixelFormat levelPixelFormat,
@@ -51,18 +51,18 @@ bool encodeBlurPassSequence(
     std::array<float, 4> color = {1, 1, 1, 1}
 );
 
-ipr::rendering::SurfaceRef prepareBlurSourceSurface(
-    const ipr::rendering::RenderContent &input,
-    const ipr::rendering::PixelBounds &bounds,
+lightmorph::rendering::SurfaceRef prepareBlurSourceSurface(
+    const lightmorph::rendering::RenderContent &input,
+    const lightmorph::rendering::PixelBounds &bounds,
     RenderContext &context
 );
 
-ipr::rendering::SurfaceRef drawBlurSurface(
-    const ipr::rendering::BlurDraw &blur,
+lightmorph::rendering::SurfaceRef drawBlurSurface(
+    const lightmorph::rendering::BlurDraw &blur,
     RenderContext &context,
     std::string &failure
 );
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal
 
 NS_ASSUME_NONNULL_END

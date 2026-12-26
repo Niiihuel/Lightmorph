@@ -7,28 +7,28 @@
 # The WGSL shaders are kept as files and embedded as strings (`WebGPU/ShaderSources.h`); non-Debug
 # builds strip comments and redundant whitespace.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set(ipr_webgpu_shader_embedder "${PROJECT_SOURCE_DIR}/Scripts/embed-shaders.py")
-set(ipr_webgpu_shader_inputs "")
-set(ipr_webgpu_shader_pairs "")
+set(lightmorph_webgpu_shader_embedder "${PROJECT_SOURCE_DIR}/Scripts/embed-shaders.py")
+set(lightmorph_webgpu_shader_inputs "")
+set(lightmorph_webgpu_shader_pairs "")
 foreach(shader RoundedClipCoverage Sampling AnalyticImage ColorOperation Composite ShadowComposite CompositeColorMatrix CompositeGradient CompositeMask Projection MeshDraw CornerMask Filters Blur BackdropCopy BackdropLuma VariableBlur SDFElement Glass SDFEffect SDFField CompositeSDFEffect PathField Mipmap)
     set(path "${CMAKE_CURRENT_SOURCE_DIR}/Shaders/${shader}.wgsl")
-    list(APPEND ipr_webgpu_shader_inputs "${path}")
-    list(APPEND ipr_webgpu_shader_pairs "k${shader}Shader=${path}")
+    list(APPEND lightmorph_webgpu_shader_inputs "${path}")
+    list(APPEND lightmorph_webgpu_shader_pairs "k${shader}Shader=${path}")
 endforeach()
-set(ipr_webgpu_shader_sources "${CMAKE_CURRENT_BINARY_DIR}/ShaderSources.cpp")
-add_custom_command(OUTPUT "${ipr_webgpu_shader_sources}"
-    COMMAND "${Python3_EXECUTABLE}" "${ipr_webgpu_shader_embedder}"
+set(lightmorph_webgpu_shader_sources "${CMAKE_CURRENT_BINARY_DIR}/ShaderSources.cpp")
+add_custom_command(OUTPUT "${lightmorph_webgpu_shader_sources}"
+    COMMAND "${Python3_EXECUTABLE}" "${lightmorph_webgpu_shader_embedder}"
         --header "WebGPU/ShaderSources.h"
-        --namespace "ipr::webgpu"
-        --output "${ipr_webgpu_shader_sources}"
+        --namespace "lightmorph::webgpu"
+        --output "${lightmorph_webgpu_shader_sources}"
         $<$<NOT:$<CONFIG:Debug>>:--strip>
-        ${ipr_webgpu_shader_pairs}
-    DEPENDS "${ipr_webgpu_shader_embedder}" ${ipr_webgpu_shader_inputs}
+        ${lightmorph_webgpu_shader_pairs}
+    DEPENDS "${lightmorph_webgpu_shader_embedder}" ${lightmorph_webgpu_shader_inputs}
     COMMAND_EXPAND_LISTS
     VERBATIM)
 
-add_library(IPRWebGPU STATIC
-    "${ipr_webgpu_shader_sources}"
+add_library(LightmorphWebGPU STATIC
+    "${lightmorph_webgpu_shader_sources}"
     Composite.cpp
     UploadArena.cpp
     StagingUploads.cpp
@@ -60,18 +60,18 @@ add_library(IPRWebGPU STATIC
     Contents/EncodedContent.cpp
 )
 # Platform headers are spelled from `Source/Platform`: "WebGPU/Device.h".
-target_include_directories(IPRWebGPU PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_include_directories(LightmorphWebGPU PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 if(EMSCRIPTEN)
     # The port supplies `webgpu.h` and its JavaScript implementation, at compilation and at the final
     # link. Only the C API is used. Release links should add `--closure=1` (the port's guidance).
-    set(port "--use-port=${IPR_EMDAWNWEBGPU_PORT}:cpp_bindings=false")
-    target_compile_options(IPRWebGPU PUBLIC "${port}")
-    target_link_options(IPRWebGPU PUBLIC "${port}")
-    target_link_libraries(IPRWebGPU PUBLIC IPRCore)
+    set(port "--use-port=${LIGHTMORPH_EMDAWNWEBGPU_PORT}:cpp_bindings=false")
+    target_compile_options(LightmorphWebGPU PUBLIC "${port}")
+    target_link_options(LightmorphWebGPU PUBLIC "${port}")
+    target_link_libraries(LightmorphWebGPU PUBLIC LightmorphCore)
 else()
-    target_link_libraries(IPRWebGPU PUBLIC IPRCore dawn::webgpu_dawn)
+    target_link_libraries(LightmorphWebGPU PUBLIC LightmorphCore dawn::webgpu_dawn)
 endif()
-set_target_properties(IPRWebGPU PROPERTIES
+set_target_properties(LightmorphWebGPU PROPERTIES
     CXX_EXTENSIONS OFF
     POSITION_INDEPENDENT_CODE $<NOT:$<BOOL:${EMSCRIPTEN}>>
 )

@@ -5,7 +5,7 @@
 
 // Color matrix operations.
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 const uint kColorOperationModulate = 0u;
 const uint kColorOperationMatrix3x3 = 1u;

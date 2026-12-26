@@ -87,7 +87,7 @@ float gaussianShadowFalloff(float z) {
 }
 
 // Clip-space position adjusted to top-left offscreen texture orientation.
-vec4 iprPosition(vec4 position) {
+vec4 lightmorphPosition(vec4 position) {
     return vec4(position.x, -position.y, position.z, position.w);
 }
 

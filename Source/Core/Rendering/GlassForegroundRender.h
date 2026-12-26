@@ -9,7 +9,7 @@
 #include <array>
 #include <cstddef>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Unified 16-byte-aligned uniform payload for the glass foreground optical shader.
 /// Identical layout across C++, Metal, Vulkan (std430), WebGPU (storage), and WebGL (std140).
@@ -40,4 +40,4 @@ glassForegroundRender(const GlassForegroundInputs &inputs, const GlassForeground
 
 double glassForegroundOutset(const GlassForegroundInputs &inputs);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

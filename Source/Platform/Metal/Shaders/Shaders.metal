@@ -17,7 +17,7 @@
 #include "ColorOperation.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 // Writes one value over a rectangle of a staging texture: a uniform fill's raster, or zero where no
 // raster lies. Dispatched in 16 x 16 threadgroups over the
@@ -53,7 +53,7 @@ vertex VertexOut compositeVertex(
     return out;
 }
 
-// ipr::rendering::CompositeVariant.
+// lightmorph::rendering::CompositeVariant.
 constant constexpr uint kCompositePlain = 0;
 constant constexpr uint kCompositeEdgeAntialiased = 1;
 constant constexpr uint kCompositeCircularClip = 2;
@@ -116,24 +116,24 @@ static inline float4 compositeColor(VertexOut in, texture2d<float> texture, samp
     return color * (drawColor(in) * compositeFragmentCoverage<Variant>(in, t, clips));
 }
 
-#define IPR_COMPOSITE_ENTRY(name, variant, solid) \
+#define LIGHTMORPH_COMPOSITE_ENTRY(name, variant, solid) \
     fragment float4 name(VertexOut in [[stage_in]], texture2d<float> texture [[texture(0)]], \
         sampler textureSampler [[sampler(0)]], constant RoundedClipData *clips [[buffer(0)]]) { \
         return compositeColor<variant, solid>(in, texture, textureSampler, clips); \
     }
 
-IPR_COMPOSITE_ENTRY(compositePlainFragment, kCompositePlain, false)
-IPR_COMPOSITE_ENTRY(compositeEdgeFragment, kCompositeEdgeAntialiased, false)
-IPR_COMPOSITE_ENTRY(compositeCircularClipFragment, kCompositeCircularClip, false)
-IPR_COMPOSITE_ENTRY(compositeContinuousClipFragment, kCompositeContinuousClip, false)
-IPR_COMPOSITE_ENTRY(compositeFragment, kCompositeGeneral, false)
-IPR_COMPOSITE_ENTRY(solidFillPlainFragment, kCompositePlain, true)
-IPR_COMPOSITE_ENTRY(solidFillEdgeFragment, kCompositeEdgeAntialiased, true)
-IPR_COMPOSITE_ENTRY(solidFillCircularClipFragment, kCompositeCircularClip, true)
-IPR_COMPOSITE_ENTRY(solidFillContinuousClipFragment, kCompositeContinuousClip, true)
-IPR_COMPOSITE_ENTRY(solidFillFragment, kCompositeGeneral, true)
+LIGHTMORPH_COMPOSITE_ENTRY(compositePlainFragment, kCompositePlain, false)
+LIGHTMORPH_COMPOSITE_ENTRY(compositeEdgeFragment, kCompositeEdgeAntialiased, false)
+LIGHTMORPH_COMPOSITE_ENTRY(compositeCircularClipFragment, kCompositeCircularClip, false)
+LIGHTMORPH_COMPOSITE_ENTRY(compositeContinuousClipFragment, kCompositeContinuousClip, false)
+LIGHTMORPH_COMPOSITE_ENTRY(compositeFragment, kCompositeGeneral, false)
+LIGHTMORPH_COMPOSITE_ENTRY(solidFillPlainFragment, kCompositePlain, true)
+LIGHTMORPH_COMPOSITE_ENTRY(solidFillEdgeFragment, kCompositeEdgeAntialiased, true)
+LIGHTMORPH_COMPOSITE_ENTRY(solidFillCircularClipFragment, kCompositeCircularClip, true)
+LIGHTMORPH_COMPOSITE_ENTRY(solidFillContinuousClipFragment, kCompositeContinuousClip, true)
+LIGHTMORPH_COMPOSITE_ENTRY(solidFillFragment, kCompositeGeneral, true)
 
-#undef IPR_COMPOSITE_ENTRY
+#undef LIGHTMORPH_COMPOSITE_ENTRY
 
 // An entry whose layer's last filter node is a color matrix drawn into the destination: the sample through the matrix's operation, in the precision `T`,
 // times the draw color (one for kColorOperationMatrix3x3, kColorOperationMatrix3x3Bias,

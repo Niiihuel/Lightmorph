@@ -7,7 +7,7 @@
 #include "Rendering/Shadow/ShadowGeometry.h"
 #include <algorithm>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 std::shared_ptr<const Path>
 ShadowCache::lookupRoundedRectPath(Rect bounds, CornerRadii radii, CornerCurve curve, double time) {
@@ -82,4 +82,4 @@ void ShadowCache::clear() {
     rasters_.clear();
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

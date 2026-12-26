@@ -6,7 +6,7 @@
 // Render-form blur passes, upsampling, and blur source preparation.
 // Assembled after Common.glsl and Sampling.glsl.
 
-#ifndef IPR_BLUR_SOURCE
+#ifndef LIGHTMORPH_BLUR_SOURCE
 
 layout(std140) uniform BlurVertexUniforms {
     vec4 projection;
@@ -42,11 +42,11 @@ layout(std140) uniform BlurSourceUniforms {
 
 #endif
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 
-#ifdef IPR_BLUR_SOURCE
+#ifdef LIGHTMORPH_BLUR_SOURCE
 void main() {
-    gl_Position = iprPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
 }
 #else
 layout(location = 0) in vec2 inPosition;
@@ -58,7 +58,7 @@ out vec2 vTexcoord1;
 
 void main() {
     vec4 p = vertexUniforms.projection;
-    gl_Position = iprPosition(vec4(p.x * inPosition.x + p.z, p.y * inPosition.y + p.w, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(p.x * inPosition.x + p.z, p.y * inPosition.y + p.w, 0.0, 1.0));
     vTexcoord0 = vertexUniforms.textureScale * inTexcoord;
     vTexcoord1 = vertexUniforms.sourceTextureScale * inSourceTexcoord;
 }
@@ -66,13 +66,13 @@ void main() {
 
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 uniform sampler2D texture0;
 uniform sampler2D texture1;
 layout(location = 0) out vec4 fragColor;
 
-#ifdef IPR_BLUR_SOURCE
+#ifdef LIGHTMORPH_BLUR_SOURCE
 
 void main() {
     ivec2 p = ivec2(floor(gl_FragCoord.xy));
@@ -211,7 +211,7 @@ vec4 blurFieldResolveFragment() {
 }
 
 void main() {
-    fragColor = IPR_BLUR_ENTRY();
+    fragColor = LIGHTMORPH_BLUR_ENTRY();
 }
 
 #endif

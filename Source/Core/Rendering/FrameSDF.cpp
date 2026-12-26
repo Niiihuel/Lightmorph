@@ -12,7 +12,7 @@
 // SDF layers: Core decides the field's form, retained surface, effect destination, regions, and
 // field blur pass sequence; the backend draws fields and effects and executes the blur.
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -156,7 +156,7 @@ std::shared_ptr<RenderContent> FrameBuilder::renderSDFLayer(size_t node, const R
     if (!field) {
         markUnsupported(layer);
         if (shouldReportLayerDiagnostic(layer, LayerDiagnosticUnsupportedField)) {
-            IPR_REPORT_ERROR(
+            LIGHTMORPH_REPORT_ERROR(
                 "Renderer", static_cast<const void *>(layer.get()), " has an SDF element placed through a projective transform; it is not drawn"
             );
         }
@@ -864,4 +864,4 @@ SurfaceRef FrameBuilder::blurredField(
     return execution.drawBlur(blur);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

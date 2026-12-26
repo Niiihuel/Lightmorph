@@ -7,7 +7,7 @@ Copyright (c) 2026 ktiays. All rights reserved.
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>IPR Web Demo</title>
+    <title>Lightmorph Web Demo</title>
     <style>
         html, body {
             margin: 0;
@@ -65,8 +65,8 @@ Copyright (c) 2026 ktiays. All rights reserved.
     <div id="status">Starting…</div>
     <script>
         const AVAILABLE_BACKENDS = {
-            webgpu: @IPR_HAS_WEBGPU_ARTIFACT@,
-            webgl: @IPR_HAS_WEBGL_ARTIFACT@,
+            webgpu: @LIGHTMORPH_HAS_WEBGPU_ARTIFACT@,
+            webgl: @LIGHTMORPH_HAS_WEBGL_ARTIFACT@,
         };
 
         // Called by the host after each layout with a tile's index, its origin in CSS pixels and its text.
@@ -110,7 +110,7 @@ Copyright (c) 2026 ktiays. All rights reserved.
         }
 
         function loadArtifact(scriptPath, backendName) {
-            window['iprSelectedBackend'] = backendName;
+            window['lightmorphSelectedBackend'] = backendName;
             document.getElementById('status').dataset.backend = backendName;
             const script = document.createElement('script');
             script.src = scriptPath;
@@ -128,31 +128,31 @@ Copyright (c) 2026 ktiays. All rights reserved.
 
             if (requested === 'webgl' || requested === 'webgl2') {
                 if (!AVAILABLE_BACKENDS.webgl) {
-                    status.textContent = 'The WebGL 2 artifact (IPRWebGLDemo.js) is not present in this build.';
+                    status.textContent = 'The WebGL 2 artifact (LightmorphWebGLDemo.js) is not present in this build.';
                     return;
                 }
-                loadArtifact('IPRWebGLDemo.js', 'webgl2');
+                loadArtifact('LightmorphWebGLDemo.js', 'webgl2');
                 return;
             }
             if (requested === 'webgpu') {
                 if (!AVAILABLE_BACKENDS.webgpu) {
-                    status.textContent = 'The WebGPU artifact (IPRWebGPUDemo.js) is not present in this build.';
+                    status.textContent = 'The WebGPU artifact (LightmorphWebGPUDemo.js) is not present in this build.';
                     return;
                 }
                 if (!(await hasWebGPUAdapter())) {
                     status.textContent = 'WebGPU is not available in this browser.';
                     return;
                 }
-                loadArtifact('IPRWebGPUDemo.js', 'webgpu');
+                loadArtifact('LightmorphWebGPUDemo.js', 'webgpu');
                 return;
             }
 
             if (AVAILABLE_BACKENDS.webgpu && (await hasWebGPUAdapter())) {
-                loadArtifact('IPRWebGPUDemo.js', 'webgpu');
+                loadArtifact('LightmorphWebGPUDemo.js', 'webgpu');
                 return;
             }
             if (AVAILABLE_BACKENDS.webgl && hasWebGL2Context()) {
-                loadArtifact('IPRWebGLDemo.js', 'webgl2');
+                loadArtifact('LightmorphWebGLDemo.js', 'webgl2');
                 return;
             }
             status.textContent = AVAILABLE_BACKENDS.webgl

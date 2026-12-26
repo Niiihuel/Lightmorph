@@ -6,8 +6,8 @@
 #include "Scene/ColorBrightnessFilter.h"
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 bool ColorBrightnessFilter::setAmount(double value) {
     return std::isfinite(value) && assign(amount_, value);
 }
-} // namespace ipr
+} // namespace lightmorph

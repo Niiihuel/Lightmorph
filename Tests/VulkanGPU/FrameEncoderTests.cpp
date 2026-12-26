@@ -10,10 +10,10 @@
 #include <array>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::vulkan;
-using iprtest::requireNoValidationIssues;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::vulkan;
+using lightmorphtest::requireNoValidationIssues;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -79,7 +79,7 @@ void testClearedDrawFillsTheOutput() {
     CHECK_FALSE(schedule.transitions[0].preservesContents);
     fixture.submit();
 
-    const auto contents = iprtest::readImageLevel(fixture.device, *vulkan::image(target));
+    const auto contents = lightmorphtest::readImageLevel(fixture.device, *vulkan::image(target));
     CHECK(contents.has_value());
     CHECK(contents->rgba(0, 0) == (std::array<uint8_t, 4>{255, 0, 0, 255}));
     CHECK(contents->rgba(127, 63) == (std::array<uint8_t, 4>{255, 0, 0, 255}));
@@ -114,7 +114,7 @@ void testLoadedDrawKeepsThePreviousFrame() {
     fixture.submit();
     CHECK(drew);
 
-    const auto contents = iprtest::readImageLevel(fixture.device, *vulkan::image(target));
+    const auto contents = lightmorphtest::readImageLevel(fixture.device, *vulkan::image(target));
     CHECK(contents.has_value());
     CHECK(contents->rgba(10, 10) == (std::array<uint8_t, 4>{0, 255, 0, 255}));
     requireNoValidationIssues(baseline);
@@ -170,7 +170,7 @@ void testCopiesAndMipmaps() {
             }
         }
     }
-    CHECK(iprtest::writeImageLevel(fixture.device, chainImage, level0.data(), level0.size(), 0));
+    CHECK(lightmorphtest::writeImageLevel(fixture.device, chainImage, level0.data(), level0.size(), 0));
 
     const rendering::SurfaceRef copy = fixture.acquire(64, 64);
     fixture.encoder.appendBlit({
@@ -181,19 +181,19 @@ void testCopiesAndMipmaps() {
     CHECK_EQUAL(fixture.encoder.invalidBlitStepCount(), 0u);
     CHECK_EQUAL(fixture.encoder.failedOperationCount(), 0u);
 
-    const auto copied = iprtest::readImageLevel(fixture.device, *vulkan::image(copy));
+    const auto copied = lightmorphtest::readImageLevel(fixture.device, *vulkan::image(copy));
     CHECK(copied.has_value());
     CHECK(copied->rgba(10, 20) == (std::array<uint8_t, 4>{80, 40, 200, 255}));
     CHECK(copied->rgba(11, 21) == (std::array<uint8_t, 4>{80, 40, 200, 255}));
 
-    const auto level1 = iprtest::readImageLevel(fixture.device, chainImage, 1);
+    const auto level1 = lightmorphtest::readImageLevel(fixture.device, chainImage, 1);
     CHECK(level1.has_value());
     CHECK_EQUAL(level1->width, 2u);
     CHECK_EQUAL(level1->height, 1u);
     CHECK(level1->rgba(0, 0) == (std::array<uint8_t, 4>{80, 40, 0, 255}));
     CHECK(level1->rgba(1, 0) == (std::array<uint8_t, 4>{80, 40, 200, 255}));
 
-    const auto level2 = iprtest::readImageLevel(fixture.device, chainImage, 2);
+    const auto level2 = lightmorphtest::readImageLevel(fixture.device, chainImage, 2);
     CHECK(level2.has_value());
     CHECK(level2->rgba(0, 0) == (std::array<uint8_t, 4>{80, 40, 100, 255}));
     requireNoValidationIssues(baseline);
@@ -260,7 +260,7 @@ void testRequiredImageUsages() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"ClearedDrawFillsTheOutput", testClearedDrawFillsTheOutput},
         {"LoadedDrawKeepsThePreviousFrame", testLoadedDrawKeepsThePreviousFrame},
         {"OpenDrawSuspendsEncodingUntilClosed", testOpenDrawSuspendsEncodingUntilClosed},

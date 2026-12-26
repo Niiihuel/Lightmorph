@@ -9,10 +9,10 @@
 #include <cstdio>
 #include <string>
 
-using namespace ipr;
-using namespace ipr::vulkan;
-using iprtest::requireNoValidationIssues;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::vulkan;
+using lightmorphtest::requireNoValidationIssues;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -83,8 +83,8 @@ void testSingleChannelUploadAndReadback() {
     for (uint8_t index = 0; index < 16; ++index) {
         written[index] = static_cast<uint8_t>(index * 15);
     }
-    CHECK(iprtest::writeImageLevel(device, *mask, written, sizeof(written)));
-    const auto readback = iprtest::readImageLevel(device, *mask);
+    CHECK(lightmorphtest::writeImageLevel(device, *mask, written, sizeof(written)));
+    const auto readback = lightmorphtest::readImageLevel(device, *mask);
     CHECK(readback.has_value());
     CHECK_EQUAL(readback->bytes.size(), 16u);
     for (size_t index = 0; index < 16; ++index) {
@@ -169,7 +169,7 @@ void testALargeUploadGivesItsMemoryBack() {
     const uint64_t baseline = device.validationIssueCount();
     constexpr size_t kChunk = 64 * 1024;
     constexpr size_t kPhoto = 1024 * 1024;
-    ipr::vulkan::UploadArena arena(device, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kChunk);
+    lightmorph::vulkan::UploadArena arena(device, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kChunk);
     const auto frame = [&](size_t bytes) {
         CHECK(static_cast<bool>(arena.allocate(bytes, 4)));
         arena.endFrame();
@@ -190,7 +190,7 @@ void testALargeUploadGivesItsMemoryBack() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"DeviceReportsCapabilities", testDeviceReportsCapabilities},
         {"FormatsFollowCapabilities", testFormatsFollowCapabilities},
         {"DestinationPrecisionAndTexelBytes", testDestinationPrecisionAndTexelBytes},

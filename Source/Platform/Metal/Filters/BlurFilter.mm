@@ -6,23 +6,23 @@
 #include "Metal/Filters/BlurFilter.h"
 #include "Metal/Filters/DirectFilterExecution.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
-// MARK: - IPRFilter
+// MARK: - LightmorphFilter
 
 std::optional<FilterOutput> BlurFilter::apply(const FilterInputs &inputs, RenderContext &context) {
     const auto input = inputs.result;
     if (!input) {
-        gate_.report(ipr::DiagnosticLevel::Error, "BlurFilter", "requires a color input");
+        gate_.report(lightmorph::DiagnosticLevel::Error, "BlurFilter", "requires a color input");
         return std::nullopt;
     }
     // A layer's blur is Core's (`drawGaussianBlur`), executed here when the pass is applied directly.
     DirectFilterExecution execution(context);
-    auto output = ipr::rendering::drawGaussianBlur(filter_, input->layer.lock().get(), *input, execution, gate_);
+    auto output = lightmorph::rendering::drawGaussianBlur(filter_, input->layer.lock().get(), *input, execution, gate_);
     if (!output && !execution.failure.empty()) {
-        gate_.report(ipr::DiagnosticLevel::Error, "BlurFilter", execution.failure);
+        gate_.report(lightmorph::DiagnosticLevel::Error, "BlurFilter", execution.failure);
     }
     return output;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

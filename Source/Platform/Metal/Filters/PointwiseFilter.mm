@@ -9,7 +9,7 @@
 #include "Metal/ShaderResources.h"
 #include "Metal/Shaders/ShaderTypes.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -21,12 +21,12 @@ simd_float4 vector(const std::array<float, 4> &value) {
     return simd_make_float4(value[0], value[1], value[2], value[3]);
 }
 
-shader::InputRegion inputRegion(const ipr::rendering::RenderContentRegion &region) {
+shader::InputRegion inputRegion(const lightmorph::rendering::RenderContentRegion &region) {
     return {vector(region.atlasRect), vector(region.sampleRect), vector(region.frameMinPx), vector(region.frameMaxPx)};
 }
 
-shader::VibrantColorMatrixUniforms vibrantUniforms(const ipr::rendering::PointwiseFilterDraw &draw) {
-    const auto &values = std::get<ipr::rendering::VibrantColorMatrixDraw>(draw.values);
+shader::VibrantColorMatrixUniforms vibrantUniforms(const lightmorph::rendering::PointwiseFilterDraw &draw) {
+    const auto &values = std::get<lightmorph::rendering::VibrantColorMatrixDraw>(draw.values);
     shader::VibrantColorMatrixUniforms uniforms = {};
     uniforms.input = inputRegion(draw.inputRegion);
     uniforms.red = vector(values.rows[0]);
@@ -46,14 +46,14 @@ shader::VibrantColorMatrixUniforms vibrantUniforms(const ipr::rendering::Pointwi
 
 } // namespace
 
-ipr::rendering::SurfaceRef drawPointwiseFilterSurface(const ipr::rendering::PointwiseFilterDraw &draw, RenderContext &context) {
+lightmorph::rendering::SurfaceRef drawPointwiseFilterSurface(const lightmorph::rendering::PointwiseFilterDraw &draw, RenderContext &context) {
     if (!draw.input || !draw.input->surface) {
         return nullptr;
     }
-    id<MTLTexture> input = ipr::metal::texture(draw.input->surface);
+    id<MTLTexture> input = lightmorph::metal::texture(draw.input->surface);
     // The second texture: the coverage or the map, or the input where there is none.
-    id<MTLTexture> secondary = draw.secondary && draw.secondary->surface ? ipr::metal::texture(draw.secondary->surface) : input;
-    namespace values = ipr::rendering;
+    id<MTLTexture> secondary = draw.secondary && draw.secondary->surface ? lightmorph::metal::texture(draw.secondary->surface) : input;
+    namespace values = lightmorph::rendering;
     std::vector<id<MTLTexture>> textures = {input};
     id<MTLTexture> output = nil;
     if (const auto *threshold = std::get_if<values::AlphaThresholdDraw>(&draw.values)) {
@@ -120,19 +120,19 @@ ipr::rendering::SurfaceRef drawPointwiseFilterSurface(const ipr::rendering::Poin
     return output ? context.surface(output) : nullptr;
 }
 
-bool compositeVibrantColorMatrix(const ipr::rendering::PointwiseFilterDraw &draw, const DeferredGroup &group, RenderContext &context) {
-    if (!draw.input || !draw.input->surface || !std::holds_alternative<ipr::rendering::VibrantColorMatrixDraw>(draw.values) ||
+bool compositeVibrantColorMatrix(const lightmorph::rendering::PointwiseFilterDraw &draw, const DeferredGroup &group, RenderContext &context) {
+    if (!draw.input || !draw.input->surface || !std::holds_alternative<lightmorph::rendering::VibrantColorMatrixDraw>(draw.values) ||
         !context.shaderResources) {
         return false;
     }
     const auto uniforms = vibrantUniforms(draw);
     // Without coverage nothing is sampled there; the destination being drawn is never bound.
-    id<MTLTexture> mask = draw.secondary && draw.secondary->surface ? ipr::metal::texture(draw.secondary->surface)
+    id<MTLTexture> mask = draw.secondary && draw.secondary->surface ? lightmorph::metal::texture(draw.secondary->surface)
                                                                     : context.shaderResources->placeholderTexture();
     id<MTLSamplerState> sampler = context.shaderResources->sampler(false);
     if (!encodeBackdropComposition(
             shaderFunction::vibrantColorMatrixCompositeFragment,
-            ipr::metal::texture(draw.input->surface),
+            lightmorph::metal::texture(draw.input->surface),
             group,
             context,
             {mask},
@@ -154,7 +154,7 @@ bool compositeVibrantColorMatrix(const ipr::rendering::PointwiseFilterDraw &draw
 
 std::optional<FilterOutput> PointwiseFilter::apply(const FilterInputs &inputs, RenderContext &context) {
     DirectFilterExecution execution(context);
-    return ipr::rendering::drawPointwiseFilter(filter_, inputs, execution, gate_);
+    return lightmorph::rendering::drawPointwiseFilter(filter_, inputs, execution, gate_);
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// A layer whose state a commit carries.
 struct CommittedLayer {
@@ -211,4 +211,4 @@ std::shared_ptr<Layer> resolvedLayer(const std::shared_ptr<Layer> &layer, const 
 /// model and names model layers; a render copy names render copies already.
 std::vector<std::shared_ptr<Layer>> resolvedSourceLayers(const Filter &filter, const RenderTree *tree);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

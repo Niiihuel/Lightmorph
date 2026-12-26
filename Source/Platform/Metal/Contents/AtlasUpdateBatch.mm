@@ -12,7 +12,7 @@
 #include <string>
 #include <utility>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 void reportMissingRasterPipeline(const char *function) {
     // Once per kernel for the process: without its pipeline a content fails every frame.
@@ -24,7 +24,7 @@ void reportMissingRasterPipeline(const char *function) {
             return;
         }
     }
-    IPR_REPORT_ERROR("Renderer", "the ", function, " pipeline is unavailable; the contents it rasterizes are not drawn");
+    LIGHTMORPH_REPORT_ERROR("Renderer", "the ", function, " pipeline is unavailable; the contents it rasterizes are not drawn");
 }
 
 ComputeTaskDraw atlasRegionFill(
@@ -59,7 +59,7 @@ void AtlasUpdateBatch::add(
     ContentRasterizer &content,
     id<MTLTexture> destination,
     CGRect rect,
-    std::optional<ipr::Rect> region,
+    std::optional<lightmorph::Rect> region,
     RenderContext &context,
     Completion completion
 ) {
@@ -105,7 +105,7 @@ void AtlasUpdateBatch::encode(RenderContext &context) {
         RasterStaging staging;
         MTLPixelFormat format;
         std::vector<size_t> members;
-        ipr::rendering::StagingLayout layout;
+        lightmorph::rendering::StagingLayout layout;
         std::vector<id<MTLTexture>> textures;
     };
     std::vector<Group> groups;
@@ -127,14 +127,14 @@ void AtlasUpdateBatch::encode(RenderContext &context) {
     }
     std::vector<size_t> memberIndex(items.size(), 0);
     for (Group &group : groups) {
-        std::vector<ipr::Size> sizes;
+        std::vector<lightmorph::Size> sizes;
         sizes.reserve(group.members.size());
         for (size_t member = 0; member < group.members.size(); ++member) {
             const Item &item = items[group.members[member]];
             sizes.push_back({static_cast<double>(item.width), static_cast<double>(item.height)});
             memberIndex[group.members[member]] = member;
         }
-        group.layout = ipr::rendering::layoutStagingRegions(sizes, maxDimension_);
+        group.layout = lightmorph::rendering::layoutStagingRegions(sizes, maxDimension_);
         for (const auto &page : group.layout.pages) {
             group.textures.push_back(group.staging == RasterStaging::compute
                 ? context.acquireTemporaryTexture(page.width, page.height, group.format, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite)
@@ -145,8 +145,8 @@ void AtlasUpdateBatch::encode(RenderContext &context) {
     // The rasterizations and their copies are one content rasterization of the frame description.
     TaskRecorder *recorder = currentTaskRecorder();
     const size_t operationGroup = recorder
-        ? recorder->beginGroup(ipr::rendering::OperationGroupKind::contentRasterization, nullptr)
-        : ipr::rendering::FrameRecorder::kNoGroup;
+        ? recorder->beginGroup(lightmorph::rendering::OperationGroupKind::contentRasterization, nullptr)
+        : lightmorph::rendering::FrameRecorder::kNoGroup;
     struct Copy {
         id<MTLTexture> source;
         MTLOrigin sourceOrigin;
@@ -166,7 +166,7 @@ void AtlasUpdateBatch::encode(RenderContext &context) {
         const Group &group = groups[groupOfItem[index]];
         const size_t member = memberIndex[index];
         const size_t page = group.layout.pageOfRequest[member];
-        const ipr::Rect &placed = group.layout.rects[member];
+        const lightmorph::Rect &placed = group.layout.rects[member];
         id<MTLTexture> texture = group.textures[page];
         StagingTarget target;
         target.texture = texture;
@@ -222,23 +222,23 @@ void AtlasUpdateBatch::encode(RenderContext &context) {
         for (const Copy &copy : copies) {
             countBlitCopy(context.frameMetrics.get(), copy.size);
         }
-        std::vector<ipr::rendering::BlitStep> steps;
+        std::vector<lightmorph::rendering::BlitStep> steps;
         steps.reserve(copies.size());
         for (const Copy &copy : copies) {
-            steps.push_back(ipr::rendering::BlitStep::copy(context.surface(copy.source), (uint32_t)copy.sourceOrigin.x,
+            steps.push_back(lightmorph::rendering::BlitStep::copy(context.surface(copy.source), (uint32_t)copy.sourceOrigin.x,
                 (uint32_t)copy.sourceOrigin.y, (uint32_t)copy.size.width, (uint32_t)copy.size.height,
                 context.surface(copy.destination), (uint32_t)copy.destinationOrigin.x, (uint32_t)copy.destinationOrigin.y));
         }
         encodeBlitSteps(commandBuffer, context.frameMetrics.get(), std::move(steps));
     }
-    if (operationGroup != ipr::rendering::FrameRecorder::kNoGroup) {
+    if (operationGroup != lightmorph::rendering::FrameRecorder::kNoGroup) {
         auto &group = recorder->group(operationGroup);
         for (size_t index = 0; index < items.size(); ++index) {
             const Item &item = items[index];
             if (!item.content) {
                 continue;
             }
-            ipr::rendering::ContentRasterization rasterization;
+            lightmorph::rendering::ContentRasterization rasterization;
             rasterization.content = item.content;
             rasterization.destination = context.surface(item.destination);
             rasterization.destinationX = (uint32_t)item.destinationOrigin.x;
@@ -272,7 +272,7 @@ bool ContentRasterizer::render(id<MTLTexture> texture, CGRect atlasRect, RenderC
     return rasterized;
 }
 
-bool ContentRasterizer::renderRegion(id<MTLTexture> texture, CGRect atlasRect, ipr::Rect region, RenderContext &context) {
+bool ContentRasterizer::renderRegion(id<MTLTexture> texture, CGRect atlasRect, lightmorph::Rect region, RenderContext &context) {
     if (rasterStaging() == RasterStaging::none || !rendersRegions() || !texture) {
         return false;
     }
@@ -283,4 +283,4 @@ bool ContentRasterizer::renderRegion(id<MTLTexture> texture, CGRect atlasRect, i
     return rasterized;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

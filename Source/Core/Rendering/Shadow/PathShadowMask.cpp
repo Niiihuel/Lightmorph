@@ -9,7 +9,7 @@
 #include <numbers>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 namespace {
 
 constexpr double kLanczosLobes = 3.0;
@@ -198,4 +198,4 @@ std::vector<uint8_t> blurredPathShadowMask(const PathShadowRaster &raster) {
     return mask;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

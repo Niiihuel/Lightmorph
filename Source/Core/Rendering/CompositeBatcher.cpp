@@ -6,7 +6,7 @@
 #include "Rendering/CompositeBatcher.h"
 #include "Rendering/Shadow/ShadowDraw.h"
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 void CompositeBatcher::append(const std::shared_ptr<RenderContent> &content) {
     instances_.clear();
@@ -58,4 +58,4 @@ void CompositeBatcher::takeRun(CompositeRun &run, std::vector<CompositeBatch> &s
     solidEntries_ = 0;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

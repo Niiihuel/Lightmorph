@@ -15,7 +15,7 @@
 #include <span>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// One composite instance as `Shaders/Composite.glsl` reads it from instance-stepped attributes, the layout
 /// of `webgpu::CompositeInstanceData`. All rects are (minX, minY, maxX, maxY).
@@ -195,4 +195,4 @@ PreparedCompositeRun prepareCompositeRun(
     ClipTable &clipTable
 );
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

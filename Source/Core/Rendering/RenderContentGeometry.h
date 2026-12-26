@@ -23,7 +23,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// An analytic clip carried with the content rather than rasterized into a mask.
 struct RoundedClip {
@@ -90,7 +90,7 @@ struct RenderContentGeometry {
     std::optional<SDFInlineElement> sdfElement;
     std::shared_ptr<const SDFEffectContent> sdfEffect;
     /// A color matrix a backend applies to the region's covered color where it is composited.
-    std::optional<ipr::ColorMatrix> colorMatrix;
+    std::optional<lightmorph::ColorMatrix> colorMatrix;
     bool mipmapped = false;
     RenderState state = RenderState::Ready;
     Size sourceSurfaceSize;
@@ -334,4 +334,4 @@ inline bool prepareRenderContentEdges(
     return true;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

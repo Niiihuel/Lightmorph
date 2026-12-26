@@ -12,14 +12,14 @@
 #include "WebGL/FrameEncoder.h"
 #include "WebGL/UploadArena.h"
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
-/// The WebGL execution of an encoded content (`ipr::EncodedContent`): records the content's render task
+/// The WebGL execution of an encoded content (`lightmorph::EncodedContent`): records the content's render task
 /// (`rendering::EncodedContentDraw`) as one draw operation whose native body invokes the client encoder
 /// registered for the content on the renderer's device (`ContentEncoder`) and invalidates `StateCache` afterwards.
 class EncodedContent final : public ContentRasterizer {
 public:
-    explicit EncodedContent(ipr::EncodedContent &content) : content_(content) {}
+    explicit EncodedContent(lightmorph::EncodedContent &content) : content_(content) {}
 
     LayerContent &model() const override {
         return content_;
@@ -34,8 +34,8 @@ public:
     );
 
 private:
-    ipr::EncodedContent &content_;
+    lightmorph::EncodedContent &content_;
     DiagnosticGate encoderGate_;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

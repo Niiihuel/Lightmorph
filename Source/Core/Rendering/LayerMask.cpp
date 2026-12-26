@@ -8,7 +8,7 @@
 #include "Rendering/RenderContent.h"
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 std::array<double, 4> layerMaskTransform(const Rect &frame, const Rect &atlasRect, const Rect &maskFrame, const Rect &maskAtlasRect) {
     // A point x of the frame has the entry's coordinate u = a.x + (x − f.x) a.w / f.w and the mask's
@@ -78,4 +78,4 @@ bool applyLayerMask(RenderContent &entry, const RenderContent *mask, bool invert
     return true;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

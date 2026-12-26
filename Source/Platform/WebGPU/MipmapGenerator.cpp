@@ -6,7 +6,7 @@
 #include "WebGPU/MipmapGenerator.h"
 #include "WebGPU/ShaderSources.h"
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -29,7 +29,7 @@ bool withPipelineDescriptor(
     fragment.targetCount = 1;
     fragment.targets = &target;
     WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    descriptor.label = stringView("IPR mipmap generation");
+    descriptor.label = stringView("Lightmorph mipmap generation");
     descriptor.layout = pipelineLayout;
     descriptor.vertex.module = shader;
     descriptor.vertex.entryPoint = stringView("vertexMain");
@@ -48,7 +48,7 @@ MipmapGenerator::MipmapGenerator(WGPUDevice device) : device_(device) {
     source.code = stringView(kMipmapShader);
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR mipmap generation");
+    shaderDescriptor.label = stringView("Lightmorph mipmap generation");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     // Unfilterable float accepts every float format, filterable or not.
@@ -157,4 +157,4 @@ bool MipmapGenerator::encode(WGPUCommandEncoder encoder, Texture &texture) {
     return true;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

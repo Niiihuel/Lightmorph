@@ -5,7 +5,7 @@
 
 #include "WebGL/RenderOutput.h"
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 TextureOutput::TextureOutput(Device &device, uint32_t width, uint32_t height, TextureFormat format) {
     (void)device;
@@ -42,4 +42,4 @@ std::shared_ptr<Texture> SurfaceOutput::acquireTexture() {
     return drawable_;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

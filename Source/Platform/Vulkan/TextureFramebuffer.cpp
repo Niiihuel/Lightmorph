@@ -5,7 +5,7 @@
 
 #include "Vulkan/Texture.h"
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 VkResult Texture::createFramebuffer(VkRenderPass renderPass) {
     // A framebuffer attachment view must select one mip level. Uploaded mip chains use
@@ -29,4 +29,4 @@ VkResult Texture::createFramebuffer(VkRenderPass renderPass) {
     return result;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

@@ -7,7 +7,7 @@
 #include "Scene/LayerContent.h"
 #include "Scene/ShapeLayer.h"
 
-namespace ipr {
+namespace lightmorph {
 class ShapeContent : public LayerContent {
 public:
     explicit ShapeContent(std::shared_ptr<ShapeLayer> layer) : layer_(std::move(layer)) {}
@@ -19,4 +19,4 @@ public:
 private:
     std::weak_ptr<ShapeLayer> layer_;
 };
-} // namespace ipr
+} // namespace lightmorph

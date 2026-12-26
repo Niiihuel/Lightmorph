@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 bool EncodedContent::encode(
     const rendering::EncodedContentDraw &draw,
@@ -92,4 +92,4 @@ bool EncodedContent::encode(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

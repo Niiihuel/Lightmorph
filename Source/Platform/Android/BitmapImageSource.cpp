@@ -9,7 +9,7 @@
 #include <cstring>
 #include <limits>
 
-namespace ipr::android {
+namespace lightmorph::android {
 namespace {
 
 class BitmapImageSource final : public ImageSource {
@@ -236,4 +236,4 @@ std::shared_ptr<const ImageSource> copyBitmapImageSource(JNIEnv *environment, jo
     }
 }
 
-} // namespace ipr::android
+} // namespace lightmorph::android

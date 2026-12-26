@@ -5,7 +5,7 @@
 
 #include "Vulkan/ShaderModule.h"
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 ShaderModule::~ShaderModule() {
     if (handle_) {
@@ -28,4 +28,4 @@ VkResult ShaderModule::create(std::span<const uint32_t> code) {
     return result;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

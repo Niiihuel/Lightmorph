@@ -27,8 +27,8 @@ layout(std140) uniform ShadowParameters {
     vec4 meshTransform;
 } shadow;
 
-#ifdef IPR_VERTEX
-#ifdef IPR_SHADOW_MESH
+#ifdef LIGHTMORPH_VERTEX
+#ifdef LIGHTMORPH_SHADOW_MESH
 
 layout(location = 11) in vec2 inMeshPosition;
 layout(location = 12) in vec2 inMeshPrimary;
@@ -38,7 +38,7 @@ out vec2 vPrimary;
 out vec2 vSource;
 
 void main() {
-    gl_Position = iprPosition(vec4(inMeshPosition * shadow.meshTransform.xy + shadow.meshTransform.zw, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(inMeshPosition * shadow.meshTransform.xy + shadow.meshTransform.zw, 0.0, 1.0));
     vPrimary = inMeshPrimary;
     vSource = inMeshSource;
     passInstance();
@@ -47,7 +47,7 @@ void main() {
 #endif
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 uniform sampler2D shadowSource;
 uniform sampler2D gaussianTexture;
@@ -78,7 +78,7 @@ float gaussianLookup(vec2 uv) {
     return textureLod(gaussianTexture, uv, 0.0).r;
 }
 
-#ifndef IPR_SHADOW_MESH
+#ifndef LIGHTMORPH_SHADOW_MESH
 
 void main() {
     vec2 t = compositePosition();

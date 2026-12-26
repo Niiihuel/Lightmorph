@@ -12,17 +12,17 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
 struct Scene {
-    std::shared_ptr<ipr::Layer> root = std::make_shared<ipr::Layer>();
-    std::shared_ptr<ipr::Layer> consumer = std::make_shared<ipr::Layer>();
-    std::shared_ptr<ipr::SDFLayer> shape = std::make_shared<ipr::SDFLayer>();
-    std::shared_ptr<ipr::SDFLayer> stranger = std::make_shared<ipr::SDFLayer>();
-    std::shared_ptr<ipr::GlassForegroundFilter> foreground = std::make_shared<ipr::GlassForegroundFilter>();
-    std::shared_ptr<ipr::GlassForegroundFilter> stray = std::make_shared<ipr::GlassForegroundFilter>();
+    std::shared_ptr<lightmorph::Layer> root = std::make_shared<lightmorph::Layer>();
+    std::shared_ptr<lightmorph::Layer> consumer = std::make_shared<lightmorph::Layer>();
+    std::shared_ptr<lightmorph::SDFLayer> shape = std::make_shared<lightmorph::SDFLayer>();
+    std::shared_ptr<lightmorph::SDFLayer> stranger = std::make_shared<lightmorph::SDFLayer>();
+    std::shared_ptr<lightmorph::GlassForegroundFilter> foreground = std::make_shared<lightmorph::GlassForegroundFilter>();
+    std::shared_ptr<lightmorph::GlassForegroundFilter> stray = std::make_shared<lightmorph::GlassForegroundFilter>();
     SceneSnapshot snapshot;
 
     Scene() {
@@ -111,8 +111,8 @@ void closedReferencesAndExternalReaders() {
     scene.consumer->setFilters({scene.foreground});
     prepare();
     CHECK(scene.snapshot.rasterCacheState(scene.snapshot.nodeID(scene.consumer)).eligible);
-    auto outside = std::make_shared<ipr::Layer>();
-    auto reader = std::make_shared<ipr::GlassForegroundFilter>();
+    auto outside = std::make_shared<lightmorph::Layer>();
+    auto reader = std::make_shared<lightmorph::GlassForegroundFilter>();
     reader->setShape(scene.shape);
     outside->setFilters({reader});
     scene.root->addSublayer(outside);
@@ -138,7 +138,7 @@ void closedReferencesAndExternalReaders() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"acceptedAndRejectedBindings", acceptedAndRejectedBindings},
         {"rasterCacheEligibility", rasterCacheEligibility},
         {"closedReferencesAndExternalReaders", closedReferencesAndExternalReaders},

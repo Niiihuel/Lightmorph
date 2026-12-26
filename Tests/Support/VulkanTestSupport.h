@@ -21,27 +21,27 @@
 #include <utility>
 #include <vector>
 
-namespace iprtest {
+namespace lightmorphtest {
 
 /// Shared Vulkan device for all test cases in a GPU test executable. Requests Khronos validation and
 /// synchronization validation whenever the layer is present in `VK_LAYER_PATH`.
-inline std::shared_ptr<ipr::vulkan::Device> sharedDevicePtr() {
+inline std::shared_ptr<lightmorph::vulkan::Device> sharedDevicePtr() {
     // Never destroyed: at exit the validation layer's own statics may already be gone.
-    static auto &device = *new std::shared_ptr<ipr::vulkan::Device>([] {
-        const char *required = std::getenv("IPR_REQUIRE_VALIDATION_LAYERS");
+    static auto &device = *new std::shared_ptr<lightmorph::vulkan::Device>([] {
+        const char *required = std::getenv("LIGHTMORPH_REQUIRE_VALIDATION_LAYERS");
         const bool mustValidate = required && required[0] == '1';
-        ipr::vulkan::Device::Options options;
+        lightmorph::vulkan::Device::Options options;
         options.enablesValidation = true;
         options.enablesSurfaceExtensions = false;
-        std::shared_ptr<ipr::vulkan::Device> created;
+        std::shared_ptr<lightmorph::vulkan::Device> created;
         if (mustValidate) {
-            created = ipr::vulkan::Device::create(options);
+            created = lightmorph::vulkan::Device::create(options);
         } else {
-            ipr::ScopedDiagnosticSink quiet([](const ipr::Diagnostic &) {});
-            created = ipr::vulkan::Device::create(options);
+            lightmorph::ScopedDiagnosticSink quiet([](const lightmorph::Diagnostic &) {});
+            created = lightmorph::vulkan::Device::create(options);
             if (!created) {
                 options.enablesValidation = false;
-                created = ipr::vulkan::Device::create(options);
+                created = lightmorph::vulkan::Device::create(options);
             }
         }
         return created;
@@ -52,7 +52,7 @@ inline std::shared_ptr<ipr::vulkan::Device> sharedDevicePtr() {
     return device;
 }
 
-inline ipr::vulkan::Device &sharedDevice() {
+inline lightmorph::vulkan::Device &sharedDevice() {
     return *sharedDevicePtr();
 }
 
@@ -87,14 +87,14 @@ struct ReadbackContents {
 };
 
 inline std::optional<ReadbackContents> readImageLevel(
-    ipr::vulkan::Device &device,
-    ipr::vulkan::Image &image,
+    lightmorph::vulkan::Device &device,
+    lightmorph::vulkan::Image &image,
     uint32_t mipLevel = 0
 ) {
     if (mipLevel >= image.mipLevelCount()) {
         return std::nullopt;
     }
-    const uint32_t texelBytes = ipr::vulkan::bytesPerPixel(image.format());
+    const uint32_t texelBytes = lightmorph::vulkan::bytesPerPixel(image.format());
     if (texelBytes == 0 || (image.usage() & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) == 0) {
         return std::nullopt;
     }
@@ -102,14 +102,14 @@ inline std::optional<ReadbackContents> readImageLevel(
     const uint32_t levelHeight = std::max(1u, image.height() >> mipLevel);
     const size_t totalBytes = static_cast<size_t>(levelWidth) * levelHeight * texelBytes;
 
-    ipr::vulkan::MappedBuffer staging(device.device());
+    lightmorph::vulkan::MappedBuffer staging(device.device());
     if (staging.create(device.physicalDevice(), totalBytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT) != VK_SUCCESS ||
         !staging.contents()) {
         return std::nullopt;
     }
 
     const bool ok = device.submitImmediate([&](VkCommandBuffer cmd) {
-        ipr::vulkan::FrameEncoder::transitionImageLevels(
+        lightmorph::vulkan::FrameEncoder::transitionImageLevels(
             cmd,
             image,
             mipLevel,
@@ -171,13 +171,13 @@ inline std::optional<ReadbackContents> readImageLevel(
 }
 
 inline bool writeImageLevel(
-    ipr::vulkan::Device &device,
-    ipr::vulkan::Image &image,
+    lightmorph::vulkan::Device &device,
+    lightmorph::vulkan::Image &image,
     const void *data,
     size_t byteCount,
     uint32_t mipLevel = 0
 ) {
-    ipr::vulkan::MappedBuffer staging(device.device());
+    lightmorph::vulkan::MappedBuffer staging(device.device());
     if (staging.create(device.physicalDevice(), byteCount, VK_BUFFER_USAGE_TRANSFER_SRC_BIT) != VK_SUCCESS ||
         !staging.contents()) {
         return false;
@@ -186,7 +186,7 @@ inline bool writeImageLevel(
     const uint32_t levelWidth = std::max(1u, image.width() >> mipLevel);
     const uint32_t levelHeight = std::max(1u, image.height() >> mipLevel);
     return device.submitImmediate([&](VkCommandBuffer cmd) {
-        ipr::vulkan::FrameEncoder::transitionImageLevels(
+        lightmorph::vulkan::FrameEncoder::transitionImageLevels(
             cmd,
             image,
             mipLevel,
@@ -210,7 +210,7 @@ inline bool writeImageLevel(
             1,
             &region
         );
-        ipr::vulkan::FrameEncoder::transitionImageLevels(
+        lightmorph::vulkan::FrameEncoder::transitionImageLevels(
             cmd,
             image,
             mipLevel,
@@ -223,4 +223,4 @@ inline bool writeImageLevel(
     });
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest

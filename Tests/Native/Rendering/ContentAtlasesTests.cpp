@@ -12,9 +12,9 @@
 #include <string>
 #include <vector>
 
-using namespace ipr::rendering;
-using ipr::Rect;
-using ipr::Size;
+using namespace lightmorph::rendering;
+using lightmorph::Rect;
+using lightmorph::Size;
 
 namespace {
 
@@ -41,18 +41,18 @@ public:
         return content;
     }
 
-    ContentHandle contentForLayer(const std::shared_ptr<ipr::Layer> &) override { return nullptr; }
+    ContentHandle contentForLayer(const std::shared_ptr<lightmorph::Layer> &) override { return nullptr; }
     Size preparedSize(const ContentHandle &content, double) override { return facts.at(content.get()).rasterSize; }
     Size preparedRasterSize(const ContentHandle &content, double) override { return facts.at(content.get()).rasterSize; }
-    std::optional<ipr::Color> prepareSolidFill(const ContentHandle &) override { return std::nullopt; }
+    std::optional<lightmorph::Color> prepareSolidFill(const ContentHandle &) override { return std::nullopt; }
     bool isImageContent(const ContentHandle &) override { return false; }
     bool requiresHighPrecisionTexture(const ContentHandle &) override { return false; }
     bool rendersRegions(const ContentHandle &content) override { return facts.at(content.get()).rendersRegions; }
-    ipr::RenderState preparationState(const ContentHandle &) override { return ipr::RenderState::Ready; }
+    lightmorph::RenderState preparationState(const ContentHandle &) override { return lightmorph::RenderState::Ready; }
     bool rendersOpaque(const ContentHandle &) override { return false; }
-    SurfaceRef standaloneSurface(const ContentHandle &, Size, const ipr::RenderContext &) override { return nullptr; }
-    SurfaceRef acquireContentSurface(size_t, size_t, ipr::PixelFormat) override { return nullptr; }
-    bool drawEncodedContent(const ContentHandle &, const ipr::rendering::EncodedContentDraw &) override { return false; }
+    SurfaceRef standaloneSurface(const ContentHandle &, Size, const lightmorph::RenderContext &) override { return nullptr; }
+    SurfaceRef acquireContentSurface(size_t, size_t, lightmorph::PixelFormat) override { return nullptr; }
+    bool drawEncodedContent(const ContentHandle &, const lightmorph::rendering::EncodedContentDraw &) override { return false; }
     SurfaceRef allocateContentSurface(AtlasKind, size_t width, size_t height) override {
         calls.push_back("allocate " + std::to_string(width) + "x" + std::to_string(height));
         if (width > allocationLimit || height > allocationLimit) {
@@ -262,7 +262,7 @@ void fullOverwriteSkipsReusedSlotClears() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"sharedSlotIsKeptUntilInvalidated", sharedSlotIsKeptUntilInvalidated},
         {"undrawnContentKeepsItsSlot", undrawnContentKeepsItsSlot},
         {"atlasGrowsKeepingItsSlots", atlasGrowsKeepingItsSlots},

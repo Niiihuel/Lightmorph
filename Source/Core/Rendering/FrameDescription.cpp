@@ -6,7 +6,7 @@
 #include "Rendering/FrameDescription.h"
 #include "Diagnostics/Diagnostics.h"
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 void SurfaceList::append(SurfaceRef surface) {
     if (!surface) {
@@ -167,7 +167,7 @@ void FrameRecorder::endGroup(size_t index) {
         return;
     }
     if (index >= description_.groups.size() || index != openGroup_) {
-        IPR_REPORT_MISUSE("Renderer", "ending an operation group that is not open: ", index);
+        LIGHTMORPH_REPORT_MISUSE("Renderer", "ending an operation group that is not open: ", index);
         return;
     }
     description_.groups[index].endOperation = description_.operations.size();
@@ -193,8 +193,8 @@ bool FrameRecorder::requireAllEncoded(const char *occasion) {
         return true;
     }
     const FrameOperation &open = description_.operations[encoded_];
-    IPR_REPORT_ERROR("Renderer", "a render task was left open (", occasion, "): task ", encoded_, " of ",
-        description_.operations.size(), ", reason ", ::ipr::description(open.reason), ", layer ", open.owner, "; ",
+    LIGHTMORPH_REPORT_ERROR("Renderer", "a render task was left open (", occasion, "): task ", encoded_, " of ",
+        description_.operations.size(), ", reason ", ::lightmorph::description(open.reason), ", layer ", open.owner, "; ",
         pendingOperations(), " tasks were not encoded");
     failed_ = true;
     return false;
@@ -202,7 +202,7 @@ bool FrameRecorder::requireAllEncoded(const char *occasion) {
 
 void FrameRecorder::restoreAttribution(const Attribution &previous) {
     if (attributionDepth_ == 0) {
-        IPR_REPORT_MISUSE("Renderer", "an attribution was ended that was not begun");
+        LIGHTMORPH_REPORT_MISUSE("Renderer", "an attribution was ended that was not begun");
         return;
     }
     --attributionDepth_;
@@ -229,4 +229,4 @@ void FrameRecorder::discard() {
     ++generation_;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -18,7 +18,7 @@
 #include <bit>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 namespace {
 
 bool drawsUnderOperation(BlendFunction operation) {
@@ -228,4 +228,4 @@ ColorMatrixDraw emitColorMatrix(const ColorMatrix &matrix, ColorMatrixMode mode,
     return colorMatrixFunction(std::bit_cast<ColorMatrix>(entries), opaque, mode);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

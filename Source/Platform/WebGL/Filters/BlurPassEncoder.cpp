@@ -15,7 +15,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 using rendering::BlurPass;
 using rendering::BlurPassKind;
@@ -86,7 +86,7 @@ constexpr uint64_t kSourceProgramKey = 1000;
 
 ProgramCache::Builder blurBuilder(const char *fragment) {
     return [fragment]() {
-        const std::string entry = std::string("IPR_BLUR_ENTRY ") + fragment;
+        const std::string entry = std::string("LIGHTMORPH_BLUR_ENTRY ") + fragment;
         ProgramDescription description;
         description.label = fragment;
         description.vertex = shaderSource(false, {entry}, {kCommonShader, kSamplingShader, kBlurShader});
@@ -101,8 +101,8 @@ ProgramCache::Builder sourceBuilder() {
     return []() {
         ProgramDescription description;
         description.label = "blur source";
-        description.vertex = shaderSource(false, {"IPR_BLUR_SOURCE"}, {kCommonShader, kSamplingShader, kBlurShader});
-        description.fragment = shaderSource(true, {"IPR_BLUR_SOURCE"}, {kCommonShader, kSamplingShader, kBlurShader});
+        description.vertex = shaderSource(false, {"LIGHTMORPH_BLUR_SOURCE"}, {kCommonShader, kSamplingShader, kBlurShader});
+        description.fragment = shaderSource(true, {"LIGHTMORPH_BLUR_SOURCE"}, {kCommonShader, kSamplingShader, kBlurShader});
         description.samplers = {{"texture0", kReadUnit}};
         description.blocks = {{"BlurSourceUniforms", kSourceBinding}};
         return description;
@@ -962,4 +962,4 @@ bool encodeBlurBatchStage(
     return true;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

@@ -8,7 +8,7 @@
 #include "Vulkan/SurfaceTable.h"
 #include <algorithm>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 StagingUploads::StagingUploads(Device &device, UploadArena &arena)
     : device_(device),
@@ -131,4 +131,4 @@ bool StagingUploads::recordCopies(FrameEncoder &encoder, std::vector<StagedCopy>
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

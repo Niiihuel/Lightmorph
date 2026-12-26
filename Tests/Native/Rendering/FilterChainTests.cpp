@@ -29,8 +29,8 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr;
-using namespace ipr::rendering;
+using namespace lightmorph;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -419,7 +419,7 @@ void luminanceColorMapNodeAndDraw() {
             context_.drawablePixelSize = {16, 16};
             context_.renderScale = 1.0;
         }
-        const ipr::RenderContext &context() const override { return context_; }
+        const lightmorph::RenderContext &context() const override { return context_; }
         std::optional<FilterOutput> applyFilter(const std::shared_ptr<Filter> &, const FilterInputs &) override {
             return std::nullopt;
         }
@@ -455,7 +455,7 @@ void luminanceColorMapNodeAndDraw() {
         bool isPlaceholderSurface(const SurfaceRef &) const override { return false; }
         bool supportsProgrammableBlending() const override { return false; }
 
-        ipr::RenderContext context_;
+        lightmorph::RenderContext context_;
         SurfaceRegistry &registry_;
         std::optional<PointwiseFilterDraw> lastDraw;
     };
@@ -523,7 +523,7 @@ void luminanceColorMapNodeAndDraw() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"identityFiltersAreDropped", identityFiltersAreDropped},
         {"matricesOfOneModeMerge", matricesOfOneModeMerge},
         {"matrixAfterGaussianIsAppended", matrixAfterGaussianIsAppended},

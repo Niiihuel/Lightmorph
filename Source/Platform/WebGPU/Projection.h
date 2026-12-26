@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The parameters of `Shaders/Projection.wgsl` (Metal's `shader::ProjectionUniforms`), in WGSL's
 /// storage layout.
@@ -65,4 +65,4 @@ private:
     std::unordered_map<uint32_t, RenderPipelineHandle> pipelines_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

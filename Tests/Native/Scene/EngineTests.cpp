@@ -50,21 +50,21 @@
 #include <stdexcept>
 #include <type_traits>
 
-class TestImageSource : public ipr::ImageSource {
+class TestImageSource : public lightmorph::ImageSource {
 public:
-    ipr::Size pixelSize() const override { return {20, 10}; }
+    lightmorph::Size pixelSize() const override { return {20, 10}; }
     bool complete = false;
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         pixels.assign(complete ? width * height * 4 : 1, 255);
         return true;
     }
 };
 
 /// A 20 x 10 image whose pixels encode their coordinates: blue is the column, green the row.
-class CoordinateImageSource : public ipr::ImageSource {
+class CoordinateImageSource : public lightmorph::ImageSource {
 public:
-    ipr::Size pixelSize() const override { return {20, 10}; }
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    lightmorph::Size pixelSize() const override { return {20, 10}; }
+    bool rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         pixels.assign(width * height * 4, 255);
         for (size_t y = 0; y < height; ++y) {
             for (size_t x = 0; x < width; ++x) {
@@ -77,7 +77,7 @@ public:
 };
 
 /// A renderer over the core lifecycle alone: the platform layer decides whether an output exists.
-class TestRenderer : public ipr::LayerRenderer {
+class TestRenderer : public lightmorph::LayerRenderer {
 public:
     unsigned frames = 0;
     unsigned rootChanges = 0;
@@ -86,8 +86,8 @@ public:
     std::function<void()> draw;
 private:
     void rootLayerDidChange() override { ++rootChanges; }
-    void layerDidChange(ipr::Layer &, ipr::LayerChange change) override {
-        if (change == ipr::LayerChange::Content) {
+    void layerDidChange(lightmorph::Layer &, lightmorph::LayerChange change) override {
+        if (change == lightmorph::LayerChange::Content) {
             ++contentChanges;
         }
     }
@@ -104,14 +104,14 @@ private:
 };
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 static void checkRasterCache() {
-    ipr::rendering::RasterCache<int> cache;
-    auto first = std::make_shared<ipr::Layer>();
-    auto second = std::make_shared<ipr::Layer>();
-    auto third = std::make_shared<ipr::Layer>();
-    ipr::rendering::RasterCacheKey key{1, {0, 0, 10, 10, true}, 2};
+    lightmorph::rendering::RasterCache<int> cache;
+    auto first = std::make_shared<lightmorph::Layer>();
+    auto second = std::make_shared<lightmorph::Layer>();
+    auto third = std::make_shared<lightmorph::Layer>();
+    lightmorph::rendering::RasterCacheKey key{1, {0, 0, 10, 10, true}, 2};
     unsigned retained = 0;
     const auto retain = [&]() {
         ++retained;
@@ -161,23 +161,23 @@ static void checkRasterCache() {
 }
 
 static void checkObservers() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto child = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto child = std::make_shared<lightmorph::Layer>();
     root->addSublayer(child);
     TestRenderer first;
     TestRenderer second;
     first.setLayer(root);
     second.setLayer(root);
-    child->setContent(std::make_shared<ipr::LayerContent>());
+    child->setContent(std::make_shared<lightmorph::LayerContent>());
     require(first.contentChanges == 1 && second.contentChanges == 1, "both renderers receive scene mutations");
     first.setLayer(nullptr);
     child->setContent(nullptr);
     require(first.contentChanges == 1 && second.contentChanges == 2, "detaching one renderer preserves the other subscription");
     first.setLayer(child);
-    child->setContent(std::make_shared<ipr::LayerContent>());
+    child->setContent(std::make_shared<lightmorph::LayerContent>());
     require(first.contentChanges == 2 && second.contentChanges == 3, "nested renderer roots both receive changes");
 
-    ipr::ChangeObservers<> observers;
+    lightmorph::ChangeObservers<> observers;
     int firstOwner = 0;
     int secondOwner = 0;
     int thirdOwner = 0;
@@ -197,21 +197,21 @@ static void checkObservers() {
 int main() {
     // The observer deliveries counted here are those of a renderer drawing the model; under scene
     // commits they reach the render tree when a frame applies the commit (SceneCommitTests).
-    iprtest::removeFromEnvironment("IPR_SCENE_COMMIT");
+    lightmorphtest::removeFromEnvironment("LIGHTMORPH_SCENE_COMMIT");
     try {
         checkRasterCache();
         checkObservers();
         {
-            using namespace ipr::rendering;
-            auto layerOwner = std::make_shared<ipr::Layer>();
+            using namespace lightmorph::rendering;
+            auto layerOwner = std::make_shared<lightmorph::Layer>();
             auto &layer = *layerOwner;
-            auto blur = std::make_shared<ipr::BlurFilter>();
+            auto blur = std::make_shared<lightmorph::BlurFilter>();
             blur->setRadius(2);
             layer.setFilters({blur});
             const ProjectionBounds local{ProjectionBoundsKind::Finite, {0, 0, 10, 10}};
             LayerGeometry geometry(local, {ProjectionBoundsKind::Finite, {20, 20, 0, 0}});
             // The Gaussian's domain grows by 3.0 × its radius.
-            require(!geometry.applyFiltersAndClip(layer) && geometry.boundingBox().rect == ipr::Rect(-6.0, -6.0, 22.0, 22.0),
+            require(!geometry.applyFiltersAndClip(layer) && geometry.boundingBox().rect == lightmorph::Rect(-6.0, -6.0, 22.0, 22.0),
                 "zero-area content contributes nothing, wherever it lies");
             layer.setClipToBounds(true);
             LayerGeometry clipped(local, {ProjectionBoundsKind::Finite, {-10, -10, 40, 40}});
@@ -221,25 +221,25 @@ int main() {
             empty.applyFiltersAndClip(layer);
             require(empty.boundingBox().kind == ProjectionBoundsKind::Empty, "empty geometry is not expanded by filters");
 
-            auto backdropOwner = std::make_shared<ipr::BackdropLayer>();
+            auto backdropOwner = std::make_shared<lightmorph::BackdropLayer>();
             auto &backdrop = *backdropOwner;
             backdrop.setFilters({blur});
             LayerGeometry capture(local, {});
             require(!capture.applyFiltersAndClip(backdrop) && capture.boundingBox().rect == local.rect,
                 "blur growth within the input margin preserves the backdrop window");
             // Two displacements of 20 grow the domain by 40 against an input margin of 20.
-            auto first = std::make_shared<ipr::DisplacementMapFilter>();
+            auto first = std::make_shared<lightmorph::DisplacementMapFilter>();
             first->setAmount(20);
-            auto second = std::make_shared<ipr::DisplacementMapFilter>();
+            auto second = std::make_shared<lightmorph::DisplacementMapFilter>();
             second->setAmount(20);
             backdrop.setFilters({first, second});
             LayerGeometry croppedCapture(local, {});
             require(croppedCapture.applyFiltersAndClip(backdrop) && croppedCapture.boundingBox().rect == local.rect,
                 "backdrop output beyond the input margin is reported and remains cropped");
 
-            ipr::Layer child;
+            lightmorph::Layer child;
             child.setAnchorPoint({0, 0});
-            ipr::Transform3D eye;
+            lightmorph::Transform3D eye;
             eye.m14 = 1;
             eye.m44 = 0.5;
             child.setTransform(eye);
@@ -252,50 +252,50 @@ int main() {
             require(crossing.boundingBox().rect == local.rect, "clipping bounds an eye-crossing child envelope");
         }
         {
-            ipr::Layer layer;
+            lightmorph::Layer layer;
             layer.setBounds({-2, -3, 10, 20});
             layer.setClipToBounds(true);
-            ipr::RenderContext context;
+            lightmorph::RenderContext context;
             context.renderScale = 2;
-            context.mapping = ipr::rendering::ContextMapping::translation({3.25, 4.5});
+            context.mapping = lightmorph::rendering::ContextMapping::translation({3.25, 4.5});
             context.opacity = 0.25;
-            context.clipRect = ipr::Rect(0, 0, 1, 1);
-            const auto raster = ipr::rendering::rasterRectForEdges(2, 3, 12, 23, 2, 16384);
+            context.clipRect = lightmorph::Rect(0, 0, 1, 1);
+            const auto raster = lightmorph::rendering::rasterRectForEdges(2, 3, 12, 23, 2, 16384);
             context.configureOffscreen(layer, raster);
-            require(context.mapping.offset == ipr::Point{1.25, 1.5} && context.targetSize == ipr::Size{10, 20} &&
-                context.drawablePixelSize == ipr::Size{20, 40} && context.opacity == 1,
+            require(context.mapping.offset == lightmorph::Point{1.25, 1.5} && context.targetSize == lightmorph::Size{10, 20} &&
+                context.drawablePixelSize == lightmorph::Size{20, 40} && context.opacity == 1,
                 "offscreen state preserves integer allocation extent and resets local opacity");
-            require(context.clipRect == ipr::Rect(-0.75, -1.5, 10, 20),
+            require(context.clipRect == lightmorph::Rect(-0.75, -1.5, 10, 20),
                 "offscreen isolation replaces the enclosing clip instead of intersecting it");
-            ipr::RenderContext inherited = context;
+            lightmorph::RenderContext inherited = context;
             layer.setBounds({100, 100, 10, 10});
             inherited.clipToLayer(layer);
             require(inherited.clipRect && std::isinf(inherited.clipRect->origin.x) &&
-                context.clipRect == ipr::Rect(-0.75, -1.5, 10, 20),
+                context.clipRect == lightmorph::Rect(-0.75, -1.5, 10, 20),
                 "disjoint child clipping remains empty and does not change the enclosing context");
             layer.setClipToBounds(false);
             inherited.configureOffscreen(layer, raster);
             require(!inherited.clipRect, "an unclipped offscreen pass restores unbounded clipping");
             layer.setClipToBounds(true);
             layer.setBounds({1e308, 0, 1e307, 1});
-            require(ipr::rendering::layerClipBounds(layer, {}).value() == layer.bounds() &&
-                std::isinf(ipr::rendering::layerClipBounds(layer, {}, std::nullopt)->origin.x),
+            require(lightmorph::rendering::layerClipBounds(layer, {}).value() == layer.bounds() &&
+                std::isinf(lightmorph::rendering::layerClipBounds(layer, {}, std::nullopt)->origin.x),
                 "isolated clipping preserves extreme bounds while inherited clipping keeps its numeric envelope");
         }
         // Portable core value contracts must compile without platform frameworks.
-        static_assert(sizeof(ipr::RenderContentKind) == sizeof(uint8_t));
-        static_assert(sizeof(ipr::GlassVisualization) == sizeof(intptr_t));
-        const auto encoding = ipr::colorEncoding();
-        require(encoding.kind == ipr::RenderContentKind::Color && !encoding.empty,
+        static_assert(sizeof(lightmorph::RenderContentKind) == sizeof(uint8_t));
+        static_assert(sizeof(lightmorph::GlassVisualization) == sizeof(intptr_t));
+        const auto encoding = lightmorph::colorEncoding();
+        require(encoding.kind == lightmorph::RenderContentKind::Color && !encoding.empty,
             "color encoding preserves its public representation");
-        const auto refraction = ipr::defaultGlassInnerRefraction();
+        const auto refraction = lightmorph::defaultGlassInnerRefraction();
         require(refraction.amount == -12 && refraction.height == 20,
             "portable glass parameters retain the established defaults");
 
         {
-            using ipr::rendering::TexturePoolKey;
-            ipr::rendering::TexturePoolStorage<std::shared_ptr<size_t>> pool;
-            auto metrics = std::make_shared<ipr::FrameMetrics>();
+            using lightmorph::rendering::TexturePoolKey;
+            lightmorph::rendering::TexturePoolStorage<std::shared_ptr<size_t>> pool;
+            auto metrics = std::make_shared<lightmorph::FrameMetrics>();
             pool.setFrameMetrics(metrics);
             auto allocate = [](TexturePoolKey key) { return std::make_shared<size_t>(key.width * key.height * 4); };
             auto bytes = [](const std::shared_ptr<size_t> &resource) { return *resource; };
@@ -334,20 +334,20 @@ int main() {
             require(!released.expired(), "storage retains allocations after caller references are dropped");
             pool.purge();
             require(released.expired() && pool.count() == 0, "purge releases storage ownership");
-            require(ipr::rendering::normalizedTextureDimension(1) == 64 &&
-                ipr::rendering::normalizedTextureDimension(64) == 64 &&
-                ipr::rendering::normalizedTextureDimension(65) == 128 &&
-                ipr::rendering::normalizedTextureDimension(1025) == 1088 &&
-                ipr::rendering::normalizedTextureDimension(2049) == 2112,
+            require(lightmorph::rendering::normalizedTextureDimension(1) == 64 &&
+                lightmorph::rendering::normalizedTextureDimension(64) == 64 &&
+                lightmorph::rendering::normalizedTextureDimension(65) == 128 &&
+                lightmorph::rendering::normalizedTextureDimension(1025) == 1088 &&
+                lightmorph::rendering::normalizedTextureDimension(2049) == 2112,
                 "sizes round up to the 64-pixel texture allocation grid");
         }
 
         {
-            using namespace ipr::rendering;
+            using namespace lightmorph::rendering;
             const auto identity = translation(0, 0);
             const ProjectionBounds rectangle{ProjectionBoundsKind::Finite, {10, 20, -8, -12}};
             auto bounds = projectedBounds(rectangle, identity);
-            require(bounds.kind == ProjectionBoundsKind::Finite && bounds.rect == ipr::Rect{2, 8, 8, 12},
+            require(bounds.kind == ProjectionBoundsKind::Finite && bounds.rect == lightmorph::Rect{2, 8, 8, 12},
                 "projected bounds standardize negative extents");
             const ProjectionBounds unbounded{ProjectionBoundsKind::Unbounded, {}};
             require(projectedBounds(unbounded, identity).kind == ProjectionBoundsKind::Unbounded,
@@ -376,44 +376,44 @@ int main() {
             behind[8] = -1;
             require(projectedBounds(rectangle, behind).kind == ProjectionBoundsKind::Empty,
                 "geometry behind the eye is not projected");
-            ipr::Layer layer;
+            lightmorph::Layer layer;
             layer.setBounds({5, 7, 20, 10});
             layer.setAnchorPoint({0.25, 0.75});
             layer.setPosition({30, 40});
-            require(frameForLayer(layer).rect == ipr::Rect{25, 32.5, 20, 10}, "native frame respects its anchor");
-            layer.setTransform(ipr::Transform3D::scale(2, 2));
-            require(frameForLayer(layer).rect == ipr::Rect{20, 25, 40, 20},
+            require(frameForLayer(layer).rect == lightmorph::Rect{25, 32.5, 20, 10}, "native frame respects its anchor");
+            layer.setTransform(lightmorph::Transform3D::scale(2, 2));
+            require(frameForLayer(layer).rect == lightmorph::Rect{20, 25, 40, 20},
                 "native transformed frame includes bounds origin and anchor");
             require(frameForLayer(layer, {}).kind == ProjectionBoundsKind::Empty,
                 "platform empty bounds remain empty in a transformed frame");
         }
 
-        ipr::RenderContext originalContext;
+        lightmorph::RenderContext originalContext;
         originalContext.targetSize = {0.1, 0.2};
         originalContext.renderScale = 3;
         originalContext.drawablePixelSize = {1, 2};
-        originalContext.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+        originalContext.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
         auto passContext = originalContext;
-        passContext.mapping = ipr::rendering::ContextMapping::translation({7, 8});
-        passContext.clipRect = ipr::Rect{1, 2, 3, 4};
+        passContext.mapping = lightmorph::rendering::ContextMapping::translation({7, 8});
+        passContext.clipRect = lightmorph::Rect{1, 2, 3, 4};
         passContext.opacity = 0.25;
         passContext.frameMetrics->sequence = 9;
-        require(originalContext.mapping == ipr::rendering::ContextMapping{} && !originalContext.clipRect && originalContext.opacity == 1,
+        require(originalContext.mapping == lightmorph::rendering::ContextMapping{} && !originalContext.clipRect && originalContext.opacity == 1,
             "pass geometry is copied independently without platform types");
         require(originalContext.frameMetrics->sequence == 9, "passes share their frame record");
-        require(passContext.drawablePixelSize == ipr::Size{1, 2}, "pixel allocation is preserved independently of logical size");
-        passContext.clipRect = ipr::Rect{};
+        require(passContext.drawablePixelSize == lightmorph::Size{1, 2}, "pixel allocation is preserved independently of logical size");
+        passContext.clipRect = lightmorph::Rect{};
         require(passContext.clipRect.has_value(), "empty clipping remains distinct from unbounded clipping");
 
-        auto renderedRoot = std::make_shared<ipr::Layer>();
-        auto renderedChild = std::make_shared<ipr::Layer>();
-        auto renderedContent = std::make_shared<ipr::LayerContent>();
+        auto renderedRoot = std::make_shared<lightmorph::Layer>();
+        auto renderedChild = std::make_shared<lightmorph::Layer>();
+        auto renderedContent = std::make_shared<lightmorph::LayerContent>();
         renderedChild->setContent(renderedContent);
         renderedRoot->addSublayer(renderedChild);
         unsigned wakeups = 0;
         {
             TestRenderer backend;
-            ipr::LayerRenderer &renderer = backend;
+            lightmorph::LayerRenderer &renderer = backend;
             renderer.setRedrawHandler([&]() { ++wakeups; });
             renderer.setNeedsRedraw();
             renderer.renderIfNeeded();
@@ -441,7 +441,7 @@ int main() {
             renderer.setRenderScale(2);
             require(renderer.renderScale() == 2 && renderer.needsRedraw(), "scale belongs to the common renderer");
             renderer.renderIfNeeded();
-            renderer.setLayer(std::make_shared<ipr::Layer>());
+            renderer.setLayer(std::make_shared<lightmorph::Layer>());
             renderer.renderIfNeeded();
             renderedContent->didChange();
             require(!renderer.needsRedraw(), "replaced roots no longer invalidate their former renderer");
@@ -452,50 +452,50 @@ int main() {
         require(wakeups == wakeupsAfterDestruction, "renderer destruction detaches its scene callback");
 
         auto imageSource = std::make_shared<TestImageSource>();
-        auto image = std::make_shared<ipr::ImageContent>(imageSource);
+        auto image = std::make_shared<lightmorph::ImageContent>(imageSource);
         std::vector<uint8_t> pixels;
         require(!image->copyPixels(20, 10, pixels) && pixels.empty(), "short image output is rejected and cleared before retry");
         imageSource->complete = true;
         require(image->copyPixels(20, 10, pixels) && pixels.size() == 800, "valid image input can be retried");
         require(!image->copyPixels(std::numeric_limits<size_t>::max(), 10, pixels) && pixels.empty(),
             "image byte-size overflow is rejected before calling the input");
-        require(image->setScale(2) && image->contentSize(3) == ipr::Size{30, 15},
+        require(image->setScale(2) && image->contentSize(3) == lightmorph::Size{30, 15},
             "native image dimensions combine source and render scales");
-        require(image->rasterSize(3) == ipr::Size{20, 10}, "source pixels remain independent of display scale");
+        require(image->rasterSize(3) == lightmorph::Size{20, 10}, "source pixels remain independent of display scale");
         require(!image->setScale(0) && image->scale() == 2, "invalid scale does not change image metadata");
         // A region of whole pixels is cut from the whole raster by default; regions reaching
         // outside the image or with partial pixels are refused.
-        auto coordinates = std::make_shared<ipr::ImageContent>(std::make_shared<CoordinateImageSource>());
+        auto coordinates = std::make_shared<lightmorph::ImageContent>(std::make_shared<CoordinateImageSource>());
         require(coordinates->rasterizesRegions(), "a whole-pixel image renders regions");
         require(coordinates->copyRegionPixels({3, 2, 5, 4}, pixels) && pixels.size() == 5 * 4 * 4 &&
             pixels[0] == 3 && pixels[1] == 2 && pixels[(3 * 5 + 4) * 4] == 7 && pixels[(3 * 5 + 4) * 4 + 1] == 5,
             "a region holds the image's pixels at its own origin");
         require(!coordinates->copyRegionPixels({18, 0, 4, 4}, pixels) && pixels.empty(), "a region past the image is refused");
         require(!coordinates->copyRegionPixels({0.5, 0, 4, 4}, pixels) && pixels.empty(), "a region of partial pixels is refused");
-        auto intrinsicLayer = std::make_shared<ipr::ShapeLayer>();
+        auto intrinsicLayer = std::make_shared<lightmorph::ShapeLayer>();
         intrinsicLayer->setBounds({0, 0, 20, 10});
         // An ellipse rasterizes at the layer's size; a solid rectangle over the bounds would take
         // a small uniform raster instead (LayerTests).
-        intrinsicLayer->setPath(ipr::Path::ellipse({0, 0, 20, 10}).data());
-        auto intrinsic = ipr::contentForLayer(intrinsicLayer);
-        require(intrinsic == intrinsicLayer->content() && intrinsic == ipr::contentForLayer(intrinsicLayer),
+        intrinsicLayer->setPath(lightmorph::Path::ellipse({0, 0, 20, 10}).data());
+        auto intrinsic = lightmorph::contentForLayer(intrinsicLayer);
+        require(intrinsic == intrinsicLayer->content() && intrinsic == lightmorph::contentForLayer(intrinsicLayer),
             "intrinsic content has one native identity without a backend");
-        require(intrinsic->contentSize(2) == ipr::Size{40, 20}, "native shape content reports scaled dimensions");
+        require(intrinsic->contentSize(2) == lightmorph::Size{40, 20}, "native shape content reports scaled dimensions");
         intrinsicLayer.reset();
-        require(intrinsic->contentSize(2) == ipr::emptyContentSize, "intrinsic content does not retain its layer");
-        auto root = std::make_shared<ipr::Layer>();
-        auto child = std::make_shared<ipr::Layer>();
+        require(intrinsic->contentSize(2) == lightmorph::emptyContentSize, "intrinsic content does not retain its layer");
+        auto root = std::make_shared<lightmorph::Layer>();
+        auto child = std::make_shared<lightmorph::Layer>();
         root->addSublayer(child);
-        auto filter = std::make_shared<ipr::Filter>();
-        auto content = std::make_shared<ipr::LayerContent>();
+        auto filter = std::make_shared<lightmorph::Filter>();
+        auto content = std::make_shared<lightmorph::LayerContent>();
         child->setFilters({filter});
         child->setContent(content);
         unsigned redraws = 0;
         unsigned contentChanges = 0;
-        root->setRenderingChangeHandler([&](ipr::Layer &layer, ipr::LayerChange change) {
+        root->setRenderingChangeHandler([&](lightmorph::Layer &layer, lightmorph::LayerChange change) {
             require(&layer == child.get(), "invalidation preserves the changed layer identity");
             ++redraws;
-            if (change == ipr::LayerChange::Content) {
+            if (change == lightmorph::LayerChange::Content) {
                 ++contentChanges;
             }
         });
@@ -511,44 +511,44 @@ int main() {
         require(redraws == detachedCount, "replaced resources stop invalidating their old owner");
         root->setRenderingChangeHandler({});
 
-        auto blur = std::make_shared<ipr::BlurFilter>();
+        auto blur = std::make_shared<lightmorph::BlurFilter>();
         child->setFilters({blur});
         auto revision = child->rasterRevision();
         blur->setRadius(4);
         require(child->rasterRevision() == revision + 1, "native blur invalidates its owner");
         require(!blur->setRadius(4), "unchanged parameters do not invalidate again");
-        require(blur->outputBounds({10, 20, 30, 40}) == ipr::Rect(10 - 12.0, 20 - 12.0, 30 + 24.0, 40 + 24.0),
+        require(blur->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10 - 12.0, 20 - 12.0, 30 + 24.0, 40 + 24.0),
             "the blur's domain grows by 3.0 sigma");
-        auto colorMatrix = std::make_shared<ipr::ColorMatrixFilter>();
+        auto colorMatrix = std::make_shared<lightmorph::ColorMatrixFilter>();
         child->setFilters({colorMatrix});
         revision = child->rasterRevision();
         require(colorMatrix->colorMatrix().isIdentity(), "native color matrix defaults to identity");
-        ipr::ColorMatrix tint;
+        lightmorph::ColorMatrix tint;
         tint.m25 = 0.5f;
         require(colorMatrix->setColorMatrix(tint) && child->rasterRevision() == revision + 1,
             "native color matrix invalidates its owner");
         require(!colorMatrix->setColorMatrix(tint), "an unchanged matrix does not invalidate again");
-        ipr::ColorMatrix invalid = tint;
+        lightmorph::ColorMatrix invalid = tint;
         invalid.m44 = std::numeric_limits<float>::quiet_NaN();
         require(!colorMatrix->setColorMatrix(invalid) && colorMatrix->colorMatrix() == tint,
             "a non-finite matrix entry is rejected and the previous matrix kept");
-        require(colorMatrix->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) && colorMatrix->inputMargin() == 0,
+        require(colorMatrix->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) && colorMatrix->inputMargin() == 0,
             "native color matrix keeps the input extent");
         require(colorMatrix->allowsRasterCaching(), "native color matrix output may be cached");
         const float nan = std::numeric_limits<float>::quiet_NaN();
-        auto colorAdd = std::make_shared<ipr::ColorAddFilter>();
+        auto colorAdd = std::make_shared<lightmorph::ColorAddFilter>();
         child->setFilters({colorAdd});
         revision = child->rasterRevision();
-        require(colorAdd->color() == ipr::Color{0, 0, 0, 0} && colorAdd->premultipliedColor() == ipr::Color{0, 0, 0, 0},
+        require(colorAdd->color() == lightmorph::Color{0, 0, 0, 0} && colorAdd->premultipliedColor() == lightmorph::Color{0, 0, 0, 0},
             "native color add defaults to adding nothing");
         require(colorAdd->setColor({0.5f, 0.25f, 0, 0.5f}) && child->rasterRevision() == revision + 1, "native color add invalidates its owner");
         require(!colorAdd->setColor({0.5f, 0.25f, 0, 0.5f}), "an unchanged color does not invalidate again");
-        require(colorAdd->premultipliedColor() == ipr::Color{0.25f, 0.125f, 0, 0.5f}, "the added term is the color premultiplied by its alpha");
-        require(colorAdd->setColor({2, -1, 0.5f, 3}) && colorAdd->color() == ipr::Color{1, 0, 0.5f, 1}, "color add components clamp to [0, 1]");
-        require(!colorAdd->setColor({nan, 0, 0, 1}) && colorAdd->color() == ipr::Color{1, 0, 0.5f, 1}, "a non-finite color component is rejected");
-        require(colorAdd->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) && colorAdd->inputMargin() == 0 && colorAdd->allowsRasterCaching(),
+        require(colorAdd->premultipliedColor() == lightmorph::Color{0.25f, 0.125f, 0, 0.5f}, "the added term is the color premultiplied by its alpha");
+        require(colorAdd->setColor({2, -1, 0.5f, 3}) && colorAdd->color() == lightmorph::Color{1, 0, 0.5f, 1}, "color add components clamp to [0, 1]");
+        require(!colorAdd->setColor({nan, 0, 0, 1}) && colorAdd->color() == lightmorph::Color{1, 0, 0.5f, 1}, "a non-finite color component is rejected");
+        require(colorAdd->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) && colorAdd->inputMargin() == 0 && colorAdd->allowsRasterCaching(),
             "native color add keeps the input extent and may be cached");
-        auto pair = std::make_shared<ipr::OpacityPairFilter>();
+        auto pair = std::make_shared<lightmorph::OpacityPairFilter>();
         child->setFilters({pair});
         revision = child->rasterRevision();
         require(pair->amount() == 0, "opacity pair defaults to identity");
@@ -556,51 +556,51 @@ int main() {
         require(!pair->setAmount(0.5) && !pair->setAmount(nan), "unchanged and non-finite amounts do not invalidate");
         require(pair->setAmount(2) && pair->amount() == 1 && !pair->setAmount(3), "opacity pair clamps before invalidating");
         require(pair->setAmount(-1) && pair->amount() == 0, "opacity pair clamps negative amounts");
-        require(pair->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) && pair->inputMargin() == 0 && pair->allowsRasterCaching(), "opacity pair preserves extent and supports raster caching");
-        auto brightness = std::make_shared<ipr::ColorBrightnessFilter>();
+        require(pair->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) && pair->inputMargin() == 0 && pair->allowsRasterCaching(), "opacity pair preserves extent and supports raster caching");
+        auto brightness = std::make_shared<lightmorph::ColorBrightnessFilter>();
         child->setFilters({brightness});
         revision = child->rasterRevision();
         require(brightness->amount() == 0, "native brightness defaults to zero");
         require(brightness->setAmount(-0.25) && child->rasterRevision() == revision + 1, "native brightness invalidates its owner");
         require(!brightness->setAmount(-0.25) && !brightness->setAmount(std::numeric_limits<double>::infinity()) && brightness->amount() == -0.25,
             "unchanged or non-finite brightness amounts are ignored");
-        require(brightness->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) && brightness->inputMargin() == 0 && brightness->allowsRasterCaching(),
+        require(brightness->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) && brightness->inputMargin() == 0 && brightness->allowsRasterCaching(),
             "native brightness keeps the input extent and may be cached");
-        auto threshold = std::make_shared<ipr::AlphaThresholdFilter>();
+        auto threshold = std::make_shared<lightmorph::AlphaThresholdFilter>();
         child->setFilters({threshold});
         revision = child->rasterRevision();
-        require(threshold->amount() == 0.5 && threshold->color() == ipr::Color{0, 0, 0, 1}, "native alpha threshold defaults to one half and opaque black");
+        require(threshold->amount() == 0.5 && threshold->color() == lightmorph::Color{0, 0, 0, 1}, "native alpha threshold defaults to one half and opaque black");
         require(threshold->setAmount(0.25) && child->rasterRevision() == revision + 1, "native alpha threshold amount invalidates its owner");
-        require(threshold->setColor({0, 2, 0, 0.5f}) && threshold->color() == ipr::Color{0, 1, 0, 0.5f} && child->rasterRevision() == revision + 2,
+        require(threshold->setColor({0, 2, 0, 0.5f}) && threshold->color() == lightmorph::Color{0, 1, 0, 0.5f} && child->rasterRevision() == revision + 2,
             "native alpha threshold color clamps and invalidates its owner");
         require(!threshold->setAmount(nan) && !threshold->setColor({0, 0, std::numeric_limits<float>::infinity(), 1}) && threshold->amount() == 0.25 &&
-                threshold->color() == ipr::Color{0, 1, 0, 0.5f},
+                threshold->color() == lightmorph::Color{0, 1, 0, 0.5f},
             "non-finite alpha threshold values are rejected");
-        require(threshold->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) && threshold->inputMargin() == 0 && threshold->allowsRasterCaching(),
+        require(threshold->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) && threshold->inputMargin() == 0 && threshold->allowsRasterCaching(),
             "native alpha threshold keeps the input extent and may be cached");
-        auto smooth = std::make_shared<ipr::AlphaSmoothThresholdFilter>();
+        auto smooth = std::make_shared<lightmorph::AlphaSmoothThresholdFilter>();
         child->setFilters({smooth});
         revision = child->rasterRevision();
-        require(smooth->start() == 0.25 && smooth->end() == 0.75 && smooth->amount() == 0.5 && smooth->color() == ipr::Color{0, 0, 0, 1},
+        require(smooth->start() == 0.25 && smooth->end() == 0.75 && smooth->amount() == 0.5 && smooth->color() == lightmorph::Color{0, 0, 0, 1},
             "native alpha smooth threshold defaults to the 0.25 to 0.75 ramp with gain one half and opaque black");
         require(smooth->setStart(-0.5) && smooth->setEnd(1.5) && child->rasterRevision() == revision + 2, "start and end accept values beyond [0, 1] and invalidate");
         require(smooth->setAmount(3) && smooth->amount() == 1 && !smooth->setAmount(2) && child->rasterRevision() == revision + 3, "the gain clamps to [0, 1]");
         require(!smooth->setStart(nan) && !smooth->setEnd(std::numeric_limits<double>::infinity()) && !smooth->setAmount(nan) && smooth->start() == -0.5 && smooth->end() == 1.5,
             "non-finite smooth threshold values are rejected");
-        require(smooth->setColor({0, 2, 0, 0.5f}) && smooth->color() == ipr::Color{0, 1, 0, 0.5f}, "the smooth threshold color clamps");
-        require(smooth->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) && smooth->inputMargin() == 0 && smooth->allowsRasterCaching(),
+        require(smooth->setColor({0, 2, 0, 0.5f}) && smooth->color() == lightmorph::Color{0, 1, 0, 0.5f}, "the smooth threshold color clamps");
+        require(smooth->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) && smooth->inputMargin() == 0 && smooth->allowsRasterCaching(),
             "native alpha smooth threshold keeps the input extent and may be cached");
-        auto multiply = std::make_shared<ipr::MultiplyColorFilter>();
+        auto multiply = std::make_shared<lightmorph::MultiplyColorFilter>();
         child->setFilters({multiply});
         revision = child->rasterRevision();
-        require(multiply->color() == ipr::Color{1, 1, 1, 1} && multiply->premultipliedColor() == ipr::Color{1, 1, 1, 1}, "native multiply color defaults to opaque white");
-        require(multiply->setColor({0.5f, 1, 0.25f, 0.5f}) && child->rasterRevision() == revision + 1 && multiply->premultipliedColor() == ipr::Color{0.25f, 0.5f, 0.125f, 0.5f},
+        require(multiply->color() == lightmorph::Color{1, 1, 1, 1} && multiply->premultipliedColor() == lightmorph::Color{1, 1, 1, 1}, "native multiply color defaults to opaque white");
+        require(multiply->setColor({0.5f, 1, 0.25f, 0.5f}) && child->rasterRevision() == revision + 1 && multiply->premultipliedColor() == lightmorph::Color{0.25f, 0.5f, 0.125f, 0.5f},
             "native multiply color invalidates and premultiplies");
-        require(!multiply->setColor({0.5f, 1, 0.25f, 0.5f}) && multiply->setColor({2, -1, 0.5f, 3}) && multiply->color() == ipr::Color{1, 0, 0.5f, 1},
+        require(!multiply->setColor({0.5f, 1, 0.25f, 0.5f}) && multiply->setColor({2, -1, 0.5f, 3}) && multiply->color() == lightmorph::Color{1, 0, 0.5f, 1},
             "multiply color components clamp to [0, 1]");
-        require(!multiply->setColor({nan, 1, 1, 1}) && multiply->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) && multiply->allowsRasterCaching(),
+        require(!multiply->setColor({nan, 1, 1, 1}) && multiply->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) && multiply->allowsRasterCaching(),
             "non-finite multiply colors are rejected; the extent is kept");
-        auto vibrant = std::make_shared<ipr::VibrantColorMatrixFilter>();
+        auto vibrant = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
         child->setFilters({vibrant});
         revision = child->rasterRevision();
         require(
@@ -608,11 +608,11 @@ int main() {
                 !vibrant->preservesHue() && vibrant->sourceLayers().empty(),
             "native vibrant color matrix defaults to identity, not backdrop-aware, no limit"
         );
-        auto maskLayer = std::make_shared<ipr::Layer>();
-        ipr::ColorMatrix vibrantTint;
+        auto maskLayer = std::make_shared<lightmorph::Layer>();
+        lightmorph::ColorMatrix vibrantTint;
         vibrantTint.m25 = 0.5f;
         require(vibrant->setColorMatrix(vibrantTint) && child->rasterRevision() == revision + 1 && !vibrant->setColorMatrix(vibrantTint), "native vibrant matrix invalidates once");
-        ipr::ColorMatrix vibrantInvalid = vibrantTint;
+        lightmorph::ColorMatrix vibrantInvalid = vibrantTint;
         vibrantInvalid.m11 = nan;
         require(!vibrant->setColorMatrix(vibrantInvalid) && vibrant->colorMatrix() == vibrantTint, "a non-finite vibrant matrix entry is rejected");
         require(
@@ -624,30 +624,30 @@ int main() {
             "the vibrant clamp limit rejects negative and non-finite values");
         require(vibrant->setPreservesHue(true) && !vibrant->setPreservesHue(true) && child->rasterRevision() == revision + 4, "hue preservation invalidates once");
         require(
-            vibrant->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) &&
+            vibrant->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) &&
                 !vibrant->generatesPixelsWithoutInput() && vibrant->allowsRasterCaching(),
             "the vibrant matrix keeps its input's extent and draws nothing without coverage"
         );
         {
-            auto map = std::make_shared<ipr::DisplacementMapFilter>();
+            auto map = std::make_shared<lightmorph::DisplacementMapFilter>();
             child->setFilters({map});
             const auto before = child->rasterRevision();
             require(map->setAmount(-17.5) && map->inputMargin() == 17.5, "negative displacement captures both directions");
             require(!map->setAmount(-17.5) && !map->setAmount(nan), "invalid and repeated amounts do not invalidate");
-            require(map->setMap(root) && map->sourceLayers() == std::vector<std::shared_ptr<ipr::Layer>>{root}, "map binding is authoritative in Core");
+            require(map->setMap(root) && map->sourceLayers() == std::vector<std::shared_ptr<lightmorph::Layer>>{root}, "map binding is authoritative in Core");
             require(child->rasterRevision() == before + 2, "amount and binding each invalidate once");
             require(map->setMap(nullptr) && map->sourceLayers().empty(), "clearing the map releases its binding");
-            const ipr::SDFGlassDisplacementEffect field;
+            const lightmorph::SDFGlassDisplacementEffect field;
             require(field.height == 20 && field.curvature == 1 && field.angle == 0 && field.maskOffset == 0,
                 "glass displacement default values match expected configuration");
-            require(ipr::rendering::sdfClampedUnit(-1) == 0 && ipr::rendering::sdfClampedUnit(2) == 1 &&
-                ipr::rendering::sdfClampedUnit(0.5) == 0.5, "curvature is clamped");
-            require(map->outputBounds({10, 20, 30, 40}) == ipr::Rect(-7.5, 2.5, 65, 75),
+            require(lightmorph::rendering::sdfClampedUnit(-1) == 0 && lightmorph::rendering::sdfClampedUnit(2) == 1 &&
+                lightmorph::rendering::sdfClampedUnit(0.5) == 0.5, "curvature is clamped");
+            require(map->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(-7.5, 2.5, 65, 75),
                 "displacement draws up to its amount beyond its input bounds");
         }
         {
-            auto foreground = std::make_shared<ipr::GlassForegroundFilter>();
-            const ipr::GlassForegroundInputs defaults;
+            auto foreground = std::make_shared<lightmorph::GlassForegroundFilter>();
+            const lightmorph::GlassForegroundInputs defaults;
             require(
                 foreground->inputs() == defaults && defaults.refractionAmount == -150 &&
                     defaults.refractionHeight == 100 && defaults.refractionOffset == -10 &&
@@ -666,7 +666,7 @@ int main() {
             require(!foreground->setAberrationAmount(-9) && !foreground->setAberrationAmount(nan),
                 "unchanged and non-finite foreground values do not invalidate");
             require(child->rasterRevision() == before + 2, "foreground parameter changes invalidate owners");
-            auto shape = std::make_shared<ipr::SDFLayer>();
+            auto shape = std::make_shared<lightmorph::SDFLayer>();
             require(foreground->setShape(shape) && foreground->sourceLayers().front() == shape,
                 "foreground declares its raw field dependency");
             require(foreground->setShape(nullptr) && foreground->sourceLayers().empty(), "foreground releases its field");
@@ -676,12 +676,12 @@ int main() {
                     foreground->setEdgeOpacityEnd(2) && foreground->edgeOpacityEnd() == 2,
                 "foreground keys are held as set"
             );
-            ipr::rendering::GlassForegroundContext context;
+            lightmorph::rendering::GlassForegroundContext context;
             context.transform = {2, 0, 0, -2};
             context.sourceScale = 1;
             context.sourceWidth = 128;
             context.sourceHeight = 64;
-            const auto params = ipr::rendering::glassForegroundRender(foreground->inputs(), context);
+            const auto params = lightmorph::rendering::glassForegroundRender(foreground->inputs(), context);
             require(
                 params.edgeFade[2] == 0 && params.edgeFade[3] == 1 &&
                     params.dispersion[1] == -1 && params.refraction[0] == 6 &&
@@ -696,11 +696,11 @@ int main() {
             );
             require(
                 foreground->allowsRasterCaching() &&
-                    foreground->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40),
+                    foreground->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40),
                 "foreground allows raster caching and draws within its source surface"
             );
         }
-        auto variableBlur = std::make_shared<ipr::VariableBlurFilter>();
+        auto variableBlur = std::make_shared<lightmorph::VariableBlurFilter>();
         child->setFilters({variableBlur});
         revision = child->rasterRevision();
         require(
@@ -732,16 +732,16 @@ int main() {
         require(variableBlur->setFillMask(maskLayer) && variableBlur->sourceLayers().size() == 1 && variableBlur->setMask(nullptr) &&
                 variableBlur->sourceLayers().size() == 1 && variableBlur->sourceLayers().front() == maskLayer && variableBlur->setFillMask(nullptr),
             "a fill mask shared with the blur mask is declared once, and on its own after the blur mask is cleared");
-        require(variableBlur->sourceLayers().empty() && variableBlur->outputBounds({10, 20, 30, 40}) == ipr::Rect(10, 20, 30, 40) && variableBlur->allowsRasterCaching(),
+        require(variableBlur->sourceLayers().empty() && variableBlur->outputBounds({10, 20, 30, 40}) == lightmorph::Rect(10, 20, 30, 40) && variableBlur->allowsRasterCaching(),
             "clearing the variable blur masks removes the sources; the extent is kept");
-        require(ipr::GlassFace{}.fillColor.alpha == 0, "zero-initialized glass face retains transparent fill");
-        ipr::GlassBackgroundFilter glass;
+        require(lightmorph::GlassFace{}.fillColor.alpha == 0, "zero-initialized glass face retains transparent fill");
+        lightmorph::GlassBackgroundFilter glass;
         const auto lightingVersion = glass.revision();
         require(glass.setKeyFillHighlight({0.4, 1, 0, 1.3, -0.5, -0.3, 0.75}), "Lighting update rejected");
         require(glass.revision() != lightingVersion, "Lighting did not invalidate the filter");
         const auto lighting = glass.keyFillHighlight();
         require(!glass.setKeyFillHighlight(lighting), "Unchanged lighting invalidated the filter");
-        const auto lightingCopy = std::static_pointer_cast<ipr::GlassBackgroundFilter>(glass.makeCopy());
+        const auto lightingCopy = std::static_pointer_cast<lightmorph::GlassBackgroundFilter>(glass.makeCopy());
         require(lightingCopy->keyFillHighlight() == lighting, "Lighting lost during scene snapshot copy");
         glass.setKeyFillHighlight({});
         auto blurConfiguration = glass.blur();
@@ -753,7 +753,7 @@ int main() {
                 std::abs(glass.inputMargin() - (2.0 * 6.0 + 12.0 + 1.0)) < 1e-12 &&
                 glass.regionOfInterestOutset() == glass.inputMargin(),
             "the blur adapter clamps its widths, and the glass reads the backdrop up to its region of interest");
-        const ipr::Rect ringBounds(10, 20, 30, 40);
+        const lightmorph::Rect ringBounds(10, 20, 30, 40);
         require(glass.outputBounds(ringBounds) == ringBounds, "a glass without shadow or ring draws over its bounds");
         glass.setRingShadow({4, 5, 8, 1, 1});
         require(glass.outputBounds(ringBounds) == ringBounds, "a masked ring does not enlarge the draw");
@@ -761,10 +761,10 @@ int main() {
         {
             // Texture path: bounds outset by sqrt(2) * blur * gaussianExpansionFactor(opacity),
             // moved by the ring's offset.
-            const double outset = 5 * std::numbers::sqrt2 * ipr::rendering::gaussianExpansionFactor(1);
-            const ipr::Rect ring(10 - outset, 20 - outset + 8, 30 + 2 * outset, 40 + 2 * outset);
+            const double outset = 5 * std::numbers::sqrt2 * lightmorph::rendering::gaussianExpansionFactor(1);
+            const lightmorph::Rect ring(10 - outset, 20 - outset + 8, 30 + 2 * outset, 40 + 2 * outset);
             const double top = std::min(ring.origin.y, ringBounds.origin.y);
-            const ipr::Rect expected(ring.origin.x, top, ring.size.width, ring.origin.y + ring.size.height - top);
+            const lightmorph::Rect expected(ring.origin.x, top, ring.size.width, ring.origin.y + ring.size.height - top);
             require(glass.outputBounds(ringBounds) == expected, "an unmasked ring draws its outset region");
         }
         glass.setRingShadow({4, 5, 8, 1, 1});
@@ -772,12 +772,12 @@ int main() {
         glass.setDropShadow({0.5, 4, 1, 8, {0, 0, 0, 0.3f}});
         require(glass.dropShadow().opacity == 0.5 && glass.hasDropShadow() && glass.inputs().shadowVibrancyContribution == 0,
             "the drop shadow adapter sets no vibrancy");
-        require(glass.outputBounds(ringBounds) == ipr::Rect(3, 20, 46, 56),
+        require(glass.outputBounds(ringBounds) == lightmorph::Rect(3, 20, 46, 56),
             "the drop shadow's draw is the bounds moved by its offset and outset by twice its radius");
         require(glass.setDropShadow({NAN, -1, INFINITY, 8, {NAN, 0, 0, 1}}) && !glass.hasDropShadow() &&
                     glass.dropShadow().offsetX == 1 && glass.dropShadow().color.alpha == 0.3f,
             "non-finite drop shadow values keep the previous ones, and a negative radius is none");
-        glass.setDropShadow(ipr::defaultGlassDropShadow());
+        glass.setDropShadow(lightmorph::defaultGlassDropShadow());
         require(glass.outputBounds(ringBounds) == ringBounds && !glass.hasDropShadow(), "the default drop shadow draws nothing");
         child->setFilters({});
 
@@ -786,11 +786,11 @@ int main() {
         child->setAnchorPoint({0.25, 0.75});
         child->setFrame({10, 20, 40, 80});
         require(child->name() == "native layer", "name belongs to the native layer");
-        require(child->position() == ipr::Point{20, 80}, "frame applies the native anchor point");
+        require(child->position() == lightmorph::Point{20, 80}, "frame applies the native anchor point");
 
-        auto shape = std::make_shared<ipr::ShapeLayer>();
-        auto path = ipr::Path::rectangle({10, 20, -8, -12});
-        require(path.boundingBox() == ipr::Rect(2, 8, 8, 12), "negative rectangle extents are standardized");
+        auto shape = std::make_shared<lightmorph::ShapeLayer>();
+        auto path = lightmorph::Path::rectangle({10, 20, -8, -12});
+        require(path.boundingBox() == lightmorph::Rect(2, 8, 8, 12), "negative rectangle extents are standardized");
         shape->setPath(path.data());
         const auto shapeData = shape->pathData()->points;
         path.removeAllPoints();
@@ -800,13 +800,13 @@ int main() {
         shape->setFillColor({1, 0, 0, 1});
         require(shape->topology(1) == topology && shape->topologyPreparationCount() == preparationCount,
             "color mutation preserves prepared geometry");
-        auto twin = std::make_shared<ipr::ShapeLayer>();
+        auto twin = std::make_shared<lightmorph::ShapeLayer>();
         twin->setPath(*shape->pathData());
         require(twin->topology(1) == topology, "layers with equal geometry share what is prepared from it");
         require(twin->topology(2) != topology, "another scale prepares another geometry");
-        twin->setFillRule(ipr::path::FillRule::EvenOdd);
+        twin->setFillRule(lightmorph::path::FillRule::EvenOdd);
         require(twin->topology(1) != topology, "another fill rule prepares another geometry");
-        std::weak_ptr<const ipr::path::PathTopology> unused = twin->topology(1);
+        std::weak_ptr<const lightmorph::path::PathTopology> unused = twin->topology(1);
         twin.reset();
         require(unused.expired(), "geometry that no layer uses is not kept");
         shape->initializeIntrinsicContent(content);
@@ -814,63 +814,63 @@ int main() {
         require(shape->content() == content, "clearing public content preserves intrinsic content");
         bool rejected = false;
         try {
-            shape->setContent(std::make_shared<ipr::LayerContent>());
+            shape->setContent(std::make_shared<lightmorph::LayerContent>());
         } catch (const std::invalid_argument &) {
             rejected = true;
         }
         require(rejected, "native callers cannot replace intrinsic shape content");
-        require(ipr::BackdropLayer().capturesBackdrop(), "backdrop behavior is native");
+        require(lightmorph::BackdropLayer().capturesBackdrop(), "backdrop behavior is native");
         {
-            std::vector<std::pair<ipr::DiagnosticLevel, std::string>> captured;
-            ipr::ScopedDiagnosticSink sink([&](const ipr::Diagnostic &diagnostic) {
+            std::vector<std::pair<lightmorph::DiagnosticLevel, std::string>> captured;
+            lightmorph::ScopedDiagnosticSink sink([&](const lightmorph::Diagnostic &diagnostic) {
                 captured.emplace_back(diagnostic.level, std::string(diagnostic.message));
             });
-            IPR_REPORT_ERROR("Test", "value ", 3, " at ", 0.5, " ", true);
-            require(captured.size() == 1 && captured.back().first == ipr::DiagnosticLevel::Error &&
+            LIGHTMORPH_REPORT_ERROR("Test", "value ", 3, " at ", 0.5, " ", true);
+            require(captured.size() == 1 && captured.back().first == lightmorph::DiagnosticLevel::Error &&
                     captured.back().second == "value 3 at 0.5 true",
                 "error reports concatenate their parts without a format string");
-            IPR_REPORT_MISUSE("Test", "misuse");
-            IPR_TRACE("Test", "trace");
-            #if defined(IPR_DEBUG)
+            LIGHTMORPH_REPORT_MISUSE("Test", "misuse");
+            LIGHTMORPH_TRACE("Test", "trace");
+            #if defined(LIGHTMORPH_DEBUG)
             require(captured.size() == 3, "misuse and trace reports are compiled into debug builds");
             #else
             require(captured.size() == 1, "misuse and trace reports are compiled out of release builds");
             #endif
             captured.clear();
-            ipr::DiagnosticGate gate;
-            gate.report(ipr::DiagnosticLevel::Error, "Test", "a");
-            gate.report(ipr::DiagnosticLevel::Error, "Test", "a");
-            gate.report(ipr::DiagnosticLevel::Error, "Test", "b");
+            lightmorph::DiagnosticGate gate;
+            gate.report(lightmorph::DiagnosticLevel::Error, "Test", "a");
+            gate.report(lightmorph::DiagnosticLevel::Error, "Test", "a");
+            gate.report(lightmorph::DiagnosticLevel::Error, "Test", "b");
             gate.reset();
-            gate.report(ipr::DiagnosticLevel::Error, "Test", "b");
+            gate.report(lightmorph::DiagnosticLevel::Error, "Test", "b");
             require(captured.size() == 3, "a gate suppresses a repeated message until it is reset");
-            ipr::ReportedOnce<int> once;
+            lightmorph::ReportedOnce<int> once;
             require(once.shouldReport(1, 1) && !once.shouldReport(1, 1) && once.shouldReport(1, 2) && once.shouldReport(2, 1),
                 "flags are reported once per subject");
             once.reset(1, 1);
             require(once.shouldReport(1, 1), "a reset flag reports again");
             once.forget(1);
             require(once.shouldReport(1, 2), "a forgotten subject reports again");
-            ipr::FrameMetrics metrics;
+            lightmorph::FrameMetrics metrics;
             metrics.sequence = 7;
             metrics.submission = 4;
-            metrics.status = ipr::FrameStatus::completed;
+            metrics.status = lightmorph::FrameStatus::completed;
             metrics.completed = true;
             metrics.analysisMS = 1.5;
             metrics.encodeMS = 2.25;
             metrics.completionLatencyMS = 0.5;
             metrics.analyzedLayers = 3;
-            const std::string text = ipr::description(metrics);
+            const std::string text = lightmorph::description(metrics);
             require(text.rfind("sequence=7 submission=4 status=completed completed=1 analysis=1.500 ", 0) == 0 &&
                     text.find(" encode=2.250 ") != std::string::npos &&
                     text.find(" completionLatency=0.500 ") != std::string::npos &&
                     text.find(" layers=3 ") != std::string::npos,
                 "frame metrics describe themselves in the trace line format");
-            require(std::string(ipr::description(ipr::FrameStatus::notSubmitted)) == "notSubmitted" &&
-                    std::string(ipr::description(ipr::FrameStatus::error)) == "error",
+            require(std::string(lightmorph::description(lightmorph::FrameStatus::notSubmitted)) == "notSubmitted" &&
+                    std::string(lightmorph::description(lightmorph::FrameStatus::error)) == "error",
                 "frame statuses describe themselves");
         }
-        require(ipr::diagnosticSink() != nullptr, "the default sink is restored after a scoped sink");
+        require(lightmorph::diagnosticSink() != nullptr, "the default sink is restored after a scoped sink");
         std::cout << "Native engine ownership and geometry checks passed\n";
         return 0;
     } catch (const std::exception &error) {

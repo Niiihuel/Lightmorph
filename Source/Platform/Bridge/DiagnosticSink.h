@@ -5,10 +5,10 @@
 
 #pragma once
 
-namespace ipr::bridge {
+namespace lightmorph::bridge {
 
-/// Routes engine diagnostics to the unified logging system (subsystem `me.ktiays.IPR`, one
+/// Routes engine diagnostics to the unified logging system (subsystem `io.github.niiihuel.Lightmorph`, one
 /// category per diagnostic category). Idempotent; the Objective-C entry points call it.
 void installSystemLogSink();
 
-} // namespace ipr::bridge
+} // namespace lightmorph::bridge

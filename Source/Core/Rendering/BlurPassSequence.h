@@ -13,7 +13,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Edge handling outside the source bounds during Gaussian blur passes.
 enum class BlurEdgeMode {
@@ -279,4 +279,4 @@ std::array<float, 20> foldedBlurColorMatrix(
     const std::array<float, 4> &color
 );
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -11,7 +11,7 @@
 #include <functional>
 #include <optional>
 
-namespace ipr {
+namespace lightmorph {
 enum class PathErrorCode { PrecisionUnattainable = 1, CoordinateRange = 2, InvalidInput = 3, NoncanonicalResult = 4 };
 struct PathError {
     PathErrorCode code;
@@ -69,4 +69,4 @@ private:
     path::Data data_;
     uint64_t revision_ = 0;
 };
-} // namespace ipr
+} // namespace lightmorph

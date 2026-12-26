@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// What a frame operation encodes.
 enum class FrameOperationKind : uint8_t {
@@ -26,7 +26,7 @@ enum class FrameOperationKind : uint8_t {
     blit,
     /// Compute dispatches, consecutive ones joined into one operation (`FrameRecorder::joinComputeOperation`).
     compute,
-    /// An attachment access log event recorded in order with the operations (`IPR_ATTACHMENT_VERIFY` only).
+    /// An attachment access log event recorded in order with the operations (`LIGHTMORPH_ATTACHMENT_VERIFY` only).
     accessRecord,
 };
 
@@ -381,4 +381,4 @@ private:
     Attribution previous_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

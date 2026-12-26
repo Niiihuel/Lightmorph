@@ -48,7 +48,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 // Frame-construction policy. `FrameBuilder` holds the decisions that
 // read the frame's scene and the policy state they keep across frames; the free functions below
@@ -926,7 +926,7 @@ public:
         const SurfaceRef &accumulated,
         const PixelEdges &held
     ) = 0;
-    /// `IPR_GROUP`: whether groups are traced, and one group's trace.
+    /// `LIGHTMORPH_GROUP`: whether groups are traced, and one group's trace.
     virtual bool tracesGroups() const = 0;
     virtual void traceGroup(
         const DeferredGroup &group,
@@ -1015,7 +1015,7 @@ public:
 
     // MARK: Transitional
 
-    /// The update time of the frame starting now (`ipr::LayerRenderer::takeUpdateTime` on the platform's
+    /// The update time of the frame starting now (`lightmorph::LayerRenderer::takeUpdateTime` on the platform's
     /// monotonic clock), for the SDF cache's rest times.
     virtual double takeUpdateTime() = 0;
     /// Diagnostics: the scene checked against a full walk, when that is switched on.
@@ -1429,7 +1429,7 @@ public:
 
     /// The contents' storage: atlases, invalidations and what each content is drawn from.
     ContentAtlases &contentAtlases() { return contentAtlases_; }
-    /// `false` draws every content from a raster, none from a solid fill (`IPR_SOLID_FILLS=0`).
+    /// `false` draws every content from a raster, none from a solid fill (`LIGHTMORPH_SOLID_FILLS=0`).
     void setSolidFillsEnabled(bool enabled) { solidFillsEnabled_ = enabled; }
     /// Prepares `layer`'s content at `renderScale` into `prepared` and returns its content bounds in
     /// its layer space: an SDF layer's or output reference's own bounds (`intrinsicContentBounds`),
@@ -1438,7 +1438,7 @@ public:
     ProjectionBounds prepareContent(const std::shared_ptr<Layer> &layer, double renderScale, ContentBackend &backend, PreparedContent &prepared) const;
     /// The frame's prepared contents, by node.
     std::vector<PreparedContent> &preparedContents() { return preparedContents_; }
-    /// Under `IPR_SCENE_VERIFY=1`, reports what the prepared scene differs in from one prepared from nothing.
+    /// Under `LIGHTMORPH_SCENE_VERIFY=1`, reports what the prepared scene differs in from one prepared from nothing.
     void verifyScene(FrameBuildBackend &backend, double renderScale);
     /// Resolves standalone surfaces in the target spaces rendering uses (an image only where it is
     /// sampled trilinearly, a 1 × 1 target for a transformed unmapped image), shares an image's
@@ -1595,7 +1595,7 @@ public:
     /// The SDF element groups' shared states and the context's surface cache of retained fields.
     SDFStates &sdfStates() { return sdfStates_; }
     SurfaceCache &sdfSurfaceCache() { return sdfSurfaceCache_; }
-    /// `IPR_SDF_CACHE=0` turns retained fields off; `IPR_SDF_INTERFRAME_CACHE=0` drops the states'
+    /// `LIGHTMORPH_SDF_CACHE=0` turns retained fields off; `LIGHTMORPH_SDF_INTERFRAME_CACHE=0` drops the states'
     /// memory between frames.
     void setSDFCacheEnabled(bool enabled) { sdfCacheEnabled_ = enabled; }
     void setSDFInterframeCacheEnabled(bool enabled) { sdfInterframeCacheEnabled_ = enabled; }
@@ -1613,7 +1613,7 @@ public:
     /// A rounded bounds clip over a layer's entries (`contents`, its background between
     /// `backgroundBegin` and `backgroundEnd`). A direct layer's corner-mask bracket masks every corner
     /// `MaskCorners::begin` does not skip, its entries clipped to the rectangular raster bounds; a
-    /// container IPR routes in place beside a destination reader masks only the corners two or more
+    /// container Lightmorph routes in place beside a destination reader masks only the corners two or more
     /// entries reach and clips each entry elsewhere; a container whose parts carry the rounded shape
     /// takes no bracket. A masked group becomes one corner-mask entry; no surface holds it.
     ContentList clipEntriesToRoundedBounds(
@@ -2037,4 +2037,4 @@ private:
     }
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

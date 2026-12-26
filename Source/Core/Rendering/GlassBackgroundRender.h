@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 inline constexpr uint32_t kGlassFlagRefraction = 1u << 0;
 inline constexpr uint32_t kGlassFlagBlurFill = 1u << 1;
@@ -137,4 +137,4 @@ struct GlassRect {
 
 GlassRect glassBackgroundTextureQuad(const GlassBackgroundInputs &inputs, GlassRect bounds);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

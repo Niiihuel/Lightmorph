@@ -13,7 +13,7 @@
 #include <optional>
 #include <unordered_map>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct RasterCacheKey {
     uint64_t revision;
@@ -247,4 +247,4 @@ private:
     std::function<void(const std::shared_ptr<Resource> &)> releaseCallback_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

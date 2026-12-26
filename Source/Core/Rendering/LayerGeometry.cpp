@@ -19,7 +19,7 @@
 #include <limits>
 #include <numbers>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 uint8_t layerShadowOpacityByte(const Layer &layer) {
     const float opacity = std::clamp(layer.shadowOpacity(), 0.0f, 1.0f);
     const float packed = opacity * 255.0f + 0.5f;
@@ -486,4 +486,4 @@ ProjectionBounds LayerGeometry::boundingBox() const {
     return boundsForRect(boundingBox_);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -8,7 +8,7 @@
 #import <Metal/Metal.h>
 #include <functional>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 struct RenderContext;
 
@@ -25,4 +25,4 @@ public:
     virtual void schedulePresentation(RenderContext &context, id<MTLCommandBuffer> commandBuffer) {}
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

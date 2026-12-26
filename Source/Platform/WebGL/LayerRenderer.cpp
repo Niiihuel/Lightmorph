@@ -16,9 +16,9 @@
 #include <chrono>
 #include <cmath>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -50,7 +50,7 @@ public:
 
     ~DrawListExecution() override {
         if (open_) {
-            IPR_REPORT_MISUSE(kCategory, "a draw list left its pass open");
+            LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw list left its pass open");
             endPass();
         }
     }
@@ -253,7 +253,7 @@ public:
         const Texture *target = texture(target_);
         openPassIfNeeded(LoadAction::load);
         if (!target) {
-            IPR_REPORT_ERROR(kCategory, "a corner mask could not be restored");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a corner mask could not be restored");
             return;
         }
         CornerMaskDraw placed = draw;
@@ -278,7 +278,7 @@ public:
                 saved,
                 target->format()
             )) {
-            IPR_REPORT_ERROR(kCategory, "a corner mask could not be restored");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a corner mask could not be restored");
             return;
         }
         ++renderer_.cornerMaskRestores_;
@@ -585,7 +585,7 @@ public:
     bool encodeBackdropCopy(const BackdropCopy &copy) override {
         endPass();
         if (!renderer_.backdropCopies_.record(renderer_.encoder_, renderer_.uploads_, copy)) {
-            IPR_REPORT_ERROR(kCategory, "a backdrop capture could not be copied");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a backdrop capture could not be copied");
             return false;
         }
         return true;
@@ -1096,7 +1096,7 @@ public:
                 target,
                 draw
             )) {
-            IPR_REPORT_ERROR(kCategory, "a projection could not be drawn");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a projection could not be drawn");
         }
     }
 
@@ -1116,7 +1116,7 @@ public:
                 target,
                 draw
             )) {
-            IPR_REPORT_ERROR(kCategory, "a mesh could not be drawn");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a mesh could not be drawn");
         }
     }
 
@@ -1541,7 +1541,7 @@ public:
         descriptor.mipLevelCount = kShadowGaussianLevelCount;
         auto created = Texture::create(descriptor);
         if (!created) {
-            IPR_REPORT_ERROR(kCategory, "could not create the shadow Gaussian lookup texture");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "could not create the shadow Gaussian lookup texture");
             return nullptr;
         }
         const auto &levels = shadowGaussianLevels();
@@ -1810,7 +1810,7 @@ private:
 // MARK: - Renderer
 
 LayerRenderer::LayerRenderer(std::shared_ptr<Device> device)
-    : ipr::LayerRenderer(ThreadingMode::Synchronous),
+    : lightmorph::LayerRenderer(ThreadingMode::Synchronous),
       device_(std::move(device)),
       pool_(makeDeviceCurrent(*device_).capabilities()),
       encoder_(*device_, surfaces_),
@@ -1934,7 +1934,7 @@ std::shared_ptr<ContentRasterizer> LayerRenderer::rasterizerForContent(const std
 }
 
 std::shared_ptr<ContentRasterizer> LayerRenderer::rasterizerForLayer(const std::shared_ptr<Layer> &layer) {
-    return rasterizerForContent(ipr::contentForLayer(layer));
+    return rasterizerForContent(lightmorph::contentForLayer(layer));
 }
 
 void LayerRenderer::drawContents(const DrawListRequest &request, const RenderContext &layout) {
@@ -2136,13 +2136,13 @@ BlurContext LayerRenderer::blurContext() {
 
 void LayerRenderer::reportEffectFailure(const char *effect, const std::string &failure) {
     if (effectFailures_.insert(std::string(effect) + ": " + failure).second) {
-        IPR_REPORT_ERROR(kCategory, effect, " could not be drawn: ", failure);
+        LIGHTMORPH_REPORT_ERROR(kCategory, effect, " could not be drawn: ", failure);
     }
 }
 
 void LayerRenderer::reportUnsupported(const char *feature) {
     if (unsupportedFeatures_.insert(feature).second) {
-        IPR_REPORT_ERROR(kCategory, feature, " not supported on WebGL yet; drawn as a failure");
+        LIGHTMORPH_REPORT_ERROR(kCategory, feature, " not supported on WebGL yet; drawn as a failure");
     }
 }
 
@@ -2336,4 +2336,4 @@ void LayerRenderer::finishFrame() {
     drawable_.reset();
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

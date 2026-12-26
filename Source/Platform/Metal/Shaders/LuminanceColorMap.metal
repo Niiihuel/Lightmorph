@@ -8,7 +8,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 // W3C Compositing Level 1 self-Overlay blend over straight RGB color `c`, composited with
 // source alpha `dstAlpha * boostOpacity` over backdrop `(c, dstAlpha)`.

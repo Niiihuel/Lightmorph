@@ -5,7 +5,7 @@
 
 #include "WebGL/StateCache.h"
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -258,4 +258,4 @@ void StateCache::invalidate() {
     scissorTest_ = -1;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

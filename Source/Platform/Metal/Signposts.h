@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// The log the renderer emits its signposts to: `Encode Frame` on the thread that renders, `Apply
 /// Commit` on a render thread, and `GPU Frame` from a command buffer's commit to its completion. It
@@ -18,7 +18,7 @@ namespace ipr::metal {
 /// recording shows these intervals next to its samples and GPU tracks. While no tool records the
 /// log, a signpost costs one enabled check.
 inline os_log_t signpostLog() {
-    static os_log_t log = os_log_create("me.ktiays.IPR", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
+    static os_log_t log = os_log_create("io.github.niiihuel.Lightmorph", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
     return log;
 }
 
@@ -49,4 +49,4 @@ private:
     uint64_t submission_ = 0;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

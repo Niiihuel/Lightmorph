@@ -8,7 +8,7 @@
 #include "Scene/Color.h"
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Straight RGBA; distances use points and angles use radians.
 struct HighlightLight {
@@ -52,4 +52,4 @@ struct GlassHighlightResponse {
     bool operator==(const GlassHighlightResponse &) const = default;
 };
 
-} // namespace ipr
+} // namespace lightmorph

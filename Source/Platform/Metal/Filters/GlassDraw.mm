@@ -6,7 +6,7 @@
 #include "Metal/Filters/GlassDraw.h"
 #include "Metal/RenderContent.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -20,7 +20,7 @@ simd_float4 vector(const std::array<float, 4> &value) {
 
 } // namespace
 
-shader::GlassDrawUniforms glassDrawUniforms(const ipr::rendering::GlassDrawGeometry &geometry) {
+shader::GlassDrawUniforms glassDrawUniforms(const lightmorph::rendering::GlassDrawGeometry &geometry) {
     shader::GlassDrawUniforms uniforms = {};
     uniforms.field = fieldInput(geometry.field);
     uniforms.sourceMap = vector(geometry.sourceMap);
@@ -40,4 +40,4 @@ shader::GlassDrawUniforms glassDrawUniforms(const ipr::rendering::GlassDrawGeome
     return uniforms;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

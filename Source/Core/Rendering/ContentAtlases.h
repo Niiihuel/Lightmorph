@@ -20,7 +20,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 // Where layer contents are drawn from: the
 // shared atlases, dedicated surfaces and windows, standalone surfaces and solid fills. Core decides
@@ -110,7 +110,7 @@ public:
     ) = 0;
     /// A content surface Core no longer holds; the backend keeps it until the frames reading it end.
     virtual void retireSurface(const SurfaceRef &surface) = 0;
-    /// `IPR_ATLAS_TRACE`: a shared slot re-rasterized, and why.
+    /// `LIGHTMORPH_ATLAS_TRACE`: a shared slot re-rasterized, and why.
     virtual void traceAtlasRefresh(const ContentHandle &content, const AtlasSlot &slot, const AtlasSlotRequest &request, bool invalidated, bool scaleChanged) = 0;
 };
 
@@ -204,4 +204,4 @@ private:
     DiagnosticGate contentLimitGate_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

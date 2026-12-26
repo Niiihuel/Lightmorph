@@ -11,7 +11,7 @@
 #include <cmath>
 #include <functional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -435,7 +435,7 @@ ContentList FrameBuilder::projectContent(
     if (source && source->encoding.kind == RenderContentKind::Field) {
         // Distance fields under projective transforms are not drawn.
         if (shouldReportLayerDiagnostic(layer, LayerDiagnosticUnsupportedProjection)) {
-            IPR_REPORT_ERROR("Renderer", static_cast<const void *>(layer.get()), " projects a distance field, which is not drawn");
+            LIGHTMORPH_REPORT_ERROR("Renderer", static_cast<const void *>(layer.get()), " projects a distance field, which is not drawn");
         }
         return {renderStateEntry(layer, RenderState::Failed, source->encoding)};
     }
@@ -619,4 +619,4 @@ std::shared_ptr<RenderContent> FrameBuilder::drawDeferredProjection(const Deferr
     return result.empty() ? nullptr : result.front();
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

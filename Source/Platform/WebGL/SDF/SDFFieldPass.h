@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// One effect operation's draw: its effect's index (glass displacement, key-fill highlight, diffuse key-fill
 /// highlight, visualization) and its uniforms in `std140`, the field read first.
@@ -70,4 +70,4 @@ private:
     GLuint vertexArray_ = 0;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

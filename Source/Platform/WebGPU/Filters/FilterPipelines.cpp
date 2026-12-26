@@ -13,7 +13,7 @@
 #include <memory>
 #include <string>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -92,7 +92,7 @@ FilterPipelines::FilterPipelines(WGPUDevice device) : device_(device) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR filters");
+    shaderDescriptor.label = stringView("Lightmorph filters");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     // Clamp-to-edge linear sampling of level 0 (Metal's `sampler(false)`).
@@ -342,4 +342,4 @@ bool FilterPipelines::recordBatch(
     return true;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

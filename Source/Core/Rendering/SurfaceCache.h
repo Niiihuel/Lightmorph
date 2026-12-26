@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct PixelBounds {
     int32_t x = 0;
@@ -301,4 +301,4 @@ private:
     std::function<void(const SurfaceRef &)> releaseCallback_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

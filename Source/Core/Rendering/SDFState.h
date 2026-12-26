@@ -16,7 +16,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 class SceneSnapshot;
 
@@ -191,4 +191,4 @@ ProjectionMatrix destinationTransform(const SceneSnapshot &scene, NodeID node, d
 /// rectangle.
 PixelBounds roundedOutPixelBounds(const ProjectionBounds &bounds, const ProjectionMatrix &transform);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

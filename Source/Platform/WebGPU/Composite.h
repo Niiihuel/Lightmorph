@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// One composite instance as `Shaders/Composite.wgsl` reads it, an instance-stepped vertex buffer
 /// (Metal's `shader::InstanceData`). All rects are (minX, minY, maxX, maxY).
@@ -187,4 +187,4 @@ PreparedCompositeRun prepareCompositeRun(
     uint32_t storageOffsetAlignment
 );
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

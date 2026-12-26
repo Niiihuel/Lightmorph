@@ -7,7 +7,7 @@
 #include "Scene/Filter.h"
 #include "Scene/Color.h"
 
-namespace ipr {
+namespace lightmorph {
 
 /// Multiplies every texel of its input, premultiplied, by `color` premultiplied by its own alpha,
 /// component by component. The output covers the input's raster; it neither grows nor reads
@@ -35,4 +35,4 @@ private:
     Color color_ = {1, 1, 1, 1};
 };
 
-} // namespace ipr
+} // namespace lightmorph

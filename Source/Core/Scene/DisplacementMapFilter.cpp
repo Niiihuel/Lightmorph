@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 bool DisplacementMapFilter::setAmount(double value) {
     return std::isfinite(value) && assign(amount_, value);
 }
@@ -29,4 +29,4 @@ Rect DisplacementMapFilter::outputBounds(Rect bounds) const {
 bool DisplacementMapFilter::setMap(std::shared_ptr<Layer> value) {
     return assign(map_, std::move(value));
 }
-} // namespace ipr
+} // namespace lightmorph

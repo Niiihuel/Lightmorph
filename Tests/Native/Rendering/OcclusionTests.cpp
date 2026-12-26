@@ -9,13 +9,13 @@
 #include <limits>
 #include <stdexcept>
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 static void containmentKeepsAPixelMargin() {
-    const ipr::Rect cover{10, 10, 100, 80};
+    const lightmorph::Rect cover{10, 10, 100, 80};
     require(coversEntry(cover, cover), "identical pixel-aligned bounds hide the earlier entry");
     require(coversEntry({-20, -10, 200, 100}, {-20, -10, 200, 100}), "negative aligned origins are exact");
     require(!coversEntry({0.25, 0, 200, 100}, {0, 0, 200, 100}), "fractional cover cannot hide an aligned edge");
@@ -28,8 +28,8 @@ static void containmentKeepsAPixelMargin() {
 }
 
 static void laterCoversHideEarlierEntries() {
-    const ipr::Rect full{0, 0, 200, 200};
-    const ipr::Rect inner{20, 20, 50, 50};
+    const lightmorph::Rect full{0, 0, 200, 200};
+    const lightmorph::Rect inner{20, 20, 50, 50};
     std::vector<OcclusionEntry> entries{
         {inner, false, false},
         {full, true, false},

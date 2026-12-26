@@ -11,9 +11,9 @@
 #include <cmath>
 #include <memory>
 
-using namespace ipr;
-using namespace ipr::rendering;
-using iprtest::require;
+using namespace lightmorph;
+using namespace lightmorph::rendering;
+using lightmorphtest::require;
 
 namespace {
 
@@ -162,7 +162,7 @@ void buildSceneCompositionIgnoresStrayMasks() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"maskCoordinatesFollowTheEntry", maskCoordinatesFollowTheEntry},
         {"maskSurfacesCoverTheMasksExtent", maskSurfacesCoverTheMasksExtent},
         {"applyingAMaskCropsOrInverts", applyingAMaskCropsOrInverts},

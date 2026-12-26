@@ -26,9 +26,9 @@
 #include <cstring>
 #include <future>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -132,7 +132,7 @@ public:
 
     ~DrawListExecution() override {
         if (open_) {
-            IPR_REPORT_MISUSE(kCategory, "a draw list left its pass open");
+            LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw list left its pass open");
             endPass();
         }
     }
@@ -360,7 +360,7 @@ public:
         const Image *target = image(target_);
         openPassIfNeeded(LoadAction::load);
         if (!target) {
-            IPR_REPORT_ERROR(kCategory, "a corner mask could not be copied");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a corner mask could not be copied");
             return;
         }
         const CornerMaskDraw placed = placeCornerMaskDraw(draw, *target);
@@ -372,7 +372,7 @@ public:
                 placed,
                 target->format()
             )) {
-            IPR_REPORT_ERROR(kCategory, "a corner mask could not be copied");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a corner mask could not be copied");
         }
     }
 
@@ -380,7 +380,7 @@ public:
         const Image *target = image(target_);
         openPassIfNeeded(LoadAction::load);
         if (!target) {
-            IPR_REPORT_ERROR(kCategory, "a corner mask could not be restored");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a corner mask could not be restored");
             return;
         }
         const CornerMaskDraw placed = placeCornerMaskDraw(draw, *target);
@@ -394,7 +394,7 @@ public:
                 saved,
                 target->format()
             )) {
-            IPR_REPORT_ERROR(kCategory, "a corner mask could not be restored");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a corner mask could not be restored");
             return;
         }
         ++renderer_.cornerMaskRestores_;
@@ -818,7 +818,7 @@ public:
                 renderer_.device_->capabilities().minStorageBufferOffsetAlignment,
                 copy
             )) {
-            IPR_REPORT_ERROR(kCategory, "a backdrop capture could not be copied");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a backdrop capture could not be copied");
             return false;
         }
         return true;
@@ -1482,7 +1482,7 @@ public:
                 target,
                 draw
             )) {
-            IPR_REPORT_ERROR(kCategory, "a projection could not be drawn");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a projection could not be drawn");
         } else if (renderer_.activeMetrics_) {
             renderer_.activeMetrics_->projectionPasses += 1;
             renderer_.activeMetrics_->projectionPixels += draw.pixels;
@@ -1503,7 +1503,7 @@ public:
                 target,
                 draw
             )) {
-            IPR_REPORT_ERROR(kCategory, "a mesh could not be drawn");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a mesh could not be drawn");
         } else if (renderer_.activeMetrics_) {
             renderer_.activeMetrics_->projectionPasses += 1;
             renderer_.activeMetrics_->projectionPixels += draw.pixels;
@@ -2023,7 +2023,7 @@ public:
         }
         const VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         if (!renderer_.device_->capabilities().supportsFormat(VK_FORMAT_R8_UNORM, usage)) {
-            IPR_REPORT_ERROR(kCategory, "device does not support R8_UNORM for the shadow Gaussian lookup");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "device does not support R8_UNORM for the shadow Gaussian lookup");
             return nullptr;
         }
         Image::Descriptor descriptor;
@@ -2034,7 +2034,7 @@ public:
         descriptor.mipLevelCount = kShadowGaussianLevelCount;
         auto created = Image::create(*renderer_.device_, descriptor);
         if (!created) {
-            IPR_REPORT_ERROR(kCategory, "could not create the shadow Gaussian lookup image");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "could not create the shadow Gaussian lookup image");
             return nullptr;
         }
         const auto &levels = shadowGaussianLevels();
@@ -2045,7 +2045,7 @@ public:
                 levels.size(),
                 kShadowGaussianLevelCount
             )) {
-            IPR_REPORT_ERROR(kCategory, "could not upload the shadow Gaussian lookup image");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "could not upload the shadow Gaussian lookup image");
             return nullptr;
         }
         lookupImage_ = std::move(created);
@@ -2384,7 +2384,7 @@ private:
 // MARK: - LayerRenderer
 
 LayerRenderer::LayerRenderer(std::shared_ptr<Device> device)
-    : ipr::LayerRenderer(ThreadingMode::Synchronous),
+    : lightmorph::LayerRenderer(ThreadingMode::Synchronous),
       device_(std::move(device)),
       pool_(*device_),
       descriptors_(*device_),
@@ -2593,7 +2593,7 @@ std::shared_ptr<ContentRasterizer> LayerRenderer::rasterizerForLayer(
     if (layer && std::dynamic_pointer_cast<LayerOutputContent>(layer->content())) {
         return nullptr;
     }
-    return layer ? rasterizerForContent(ipr::contentForLayer(layer)) : nullptr;
+    return layer ? rasterizerForContent(lightmorph::contentForLayer(layer)) : nullptr;
 }
 
 void LayerRenderer::drawContents(const DrawListRequest &request, const RenderContext &layout) {
@@ -2920,7 +2920,7 @@ ContentContext LayerRenderer::contentContext() {
 
 void LayerRenderer::reportEffectFailure(const char *effect, const std::string &failure) {
     if (effectFailures_.insert(std::string(effect) + ": " + failure).second) {
-        IPR_REPORT_ERROR(kCategory, effect, " could not be drawn: ", failure);
+        LIGHTMORPH_REPORT_ERROR(kCategory, effect, " could not be drawn: ", failure);
     }
 }
 
@@ -3115,7 +3115,7 @@ bool LayerRenderer::renderFrame() {
     pool_.setByteBudget(owned < totalBudget ? (totalBudget - owned) : (16u * 1024u * 1024u));
     const bool preRotates = output_->needsPreRotation();
     bool usesLogicalTarget = preRotates;
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     if (capturesFrames_ && output_->presentsToSwapchain()) {
         usesLogicalTarget = true;
     }
@@ -3379,7 +3379,7 @@ bool LayerRenderer::renderFrame() {
     }
     activeMetrics_ = nullptr;
 
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     if (submitted && capturesFrames_ && lastLogicalOutputImage_) {
         if (readImageRGBA8(*device_, *lastLogicalOutputImage_, capturedFrameRGBA8_)) {
             capturedFrameWidth_ = lastLogicalOutputImage_->width();
@@ -3423,4 +3423,4 @@ void LayerRenderer::finishFrame() {
     drawable_.reset();
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

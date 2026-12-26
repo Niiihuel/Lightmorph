@@ -8,7 +8,7 @@
 #include "WebGPU/Device.h"
 #include <utility>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -79,7 +79,7 @@ void PipelinePreparation::createRenderPipeline(
             return;
         }
         if (status != WGPUCreatePipelineAsyncStatus_Success || !handle) {
-            IPR_REPORT_ERROR(kCategory, "asynchronous render pipeline creation failed: ", string(message));
+            LIGHTMORPH_REPORT_ERROR(kCategory, "asynchronous render pipeline creation failed: ", string(message));
             owned->state->completeOne(false);
             return;
         }
@@ -123,7 +123,7 @@ void PipelinePreparation::createComputePipeline(
             return;
         }
         if (status != WGPUCreatePipelineAsyncStatus_Success || !handle) {
-            IPR_REPORT_ERROR(kCategory, "asynchronous compute pipeline creation failed: ", string(message));
+            LIGHTMORPH_REPORT_ERROR(kCategory, "asynchronous compute pipeline creation failed: ", string(message));
             owned->state->completeOne(false);
             return;
         }
@@ -145,4 +145,4 @@ void PipelinePreparation::finish(Completion completion) {
     state_->completeOne(true);
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

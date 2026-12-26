@@ -8,7 +8,7 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -55,14 +55,14 @@ void completionFromAnotherThreadIsTakenInOrder() {
     const auto taken = storage.takeCompleted();
     CHECK_EQUAL(taken.size(), 2u);
     CHECK_EQUAL(taken[0].submission, first);
-    CHECK(taken[0].status == ipr::FrameStatus::error);
+    CHECK(taken[0].status == lightmorph::FrameStatus::error);
     CHECK(taken[0].completed);
     CHECK_NEAR(taken[0].committedAt, 1.0, 0.0);
     CHECK_NEAR(taken[0].completedAt, 4.0, 0.0);
     CHECK_NEAR(taken[0].gpuStart, 3.0, 0.0);
     CHECK_NEAR(taken[0].gpuEnd, 3.5, 0.0);
     CHECK_EQUAL(taken[1].submission, second);
-    CHECK(taken[1].status == ipr::FrameStatus::completed);
+    CHECK(taken[1].status == lightmorph::FrameStatus::completed);
     CHECK_EQUAL(storage.inFlightCount(), 1u);
     CHECK_EQUAL(storage.recordCount(), 1u);
     CHECK_EQUAL(storage.inFlightSubmissions().front(), third);
@@ -79,14 +79,14 @@ void unknownAndRepeatedCompletionsAreIgnored() {
     storage.recordCompletion(first, true, 3.0, 2.5, 2.75);
     const auto taken = storage.takeCompleted();
     CHECK_EQUAL(taken.size(), 1u);
-    CHECK(taken[0].status == ipr::FrameStatus::error);
+    CHECK(taken[0].status == lightmorph::FrameStatus::error);
     CHECK_NEAR(taken[0].completedAt, 2.0, 0.0);
 }
 
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"recordsAreTheInFlightCount", recordsAreTheInFlightCount},
         {"cancellationReleasesAnUncommittedRecord", cancellationReleasesAnUncommittedRecord},
         {"completionFromAnotherThreadIsTakenInOrder", completionFromAnotherThreadIsTakenInOrder},

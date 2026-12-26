@@ -11,9 +11,9 @@
 #include <cstdint>
 #include <optional>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
-/// Maps `ipr::PixelFormat` to `VkFormat`, returning `VK_FORMAT_UNDEFINED` when `capabilities` does
+/// Maps `lightmorph::PixelFormat` to `VkFormat`, returning `VK_FORMAT_UNDEFINED` when `capabilities` does
 /// not support sampling and rendering on that format.
 VkFormat imageFormat(PixelFormat format, const DeviceCapabilities &capabilities);
 
@@ -21,10 +21,10 @@ VkFormat imageFormat(PixelFormat format, const DeviceCapabilities &capabilities)
 /// avoiding CPU channel swapping when `VK_FORMAT_B8G8R8A8_UNORM` is supported.
 VkFormat cpuBGRAImageFormat(const DeviceCapabilities &capabilities);
 
-/// Maps a `VkFormat` back to `ipr::PixelFormat` when one corresponds to it.
+/// Maps a `VkFormat` back to `lightmorph::PixelFormat` when one corresponds to it.
 std::optional<PixelFormat> pixelFormat(VkFormat format);
 
-/// Maps a `VkFormat` back to `ipr::PixelFormat`, or `PixelFormat::Invalid` when none corresponds.
+/// Maps a `VkFormat` back to `lightmorph::PixelFormat`, or `PixelFormat::Invalid` when none corresponds.
 PixelFormat corePixelFormat(VkFormat format);
 
 /// Translates `VkImageUsageFlags` back to Core's `TextureUsage`.
@@ -36,7 +36,7 @@ DestinationPrecision destinationPrecision(VkFormat format);
 /// Bytes per texel of `format`, or 0 for unsupported formats.
 uint32_t bytesPerPixel(VkFormat format);
 
-/// Translates `ipr::TextureUsage` to `VkImageUsageFlags`, verifying format support in `capabilities`.
+/// Translates `lightmorph::TextureUsage` to `VkImageUsageFlags`, verifying format support in `capabilities`.
 VkImageUsageFlags imageUsageFlags(
     TextureUsage usage,
     VkFormat format,
@@ -46,4 +46,4 @@ VkImageUsageFlags imageUsageFlags(
 /// Maximum mipmap chain length for `width` x `height`.
 uint32_t mipLevelCountForSize(uint32_t width, uint32_t height);
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

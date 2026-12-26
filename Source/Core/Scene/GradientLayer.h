@@ -13,7 +13,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 
 /// How a gradient layer maps a point of its bounds to its color map.
 enum class GradientType : uint8_t {
@@ -42,7 +42,7 @@ class GradientLayer : public Layer {
         return type_;
     }
 
-    /// The stops' straight colours, in IPR's colour space (sRGB); none by default. Fewer than two colours draw
+    /// The stops' straight colours, in Lightmorph's colour space (sRGB); none by default. Fewer than two colours draw
     /// nothing.
     const std::vector<Color> &colors() const {
         return colors_;
@@ -123,4 +123,4 @@ class GradientLayer : public Layer {
     uint64_t colorMapRevision_ = 0;
 };
 
-} // namespace ipr
+} // namespace lightmorph

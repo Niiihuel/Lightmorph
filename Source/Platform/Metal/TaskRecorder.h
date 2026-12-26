@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Where a task draws: its target and the region of it the task owns. Currently every task owns
 /// its whole texture at the origin.
@@ -68,7 +68,7 @@ private:
 
 /// The colour attachments a render pass opens with.
 enum class RenderPassAttachments : uint8_t {
-    /// Attachment 0 and the auxiliary attachment every IPR pipeline declares (`Metal/AuxiliaryAttachment.h`).
+    /// Attachment 0 and the auxiliary attachment every Lightmorph pipeline declares (`Metal/AuxiliaryAttachment.h`).
     withAuxiliary,
     targetOnly,
 };
@@ -78,7 +78,7 @@ enum class RenderPassAttachments : uint8_t {
 /// the closures that encode it.
 struct TaskBody {
     id<MTLCommandBuffer> commandBuffer = nil;
-    /// The encoder label (`IPR_PASS_LABELS`), or nil.
+    /// The encoder label (`LIGHTMORPH_PASS_LABELS`), or nil.
     NSString *label = nil;
     /// A render task's colour attachments.
     RenderPassAttachments attachments = RenderPassAttachments::withAuxiliary;
@@ -138,7 +138,7 @@ public:
     }
 
     /// The handle's identity for Core (`rendering::OpenPassIdentity`), equal exactly when the handles are.
-    ipr::rendering::OpenPassIdentity identity() const {
+    lightmorph::rendering::OpenPassIdentity identity() const {
         return {recorder_, (uint64_t)index_, generation_, (__bridge const void *)encoder_};
     }
 
@@ -356,4 +356,4 @@ id<MTLRenderCommandEncoder> openRecordedRenderEncoder(const rendering::FrameOper
 id<MTLBlitCommandEncoder> openRecordedBlitEncoder(const TaskBody &body);
 id<MTLComputeCommandEncoder> openRecordedComputeEncoder(const TaskBody &body);
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

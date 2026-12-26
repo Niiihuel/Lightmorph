@@ -10,7 +10,7 @@
 #include <cstring>
 #include <optional>
 
-namespace ipr {
+namespace lightmorph {
 
 
 
@@ -185,4 +185,4 @@ private:
     mutable path::PathTopologyCache topologies_;
 };
 
-} // namespace ipr
+} // namespace lightmorph

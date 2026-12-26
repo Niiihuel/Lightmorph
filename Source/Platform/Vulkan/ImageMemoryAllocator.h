@@ -11,7 +11,7 @@
 #include <mutex>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Suballocated or dedicated device-memory range bound to an optimal-tiling `VkImage`.
 struct ImageMemoryAllocation {
@@ -89,4 +89,4 @@ private:
     uint64_t freeTick_ = 0;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

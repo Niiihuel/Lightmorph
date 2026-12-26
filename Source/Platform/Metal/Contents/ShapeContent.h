@@ -12,17 +12,17 @@
 #include "Metal/RenderContext.h"
 #include "Diagnostics/Diagnostics.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 class ShapeContent : public ContentRasterizer {
 public:
-    explicit ShapeContent(ipr::ShapeContent &content) : content_(content) {}
-    ipr::LayerContent &model() const override { return content_; }
+    explicit ShapeContent(lightmorph::ShapeContent &content) : content_(content) {}
+    lightmorph::LayerContent &model() const override { return content_; }
     CGSize preparedSize(double scale) override;
     std::optional<Color> prepareSolidFill() override;
     bool rendersRegions() const override { return true; }
     RasterStaging rasterStaging() const override { return RasterStaging::compute; }
-    bool rasterize(const StagingTarget &target, const std::optional<ipr::Rect> &region, RenderContext &context) override;
+    bool rasterize(const StagingTarget &target, const std::optional<lightmorph::Rect> &region, RenderContext &context) override;
     std::optional<RasterInputs> rasterInputs() const override;
     PathCacheStatistics pathCacheStatistics() const;
     void invalidate();
@@ -30,14 +30,14 @@ private:
     /// ShapeLayer::uniformFillColor's content: the target filled with the color.
     bool rasterizeUniformFill(Color color, const StagingTarget &target, RenderContext &context);
     /// Evaluates the path's coverage for the raster pixels starting at `origin` into the target.
-    bool rasterizePixels(const StagingTarget &target, ipr::Point origin, RenderContext &context);
+    bool rasterizePixels(const StagingTarget &target, lightmorph::Point origin, RenderContext &context);
     void updateGeometry(const ShapeLayer &layer);
     void reportDiagnostic(const std::string &diagnostic);
-    ipr::ShapeContent &content_;
+    lightmorph::ShapeContent &content_;
     PathSegmentCache segments_;
     uint64_t geometryRevision_ = 0;
     std::unique_ptr<PathFieldKernel> kernel_;
-    ipr::DiagnosticGate gate_;
+    lightmorph::DiagnosticGate gate_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

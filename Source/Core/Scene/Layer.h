@@ -20,7 +20,7 @@
 #include <optional>
 #include <string>
 
-namespace ipr {
+namespace lightmorph {
 
 enum class CornerCurve : uint8_t {
     Circular,
@@ -87,7 +87,7 @@ enum class ContentFilter : uint8_t {
 };
 
 /// The edges of a layer's content that are antialiased when the layer allows edge antialiasing
-/// (bitmask: min-x = 1, max-x = 2, min-y = 4, max-y = 8; IPR's y axis points down).
+/// (bitmask: min-x = 1, max-x = 2, min-y = 4, max-y = 8; Lightmorph's y axis points down).
 enum EdgeAntialiasingMask : uint8_t {
     EdgeAntialiasingMinXEdge = 1,
     EdgeAntialiasingMaxXEdge = 2,
@@ -635,4 +635,4 @@ class Layer : public std::enable_shared_from_this<Layer> {
     bool invertsMask_ = false;
 };
 
-} // namespace ipr
+} // namespace lightmorph

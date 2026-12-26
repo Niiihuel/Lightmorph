@@ -24,10 +24,10 @@
 #include <stdexcept>
 #include <string>
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 static SceneNode child(NodeID parent, bool content = true) {
     SceneNode node;
@@ -88,14 +88,14 @@ static void roundedClipGrouping() {
 
 /// A direct, axis-aligned container that clips to uniformly rounded bounds is drawn in place between
 /// MaskCorners::begin and finish, with no entry count. A
-/// container with an explicit radius array keeps IPR's own rule: in place, masking its corners, only
+/// container with an explicit radius array keeps Lightmorph's own rule: in place, masking its corners, only
 /// when an entry that reads the destination reaches a corner two or more of its entries reach;
 /// otherwise its surface.
 static void cornerMaskAdmission() {
-    const auto scene = [](bool backdrop, ipr::Rect readerFrame, bool culled = false, bool explicitRadii = false) {
-        auto root = std::make_shared<ipr::Layer>();
+    const auto scene = [](bool backdrop, lightmorph::Rect readerFrame, bool culled = false, bool explicitRadii = false) {
+        auto root = std::make_shared<lightmorph::Layer>();
         root->setBounds({0, 0, 200, 200});
-        auto container = std::make_shared<ipr::Layer>();
+        auto container = std::make_shared<lightmorph::Layer>();
         container->setFrame({20, 20, 100, 60});
         if (explicitRadii) {
             container->setCornerRadii({12, 12, 12, 12});
@@ -103,31 +103,31 @@ static void cornerMaskAdmission() {
             container->setCornerRadius(12);
         }
         container->setClipToBounds(true);
-        auto fill = std::make_shared<ipr::Layer>();
+        auto fill = std::make_shared<lightmorph::Layer>();
         fill->setFrame({-4, -4, 108, 68});
-        std::shared_ptr<ipr::Layer> reader =
-            backdrop ? std::static_pointer_cast<ipr::Layer>(std::make_shared<ipr::BackdropLayer>())
-                     : std::make_shared<ipr::Layer>();
+        std::shared_ptr<lightmorph::Layer> reader =
+            backdrop ? std::static_pointer_cast<lightmorph::Layer>(std::make_shared<lightmorph::BackdropLayer>())
+                     : std::make_shared<lightmorph::Layer>();
         reader->setFrame(readerFrame);
         if (culled) {
             reader->setOpacity(0);
         }
         if (backdrop) {
-            auto blur = std::make_shared<ipr::BlurFilter>();
+            auto blur = std::make_shared<lightmorph::BlurFilter>();
             blur->setRadius(4);
             reader->setFilters({blur});
         }
         container->addSublayer(fill);
         container->addSublayer(reader);
         // With the reader culled, a second entry in its corner keeps two entries there.
-        auto second = std::make_shared<ipr::Layer>();
+        auto second = std::make_shared<lightmorph::Layer>();
         second->setFrame({-2, -2, 16, 16});
         if (culled) {
             container->addSublayer(second);
         }
         root->addSublayer(container);
         // The fill and a plain reader draw their bounds; the backdrop draws what it captures.
-        const auto prepare = [&](const std::shared_ptr<ipr::Layer> &layer, NodeID) {
+        const auto prepare = [&](const std::shared_ptr<lightmorph::Layer> &layer, NodeID) {
             if (layer == fill || layer == second || (layer == reader && !backdrop)) {
                 return ProjectionBounds{ProjectionBoundsKind::Finite, layer->bounds()};
             }
@@ -171,8 +171,8 @@ static void cornerMaskAdmission() {
 }
 
 static void compositeAccessOrdering() {
-    const ipr::Rect left{0, 0, 10, 10};
-    const ipr::Rect right{20, 0, 10, 10};
+    const lightmorph::Rect left{0, 0, 10, 10};
+    const lightmorph::Rect right{20, 0, 10, 10};
     std::vector<CompositeAccess> accesses{
         {left, {}, false},
         {left, left, false},
@@ -185,8 +185,8 @@ static void compositeAccessOrdering() {
         orderCompositeAccesses(accesses) == std::vector<size_t>({0, 3, 1, 4, 2, 5}),
         "independent material stages execute together"
     );
-    const ipr::Rect third{40, 0, 10, 10};
-    const ipr::Rect fourth{60, 0, 10, 10};
+    const lightmorph::Rect third{40, 0, 10, 10};
+    const lightmorph::Rect fourth{60, 0, 10, 10};
     const std::vector<CompositeAccess> crossRead{
         {left, {}, false},
         {left, right, false},
@@ -240,13 +240,13 @@ static void compositeAccessOrdering() {
 }
 
 static void directResponseRequiresUnobservedOutput() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto response = std::make_shared<ipr::BackdropLayer>();
-    auto filter = std::make_shared<ipr::VibrantColorMatrixFilter>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto response = std::make_shared<lightmorph::BackdropLayer>();
+    auto filter = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
     response->setFilters({filter});
-    auto consumer = std::make_shared<ipr::Layer>();
+    auto consumer = std::make_shared<lightmorph::Layer>();
     SceneSnapshot scene;
-    std::shared_ptr<ipr::Layer> child;
+    std::shared_ptr<lightmorph::Layer> child;
     auto eligible = [&] {
         scene.beginFrame();
         scene.appendLayer(root, noNode);
@@ -260,19 +260,19 @@ static void directResponseRequiresUnobservedOutput() {
     };
     require(eligible(), "an unobserved pointwise response may composite directly");
     consumer->setContent(
-        std::make_shared<ipr::LayerOutputContent>(std::make_shared<ipr::LayerOutput>(response))
+        std::make_shared<lightmorph::LayerOutputContent>(std::make_shared<lightmorph::LayerOutput>(response))
     );
     require(!eligible(), "a live output requires the response's local raster");
     consumer->setContent(nullptr);
-    auto reader = std::make_shared<ipr::Filter>();
+    auto reader = std::make_shared<lightmorph::Filter>();
     response->setFilters({filter, reader});
     require(!eligible(), "a following filter retains the ordinary chain");
     response->setFilters({filter});
-    child = std::make_shared<ipr::Layer>();
+    child = std::make_shared<lightmorph::Layer>();
     require(!eligible(), "a backdrop layer's sublayers draw over its filtered capture");
     child->setCompositesInParent(false);
     require(eligible(), "a sublayer kept out of its parent's drawing does not require color composition");
-    child = std::make_shared<ipr::BackdropLayer>();
+    child = std::make_shared<lightmorph::BackdropLayer>();
     child->setCompositesInParent(false);
     require(!eligible(), "a hidden backdrop child still requires deferred execution");
 }
@@ -281,13 +281,13 @@ static void directResponseRequiresUnobservedOutput() {
 /// backdrop whose content and sublayers are its coverage, so they do not keep it from compositing in
 /// place; among other filters the matrix is not built.
 static void vibrantCoverageRouting() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto vibrant = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto vibrant = std::make_shared<lightmorph::Layer>();
     vibrant->setFrame({0, 0, 20, 20});
-    auto filter = std::make_shared<ipr::VibrantColorMatrixFilter>();
+    auto filter = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
     filter->setBackdropAware(true);
     vibrant->setFilters({filter});
-    auto glyph = std::make_shared<ipr::Layer>();
+    auto glyph = std::make_shared<lightmorph::Layer>();
     glyph->setFrame({2, 2, 8, 8});
     SceneSnapshot scene;
     auto update = [&] {
@@ -309,45 +309,45 @@ static void vibrantCoverageRouting() {
     require(scene.composition().nodes[0].containsBackdrop, "its ancestors contain a backdrop");
     require(scene.canCompositeBackdropFilter(1), "its coverage does not keep it from compositing in place");
     require(
-        ipr::rendering::vibrantCoverageFilter(*vibrant) == filter.get(),
+        lightmorph::rendering::vibrantCoverageFilter(*vibrant) == filter.get(),
         "the coverage filter is the layer's only filter"
     );
-    vibrant->setFilters({filter, std::make_shared<ipr::ColorMatrixFilter>()});
+    vibrant->setFilters({filter, std::make_shared<lightmorph::ColorMatrixFilter>()});
     update();
     require(
-        !scene.nodes()[1].drawsVibrantCoverage && ipr::rendering::hasUnbuiltVibrantFilter(*vibrant),
+        !scene.nodes()[1].drawsVibrantCoverage && lightmorph::rendering::hasUnbuiltVibrantFilter(*vibrant),
         "a vibrant matrix among other filters is not built"
     );
-    auto backdrop = std::make_shared<ipr::BackdropLayer>();
+    auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
     backdrop->setFilters({filter});
     require(
-        !ipr::rendering::vibrantCoverageFilter(*backdrop) &&
-            !ipr::rendering::hasUnbuiltVibrantFilter(*backdrop),
+        !lightmorph::rendering::vibrantCoverageFilter(*backdrop) &&
+            !lightmorph::rendering::hasUnbuiltVibrantFilter(*backdrop),
         "a backdrop layer's vibrant matrix maps its capture"
     );
 }
 
 static void colorMatrixRouting() {
-    auto root = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
     root->setBounds({0, 0, 300, 240});
-    auto parent = std::make_shared<ipr::Layer>();
+    auto parent = std::make_shared<lightmorph::Layer>();
     parent->setFrame({10, 10, 280, 220});
-    auto group = std::make_shared<ipr::Layer>();
+    auto group = std::make_shared<lightmorph::Layer>();
     group->setFrame({20, 20, 160, 120});
-    auto first = std::make_shared<ipr::Layer>();
+    auto first = std::make_shared<lightmorph::Layer>();
     first->setFrame({10, 10, 80, 60});
     first->setOpacity(0.5);
     group->addSublayer(first);
     parent->addSublayer(group);
     root->addSublayer(parent);
-    ipr::ColorMatrix matrix;
+    lightmorph::ColorMatrix matrix;
     matrix.m11 = 0.2f;
     matrix.m12 = 0.7f;
     matrix.m13 = 0.1f;
-    auto filter = std::make_shared<ipr::ColorMatrixFilter>();
+    auto filter = std::make_shared<lightmorph::ColorMatrixFilter>();
     filter->setColorMatrix(matrix);
     group->setFilters({filter});
-    std::vector<ipr::Layer *> drawn{first.get()};
+    std::vector<lightmorph::Layer *> drawn{first.get()};
     SceneSnapshot scene;
     const auto prepare = [&] {
         scene.beginFrame();
@@ -366,7 +366,7 @@ static void colorMatrixRouting() {
     const auto route = [&] { return scene.composition().nodes[scene.nodeID(group)].route; };
     prepare();
     require(route() == RenderRoute::Offscreen, "a color matrix over one entry renders its input offscreen");
-    auto identity = std::make_shared<ipr::ColorMatrixFilter>();
+    auto identity = std::make_shared<lightmorph::ColorMatrixFilter>();
     group->setFilters({identity, filter});
     prepare();
     require(
@@ -378,7 +378,7 @@ static void colorMatrixRouting() {
     require(
         route() == RenderRoute::Direct, "a layer whose filters are all identities needs no offscreen group"
     );
-    auto blur = std::make_shared<ipr::BlurFilter>();
+    auto blur = std::make_shared<lightmorph::BlurFilter>();
     blur->setRadius(0);
     group->setFilters({blur});
     prepare();
@@ -411,9 +411,9 @@ static void dependencyOrdering() {
 }
 
 static void preparedSceneGeometry() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto first = std::make_shared<ipr::Layer>();
-    auto second = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto first = std::make_shared<lightmorph::Layer>();
+    auto second = std::make_shared<lightmorph::Layer>();
     root->setBounds({0, 0, 10, 10});
     first->setFrame({20, 0, 10, 10});
     second->setFrame({0, 20, 10, 10});
@@ -437,7 +437,7 @@ static void preparedSceneGeometry() {
             require(!geometry.cropsBackdropOutput, "ordinary geometry has no backdrop diagnostic");
             if (layer == root) {
                 require(
-                    geometry.boundingBox.rect == ipr::Rect(0, 0, 25, 25),
+                    geometry.boundingBox.rect == lightmorph::Rect(0, 0, 25, 25),
                     "parent geometry includes completed child extents at their layout origins, not bounds "
                     "that draw nothing"
                 );
@@ -460,23 +460,23 @@ static void preparedSceneGeometry() {
 }
 
 static void glassOutputGeometry() {
-    auto panel = std::make_shared<ipr::BackdropLayer>();
+    auto panel = std::make_shared<lightmorph::BackdropLayer>();
     panel->setFrame({0, 0, 480, 380});
-    auto shape = std::make_shared<ipr::SDFLayer>();
+    auto shape = std::make_shared<lightmorph::SDFLayer>();
     shape->setFrame(panel->bounds());
-    shape->setEffect(ipr::SDFOutputEffect{});
+    shape->setEffect(lightmorph::SDFOutputEffect{});
     panel->addSublayer(shape);
-    auto element = std::make_shared<ipr::SDFElementLayer>();
+    auto element = std::make_shared<lightmorph::SDFElementLayer>();
     element->setFrame({156, 136, 168, 108});
     element->setCornerRadius(54);
     shape->addSublayer(element);
-    auto glass = std::make_shared<ipr::GlassBackgroundFilter>();
+    auto glass = std::make_shared<lightmorph::GlassBackgroundFilter>();
     glass->setShape(shape);
     panel->setFilters({glass});
     LayerGeometry geometry(panel->bounds(), {});
     geometry.applyFiltersAndClip(*panel, 2);
     require(
-        geometry.boundingBox().rect == ipr::Rect{155, 135, 170, 110},
+        geometry.boundingBox().rect == lightmorph::Rect{155, 135, 170, 110},
         "glass output uses the analytic silhouette plus a two-pixel guard"
     );
     require(shape->bounds() == panel->bounds(), "output restriction preserves the source domain");
@@ -486,16 +486,16 @@ static void glassOutputGeometry() {
     LayerGeometry shadowed(panel->bounds(), {});
     shadowed.applyFiltersAndClip(*panel, 2);
     require(
-        shadowed.boundingBox().rect == ipr::Rect{107, 95, 266, 206},
+        shadowed.boundingBox().rect == lightmorph::Rect{107, 95, 266, 206},
         "glass output includes its drop shadow's reach"
     );
-    glass->setDropShadow(ipr::defaultGlassDropShadow());
-    shape->setTransform(ipr::Transform3D::scale(2, 1));
+    glass->setDropShadow(lightmorph::defaultGlassDropShadow());
+    shape->setTransform(lightmorph::Transform3D::scale(2, 1));
     LayerGeometry fallback(panel->bounds(), {});
     fallback.applyFiltersAndClip(*panel, 2);
     require(fallback.boundingBox().rect == panel->bounds(), "transformed fields keep conservative bounds");
     shape->setTransform({});
-    panel->addSublayer(std::make_shared<ipr::Layer>());
+    panel->addSublayer(std::make_shared<lightmorph::Layer>());
     LayerGeometry compositionFallback(panel->bounds(), {});
     compositionFallback.applyFiltersAndClip(*panel, 2);
     require(
@@ -634,12 +634,12 @@ static void rasterAlignment() {
 }
 
 static void portalSourceHidingIsInstanceLocal() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto container = std::make_shared<ipr::Layer>();
-    auto source = std::make_shared<ipr::Layer>();
-    auto first = std::make_shared<ipr::PortalLayer>();
-    auto second = std::make_shared<ipr::PortalLayer>();
-    auto outer = std::make_shared<ipr::PortalLayer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto container = std::make_shared<lightmorph::Layer>();
+    auto source = std::make_shared<lightmorph::Layer>();
+    auto first = std::make_shared<lightmorph::PortalLayer>();
+    auto second = std::make_shared<lightmorph::PortalLayer>();
+    auto outer = std::make_shared<lightmorph::PortalLayer>();
     root->addSublayer(container);
     container->addSublayer(source);
     first->setSourceLayer(source);
@@ -741,11 +741,11 @@ static void portalSourceHidingIsInstanceLocal() {
 
 static void transformClassification() {
     auto make = [](std::initializer_list<std::pair<size_t, double>> terms) {
-        auto entries = ipr::Transform3D::identity.values();
+        auto entries = lightmorph::Transform3D::identity.values();
         for (auto [index, value] : terms) {
             entries[index] = value;
         }
-        return ipr::Transform3D::fromValues(entries);
+        return lightmorph::Transform3D::fromValues(entries);
     };
     require(transformClass({}) == TransformClass::Identity, "the identity matrix is the identity class");
     require(
@@ -792,8 +792,8 @@ static void transformClassification() {
     require(transformClass(make({{0, -1}})) == TransformClass::Projected, "a reflection is projected");
     require(transformClass(make({{5, 0}})) == TransformClass::Projected, "a degenerate scale is projected");
 
-    auto root = std::make_shared<ipr::Layer>();
-    auto scaled = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto scaled = std::make_shared<lightmorph::Layer>();
     root->addSublayer(scaled);
     SceneSnapshot snapshot;
     auto capture = [&] {
@@ -811,7 +811,7 @@ static void transformClassification() {
 }
 
 static void rectilinearRouting() {
-    const auto scale = ipr::Transform3D::scale(1.015449, 1.013748);
+    const auto scale = lightmorph::Transform3D::scale(1.015449, 1.013748);
     // Root, a scaled container, and two children of it.
     auto build = [&](auto configure) {
         std::vector<SceneNode> nodes = {child(noNode, false), child(0, false), child(1), child(1)};
@@ -825,7 +825,7 @@ static void rectilinearRouting() {
         "a plain scaled container draws its children directly"
     );
     require(
-        offscreenReason(child(0, false), plain.nodes[1]) == ipr::RenderPassReason::unattributed,
+        offscreenReason(child(0, false), plain.nodes[1]) == lightmorph::RenderPassReason::unattributed,
         "a mapped container has no pass reason"
     );
     auto nested = build([](auto &nodes) { nodes[3].transformClass = TransformClass::Rectilinear; });
@@ -976,20 +976,20 @@ static void rectilinearRouting() {
     require(translucentLeaf.nodes[1].mapped, "a translucent leaf distributes its opacity under the mapping");
 
     // Culling a descendant does not move the container between projection and direct drawing.
-    auto root = std::make_shared<ipr::Layer>();
-    auto container = std::make_shared<ipr::Layer>();
-    auto visible = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto container = std::make_shared<lightmorph::Layer>();
+    auto visible = std::make_shared<lightmorph::Layer>();
     root->setBounds({0, 0, 64, 64});
     container->setFrame(root->bounds());
     container->setTransform(scale);
-    auto hidden = std::make_shared<ipr::Layer>();
-    hidden->setMinificationFilter(ipr::ContentFilter::Trilinear);
+    auto hidden = std::make_shared<lightmorph::Layer>();
+    hidden->setMinificationFilter(lightmorph::ContentFilter::Trilinear);
     hidden->setOpacity(0);
     container->addSublayer(visible);
     container->addSublayer(hidden);
     root->addSublayer(container);
     SceneSnapshot scene;
-    root->addRenderingObserver(&scene, [&](ipr::Layer &layer, ipr::LayerChange change) {
+    root->addRenderingObserver(&scene, [&](lightmorph::Layer &layer, lightmorph::LayerChange change) {
         scene.noteChange(layer, change);
     });
     const auto prepare = [](const auto &, NodeID) {
@@ -1018,12 +1018,12 @@ static void rectilinearRouting() {
 }
 
 static void sceneSnapshotComposition() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto source = std::make_shared<ipr::SDFLayer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto source = std::make_shared<lightmorph::SDFLayer>();
     root->addSublayer(source);
-    auto first = std::make_shared<ipr::GlassForegroundFilter>();
+    auto first = std::make_shared<lightmorph::GlassForegroundFilter>();
     first->setShape(source);
-    auto second = std::make_shared<ipr::GlassForegroundFilter>();
+    auto second = std::make_shared<lightmorph::GlassForegroundFilter>();
     second->setShape(source);
     root->setFilters({first, second});
     SceneSnapshot snapshot;
@@ -1041,7 +1041,7 @@ static void sceneSnapshotComposition() {
     );
     require(
         snapshot.nodeID(root) == 0 && snapshot.nodeID(source) == 1 &&
-            snapshot.layers() == std::vector<std::shared_ptr<ipr::Layer>>{root, source},
+            snapshot.layers() == std::vector<std::shared_ptr<lightmorph::Layer>>{root, source},
         "frame-local identity preserves append order"
     );
     require(
@@ -1059,8 +1059,8 @@ static void sceneSnapshotComposition() {
     capture();
     require(!snapshot.compositionChanged(), "opacity changes within translucency reuse composition");
 
-    const std::weak_ptr<ipr::Filter> previous = first;
-    auto replacement = std::make_shared<ipr::GlassForegroundFilter>();
+    const std::weak_ptr<lightmorph::Filter> previous = first;
+    auto replacement = std::make_shared<lightmorph::GlassForegroundFilter>();
     replacement->setShape(source);
     root->setFilters({replacement, second});
     first.reset();
@@ -1072,7 +1072,7 @@ static void sceneSnapshotComposition() {
         "equivalent topology reuses composition while refreshing filter ownership"
     );
 
-    auto outside = std::make_shared<ipr::SDFLayer>();
+    auto outside = std::make_shared<lightmorph::SDFLayer>();
     replacement->setShape(outside);
     capture();
     require(
@@ -1093,9 +1093,9 @@ static void sceneSnapshotComposition() {
 }
 
 static void rasterCacheEligibility() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto field = std::make_shared<ipr::SDFLayer>();
-    auto sibling = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto field = std::make_shared<lightmorph::SDFLayer>();
+    auto sibling = std::make_shared<lightmorph::Layer>();
     root->addSublayer(field);
     root->addSublayer(sibling);
     SceneSnapshot scene;
@@ -1115,14 +1115,14 @@ static void rasterCacheEligibility() {
             scene.rasterCacheState(1).reusable && scene.rasterCacheState(2).eligible,
         "an SDF field is no layer raster of its own, but a raster containing it is"
     );
-    sibling->setFilters({std::make_shared<ipr::Filter>()});
+    sibling->setFilters({std::make_shared<lightmorph::Filter>()});
     capture();
     scene.prepareRasterCaching(true, {});
     require(
         !scene.rasterCacheState(0).eligible && !scene.rasterCacheState(2).eligible,
         "unknown filters retain their non-cacheable default"
     );
-    sibling->setFilters({std::make_shared<ipr::BlurFilter>()});
+    sibling->setFilters({std::make_shared<lightmorph::BlurFilter>()});
     capture();
     const NodeID excluded[] = {1, noNode};
     scene.prepareRasterCaching(true, excluded);
@@ -1147,7 +1147,7 @@ static void rasterCacheEligibility() {
 
     scene.beginFrame();
     scene.appendLayer(root, noNode);
-    scene.appendLayer(std::make_shared<ipr::BackdropLayer>(), 0);
+    scene.appendLayer(std::make_shared<lightmorph::BackdropLayer>(), 0);
     scene.appendLayer(sibling, 0);
     scene.updateComposition();
     scene.prepareRasterCaching(true, {});
@@ -1159,12 +1159,12 @@ static void rasterCacheEligibility() {
 }
 
 static void frozenOutputDropsCaptureRouting() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto source = std::make_shared<ipr::BackdropLayer>();
-    source->setFilters({std::make_shared<ipr::BlurFilter>()});
-    auto output = std::make_shared<ipr::LayerOutput>(source, ipr::LayerOutputUpdateMode::Manual);
-    auto consumer = std::make_shared<ipr::Layer>();
-    consumer->setContent(std::make_shared<ipr::LayerOutputContent>(output));
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto source = std::make_shared<lightmorph::BackdropLayer>();
+    source->setFilters({std::make_shared<lightmorph::BlurFilter>()});
+    auto output = std::make_shared<lightmorph::LayerOutput>(source, lightmorph::LayerOutputUpdateMode::Manual);
+    auto consumer = std::make_shared<lightmorph::Layer>();
+    consumer->setContent(std::make_shared<lightmorph::LayerOutputContent>(output));
     root->addSublayer(source);
     root->addSublayer(consumer);
     SceneSnapshot scene;
@@ -1208,12 +1208,12 @@ static void explicitCompositingBoundaries() {
         !composition.nodes[1].deferredComposite && composition.nodes[2].deferredComposite,
         "isolated groups execute descendant captures against their local target"
     );
-    auto parent = std::make_shared<ipr::Layer>();
-    auto layer = std::make_shared<ipr::Layer>();
+    auto parent = std::make_shared<lightmorph::Layer>();
+    auto layer = std::make_shared<lightmorph::Layer>();
     parent->addSublayer(layer);
     const auto original = layer->rasterRevision();
     const auto parentOriginal = parent->rasterRevision();
-    layer->setCompositingMode(ipr::CompositingMode::DestinationOut);
+    layer->setCompositingMode(lightmorph::CompositingMode::DestinationOut);
     require(
         layer->rasterRevision() == original && parent->rasterRevision() > parentOriginal,
         "outer blend changes preserve intrinsic pixels and invalidate the parent"
@@ -1224,10 +1224,10 @@ static void explicitCompositingBoundaries() {
 
 // A layer draws as a group when a sublayer blends inside it and the layer allows group blending.
 static void sublayerBlendGroupsItsSuperlayer() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto group = std::make_shared<ipr::Layer>();
-    auto content = std::make_shared<ipr::Layer>();
-    auto blend = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto group = std::make_shared<lightmorph::Layer>();
+    auto content = std::make_shared<lightmorph::Layer>();
+    auto blend = std::make_shared<lightmorph::Layer>();
     group->addSublayer(content);
     group->addSublayer(blend);
     root->addSublayer(group);
@@ -1247,14 +1247,14 @@ static void sublayerBlendGroupsItsSuperlayer() {
     update();
     require(!scene.nodes()[groupNode()].groupsBlending, "source-over sublayers group nothing");
     require(routed() == RenderRoute::Direct, "a container of source-over sublayers draws in place");
-    for (const auto mode : {ipr::CompositingMode::DestinationOut, ipr::CompositingMode::DestinationIn, ipr::CompositingMode::Multiply}) {
+    for (const auto mode : {lightmorph::CompositingMode::DestinationOut, lightmorph::CompositingMode::DestinationIn, lightmorph::CompositingMode::Multiply}) {
         blend->setCompositingMode(mode);
         update();
         require(scene.nodes()[groupNode()].groupsBlending, "a blending sublayer groups its superlayer");
         require(routed() == RenderRoute::Offscreen, "the superlayer of a blending sublayer is drawn offscreen");
         require(
             offscreenReason(scene.nodes()[groupNode()], scene.composition().nodes[groupNode()]) ==
-                ipr::RenderPassReason::isolation,
+                lightmorph::RenderPassReason::isolation,
             "a blending group is attributed to isolation"
         );
         require(!scene.nodes()[scene.nodeID(root)].groupsBlending, "only the direct superlayer groups the blend");
@@ -1266,14 +1266,14 @@ static void sublayerBlendGroupsItsSuperlayer() {
         "without group blending the blend reaches the superlayer's target"
     );
     group->setAllowsGroupBlending(true);
-    blend->setCompositingMode(ipr::CompositingMode::DestinationOut);
+    blend->setCompositingMode(lightmorph::CompositingMode::DestinationOut);
     blend->setOpacity(0);
     update();
     require(
         !scene.nodes()[groupNode()].groupsBlending,
         "a transparent destination-out sublayer leaves the destination unchanged and groups nothing"
     );
-    blend->setCompositingMode(ipr::CompositingMode::DestinationIn);
+    blend->setCompositingMode(lightmorph::CompositingMode::DestinationIn);
     update();
     require(
         scene.nodes()[groupNode()].groupsBlending,
@@ -1283,7 +1283,7 @@ static void sublayerBlendGroupsItsSuperlayer() {
     update();
     require(!scene.nodes()[groupNode()].groupsBlending, "a hidden sublayer groups nothing");
     blend->setCompositesInParent(true);
-    group->setFilters({std::make_shared<ipr::BlurFilter>()});
+    group->setFilters({std::make_shared<lightmorph::BlurFilter>()});
     update();
     require(
         !scene.nodes()[groupNode()].groupsBlending && routed() == RenderRoute::Offscreen,
@@ -1368,10 +1368,10 @@ static void meshedGroupsHoldingBackdrops() {
 }
 
 static void earlySubtreeCulling() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto group = std::make_shared<ipr::Layer>();
-    auto glass = std::make_shared<ipr::BackdropLayer>();
-    auto sibling = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto group = std::make_shared<lightmorph::Layer>();
+    auto glass = std::make_shared<lightmorph::BackdropLayer>();
+    auto sibling = std::make_shared<lightmorph::Layer>();
     root->setBounds({0, 0, 64, 64});
     group->setFrame(root->bounds());
     group->setOpacity(0.5);
@@ -1381,7 +1381,7 @@ static void earlySubtreeCulling() {
     group->addSublayer(sibling);
     root->addSublayer(group);
     SceneSnapshot scene;
-    root->addRenderingObserver(&scene, [&](ipr::Layer &layer, ipr::LayerChange change) {
+    root->addRenderingObserver(&scene, [&](lightmorph::Layer &layer, lightmorph::LayerChange change) {
         scene.noteChange(layer, change);
     });
     const auto prepare = [](const auto &, NodeID) {
@@ -1445,9 +1445,9 @@ static void earlySubtreeCulling() {
         "changing threshold invalidates effective composition"
     );
 
-    auto consumer = std::make_shared<ipr::Layer>();
-    auto output = std::make_shared<ipr::LayerOutput>(glass);
-    consumer->setContent(std::make_shared<ipr::LayerOutputContent>(output));
+    auto consumer = std::make_shared<lightmorph::Layer>();
+    auto output = std::make_shared<lightmorph::LayerOutput>(glass);
+    consumer->setContent(std::make_shared<lightmorph::LayerOutputContent>(output));
     root->addSublayer(consumer);
     group->setOpacity(0);
     update(0);
@@ -1491,10 +1491,10 @@ static void earlySubtreeCulling() {
 }
 
 static void earlyCullPortalAndFieldGuards() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto source = std::make_shared<ipr::Layer>();
-    auto glass = std::make_shared<ipr::BackdropLayer>();
-    auto portal = std::make_shared<ipr::PortalLayer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto source = std::make_shared<lightmorph::Layer>();
+    auto glass = std::make_shared<lightmorph::BackdropLayer>();
+    auto portal = std::make_shared<lightmorph::PortalLayer>();
     source->addSublayer(glass);
     portal->setSourceLayer(source);
     portal->setHidesSourceLayer(true);
@@ -1528,7 +1528,7 @@ static void earlyCullPortalAndFieldGuards() {
         "source hiding changes invalidate effective composition"
     );
     portal->setHidesSourceLayer(true);
-    auto invalidFilter = std::make_shared<ipr::DisplacementMapFilter>();
+    auto invalidFilter = std::make_shared<lightmorph::DisplacementMapFilter>();
     invalidFilter->setMap(portal);
     portal->setFilters({invalidFilter});
     update();
@@ -1543,7 +1543,7 @@ static void earlyCullPortalAndFieldGuards() {
         !scene.failed(scene.nodeID(portal)) && !scene.composition().nodes[scene.nodeID(source)].live,
         "portal recovery reapplies source hiding and effective routing"
     );
-    auto field = std::make_shared<ipr::SDFLayer>();
+    auto field = std::make_shared<lightmorph::SDFLayer>();
     field->setOpacity(0);
     root->addSublayer(field);
     update();
@@ -1555,40 +1555,40 @@ static void earlyCullPortalAndFieldGuards() {
     // An opacity-0 ancestor replaying a portal source (with nested portals and SDF fields inside)
     // has no external portal consumer resolving inside it and must be culled, while a visible sibling
     // replay stays live and a zero-opacity canonical source with an outside portal is retained.
-    auto reparentedSource = std::make_shared<ipr::Layer>();
-    auto nestedField = std::make_shared<ipr::SDFLayer>();
-    nestedField->setEffect(ipr::SDFOutputEffect{});
-    auto nestedContainer = std::make_shared<ipr::Layer>();
+    auto reparentedSource = std::make_shared<lightmorph::Layer>();
+    auto nestedField = std::make_shared<lightmorph::SDFLayer>();
+    nestedField->setEffect(lightmorph::SDFOutputEffect{});
+    auto nestedContainer = std::make_shared<lightmorph::Layer>();
     nestedField->addSublayer(nestedContainer);
-    auto nestedCopyField = std::make_shared<ipr::SDFLayer>();
-    auto nestedPortal = std::make_shared<ipr::PortalLayer>();
+    auto nestedCopyField = std::make_shared<lightmorph::SDFLayer>();
+    auto nestedPortal = std::make_shared<lightmorph::PortalLayer>();
     nestedPortal->setSourceLayer(nestedContainer);
     nestedCopyField->addSublayer(nestedPortal);
     reparentedSource->addSublayer(nestedField);
     reparentedSource->addSublayer(nestedCopyField);
     root->addSublayer(reparentedSource);
 
-    auto fadedReparenting = std::make_shared<ipr::Layer>();
+    auto fadedReparenting = std::make_shared<lightmorph::Layer>();
     fadedReparenting->setOpacity(0);
-    auto fadedPortal = std::make_shared<ipr::PortalLayer>();
+    auto fadedPortal = std::make_shared<lightmorph::PortalLayer>();
     fadedPortal->setSourceLayer(reparentedSource);
     fadedPortal->setHidesSourceLayer(true);
     fadedReparenting->addSublayer(fadedPortal);
     root->addSublayer(fadedReparenting);
 
-    auto activeReparenting = std::make_shared<ipr::Layer>();
-    auto activePortal = std::make_shared<ipr::PortalLayer>();
+    auto activeReparenting = std::make_shared<lightmorph::Layer>();
+    auto activePortal = std::make_shared<lightmorph::PortalLayer>();
     activePortal->setSourceLayer(reparentedSource);
     activePortal->setHidesSourceLayer(true);
     activeReparenting->addSublayer(activePortal);
     root->addSublayer(activeReparenting);
 
-    auto hiddenCanonicalHost = std::make_shared<ipr::Layer>();
+    auto hiddenCanonicalHost = std::make_shared<lightmorph::Layer>();
     hiddenCanonicalHost->setOpacity(0);
-    auto canonicalSource = std::make_shared<ipr::Layer>();
+    auto canonicalSource = std::make_shared<lightmorph::Layer>();
     hiddenCanonicalHost->addSublayer(canonicalSource);
     root->addSublayer(hiddenCanonicalHost);
-    auto outsidePortal = std::make_shared<ipr::PortalLayer>();
+    auto outsidePortal = std::make_shared<lightmorph::PortalLayer>();
     outsidePortal->setSourceLayer(canonicalSource);
     outsidePortal->setHidesSourceLayer(false);
     root->addSublayer(outsidePortal);
@@ -1620,53 +1620,53 @@ static void unitScaleRestorationAndHiddenPortalSource() {
     mapping = mapping.transformed({0, 0}, 1.0 / 0.35, 1.0 / 0.35);
     require(mapping.isTranslation(), "inverse scale cancellation snaps back to pure translation");
 
-    auto root = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
     root->setBounds({0, 0, 400, 400});
-    auto sourceHost = std::make_shared<ipr::Layer>();
+    auto sourceHost = std::make_shared<lightmorph::Layer>();
     sourceHost->setFrame({40, 40, 200, 240});
-    auto glass = std::make_shared<ipr::BackdropLayer>();
+    auto glass = std::make_shared<lightmorph::BackdropLayer>();
     glass->setFrame(sourceHost->bounds());
-    auto shape = std::make_shared<ipr::SDFLayer>();
+    auto shape = std::make_shared<lightmorph::SDFLayer>();
     shape->setFrame(sourceHost->bounds());
-    shape->setEffect(ipr::SDFOutputEffect{});
-    auto glassFilter = std::make_shared<ipr::GlassBackgroundFilter>();
+    shape->setEffect(lightmorph::SDFOutputEffect{});
+    auto glassFilter = std::make_shared<lightmorph::GlassBackgroundFilter>();
     glassFilter->setShape(shape);
     glass->setFilters({glassFilter});
     sourceHost->addSublayer(glass);
     sourceHost->addSublayer(shape);
-    auto separator = std::make_shared<ipr::Layer>();
+    auto separator = std::make_shared<lightmorph::Layer>();
     separator->setFrame({10, 80, 180, 1});
     separator->setAllowsEdgeAntialiasing(true);
     sourceHost->addSublayer(separator);
-    auto icon = std::make_shared<ipr::Layer>();
+    auto icon = std::make_shared<lightmorph::Layer>();
     icon->setFrame({10, 10, 24, 24});
-    icon->setMinificationFilter(ipr::ContentFilter::Trilinear);
+    icon->setMinificationFilter(lightmorph::ContentFilter::Trilinear);
     sourceHost->addSublayer(icon);
-    auto highlight = std::make_shared<ipr::Layer>();
+    auto highlight = std::make_shared<lightmorph::Layer>();
     highlight->setFrame({10, 40, 180, 30});
     highlight->setOpacity(0);
     sourceHost->addSublayer(highlight);
     root->addSublayer(sourceHost);
 
-    auto scaledMenu = std::make_shared<ipr::Layer>();
+    auto scaledMenu = std::make_shared<lightmorph::Layer>();
     scaledMenu->setFrame({40, 40, 200, 240});
-    scaledMenu->setTransform(ipr::Transform3D::scale(0.35, 0.35));
+    scaledMenu->setTransform(lightmorph::Transform3D::scale(0.35, 0.35));
     root->addSublayer(scaledMenu);
 
     // A source-hidden child directly under the scaled menu mimics morphing contentHost_.
-    auto hiddenOriginal = std::make_shared<ipr::Layer>();
+    auto hiddenOriginal = std::make_shared<lightmorph::Layer>();
     hiddenOriginal->setFrame({0, 0, 200, 240});
     hiddenOriginal->setAllowsEdgeAntialiasing(true);
-    hiddenOriginal->setMinificationFilter(ipr::ContentFilter::Trilinear);
+    hiddenOriginal->setMinificationFilter(lightmorph::ContentFilter::Trilinear);
     scaledMenu->addSublayer(hiddenOriginal);
-    auto hidingPortal = std::make_shared<ipr::PortalLayer>();
+    auto hidingPortal = std::make_shared<lightmorph::PortalLayer>();
     hidingPortal->setSourceLayer(hiddenOriginal);
     hidingPortal->setHidesSourceLayer(true);
     hidingPortal->setCompositesInParent(false);
     root->addSublayer(hidingPortal);
 
     // The portal inside scaledMenu matches sourceHost's unscaled transform, cancelling 0.35 back to 1.0.
-    auto portal = std::make_shared<ipr::PortalLayer>();
+    auto portal = std::make_shared<lightmorph::PortalLayer>();
     portal->setFrame(scaledMenu->bounds());
     portal->setSourceLayer(sourceHost);
     portal->setMatchesPosition(true);
@@ -1678,7 +1678,7 @@ static void unitScaleRestorationAndHiddenPortalSource() {
         return ProjectionBounds{ProjectionBoundsKind::Finite, layer->bounds()};
     };
     SceneSnapshot scene;
-    root->addRenderingObserver(&scene, [&](ipr::Layer &layer, ipr::LayerChange change) {
+    root->addRenderingObserver(&scene, [&](lightmorph::Layer &layer, lightmorph::LayerChange change) {
         scene.noteChange(layer, change);
     });
     auto update = [&] {
@@ -1713,9 +1713,9 @@ static void unitScaleRestorationAndHiddenPortalSource() {
     );
 
     // Adding a rotated sibling forces scaledMenu to project, so the replay must fall back safely too.
-    auto rotated = std::make_shared<ipr::Layer>();
+    auto rotated = std::make_shared<lightmorph::Layer>();
     rotated->setFrame({0, 0, 20, 20});
-    ipr::Transform3D rotation;
+    lightmorph::Transform3D rotation;
     rotation.m11 = 0.0;
     rotation.m12 = 1.0;
     rotation.m21 = -1.0;

@@ -1,7 +1,7 @@
-# IPR on Android
+# Lightmorph on Android
 
-Android JNI host and verification app (`Example/Android`) driving `ipr::vulkan::LayerRenderer`
-(`IPRVulkan`) and `ipr::vulkan::WindowOutput` over the shared portable C++ `IPRCore` engine.
+Android JNI host and verification app (`Example/Android`) driving `lightmorph::vulkan::LayerRenderer`
+(`LightmorphVulkan`) and `lightmorph::vulkan::WindowOutput` over the shared portable C++ `LightmorphCore` engine.
 
 Java (`MainActivity.java`) owns only the Activity, immersive `SurfaceView`, `Choreographer` frame
 callbacks and test intent extras; a single dedicated `HandlerThread` serializes all JNI calls, C++
@@ -9,10 +9,10 @@ layer mutations, bitmap captures, Vulkan frame execution and teardown (`Example.
 
 ## Architecture
 
-`IPRVulkan` (`Source/Platform/Vulkan/CMakeLists.txt`) links `IPRCore` and `IPRVulkanResources`
-(`Source/Platform/Vulkan/Resources.cmake`), while `IPRAndroid` (`Source/Platform/Android`) provides the
-Android `logcat` diagnostic sink (`IPR` tag) and immutable software `Bitmap` capture
-(`ipr::android::copyBitmapImageSource`).
+`LightmorphVulkan` (`Source/Platform/Vulkan/CMakeLists.txt`) links `LightmorphCore` and `LightmorphVulkanResources`
+(`Source/Platform/Vulkan/Resources.cmake`), while `LightmorphAndroid` (`Source/Platform/Android`) provides the
+Android `logcat` diagnostic sink (`Lightmorph` tag) and immutable software `Bitmap` capture
+(`lightmorph::android::copyBitmapImageSource`).
 
 - **Shared frame construction.** Core (`FrameBuilder`, `FrameRecorder`, `FrameSchedule`) owns scene
   composition, damage, surface admission, pass ordering, `ContentAtlases` placement, raster-cache
@@ -38,7 +38,7 @@ Android `logcat` diagnostic sink (`IPR` tag) and immutable software `Bitmap` cap
 
 ## Scenarios
 
-Launch `me.ktiays.ipr.example/.MainActivity` interactively to view the default gallery; tap anywhere to
+Launch `io.github.niiihuel.lightmorph.example/.MainActivity` interactively to view the default gallery; tap anywhere to
 toggle between variants `0` and `1`. Optional intent extras select targeted scenarios (`--ez <scenario> true`):
 
 | Scenario extra | Coverage |
@@ -70,7 +70,7 @@ into ignored local storage (for example `.build/vulkan-validation/android-binari
 gradle -p Example/Android :app:assembleDebug \
   -PiprValidationLayers="$PWD/.build/vulkan-validation/android-binaries-1.4.363.0"
 adb -s DEVICE_SERIAL install -r Example/Android/app/build/outputs/apk/debug/app-debug.apk
-adb -s DEVICE_SERIAL shell am start -W -n me.ktiays.ipr.example/.MainActivity
+adb -s DEVICE_SERIAL shell am start -W -n io.github.niiihuel.lightmorph.example/.MainActivity
 ```
 
 Build the unsigned Release APK (`arm64-v8a` and `x86_64`, without validation layers or debug readback):
@@ -94,8 +94,8 @@ python3 Scripts/Android/run-native-tests.py .build/android-arm64-debug \
   --adb "$ANDROID_HOME/platform-tools/adb" --serial DEVICE_SERIAL
 ```
 
-The standalone `IPRVulkanResources` suite (`Tests/Vulkan`, `9` CTest targets on Android) builds without
-`IPRCore`:
+The standalone `LightmorphVulkanResources` suite (`Tests/Vulkan`, `9` CTest targets on Android) builds without
+`LightmorphCore`:
 
 ```sh
 cmake -S Tests/Vulkan -B .build/android-resource-tests-debug \

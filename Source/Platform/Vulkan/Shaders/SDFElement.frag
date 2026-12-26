@@ -9,8 +9,8 @@
 #include "Common.glsl"
 #include "SDFElement.glsl"
 
-#ifndef IPR_SDF_READS_DESTINATION
-#define IPR_SDF_READS_DESTINATION 0
+#ifndef LIGHTMORPH_SDF_READS_DESTINATION
+#define LIGHTMORPH_SDF_READS_DESTINATION 0
 #endif
 
 struct SDFElementUniforms {
@@ -31,10 +31,10 @@ layout(std430, set = 0, binding = 1) readonly buffer UniformBuffer {
     SDFElementUniforms element;
 };
 
-#if IPR_SDF_READS_DESTINATION == 1
+#if LIGHTMORPH_SDF_READS_DESTINATION == 1
 layout(constant_id = 0) const uint kBlendKind = 0u;
 layout(set = 0, binding = 2) uniform sampler2D destination;
-#elif IPR_SDF_READS_DESTINATION == 2
+#elif LIGHTMORPH_SDF_READS_DESTINATION == 2
 layout(constant_id = 0) const uint kBlendKind = 0u;
 layout(input_attachment_index = 0, set = 0, binding = 2) uniform subpassInput destinationInput;
 #endif
@@ -53,14 +53,14 @@ void main() {
         element.gradientMatrix,
         element.box != 0
     );
-    #if IPR_SDF_READS_DESTINATION == 1
+    #if LIGHTMORPH_SDF_READS_DESTINATION == 1
     vec4 prior = texelFetch(destination, ivec2(gl_FragCoord.xy), 0);
     if (kBlendKind == 0u) {
         outColor = sdfUnion(texel, prior, element.smoothness);
     } else {
         outColor = sdfSubtraction(texel, prior, element.smoothness);
     }
-    #elif IPR_SDF_READS_DESTINATION == 2
+    #elif LIGHTMORPH_SDF_READS_DESTINATION == 2
     vec4 prior = subpassLoad(destinationInput);
     if (kBlendKind == 0u) {
         outColor = sdfUnion(texel, prior, element.smoothness);

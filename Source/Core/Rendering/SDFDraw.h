@@ -16,12 +16,12 @@
 #include <variant>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 class Layer;
 class SDFLayer;
 }
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// A vertex of an element's draw into a field surface: its position in the surface's pixels and the element's
 /// centred point × s there.
@@ -171,4 +171,4 @@ SDFEffectDraws sdfEffectDraws(
     bool copiesDraws
 );
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

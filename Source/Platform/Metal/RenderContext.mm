@@ -15,8 +15,8 @@
 
 namespace {
 
-thread_local ipr::rendering::AttachmentAccessLog *currentAccessLog = nullptr;
-thread_local ipr::metal::TaskAccessAudit *currentTaskAudit = nullptr;
+thread_local lightmorph::rendering::AttachmentAccessLog *currentAccessLog = nullptr;
+thread_local lightmorph::metal::TaskAccessAudit *currentTaskAudit = nullptr;
 
 } // namespace
 
@@ -34,11 +34,11 @@ static const void *auditedTexture(const void *texture) {
 /// active attachment access log: every texture a render or compute encoder binds (a compute
 /// kernel's written textures count as reads, conservatively), and a blit's sources. A blit's
 /// destinations are partial writes.
-@interface IPRAttachmentRecordingEncoder : NSProxy
+@interface LightmorphAttachmentRecordingEncoder : NSProxy
 - (instancetype)initWithEncoder:(id)encoder;
 @end
 
-@implementation IPRAttachmentRecordingEncoder {
+@implementation LightmorphAttachmentRecordingEncoder {
     id _encoder;
 }
 
@@ -63,7 +63,7 @@ static const void *auditedTexture(const void *texture) {
     auto *log = currentAccessLog;
     auto *audit = currentTaskAudit;
     if (log || audit) {
-        const auto read = [log, audit](const void *texture, ipr::rendering::AttachmentRead kind) {
+        const auto read = [log, audit](const void *texture, lightmorph::rendering::AttachmentRead kind) {
             if (log) {
                 log->recordRead(texture, kind);
             }
@@ -95,16 +95,16 @@ static const void *auditedTexture(const void *texture) {
                 }
                 const void *texture = (__bridge const void *)argument;
                 if (binds) {
-                    read(texture, ipr::rendering::AttachmentRead::sample);
+                    read(texture, lightmorph::rendering::AttachmentRead::sample);
                 } else if ((copiesTexture && first) || generatesMipmaps) {
-                    read(texture, ipr::rendering::AttachmentRead::copy);
+                    read(texture, lightmorph::rendering::AttachmentRead::copy);
                     if (generatesMipmaps) {
                         write(texture);
                     }
                 } else if (std::strncmp(name, "copy", 4) == 0) {
                     write(texture);
                 } else {
-                    read(texture, ipr::rendering::AttachmentRead::copy);
+                    read(texture, lightmorph::rendering::AttachmentRead::copy);
                 }
                 first = false;
             } else if (binds && std::strstr(name, "Textures:withRange:") && std::strncmp(type[0] == 'r' ? type + 1 : type, "^@", 2) == 0 &&
@@ -116,7 +116,7 @@ static const void *auditedTexture(const void *texture) {
                 [invocation getArgument:&textures atIndex:index];
                 [invocation getArgument:&range atIndex:index + 1];
                 for (NSUInteger slot = 0; textures && slot < range.length; ++slot) {
-                    read((__bridge const void *)textures[slot], ipr::rendering::AttachmentRead::sample);
+                    read((__bridge const void *)textures[slot], lightmorph::rendering::AttachmentRead::sample);
                 }
             }
         }
@@ -129,7 +129,7 @@ static const void *auditedTexture(const void *texture) {
 
 @end
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -151,15 +151,15 @@ Encoder recordingEncoder(Encoder encoder) {
     if (currentAccessLog) {
         currentAccessLog->beginEncoder();
     }
-    return (Encoder)[[IPRAttachmentRecordingEncoder alloc] initWithEncoder:encoder];
+    return (Encoder)[[LightmorphAttachmentRecordingEncoder alloc] initWithEncoder:encoder];
 }
 
-ipr::rendering::AttachmentStore attachmentStore(MTLRenderPassColorAttachmentDescriptor *attachment) {
+lightmorph::rendering::AttachmentStore attachmentStore(MTLRenderPassColorAttachmentDescriptor *attachment) {
     if (attachment.texture.storageMode == MTLStorageModeMemoryless) {
-        return ipr::rendering::AttachmentStore::memoryless;
+        return lightmorph::rendering::AttachmentStore::memoryless;
     }
-    return attachment.storeAction == MTLStoreActionDontCare ? ipr::rendering::AttachmentStore::discard
-                                                            : ipr::rendering::AttachmentStore::store;
+    return attachment.storeAction == MTLStoreActionDontCare ? lightmorph::rendering::AttachmentStore::discard
+                                                            : lightmorph::rendering::AttachmentStore::store;
 }
 
 std::string layerLabel(const Layer &layer) {
@@ -249,7 +249,7 @@ void recordPass(FrameMetrics *metrics, EncoderKind kind, MTLRenderPassColorAttac
     metrics->passes.push_back(record);
 }
 
-/// The label of the encoder opened now (`IPR_PASS_LABELS`), or nil.
+/// The label of the encoder opened now (`LIGHTMORPH_PASS_LABELS`), or nil.
 NSString *encoderLabel(const FrameMetrics *metrics) {
     if (!encoderLabels.load(std::memory_order_relaxed)) {
         return nil;
@@ -352,11 +352,11 @@ void recordDraw(FrameMetrics *metrics, id<MTLRenderPipelineState> pipeline, uint
     appendDrawLayer(*metrics, *draw, layer ? layer : attribution().layer);
 }
 
-id<MTLTexture> RenderContext::acquireTemporaryTexture(size_t width, size_t height, ipr::TextureDescriptor descriptor) {
+id<MTLTexture> RenderContext::acquireTemporaryTexture(size_t width, size_t height, lightmorph::TextureDescriptor descriptor) {
     return acquireTemporaryTexture(width, height, descriptor, {});
 }
 
-id<MTLTexture> RenderContext::acquireTemporaryTexture(size_t width, size_t height, ipr::TextureDescriptor descriptor, TexturePoolFlags flags) {
+id<MTLTexture> RenderContext::acquireTemporaryTexture(size_t width, size_t height, lightmorph::TextureDescriptor descriptor, TexturePoolFlags flags) {
     const auto format = pixelFormat(descriptor.pixelFormat);
     if (format == MTLPixelFormatInvalid) {
         return nil;
@@ -517,7 +517,7 @@ id<MTLRenderCommandEncoder> openRenderEncoder(
     const char *reason,
     RenderPassAttachments attachments
 ) {
-    // Every IPR pass carries the auxiliary attachment its pipelines declare; a client's pass does not.
+    // Every Lightmorph pass carries the auxiliary attachment its pipelines declare; a client's pass does not.
     if (attachments == RenderPassAttachments::withAuxiliary) {
         attachAuxiliaryAttachment(pass);
     } else {
@@ -694,10 +694,10 @@ void encodeBlitSteps(id<MTLCommandBuffer> commandBuffer, FrameMetrics *metrics, 
         ++metrics->blitEncoders;
         recordPass(metrics, EncoderKind::blit, nil);
     }
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     for (const rendering::BlitStep &step : steps) {
         if (!rendering::isValidBlitStep(step)) {
-            IPR_REPORT_MISUSE("Renderer", "a blit step names a missing surface or a region outside it");
+            LIGHTMORPH_REPORT_MISUSE("Renderer", "a blit step names a missing surface or a region outside it");
         }
     }
     #endif
@@ -800,7 +800,7 @@ bool endRenderPassLeftOpenByCallback(
 
 bool attachmentVerificationRequested() {
     static const bool requested = [] {
-        const char *value = std::getenv("IPR_ATTACHMENT_VERIFY");
+        const char *value = std::getenv("LIGHTMORPH_ATTACHMENT_VERIFY");
         return value && std::strcmp(value, "1") == 0;
     }();
     return requested;
@@ -808,7 +808,7 @@ bool attachmentVerificationRequested() {
 
 bool frameDigestRequested() {
     static const bool requested = [] {
-        const char *value = std::getenv("IPR_FRAME_DIGEST");
+        const char *value = std::getenv("LIGHTMORPH_FRAME_DIGEST");
         return value && std::strcmp(value, "1") == 0;
     }();
     return requested;
@@ -822,7 +822,7 @@ TaskAccessAuditScope::~TaskAccessAuditScope() {
     currentTaskAudit = previous_;
 }
 
-AttachmentAccessScope::AttachmentAccessScope(ipr::rendering::AttachmentAccessLog *log) : previous_(currentAccessLog) {
+AttachmentAccessScope::AttachmentAccessScope(lightmorph::rendering::AttachmentAccessLog *log) : previous_(currentAccessLog) {
     currentAccessLog = log;
 }
 
@@ -830,7 +830,7 @@ AttachmentAccessScope::~AttachmentAccessScope() {
     currentAccessLog = previous_;
 }
 
-void recordTextureRead(id<MTLTexture> texture, ipr::rendering::AttachmentRead read) {
+void recordTextureRead(id<MTLTexture> texture, lightmorph::rendering::AttachmentRead read) {
     if (auto *log = currentAccessLog) {
         recordAccess([log, texture, read] {
             log->recordRead((__bridge const void *)texture, read);
@@ -838,4 +838,4 @@ void recordTextureRead(id<MTLTexture> texture, ipr::rendering::AttachmentRead re
     }
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

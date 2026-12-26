@@ -8,20 +8,20 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <algorithm>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
-ipr::TextureUsage coreUsage(MTLTextureUsage usage) {
-    ipr::TextureUsage result = ipr::TextureUsage::Unknown;
+lightmorph::TextureUsage coreUsage(MTLTextureUsage usage) {
+    lightmorph::TextureUsage result = lightmorph::TextureUsage::Unknown;
     if (usage & MTLTextureUsageShaderRead) {
-        result = result | ipr::TextureUsage::ShaderRead;
+        result = result | lightmorph::TextureUsage::ShaderRead;
     }
     if (usage & MTLTextureUsageShaderWrite) {
-        result = result | ipr::TextureUsage::ShaderWrite;
+        result = result | lightmorph::TextureUsage::ShaderWrite;
     }
     if (usage & MTLTextureUsageRenderTarget) {
-        result = result | ipr::TextureUsage::RenderTarget;
+        result = result | lightmorph::TextureUsage::RenderTarget;
     }
     return result;
 }
@@ -146,4 +146,4 @@ SurfaceTable &SurfaceTable::fallback() {
     return *table;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

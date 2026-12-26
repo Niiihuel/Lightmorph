@@ -10,21 +10,21 @@
 #include "SDFElement.glsl"
 #include "SDFEffect.glsl"
 
-#ifndef IPR_SDF_EFFECT_KIND
-#define IPR_SDF_EFFECT_KIND 0
+#ifndef LIGHTMORPH_SDF_EFFECT_KIND
+#define LIGHTMORPH_SDF_EFFECT_KIND 0
 #endif
 
 layout(set = 0, binding = 0) uniform sampler2D fieldSurface;
 
-#if IPR_SDF_EFFECT_KIND == 0
+#if LIGHTMORPH_SDF_EFFECT_KIND == 0
 layout(std430, set = 0, binding = 1) readonly buffer EffectUniformBuffer {
     SDFGlassDisplacementUniforms u;
 };
-#elif IPR_SDF_EFFECT_KIND == 1
+#elif LIGHTMORPH_SDF_EFFECT_KIND == 1
 layout(std430, set = 0, binding = 1) readonly buffer EffectUniformBuffer {
     SDFKeyFillHighlightUniforms u;
 };
-#elif IPR_SDF_EFFECT_KIND == 2
+#elif LIGHTMORPH_SDF_EFFECT_KIND == 2
 layout(std430, set = 0, binding = 1) readonly buffer EffectUniformBuffer {
     SDFDiffuseKeyFillHighlightUniforms u;
 };
@@ -38,11 +38,11 @@ layout(location = 0) out vec4 outColor;
 
 void main() {
     vec4 texel = effectTexel(u.field, fieldSurface, gl_FragCoord.xy);
-    #if IPR_SDF_EFFECT_KIND == 0
+    #if LIGHTMORPH_SDF_EFFECT_KIND == 0
     outColor = sdfGlassDisplacementColor(texel, u);
-    #elif IPR_SDF_EFFECT_KIND == 1
+    #elif LIGHTMORPH_SDF_EFFECT_KIND == 1
     outColor = sdfKeyFillHighlightColor(texel, u);
-    #elif IPR_SDF_EFFECT_KIND == 2
+    #elif LIGHTMORPH_SDF_EFFECT_KIND == 2
     outColor = sdfDiffuseKeyFillHighlightColor(texel, u);
     #else
     outColor = sdfVisualizationColor(texel, u);

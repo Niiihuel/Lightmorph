@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-IPR bundles the following third-party software components. Each component remains subject to its own license terms, reproduced below and preserved alongside its source directory.
+Lightmorph bundles the following third-party software components. Each component remains subject to its own license terms, reproduced below and preserved alongside its source directory.
 
 ---
 

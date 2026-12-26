@@ -12,7 +12,7 @@
 #include <span>
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Reserved texture-view identifiers for static internal views not wrapped by `Texture`.
 inline constexpr uint64_t kTransparentViewId = 1;
@@ -129,4 +129,4 @@ inline size_t bucketedElementCount(size_t count) {
     return bucket;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

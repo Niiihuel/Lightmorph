@@ -9,7 +9,7 @@
 #include <array>
 #include <cstdint>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// The region a pass reads of a content: its frame in target pixels and its source rects in the surface's
 /// texels and normalised, as every backend's passes carry them.
@@ -60,4 +60,4 @@ struct SDFFieldRead {
 /// field or an inlined element of no extent.
 SDFFieldRead sdfFieldRead(const RenderContent &content, double renderScale);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

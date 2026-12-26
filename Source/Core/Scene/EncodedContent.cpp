@@ -9,7 +9,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace ipr {
+namespace lightmorph {
 
 namespace {
 
@@ -27,7 +27,7 @@ bool EncodedContent::setPixelFormat(PixelFormat format) {
         case PixelFormat::RGBA16Float:
             break;
         default:
-            IPR_REPORT_MISUSE("EncodedContent", "an encoded content's pixel format must be BGRA8Unorm, RGB10A2Unorm, RG16Float or RGBA16Float");
+            LIGHTMORPH_REPORT_MISUSE("EncodedContent", "an encoded content's pixel format must be BGRA8Unorm, RGB10A2Unorm, RG16Float or RGBA16Float");
             return false;
     }
     if (pixelFormat_ != format) {
@@ -52,7 +52,7 @@ bool EncodedContent::setPixelSize(std::optional<Size> size) {
     if (size) {
         if (!(size->width >= 1 && size->width <= kMaximumPixelDimension) ||
             !(size->height >= 1 && size->height <= kMaximumPixelDimension)) {
-            IPR_REPORT_MISUSE("EncodedContent", "an encoded content's pixel size must lie in [1, 16384] on both axes");
+            LIGHTMORPH_REPORT_MISUSE("EncodedContent", "an encoded content's pixel size must lie in [1, 16384] on both axes");
             return false;
         }
         size = Size{std::trunc(size->width), std::trunc(size->height)};
@@ -110,4 +110,4 @@ Size EncodedContent::contentSize(double renderScale) {
     return {pixelSize_->width * renderScale / scale_, pixelSize_->height * renderScale / scale_};
 }
 
-} // namespace ipr
+} // namespace lightmorph

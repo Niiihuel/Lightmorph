@@ -9,7 +9,7 @@
 
 #include "ShaderTypes.h"
 
-namespace ipr {
+namespace lightmorph {
 namespace shader {
 
 constant constexpr uint kColorOperationModulate = 0;
@@ -79,4 +79,4 @@ static inline metal::vec<T, 4> colorOperation(metal::vec<T, 4> color, constant F
 }
 
 } // namespace shader
-} // namespace ipr
+} // namespace lightmorph

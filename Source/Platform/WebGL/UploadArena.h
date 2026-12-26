@@ -10,7 +10,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// A piece of a frame's upload: where it lives on the GPU, and the host bytes to fill now.
 struct UploadAllocation {
@@ -68,4 +68,4 @@ private:
     size_t current_ = 0;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

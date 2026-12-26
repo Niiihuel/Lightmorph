@@ -7,7 +7,7 @@
 #include "Scene/Filter.h"
 #include "Scene/Color.h"
 
-namespace ipr {
+namespace lightmorph {
 
 /// Replaces its input by `color` where the input's alpha exceeds `amount`, with the edge of that
 /// region antialiased. See the Objective-C header for the coverage rule. The output covers the input's
@@ -30,4 +30,4 @@ private:
     Color color_ = {0, 0, 0, 1};
 };
 
-} // namespace ipr
+} // namespace lightmorph

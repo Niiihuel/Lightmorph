@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace iprtest {
+namespace lightmorphtest {
 inline void require(bool condition, const char *message) {
     if (!condition) {
         throw std::runtime_error(message);
@@ -43,9 +43,9 @@ inline int runTests(std::initializer_list<TestCase> tests) {
     std::printf("%zu cases, %u failures\n", tests.size(), failures);
     return failures ? 1 : 0;
 }
-} // namespace iprtest
+} // namespace lightmorphtest
 
-#define CHECK(condition, ...) iprtest::check((condition), #condition, __FILE__, __LINE__)
+#define CHECK(condition, ...) lightmorphtest::check((condition), #condition, __FILE__, __LINE__)
 #define CHECK_FALSE(condition, ...) CHECK(!(condition))
 #define CHECK_EQUAL(a, b, ...) CHECK((a) == (b))
 #define CHECK_LESS(a, b, ...) CHECK((a) < (b))

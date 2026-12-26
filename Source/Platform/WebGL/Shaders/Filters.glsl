@@ -6,16 +6,16 @@
 // Full-screen filter passes assembled after Common.glsl, Sampling.glsl, AnalyticImage.glsl,
 // and ColorOperation.glsl.
 
-#define IPR_FILTER_COLOR_MATRIX 0
-#define IPR_FILTER_OPACITY_PAIR 1
-#define IPR_FILTER_ALPHA_THRESHOLD 2
-#define IPR_FILTER_ALPHA_SMOOTH_THRESHOLD 3
-#define IPR_FILTER_DISPLACEMENT_MAP 4
-#define IPR_FILTER_VIBRANT_COLOR_MATRIX 5
-#define IPR_FILTER_LUMINANCE_CURVE_MAP 6
-#define IPR_FILTER_CHROMATIC_ABERRATION 7
-#define IPR_FILTER_LUMINANCE_COLOR_MAP 8
-#define IPR_FILTER_LUMINANCE_CURVE_COLOR_MATRIX 9
+#define LIGHTMORPH_FILTER_COLOR_MATRIX 0
+#define LIGHTMORPH_FILTER_OPACITY_PAIR 1
+#define LIGHTMORPH_FILTER_ALPHA_THRESHOLD 2
+#define LIGHTMORPH_FILTER_ALPHA_SMOOTH_THRESHOLD 3
+#define LIGHTMORPH_FILTER_DISPLACEMENT_MAP 4
+#define LIGHTMORPH_FILTER_VIBRANT_COLOR_MATRIX 5
+#define LIGHTMORPH_FILTER_LUMINANCE_CURVE_MAP 6
+#define LIGHTMORPH_FILTER_CHROMATIC_ABERRATION 7
+#define LIGHTMORPH_FILTER_LUMINANCE_COLOR_MAP 8
+#define LIGHTMORPH_FILTER_LUMINANCE_CURVE_COLOR_MATRIX 9
 
 struct InputRegion {
     vec4 atlasRect;
@@ -30,26 +30,26 @@ struct LuminanceCurveMapValues {
     float amount;
 };
 
-#if IPR_FILTER_KIND == IPR_FILTER_COLOR_MATRIX
+#if LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_COLOR_MATRIX
 layout(std140) uniform FilterParameters {
     InputRegion inputRegion;
     vec4 columns[5];
     vec4 color;
     uint operation;
 } colorMatrix;
-#elif IPR_FILTER_KIND == IPR_FILTER_OPACITY_PAIR
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_OPACITY_PAIR
 layout(std140) uniform FilterParameters {
     InputRegion inputRegion;
     float amount;
     float transparentAmount;
 } opacityPair;
-#elif IPR_FILTER_KIND == IPR_FILTER_ALPHA_THRESHOLD
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_ALPHA_THRESHOLD
 layout(std140) uniform FilterParameters {
     InputRegion inputRegion;
     vec4 color;
     float amount;
 } alphaThreshold;
-#elif IPR_FILTER_KIND == IPR_FILTER_ALPHA_SMOOTH_THRESHOLD
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_ALPHA_SMOOTH_THRESHOLD
 layout(std140) uniform FilterParameters {
     InputRegion inputRegion;
     vec4 color;
@@ -57,7 +57,7 @@ layout(std140) uniform FilterParameters {
     float inverseRange;
     float amount;
 } smoothThreshold;
-#elif IPR_FILTER_KIND == IPR_FILTER_DISPLACEMENT_MAP
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_DISPLACEMENT_MAP
 layout(std140) uniform FilterParameters {
     InputRegion inputRegion;
     vec4 mapAtlasRect;
@@ -67,7 +67,7 @@ layout(std140) uniform FilterParameters {
     vec2 amount;
     int hasMap;
 } displacement;
-#elif IPR_FILTER_KIND == IPR_FILTER_VIBRANT_COLOR_MATRIX
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_VIBRANT_COLOR_MATRIX
 layout(std140) uniform FilterParameters {
     InputRegion inputRegion;
     vec4 coverageAtlasRect;
@@ -83,11 +83,11 @@ layout(std140) uniform FilterParameters {
     int preservesHue;
     int hasCoverage;
 } vibrant;
-#elif IPR_FILTER_KIND == IPR_FILTER_LUMINANCE_CURVE_MAP
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_LUMINANCE_CURVE_MAP
 layout(std140) uniform FilterParameters {
     LuminanceCurveMapValues curve;
 } luminanceCurveMap;
-#elif IPR_FILTER_KIND == IPR_FILTER_CHROMATIC_ABERRATION
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_CHROMATIC_ABERRATION
 layout(std140) uniform FilterParameters {
     InputRegion inputRegion;
     vec4 bounds;
@@ -97,7 +97,7 @@ layout(std140) uniform FilterParameters {
     vec2 blueOffset;
     int extendsEdges;
 } aberration;
-#elif IPR_FILTER_KIND == IPR_FILTER_LUMINANCE_COLOR_MAP
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_LUMINANCE_COLOR_MAP
 layout(std140) uniform FilterParameters {
     InputRegion inputRegion;
     vec4 addColor;
@@ -115,22 +115,22 @@ layout(std140) uniform FilterParameters {
 } curveMatrix;
 #endif
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 
-#if IPR_FILTER_KIND == IPR_FILTER_LUMINANCE_CURVE_COLOR_MATRIX
+#if LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_LUMINANCE_CURVE_COLOR_MATRIX
 void main() {
     vec2 corner = vec2(float(gl_VertexID & 1), 1.0 - float((gl_VertexID >> 1) & 1));
-    gl_Position = iprPosition(vec4(vec2(-1.0, 1.0) + vec2(2.0, -2.0) * corner * curveMatrix.outputScale, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(vec2(-1.0, 1.0) + vec2(2.0, -2.0) * corner * curveMatrix.outputScale, 0.0, 1.0));
 }
 #else
 void main() {
-    gl_Position = iprPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
 }
 #endif
 
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 uniform sampler2D inputTexture;
 uniform sampler2D secondaryTexture;
@@ -160,14 +160,14 @@ vec4 applyLuminanceCurve(vec4 c, vec4 coefficients, float amount) {
     return vec4(rgb * c.a, c.a);
 }
 
-#if IPR_FILTER_KIND == IPR_FILTER_COLOR_MATRIX
+#if LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_COLOR_MATRIX
 
 vec4 filterColor(vec2 position) {
     vec4 color = sampleInput(colorMatrix.inputRegion, position);
     return colorOperation(color, colorMatrix.columns, colorMatrix.operation) * colorMatrix.color;
 }
 
-#elif IPR_FILTER_KIND == IPR_FILTER_OPACITY_PAIR
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_OPACITY_PAIR
 
 vec4 filterColor(vec2 position) {
     vec4 color = sampleInput(opacityPair.inputRegion, position);
@@ -177,7 +177,7 @@ vec4 filterColor(vec2 position) {
     return color * ((1.0 - opacityPair.amount) / (1.0 - opacityPair.amount * color.a));
 }
 
-#elif IPR_FILTER_KIND == IPR_FILTER_ALPHA_THRESHOLD
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_ALPHA_THRESHOLD
 
 float thresholdEdgeAbove(float p, float q, float amount) {
     float hi = max(p, q);
@@ -256,7 +256,7 @@ vec4 filterColor(vec2 position) {
     return alphaThreshold.color * thresholdCoverage(alpha[0], alpha[1], alpha[2], alpha[3], alphaThreshold.amount);
 }
 
-#elif IPR_FILTER_KIND == IPR_FILTER_ALPHA_SMOOTH_THRESHOLD
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_ALPHA_SMOOTH_THRESHOLD
 
 float smoothThresholdBias(float x, float k) {
     return x / (k * (1.0 - x) + 1.0);
@@ -282,7 +282,7 @@ vec4 filterColor(vec2 position) {
     return smoothThreshold.color * smoothThresholdGain(t, smoothThreshold.amount);
 }
 
-#elif IPR_FILTER_KIND == IPR_FILTER_DISPLACEMENT_MAP
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_DISPLACEMENT_MAP
 
 vec4 filterColor(vec2 p) {
     if (displacement.hasMap == 0 ||
@@ -306,7 +306,7 @@ vec4 filterColor(vec2 p) {
     return textureLod(inputTexture, uv, 0.0) * saturate(vector.b);
 }
 
-#elif IPR_FILTER_KIND == IPR_FILTER_VIBRANT_COLOR_MATRIX
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_VIBRANT_COLOR_MATRIX
 
 vec4 filterColor(vec2 position) {
     const float divisionFloor = 1e-6;
@@ -349,14 +349,14 @@ vec4 filterColor(vec2 position) {
     return r.a > 1.0 ? vec4(r.rgb + (1.0 - r.a) * source.rgb, 1.0) : r;
 }
 
-#elif IPR_FILTER_KIND == IPR_FILTER_LUMINANCE_CURVE_MAP
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_LUMINANCE_CURVE_MAP
 
 vec4 filterColor(vec2 position) {
     LuminanceCurveMapValues curve = luminanceCurveMap.curve;
     return applyLuminanceCurve(sampleInput(curve.inputRegion, position), curve.coefficients, curve.amount);
 }
 
-#elif IPR_FILTER_KIND == IPR_FILTER_CHROMATIC_ABERRATION
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_CHROMATIC_ABERRATION
 
 vec4 sampleShiftedChannel(vec2 position, vec2 offset) {
     vec2 readPosition = position - offset;
@@ -398,7 +398,7 @@ vec4 filterColor(vec2 position) {
     return vec4(alpha * vec3(redSample.r, greenSample.g, blueSample.b), alpha);
 }
 
-#elif IPR_FILTER_KIND == IPR_FILTER_LUMINANCE_COLOR_MAP
+#elif LIGHTMORPH_FILTER_KIND == LIGHTMORPH_FILTER_LUMINANCE_COLOR_MAP
 
 vec4 selfOverlayBoost(vec4 base, float boostOpacity) {
     if (boostOpacity <= 0.0 || base.a <= 1e-6) {

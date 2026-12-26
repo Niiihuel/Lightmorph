@@ -1,10 +1,10 @@
 # Browser demo
 
-A web page that renders an animated layer tree with IPR's [WebGPU or WebGL 2](../../Documentation/Backends.md)
+A web page that renders an animated layer tree with Lightmorph's [WebGPU or WebGL 2](../../Documentation/Backends.md)
 backend into a canvas (`main.cpp` and `shell.html`).
-Each backend compiles into its own `.js` and `.wasm` artifact (`IPRWebGPUDemo` and `IPRWebGLDemo`) so
-WebGL 2 clients do not download WebGPU bindings. At startup `IPRWebDemo.html` probes `navigator.gpu` and
-`requestAdapter()`, loading `IPRWebGPUDemo.js` when WebGPU is available and `IPRWebGLDemo.js` otherwise
+Each backend compiles into its own `.js` and `.wasm` artifact (`LightmorphWebGPUDemo` and `LightmorphWebGLDemo`) so
+WebGL 2 clients do not download WebGPU bindings. At startup `LightmorphWebDemo.html` probes `navigator.gpu` and
+`requestAdapter()`, loading `LightmorphWebGPUDemo.js` when WebGPU is available and `LightmorphWebGLDemo.js` otherwise
 (`?backend=webgl` or `?backend=webgpu` forces a specific backend).
 
 The host:
@@ -40,5 +40,5 @@ python3 Scripts/build-browser.py          # builds both WebGPU and WebGL 2 (--ba
 python3 -m http.server 8765 --bind 127.0.0.1 --directory build-web/Example/Web
 ```
 
-Open <http://127.0.0.1:8765/IPRWebDemo.html> (or append `?backend=webgl` to force WebGL 2). The line
+Open <http://127.0.0.1:8765/LightmorphWebDemo.html> (or append `?backend=webgl` to force WebGL 2). The line
 under the canvas names the active backend and GPU adapter/renderer. Diagnostics go to the console.

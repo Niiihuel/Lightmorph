@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -303,4 +303,4 @@ void appendCompositeInstances(const CompositeCoverage &coverage, bool enabled, s
     }
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

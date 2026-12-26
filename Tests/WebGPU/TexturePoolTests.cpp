@@ -7,10 +7,10 @@
 #include "WebGPU/SurfaceTable.h"
 #include "WebGPU/TexturePool.h"
 
-using namespace ipr;
-using namespace ipr::webgpu;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgpu;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -186,7 +186,7 @@ void testPersistentSurfaceReturnDoesNotChainSurfaces() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"PooledTexturesCarryEveryUsageOfTheirClass", testPooledTexturesCarryEveryUsageOfTheirClass},
         {"ColorSamplingUsesBestFitAndHonorsExactSize", testColorSamplingUsesBestFitAndHonorsExactSize},
         {"ExactSizeFlagPreventsBestFitSubstitution", testExactSizeFlagPreventsBestFitSubstitution},

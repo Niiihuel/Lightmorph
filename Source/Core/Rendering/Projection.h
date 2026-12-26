@@ -11,7 +11,7 @@
 #include <cmath>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 using ProjectionMatrix = std::array<double, 9>; // Column-major homogeneous matrix.
 
@@ -216,4 +216,4 @@ inline ProjectionBounds visibleBounds(ProjectionBounds bounds, const ProjectionM
     return visible;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

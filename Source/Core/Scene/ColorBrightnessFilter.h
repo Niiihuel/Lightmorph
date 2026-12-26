@@ -6,7 +6,7 @@
 #pragma once
 #include "Scene/Filter.h"
 
-namespace ipr {
+namespace lightmorph {
 
 /// Adds `amount`, scaled by the texel's alpha, to the premultiplied red, green and blue of every
 /// texel of its input; the alpha is unchanged. A negative amount darkens. The output covers the
@@ -29,4 +29,4 @@ private:
     double amount_ = 0;
 };
 
-} // namespace ipr
+} // namespace lightmorph

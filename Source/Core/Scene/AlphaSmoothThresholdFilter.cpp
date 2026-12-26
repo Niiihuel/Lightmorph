@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 namespace {
 bool finite(Color value) {
     return std::isfinite(value.red) && std::isfinite(value.green) && std::isfinite(value.blue) && std::isfinite(value.alpha);
@@ -37,4 +37,4 @@ bool AlphaSmoothThresholdFilter::setAmount(double value) {
 bool AlphaSmoothThresholdFilter::setColor(Color value) {
     return finite(value) && assign(color_, clampedColor(value));
 }
-} // namespace ipr
+} // namespace lightmorph

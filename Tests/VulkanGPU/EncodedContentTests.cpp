@@ -3,7 +3,7 @@
 //  Copyright (c) 2026 ktiays. All rights reserved.
 //
 
-// Encoded contents on Vulkan, as IPREncodedContentTests checks
+// Encoded contents on Vulkan, as LightmorphEncodedContentTests checks
 // them on Metal: a registered encoder's output composites like any content, under a destination-in layer, a
 // filter and a mesh transform; luminance-alpha and ten-bit contents read according to their image
 // formats; contents sharing an encoder in one frame keep their own parameter blocks; a new block draws the
@@ -28,11 +28,11 @@
 #include <string>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::vulkan;
-using iprtest::ReadbackContents;
-using iprtest::requireNoValidationIssues;
-using iprtest::sharedDevicePtr;
+using namespace lightmorph;
+using namespace lightmorph::vulkan;
+using lightmorphtest::ReadbackContents;
+using lightmorphtest::requireNoValidationIssues;
+using lightmorphtest::sharedDevicePtr;
 
 namespace {
 
@@ -257,8 +257,8 @@ struct Fixture {
         CHECK_EQUAL(encoder.uncoveredAccessCount(), 0u);
         CHECK_EQUAL(encoder.usageDefectCount(), 0u);
         CHECK_EQUAL(encoder.usageConflictCount(), 0u);
-        auto contents = iprtest::readImageLevel(*device, *output->image());
-        iprtest::require(contents.has_value(), "the output could not be read back");
+        auto contents = lightmorphtest::readImageLevel(*device, *output->image());
+        lightmorphtest::require(contents.has_value(), "the output could not be read back");
         return std::move(*contents);
     }
 };
@@ -399,7 +399,7 @@ void testNewParameterBlockDrawsTheNextFrame() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"EncoderOutputCompositesLikeContents", testEncoderOutputCompositesLikeContents},
         {"DestinationInLayerMasksEncodedContent", testDestinationInLayerMasksEncodedContent},
         {"FilterAppliesToEncodedContent", testFilterAppliesToEncodedContent},

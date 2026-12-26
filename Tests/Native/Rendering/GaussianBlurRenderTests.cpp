@@ -7,15 +7,15 @@
 #include "Support/TestSupport.h"
 #include <memory>
 
-using namespace ipr::rendering;
-using ipr::Rect;
+using namespace lightmorph::rendering;
+using lightmorph::Rect;
 
 namespace {
 
 // A 200 × 100 drawable at render scale 2 whose drawable origin lies at target pixel (6, 10), the layer's
 // space moved by (5, 5) points.
-ipr::RenderContext context() {
-    ipr::RenderContext context;
+lightmorph::RenderContext context() {
+    lightmorph::RenderContext context;
     context.renderScale = 2;
     context.drawablePixelSize = {200, 100};
     context.targetSize = {100, 50};
@@ -30,15 +30,15 @@ RenderContent input() {
     return content;
 }
 
-std::shared_ptr<ipr::Layer> layer() {
-    auto layer = std::make_shared<ipr::Layer>();
+std::shared_ptr<lightmorph::Layer> layer() {
+    auto layer = std::make_shared<lightmorph::Layer>();
     layer->setBounds({0, 0, 40, 30});
     return layer;
 }
 
 // A radius that is not positive is the identity.
 void zeroRadiusIsTheIdentity() {
-    ipr::BlurFilter filter;
+    lightmorph::BlurFilter filter;
     filter.setRadius(0);
     const auto render = gaussianBlurRender(filter, layer().get(), input(), context());
     CHECK(render && render->identity);
@@ -46,7 +46,7 @@ void zeroRadiusIsTheIdentity() {
 
 // σ, the destination and the source on the target's grid; no edge mode or bounds by default.
 void unboundedBlurOnTheGrid() {
-    ipr::BlurFilter filter;
+    lightmorph::BlurFilter filter;
     filter.setRadius(4);
     const auto render = gaussianBlurRender(filter, layer().get(), input(), context());
     CHECK(render && !render->identity);
@@ -60,7 +60,7 @@ void unboundedBlurOnTheGrid() {
 }
 
 void edgeKeysBoundTheBlur() {
-    ipr::BlurFilter filter;
+    lightmorph::BlurFilter filter;
     filter.setRadius(4);
     filter.setHardEdges(true);
     auto render = gaussianBlurRender(filter, layer().get(), input(), context());
@@ -79,19 +79,19 @@ void edgeKeysBoundTheBlur() {
 
 // The quality key selects the low-quality thresholds or the prefiltered downsamples.
 void qualityFlags() {
-    ipr::BlurFilter filter;
+    lightmorph::BlurFilter filter;
     filter.setRadius(4);
-    filter.setQuality(ipr::BlurQuality::High);
+    filter.setQuality(lightmorph::BlurQuality::High);
     auto render = gaussianBlurRender(filter, layer().get(), input(), context());
     CHECK(render && render->parameters.prefilteredPerAxis && !render->parameters.lowQuality);
-    filter.setQuality(ipr::BlurQuality::Low);
+    filter.setQuality(lightmorph::BlurQuality::Low);
     render = gaussianBlurRender(filter, layer().get(), input(), context());
     CHECK(render && render->parameters.lowQuality && !render->parameters.prefilteredPerAxis);
 }
 
 // The sequence reads the prepared source in its allocation and writes the drawable-sized destination.
 void sequenceReadsThePreparedSource() {
-    ipr::BlurFilter filter;
+    lightmorph::BlurFilter filter;
     filter.setRadius(4);
     const auto render = gaussianBlurRender(filter, layer().get(), input(), context());
     CHECK(render.has_value());
@@ -106,7 +106,7 @@ void sequenceReadsThePreparedSource() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"zeroRadiusIsTheIdentity", zeroRadiusIsTheIdentity},
         {"unboundedBlurOnTheGrid", unboundedBlurOnTheGrid},
         {"edgeKeysBoundTheBlur", edgeKeysBoundTheBlur},

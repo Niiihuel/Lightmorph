@@ -20,7 +20,7 @@
 #include "Scene/VariableBlurFilter.h"
 #include "Scene/VibrantColorMatrixFilter.h"
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 namespace {
 
 enum class Subclass : uint8_t {
@@ -261,4 +261,4 @@ FilterChain prepareFilters(const std::vector<std::shared_ptr<Filter>> &filters, 
     return chain;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -8,7 +8,7 @@
 #include "Rendering/RenderContentGeometry.h"
 #include <limits>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 inline std::optional<ProjectionMatrix> inverseClipProjection(const ProjectionMatrix &m) {
     const double d = determinant(m);
@@ -197,4 +197,4 @@ inline std::array<double, 2> projectedContinuousClipBounds(const RoundedClip &cl
     return bounds;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -12,9 +12,9 @@
 #include <memory>
 #include <string>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
-/// What an encoder is handed for one encoded content's render task (`ipr::EncodedContent`), as Metal's `ContentEncoderArguments`.
+/// What an encoder is handed for one encoded content's render task (`lightmorph::EncodedContent`), as Metal's `ContentEncoderArguments`.
 struct ContentEncoderArguments {
     /// The task's render pass: one colour attachment of `format`, cleared to transparent black and stored,
     /// sample count one, no depth or stencil. The viewport and the scissor rectangle cover the content's
@@ -59,4 +59,4 @@ void unregisterContentEncoder(WGPUDevice device, const std::string &identifier);
 /// The encoder registered for `identifier` on `device`, or null.
 std::shared_ptr<const ContentEncoder> contentEncoder(WGPUDevice device, const std::string &identifier);
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

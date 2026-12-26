@@ -10,7 +10,7 @@
 #include <functional>
 #include <memory>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Coordinates asynchronous creation of render and compute pipelines (`wgpuDeviceCreateRenderPipelineAsync`
 /// and `wgpuDeviceCreateComputePipelineAsync`) so shader modules and driver pipeline states compile off the
@@ -63,4 +63,4 @@ private:
     std::shared_ptr<State> state_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

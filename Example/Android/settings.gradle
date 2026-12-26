@@ -13,5 +13,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = 'IPRAndroidExample'
+rootProject.name = 'LightmorphAndroidExample'
 include ':app'

@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 AtlasKind atlasKindForContent(bool highPrecisionColor) {
     return highPrecisionColor ? AtlasKind::ColorHigh : AtlasKind::ColorLow;
@@ -280,4 +280,4 @@ StagingLayout layoutStagingRegions(const std::vector<Size> &sizes, int maxDimens
     return layout;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

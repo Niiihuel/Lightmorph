@@ -7,7 +7,7 @@
 
 #include <vulkan/vulkan.h>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Native command storage for one in-flight frame. The owner must finish pending GPU work
 /// before destruction and serialize access. This object does not schedule or submit work.
@@ -30,4 +30,4 @@ private:
     VkSemaphore imageAcquired_ = VK_NULL_HANDLE;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

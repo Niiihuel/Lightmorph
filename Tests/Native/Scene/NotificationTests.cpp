@@ -14,14 +14,14 @@
 #include <vector>
 
 namespace {
-class CountingRenderer : public ipr::LayerRenderer {
+class CountingRenderer : public lightmorph::LayerRenderer {
 public:
     unsigned frames = 0;
     std::function<void()> duringFrame;
-    std::vector<std::pair<ipr::Layer *, ipr::LayerChange>> received;
+    std::vector<std::pair<lightmorph::Layer *, lightmorph::LayerChange>> received;
 protected:
     void rootLayerDidChange() override {}
-    void layerDidChange(ipr::Layer &layer, ipr::LayerChange change) override { received.push_back({&layer, change}); }
+    void layerDidChange(lightmorph::Layer &layer, lightmorph::LayerChange change) override { received.push_back({&layer, change}); }
     bool renderFrame() override {
         ++frames;
         if (duringFrame) {
@@ -35,7 +35,7 @@ void coalescedCallbacks() {
     CountingRenderer renderer;
     unsigned callbacks = 0;
     renderer.setRedrawHandler([&] { ++callbacks; });
-    auto root = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
     renderer.setLayer(root);
     // Binding the root already notified the host; a frame clears that notification.
     renderer.renderIfNeeded();
@@ -64,7 +64,7 @@ void coalescedCallbacks() {
 }
 
 void observerMutationDuringDelivery() {
-    ipr::ChangeObservers<int> observers;
+    lightmorph::ChangeObservers<int> observers;
     int a = 0, b = 0, c = 0, added = 0;
     int ownerA, ownerB, ownerC, ownerAdded;
     bool didAdd = false;
@@ -98,12 +98,12 @@ void portalSourceReachesRootOnce() {
     CountingRenderer renderer;
     unsigned callbacks = 0;
     renderer.setRedrawHandler([&] { ++callbacks; });
-    auto root = std::make_shared<ipr::Layer>();
-    auto portal = std::make_shared<ipr::PortalLayer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto portal = std::make_shared<lightmorph::PortalLayer>();
     root->addSublayer(portal);
     renderer.setLayer(root);
-    auto source = std::make_shared<ipr::Layer>();
-    auto content = std::make_shared<ipr::LayerContent>();
+    auto source = std::make_shared<lightmorph::Layer>();
+    auto content = std::make_shared<lightmorph::LayerContent>();
     source->setContent(content);
     portal->setSourceLayer(source);
     renderer.renderIfNeeded();
@@ -114,7 +114,7 @@ void portalSourceReachesRootOnce() {
     content->didChange();
     unsigned contentDeliveries = 0, layoutDeliveries = 0;
     for (const auto &[layer, change] : renderer.received) {
-        contentDeliveries += layer == source.get() && change == ipr::LayerChange::Content;
+        contentDeliveries += layer == source.get() && change == lightmorph::LayerChange::Content;
         layoutDeliveries += layer == portal.get();
     }
     CHECK(contentDeliveries == 1);
@@ -124,22 +124,22 @@ void portalSourceReachesRootOnce() {
     CHECK(callbacks == 1);
     // The bridge-style change observer on the root hears the layout change once.
     unsigned hostChanges = 0;
-    root->addChangeObserver(&hostChanges, [&](ipr::LayerChange) { ++hostChanges; });
+    root->addChangeObserver(&hostChanges, [&](lightmorph::LayerChange) { ++hostChanges; });
     content->didChange();
     CHECK(hostChanges == 1);
     root->removeChangeObserver(&hostChanges);
 }
 
 void deepTreeWalksWithoutOverflow() {
-    std::vector<std::shared_ptr<ipr::Layer>> layers;
-    layers.push_back(std::make_shared<ipr::Layer>());
+    std::vector<std::shared_ptr<lightmorph::Layer>> layers;
+    layers.push_back(std::make_shared<lightmorph::Layer>());
     for (int depth = 0; depth < 40; ++depth) {
-        auto child = std::make_shared<ipr::Layer>();
+        auto child = std::make_shared<lightmorph::Layer>();
         layers.back()->addSublayer(child);
         layers.push_back(child);
     }
     unsigned deliveries = 0;
-    layers.front()->addRenderingObserver(&deliveries, [&](ipr::Layer &, ipr::LayerChange) { ++deliveries; });
+    layers.front()->addRenderingObserver(&deliveries, [&](lightmorph::Layer &, lightmorph::LayerChange) { ++deliveries; });
     layers.back()->setOpacity(0.5);
     CHECK(deliveries == 1);
     layers.front()->removeRenderingObserver(&deliveries);
@@ -149,16 +149,16 @@ void deepTreeWalksWithoutOverflow() {
 // A request for a frame wakes the renderer and tells it of no change, through a portal too.
 void updatesChangeNothing() {
     CountingRenderer renderer;
-    auto root = std::make_shared<ipr::Layer>();
-    auto source = std::make_shared<ipr::Layer>();
-    auto portal = std::make_shared<ipr::PortalLayer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto source = std::make_shared<lightmorph::Layer>();
+    auto portal = std::make_shared<lightmorph::PortalLayer>();
     root->addSublayer(portal);
     portal->setSourceLayer(source);
     renderer.setLayer(root);
     renderer.renderIfNeeded();
     renderer.received.clear();
     unsigned observed = 0;
-    root->addChangeObserver(&observed, [&](ipr::LayerChange) { ++observed; });
+    root->addChangeObserver(&observed, [&](lightmorph::LayerChange) { ++observed; });
     for (const auto &layer : {root, source}) {
         const auto raster = root->rasterRevision();
         const auto counts = layer->changeCounts();
@@ -175,8 +175,8 @@ void updatesChangeNothing() {
 int main() {
     // The deliveries counted here are those of a renderer drawing the model; under scene commits
     // they reach the render tree when a frame applies the commit (SceneCommitTests).
-    iprtest::removeFromEnvironment("IPR_SCENE_COMMIT");
-    return iprtest::runTests({{"coalescedCallbacks", coalescedCallbacks},
+    lightmorphtest::removeFromEnvironment("LIGHTMORPH_SCENE_COMMIT");
+    return lightmorphtest::runTests({{"coalescedCallbacks", coalescedCallbacks},
         {"observerMutationDuringDelivery", observerMutationDuringDelivery},
         {"portalSourceReachesRootOnce", portalSourceReachesRootOnce},
         {"updatesChangeNothing", updatesChangeNothing},

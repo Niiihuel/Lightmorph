@@ -15,7 +15,7 @@
 #include <optional>
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// How a chain's first level reads its input (Metal's `variableBlurCopyKernel` or
 /// `variableBlurMirrorCopyKernel`).
@@ -82,4 +82,4 @@ private:
     GLuint mipmap_ = 0;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

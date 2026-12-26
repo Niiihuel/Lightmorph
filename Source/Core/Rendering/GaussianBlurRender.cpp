@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 std::optional<Rect> gaussianBlurBounds(const BlurFilter &filter, const Layer *layer) {
     if (const auto bounds = filter.inputBounds()) {
@@ -271,4 +271,4 @@ std::optional<BlurPassSequence> backdropGaussianBlurSequence(
     return sequence;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

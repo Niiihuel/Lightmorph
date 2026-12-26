@@ -10,7 +10,7 @@
 #include <cmath>
 #include <limits>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 Point PathShadowRaster::pixelCoordinate(Point point) const {
     double x = point.x;
@@ -148,4 +148,4 @@ std::vector<float> shadowGaussianKernel(float sigma) {
     return kernel;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

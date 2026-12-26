@@ -15,7 +15,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Request flags beyond size, format and usage.
 struct TexturePoolFlags {
@@ -90,4 +90,4 @@ private:
     ReportedOnce<uint64_t> unsupported_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

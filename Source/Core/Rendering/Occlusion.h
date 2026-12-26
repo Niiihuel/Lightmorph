@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// One entry of a draw list into one target, as occlusion culling sees it. Frames are in the
 /// target's pixels.
@@ -37,9 +37,9 @@ bool coversEntry(const Rect &cover, const Rect &entry);
 /// are tracked, the most recent ones, which keeps the pass linear.
 std::vector<bool> occludedEntries(std::span<const OcclusionEntry> entries, size_t maxCovers = 8);
 
-/// Whether draw lists skip hidden entries. On unless `IPR_OCCLUSION_CULL=0`; tests compare both.
+/// Whether draw lists skip hidden entries. On unless `LIGHTMORPH_OCCLUSION_CULL=0`; tests compare both.
 bool occlusionCullingEnabled();
 
 void setOcclusionCullingEnabled(bool enabled);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

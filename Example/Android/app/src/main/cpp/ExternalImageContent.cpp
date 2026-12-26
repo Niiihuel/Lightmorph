@@ -14,7 +14,7 @@
 #include <typeinfo>
 #include <vector>
 
-namespace ipr::example {
+namespace lightmorph::example {
 
 namespace {
 
@@ -260,4 +260,4 @@ size_t externalImageRasterizerCount() {
     return statistics().living_.load();
 }
 
-} // namespace ipr::example
+} // namespace lightmorph::example

@@ -8,7 +8,7 @@
 #include "ShaderTypes.h"
 #include "SDFElement.h"
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 // Shared coordinate mapping, nine-part region classification, and inline SDF evaluation
 // for glass background (`GlassBackground.metal`) and foreground (`GlassForeground.metal`) passes.

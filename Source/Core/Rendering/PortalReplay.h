@@ -10,11 +10,11 @@
 #include <array>
 #include <optional>
 
-namespace ipr {
+namespace lightmorph {
 class PortalLayer;
 }
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Placement of a portal's replay root in portal space: position, anchor point, transform, and
 /// opacity applied to the replayed source layer. All other properties come from the source layer.
@@ -66,4 +66,4 @@ Point replayAnchor(const Layer &source, const ReplayPlacement &placement);
 /// `Layer::layoutOrigin` for the replay root.
 Point replayLayoutOrigin(const Layer &source, const ReplayPlacement &placement);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

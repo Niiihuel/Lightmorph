@@ -10,7 +10,7 @@
 
 #include "Path/PathValidity.h"
 
-namespace ipr::path {
+namespace lightmorph::path {
 
 // MARK: - Cubic
 
@@ -670,4 +670,4 @@ GridPolygons booleanWithRepair(BooleanOperation op,
                       report);
 }
 
-}  // namespace ipr::path
+}  // namespace lightmorph::path

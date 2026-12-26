@@ -20,22 +20,22 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 struct BackdropChain;
 }
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 // State for one Metal pass. Copying shares GPU resources and the frame record, while
 // coordinate and clipping values remain independent for each pass.
-struct RenderContext : ipr::RenderContext {
+struct RenderContext : lightmorph::RenderContext {
     RenderContext() = default;
     RenderContext(const RenderContext &) = default;
     RenderContext(RenderContext &&) = default;
     RenderContext &operator=(const RenderContext &) = default;
     RenderContext &operator=(RenderContext &&) = default;
     /// A layout state alone has no execution state: take it with `drawing`.
-    RenderContext(const ipr::RenderContext &) = delete;
+    RenderContext(const lightmorph::RenderContext &) = delete;
     id<MTLDevice> device = nil;
     id<MTLCommandQueue> commandQueue = nil;
     id<MTLCommandBuffer> currentCommandBuffer = nil;
@@ -53,7 +53,7 @@ struct RenderContext : ipr::RenderContext {
     std::shared_ptr<ShaderResources> shaderResources;
     MTLPixelFormat destinationPixelFormat = MTLPixelFormatInvalid;
     /// The format of the frame's offscreen surfaces: groups, filter intermediates, backdrop
-    /// buffers, blur and glass chains (`ipr::intermediatePixelFormat`).
+    /// buffers, blur and glass chains (`lightmorph::intermediatePixelFormat`).
     MTLPixelFormat intermediatePixelFormat() const { return metal::intermediatePixelFormat(destinationPixelFormat); }
     /// The chain of the backdrop buffer the member now drawing reads, and that buffer's output, if any: a glass
     /// whose input is that output reads the chain.
@@ -81,9 +81,9 @@ struct RenderContext : ipr::RenderContext {
     /// This context's execution state with the layout state of `state`: what a group laid out in
     /// `state` (`DeferredGroup::context`) draws with. The draw-time state a list sets on the contexts
     /// it derives (the open pass, the backdrop chain) starts empty.
-    RenderContext drawing(const ipr::RenderContext &state) const {
+    RenderContext drawing(const lightmorph::RenderContext &state) const {
         RenderContext result = *this;
-        static_cast<ipr::RenderContext &>(result) = state;
+        static_cast<lightmorph::RenderContext &>(result) = state;
         result.currentRenderTask = {};
         result.backdropChain = nullptr;
         result.backdropChainSource = nullptr;
@@ -91,9 +91,9 @@ struct RenderContext : ipr::RenderContext {
     }
     /// This context's execution state, the open pass and the backdrop chain included, with the layout
     /// state of `state`.
-    RenderContext withLayout(const ipr::RenderContext &state) const {
+    RenderContext withLayout(const lightmorph::RenderContext &state) const {
         RenderContext result = *this;
-        static_cast<ipr::RenderContext &>(result) = state;
+        static_cast<lightmorph::RenderContext &>(result) = state;
         return result;
     }
     CGRect clipBounds() const {
@@ -111,8 +111,8 @@ struct RenderContext : ipr::RenderContext {
     }
 
     /// Nil for an unsupported core format.
-    id<MTLTexture> acquireTemporaryTexture(size_t width, size_t height, ipr::TextureDescriptor descriptor);
-    id<MTLTexture> acquireTemporaryTexture(size_t width, size_t height, ipr::TextureDescriptor descriptor, TexturePoolFlags flags);
+    id<MTLTexture> acquireTemporaryTexture(size_t width, size_t height, lightmorph::TextureDescriptor descriptor);
+    id<MTLTexture> acquireTemporaryTexture(size_t width, size_t height, lightmorph::TextureDescriptor descriptor, TexturePoolFlags flags);
     id<MTLTexture> acquireTemporaryTexture(
         size_t width,
         size_t height,
@@ -186,7 +186,7 @@ rendering::Attribution currentAttribution();
 rendering::FrameRecorder *attributionRecorder();
 void setAttributionRecorder(rendering::FrameRecorder *recorder);
 
-/// Labels encoders and debug groups with their attribution (`IPR_PASS_LABELS`) so a GPU capture
+/// Labels encoders and debug groups with their attribution (`LIGHTMORPH_PASS_LABELS`) so a GPU capture
 /// names each pass; off by default because the strings cost encoding time.
 void setLabelsEncoders(bool labels);
 
@@ -209,7 +209,7 @@ MTLRenderPassDescriptor *makeRenderPassDescriptor(FrameMetrics *metrics);
 /// Opens a render pass on color attachment 0 of `pass`. While a frame records its tasks
 /// (`TaskRecorder`) the pass is a recorded task whose draws are encoded later, in recorded order;
 /// otherwise each draw is encoded as it is added. The caller ends the task. `attachments` says whether
-/// the pass also carries the auxiliary attachment IPR's pipelines declare.
+/// the pass also carries the auxiliary attachment Lightmorph's pipelines declare.
 RenderPassTask beginRenderPass(
     id<MTLCommandBuffer> commandBuffer,
     MTLRenderPassDescriptor *pass,
@@ -265,10 +265,10 @@ bool endRenderPassLeftOpenByCallback(
     const char *callback,
     DiagnosticGate &gate
 );
-/// Whether attachment accesses are recorded and checked after each frame (`IPR_ATTACHMENT_VERIFY=1`).
+/// Whether attachment accesses are recorded and checked after each frame (`LIGHTMORPH_ATTACHMENT_VERIFY=1`).
 bool attachmentVerificationRequested();
 /// Whether each frame's final pixels are copied out and hashed into `FrameMetrics::frameDigest`
-/// (`IPR_FRAME_DIGEST=1`), to compare two runs of a deterministic playback frame by frame.
+/// (`LIGHTMORPH_FRAME_DIGEST=1`), to compare two runs of a deterministic playback frame by frame.
 bool frameDigestRequested();
 
 /// Directs the attachment writes and texture reads of the encoders opened on this thread, while
@@ -276,18 +276,18 @@ bool frameDigestRequested();
 /// texture they bind or copy from is recorded as a read.
 class AttachmentAccessScope {
 public:
-    explicit AttachmentAccessScope(ipr::rendering::AttachmentAccessLog *log);
+    explicit AttachmentAccessScope(lightmorph::rendering::AttachmentAccessLog *log);
     ~AttachmentAccessScope();
     AttachmentAccessScope(const AttachmentAccessScope &) = delete;
     AttachmentAccessScope &operator=(const AttachmentAccessScope &) = delete;
 
 private:
-    ipr::rendering::AttachmentAccessLog *previous_;
+    lightmorph::rendering::AttachmentAccessLog *previous_;
 };
 
 /// Records a read the encoder wrappers cannot see (presentation, a cache keeping the texture) into
 /// the active log, if any.
-void recordTextureRead(id<MTLTexture> texture, ipr::rendering::AttachmentRead read);
+void recordTextureRead(id<MTLTexture> texture, lightmorph::rendering::AttachmentRead read);
 
 /// Counts the texels a blit copy of `size` writes.
 inline void countBlitCopy(FrameMetrics *metrics, MTLSize size) {
@@ -308,4 +308,4 @@ inline void countMipmapGeneration(FrameMetrics *metrics, id<MTLTexture> texture)
 inline void countTextureAllocation(FrameMetrics *metrics) { if (metrics) { ++metrics->textureAllocations; } }
 inline void countBufferAllocation(FrameMetrics *metrics) { if (metrics) { ++metrics->bufferAllocations; } }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

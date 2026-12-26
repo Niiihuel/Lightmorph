@@ -11,7 +11,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace ipr::testing {
+namespace lightmorph::testing {
 
 namespace {
 
@@ -285,4 +285,4 @@ SequenceComparison compareSequence(
     return comparison;
 }
 
-} // namespace ipr::testing
+} // namespace lightmorph::testing

@@ -7,7 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include <algorithm>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 using rendering::FrameOperation;
 using rendering::FrameOperationKind;
@@ -95,7 +95,7 @@ struct PassAuditExpectation {
         const auto report = [&](const void *object, const char *access) {
             ++undeclaredAccesses;
             const auto *tex = static_cast<const Texture *>(object);
-            IPR_REPORT_MISUSE(
+            LIGHTMORPH_REPORT_MISUSE(
                 kCategory,
                 "operation ",
                 firstOperation,
@@ -136,14 +136,14 @@ struct PassAuditExpectation {
             ++auditedAccesses;
             if (!covered(object, false)) {
                 ++uncoveredAccesses;
-                IPR_REPORT_MISUSE(kCategory, "pass of operation ", firstOperation, " read a texture without a transition");
+                LIGHTMORPH_REPORT_MISUSE(kCategory, "pass of operation ", firstOperation, " read a texture without a transition");
             }
         }
         for (const void *object : audit.writes) {
             ++auditedAccesses;
             if (!covered(object, true)) {
                 ++uncoveredAccesses;
-                IPR_REPORT_MISUSE(kCategory, "pass of operation ", firstOperation, " wrote a texture without a writing transition");
+                LIGHTMORPH_REPORT_MISUSE(kCategory, "pass of operation ", firstOperation, " wrote a texture without a writing transition");
             }
         }
     }
@@ -202,7 +202,7 @@ void blitRegion(
     const GLint dx0 = static_cast<GLint>(destinationX);
     const GLint dx1 = static_cast<GLint>(destinationX + width);
     if (destination.isDefaultFramebuffer()) {
-        // The drawing buffer is bottom-up: IPR's row y is its row height − 1 − y.
+        // The drawing buffer is bottom-up: Lightmorph's row y is its row height − 1 − y.
         const GLint top = static_cast<GLint>(destination.height()) - static_cast<GLint>(destinationY);
         glBlitFramebuffer(x0, y0, x1, y1, dx0, top, dx1, top - static_cast<GLint>(height), GL_COLOR_BUFFER_BIT, GL_NEAREST);
     } else {
@@ -238,7 +238,7 @@ size_t FrameEncoder::beginDraw(const DrawPassDescriptor &descriptor) {
 void FrameEncoder::addDraw(size_t operation, std::initializer_list<rendering::SurfaceRef> reads, RenderDraw draw) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
-        IPR_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
         return;
     }
     for (const rendering::SurfaceRef &surface : reads) {
@@ -253,7 +253,7 @@ void FrameEncoder::addDraw(size_t operation, std::initializer_list<rendering::Su
 void FrameEncoder::addDraw(size_t operation, const std::vector<rendering::SurfaceRef> &reads, RenderDraw draw) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
-        IPR_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
         return;
     }
     for (const rendering::SurfaceRef &surface : reads) {
@@ -273,7 +273,7 @@ void FrameEncoder::addCompositeRun(
 ) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
-        IPR_REPORT_MISUSE(kCategory, "a composite run was added to operation ", operation, ", which is not an open draw operation");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a composite run was added to operation ", operation, ", which is not an open draw operation");
         return;
     }
     for (const rendering::SurfaceRef &surface : reads) {
@@ -394,7 +394,7 @@ void FrameEncoder::validateTransitions(const ScheduledPass &pass) {
         const uint8_t required = requiredTextureUsage(transition.after);
         if ((resource->usage() & required) != required) {
             ++usageDefects_;
-            IPR_REPORT_MISUSE(
+            LIGHTMORPH_REPORT_MISUSE(
                 kCategory,
                 "operation ",
                 transition.operation,
@@ -412,7 +412,7 @@ void FrameEncoder::validateTransitions(const ScheduledPass &pass) {
             rendering::hasUsage(transition.after, ResourceUsage::sampled);
         if (attachedAndSampled) {
             ++usageConflicts_;
-            IPR_REPORT_MISUSE(kCategory, "operation ", transition.operation, " samples its own render attachment; GL leaves the feedback loop undefined");
+            LIGHTMORPH_REPORT_MISUSE(kCategory, "operation ", transition.operation, " samples its own render attachment; GL leaves the feedback loop undefined");
         }
     }
 }
@@ -456,7 +456,7 @@ void FrameEncoder::auditDrawSteps(size_t index, const OperationBody &body) {
     compositeRuns_ += composite;
     if (!valid) {
         ++invalidDrawSteps_;
-        IPR_REPORT_MISUSE(kCategory, "a draw operation's steps do not match its draws");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw operation's steps do not match its draws");
     }
 }
 
@@ -493,7 +493,7 @@ void FrameEncoder::encodePass(const ScheduledPass &pass) {
             break;
         case FrameOperationKind::compute:
             ++counters_->failedOperations;
-            IPR_REPORT_ERROR(kCategory, "compute operation ", pass.firstOperation, " was recorded; WebGL 2 has no compute passes");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "compute operation ", pass.firstOperation, " was recorded; WebGL 2 has no compute passes");
             break;
         case FrameOperationKind::accessRecord:
             break;
@@ -512,12 +512,12 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass) {
     Texture *output = texture(operation.output);
     if (!output) {
         ++counters_->failedOperations;
-        IPR_REPORT_ERROR(kCategory, "draw operation ", pass.firstOperation, " has no output to render into; its draws were not encoded");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "draw operation ", pass.firstOperation, " has no output to render into; its draws were not encoded");
         return;
     }
     if (output->isDefaultFramebuffer()) {
-        // The drawing buffer is bottom-up; IPR draws frames into its frame target and copies them there.
-        IPR_REPORT_MISUSE(kCategory, "draw operation ", pass.firstOperation, " renders into the drawing buffer directly; it is drawn upside down");
+        // The drawing buffer is bottom-up; Lightmorph draws frames into its frame target and copies them there.
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "draw operation ", pass.firstOperation, " renders into the drawing buffer directly; it is drawn upside down");
     }
     // WebGPU has no "don't care" load: a pass that does not need the old contents clears, here too.
     const bool loads = operation.load == rendering::LoadAction::load && outputPreservesContents(pass, operation.output);
@@ -570,9 +570,9 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass) {
             state.setAudit(nullptr);
             expectation->verify(audit, counters->undeclaredAccesses, counters->auditedAccesses, counters->uncoveredAccesses);
         }
-        #if defined(IPR_DEBUG)
+        #if defined(LIGHTMORPH_DEBUG)
         if (!device->checkErrors("in a draw pass")) {
-            IPR_REPORT_ERROR(kCategory, "draw operation ", first, " raised a GL error");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "draw operation ", first, " raised a GL error");
         }
         #else
         (void)first;
@@ -589,7 +589,7 @@ void FrameEncoder::encodeBlit(const ScheduledPass &pass) {
                 if (!auditsDeclarations_) {
                     ++invalidBlitSteps_;
                 }
-                IPR_REPORT_MISUSE(kCategory, "blit operation ", index, " has an invalid step; it was not encoded");
+                LIGHTMORPH_REPORT_MISUSE(kCategory, "blit operation ", index, " has an invalid step; it was not encoded");
                 continue;
             }
             Texture *destination = texture(step.destination);
@@ -598,19 +598,19 @@ void FrameEncoder::encodeBlit(const ScheduledPass &pass) {
                 // Core copies within one format class, as WebGPU's `copyTextureToTexture` requires.
                 if (source->format() != destination->format()) {
                     ++invalidBlitSteps_;
-                    IPR_REPORT_MISUSE(kCategory, "blit operation ", index, " copies between formats ", static_cast<int>(source->format()), " and ",
+                    LIGHTMORPH_REPORT_MISUSE(kCategory, "blit operation ", index, " copies between formats ", static_cast<int>(source->format()), " and ",
                         static_cast<int>(destination->format()));
                     continue;
                 }
                 if (source->texture() == destination->texture() && !source->isDefaultFramebuffer()) {
                     // GL forbids a blit within one image; Core moves pixels within a texture through a copy.
                     ++invalidBlitSteps_;
-                    IPR_REPORT_MISUSE(kCategory, "blit operation ", index, " copies within one texture");
+                    LIGHTMORPH_REPORT_MISUSE(kCategory, "blit operation ", index, " copies within one texture");
                     continue;
                 }
                 if ((source->usage() & kTextureUsageCopySource) == 0) {
                     ++invalidBlitSteps_;
-                    IPR_REPORT_MISUSE(kCategory, "blit operation ", index, " copies from a texture that cannot be read");
+                    LIGHTMORPH_REPORT_MISUSE(kCategory, "blit operation ", index, " copies from a texture that cannot be read");
                     continue;
                 }
             }
@@ -644,7 +644,7 @@ void FrameEncoder::encodeBlit(const ScheduledPass &pass) {
                 case rendering::BlitStepKind::generateMipmaps:
                     if (!mipmaps->encode(state, *destination)) {
                         ++counters->failedOperations;
-                        IPR_REPORT_ERROR(kCategory, "could not generate the mipmaps of a ", destination->width(), " x ", destination->height(),
+                        LIGHTMORPH_REPORT_ERROR(kCategory, "could not generate the mipmaps of a ", destination->width(), " x ", destination->height(),
                             " texture of format ", static_cast<int>(destination->format()));
                     }
                     break;
@@ -660,10 +660,10 @@ void FrameEncoder::encodeBlit(const ScheduledPass &pass) {
             state.setAudit(nullptr);
             expectation->verify(audit, counters->undeclaredAccesses, counters->auditedAccesses, counters->uncoveredAccesses);
         }
-        #if defined(IPR_DEBUG)
+        #if defined(LIGHTMORPH_DEBUG)
         device->checkErrors("in a blit");
         #endif
     });
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

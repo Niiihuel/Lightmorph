@@ -22,7 +22,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct DeferredGroup;
 
@@ -102,7 +102,7 @@ struct DeferredGroup {
     /// The container's clip, centered in the list's points.
     RoundedClip cornerClip;
     /// The corners' restore quads in the list's points, where the children's own rounded clip covers
-    /// everything (IPR's own in-place admission only; a corner-mask bracket clips the children to its
+    /// everything (Lightmorph's own in-place admission only; a corner-mask bracket clips the children to its
     /// rectangular raster bounds).
     std::vector<Rect> cornerRegions;
     /// The container's `MaskCorners::begin` inputs, with their transform to the list's points.
@@ -120,7 +120,7 @@ struct DeferredGroup {
     std::vector<std::shared_ptr<RenderContent>> children;
     /// The context the group's children were laid out in; the backend draws them with its
     /// execution state for this context.
-    ipr::RenderContext context;
+    lightmorph::RenderContext context;
     /// The layer's coordinates to its list's points (the layer's context mapping): with the list's capture
     /// offset and the render scale, the capture's buffer transform.
     ContextMapping layerMapping;
@@ -222,4 +222,4 @@ struct CaptureTarget {
     }
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

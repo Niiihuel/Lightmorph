@@ -13,7 +13,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// One node of a layer's filter chain. A node holds a render filter (such as Gaussian blur or a
 /// primitive filter), a color matrix, or both (a matrix appended to a Gaussian blur).
@@ -75,4 +75,4 @@ bool hasUnbuiltVibrantFilter(const Layer &layer);
 
 std::array<float, 4> multiplyDrawColor(const std::array<float, 4> &color, const std::array<float, 4> &factor);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

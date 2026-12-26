@@ -18,7 +18,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 using rendering::BlurPass;
 using rendering::PixelBounds;
@@ -678,7 +678,7 @@ BlurPipelines::BlurPipelines(WGPUDevice device) : device_(device) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR blur");
+    shaderDescriptor.label = stringView("Lightmorph blur");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     WGPUSamplerDescriptor samplerDescriptor = WGPU_SAMPLER_DESCRIPTOR_INIT;
@@ -1217,4 +1217,4 @@ bool encodeBlurBatchStage(
     return true;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

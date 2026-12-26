@@ -1,25 +1,25 @@
-# IPR
+# Lightmorph
 
-**IPR** (*In-Process Rendering*) is a **Core Animation-style** cross-platform C++20 layer-tree rendering engine, bringing Core Animation's retained layer model, compositing semantics, filters, backdrops, portals, and shadows to **iOS, macOS, Android, and the Web**.
+**Lightmorph** (*In-Process Rendering*) is a **Core Animation-style** cross-platform C++20 layer-tree rendering engine, bringing Core Animation's retained layer model, compositing semantics, filters, backdrops, portals, and shadows to **iOS, macOS, Android, and the Web**.
 
-Rather than delegating composition to an out-of-process display server, IPR composites directly inside the host application process with explicit scene commits, surface admission, pass scheduling, backdrop groups, and damage-bounded redraw — serving as the rendering engine for [UiUi](https://github.com/ktiays/UiUi) and standalone GPU-rendered apps.
+Rather than delegating composition to an out-of-process display server, Lightmorph composites directly inside the host application process with explicit scene commits, surface admission, pass scheduling, backdrop groups, and damage-bounded redraw — serving as the rendering engine for [Morphglass](https://github.com/ktiays/UiUi) and standalone GPU-rendered apps.
 
-The engine separates rendering policy from GPU execution. `IPRCore` is a portable C++20 library with no OS or graphics API dependencies; platform backends execute the scheduled frame on **Metal** (iOS and macOS), **Vulkan** (Android), **WebGPU** (browsers and native Dawn), and **WebGL 2.0** (browsers).
+The engine separates rendering policy from GPU execution. `LightmorphCore` is a portable C++20 library with no OS or graphics API dependencies; platform backends execute the scheduled frame on **Metal** (iOS and macOS), **Vulkan** (Android), **WebGPU** (browsers and native Dawn), and **WebGL 2.0** (browsers).
 
 ## Architecture
 
 | Target | Location | Responsibility |
 | --- | --- | --- |
-| `IPRCore` | `Source/Core` | Scene graph, vector paths, geometry, content-atlas layout, surface/cache policy, damage tracking, and frame pass scheduling |
-| `IPRPlatform` | `Source/Platform/Metal`, `Bridge`, `include` | Metal backend and Objective-C API for iOS and macOS |
-| `IPR` | `Source/IPR` | Swift re-export of `IPRPlatform`, `HostView` (`UIView` / `NSView`), and triple-buffered `IOSurface` presentation (`SurfaceOutput`) |
-| `IPRVulkan` / `IPRAndroid` | `Source/Platform/Vulkan`, `Source/Platform/Android` | Vulkan 1.0 backend (`IPRVulkanResources` + executor) and Android swapchain, pre-rotation, and bitmap services |
-| `IPRWebGPU` | `Source/Platform/WebGPU` | WebGPU backend coded against `webgpu.h` (Emscripten `emdawnwebgpu` in the browser, Dawn natively) |
-| `IPRWebGL` | `Source/Platform/WebGL` | WebGL 2.0 (`#version 300 es`) browser backend via Emscripten for environments without WebGPU |
+| `LightmorphCore` | `Source/Core` | Scene graph, vector paths, geometry, content-atlas layout, surface/cache policy, damage tracking, and frame pass scheduling |
+| `LightmorphPlatform` | `Source/Platform/Metal`, `Bridge`, `include` | Metal backend and Objective-C API for iOS and macOS |
+| `Lightmorph` | `Source/Lightmorph` | Swift re-export of `LightmorphPlatform`, `HostView` (`UIView` / `NSView`), and triple-buffered `IOSurface` presentation (`SurfaceOutput`) |
+| `LightmorphVulkan` / `LightmorphAndroid` | `Source/Platform/Vulkan`, `Source/Platform/Android` | Vulkan 1.0 backend (`LightmorphVulkanResources` + executor) and Android swapchain, pre-rotation, and bitmap services |
+| `LightmorphWebGPU` | `Source/Platform/WebGPU` | WebGPU backend coded against `webgpu.h` (Emscripten `emdawnwebgpu` in the browser, Dawn natively) |
+| `LightmorphWebGL` | `Source/Platform/WebGL` | WebGL 2.0 (`#version 300 es`) browser backend via Emscripten for environments without WebGPU |
 
 Core owns all rendering policy and produces a backend-neutral frame description and pass schedule. Each backend executes those passes using the capabilities available on its target GPU, falling back to general multi-pass forms when features such as programmable blending or image blocks are unavailable.
 
-IPR intentionally omits an implicit animation engine and presentation-tree layer. Every layer renders the exact values committed to it, leaving animation timing and interpolation to the host framework.
+Lightmorph intentionally omits an implicit animation engine and presentation-tree layer. Every layer renders the exact values committed to it, leaving animation timing and interpolation to the host framework.
 
 ## Capabilities
 
@@ -39,7 +39,7 @@ IPR intentionally omits an implicit animation engine and presentation-tree layer
 - `BackdropLayer`: Captures rendered content beneath the layer, with named capture groups (`groupName`), downscaled captures (`scale`), `marginWidth`, rate-limited recaptures, and optional average-luminance tracking (`tracksLuma`).
 - `PortalLayer` and `LayerOutput`: `PortalLayer` replays a source subtree in destination coordinates (including destination backdrop capture); `LayerOutput` and `LayerOutputContent` share live or manually captured layer rasters across consumers.
 - `SDFLayer` and `SDFElementLayer`: Bounds-based rounded-rectangle signed distance fields with smooth union, subtraction, Gaussian field blur, and field effects (`SDFOutputEffect`, `SDFVisualizationEffect`, `SDFGlassDisplacementEffect`, `SDFKeyFillHighlightEffect`).
-- Content sources: `ImageContent` (`LayerImageContent` on Apple platforms, for scale-aware image rasters), `InterpolatedContent` (blending two images at a caller-supplied fraction), `EncodedContent` (`LayerEncodedContent`, for direct client GPU drawing integrated into IPR's pass schedule), and custom `LayerContent` implementations.
+- Content sources: `ImageContent` (`LayerImageContent` on Apple platforms, for scale-aware image rasters), `InterpolatedContent` (blending two images at a caller-supplied fraction), `EncodedContent` (`LayerEncodedContent`, for direct client GPU drawing integrated into Lightmorph's pass schedule), and custom `LayerContent` implementations.
 
 ### Shadows and filters
 
@@ -70,20 +70,20 @@ dependencies: [
 ]
 ```
 
-Depend on `IPR` for the Swift host types (`HostView`, `SurfaceOutput`) and re-exported Apple API, `IPRPlatform` for the Objective-C API alone, or `IPRCore` for the portable C++ library without Apple framework dependencies:
+Depend on `Lightmorph` for the Swift host types (`HostView`, `SurfaceOutput`) and re-exported Apple API, `LightmorphPlatform` for the Objective-C API alone, or `LightmorphCore` for the portable C++ library without Apple framework dependencies:
 
 ```swift
-.product(name: "IPR", package: "IPR")
+.product(name: "Lightmorph", package: "Lightmorph")
 ```
 
 Basic usage with `HostView`:
 
 ```swift
-import IPR
+import Lightmorph
 
-let root = IPR.Layer()
+let root = Lightmorph.Layer()
 
-let image = IPR.Layer()
+let image = Lightmorph.Layer()
 image.frame = CGRect(x: 24, y: 24, width: 240, height: 160)
 image.content = LayerImageContent(cgImage: cgImage)
 image.contentGravity = .resizeAspect
@@ -120,11 +120,11 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-This builds `IPRCore` and runs the portable native test suite (`Tests/Native`) with no graphics SDK dependency.
+This builds `LightmorphCore` and runs the portable native test suite (`Tests/Native`) with no graphics SDK dependency.
 
 #### An app to release
 
-An app that draws one frame and sleeps until the next runs mostly code that has left the caches, so where that code lies in the program counts for more than how many instructions it takes. Build the app and IPR together with Clang, link-time optimization and a profile of the app in use:
+An app that draws one frame and sleeps until the next runs mostly code that has left the caches, so where that code lies in the program counts for more than how many instructions it takes. Build the app and Lightmorph together with Clang, link-time optimization and a profile of the app in use:
 
 ```sh
 # 1. A build that records which code runs. Use it for a while, and quit it: it writes its profile on exit.
@@ -140,7 +140,7 @@ cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clan
 
 ### Android (Vulkan)
 
-The Android build compiles `IPRCore`, `IPRVulkan`, `IPRAndroid`, the native/GPU CTest suites, and the Android example app using CMake and the Android NDK (29+). See [Example/Android/README.md](Example/Android/README.md) and [Documentation/Backends.md](Documentation/Backends.md) for toolchain versions, Gradle commands, and Android test execution.
+The Android build compiles `LightmorphCore`, `LightmorphVulkan`, `LightmorphAndroid`, the native/GPU CTest suites, and the Android example app using CMake and the Android NDK (29+). See [Example/Android/README.md](Example/Android/README.md) and [Documentation/Backends.md](Documentation/Backends.md) for toolchain versions, Gradle commands, and Android test execution.
 
 ### Web (WebGPU and WebGL 2.0)
 
@@ -152,7 +152,7 @@ python3 Scripts/fetch-dawn.py        # required for WebGPU only
 python3 Scripts/build-browser.py     # builds WebGPU and WebGL 2 (--backend webgl for WebGL 2 only)
 ```
 
-For native WebGPU builds and GPU tests via Dawn, configure CMake with `-DIPR_WEBGPU=ON`. See [Example/Web/README.md](Example/Web/README.md) and [Documentation/Backends.md](Documentation/Backends.md) for details.
+For native WebGPU builds and GPU tests via Dawn, configure CMake with `-DLIGHTMORPH_WEBGPU=ON`. See [Example/Web/README.md](Example/Web/README.md) and [Documentation/Backends.md](Documentation/Backends.md) for details.
 
 ## Examples and verification
 
@@ -182,4 +182,4 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full license texts.
 
 ## License
 
-IPR is released under the [MIT License](LICENSE).
+Lightmorph is released under the [MIT License](LICENSE).

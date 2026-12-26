@@ -9,9 +9,9 @@
 
 namespace {
 using Resource = std::shared_ptr<uint64_t>;
-using Storage = ipr::rendering::TexturePoolStorage<Resource>;
+using Storage = lightmorph::rendering::TexturePoolStorage<Resource>;
 
-Resource allocate(ipr::rendering::TexturePoolKey key) {
+Resource allocate(lightmorph::rendering::TexturePoolKey key) {
     return std::make_shared<uint64_t>(key.width * key.height * 8);
 }
 uint64_t bytes(const Resource &resource) {
@@ -20,7 +20,7 @@ uint64_t bytes(const Resource &resource) {
 
 void accounting() {
     Storage storage;
-    auto metrics = std::make_shared<ipr::FrameMetrics>();
+    auto metrics = std::make_shared<lightmorph::FrameMetrics>();
     storage.setFrameMetrics(metrics);
     const auto a = storage.acquire({100, 100, 1, 1}, allocate, bytes);
     const auto b = storage.acquire({100, 100, 1, 1}, allocate, bytes);
@@ -91,7 +91,7 @@ void visit() {
     storage.acquire({32, 32, 1, 1}, allocate, bytes);
     storage.release({64, 32, 1, 1}, storage.acquire({64, 32, 1, 1}, allocate, bytes));
     size_t keys = 0, textures = 0, inUse = 0;
-    storage.visitClasses([&](const ipr::rendering::TexturePoolClass &, size_t count, size_t used, uint64_t) {
+    storage.visitClasses([&](const lightmorph::rendering::TexturePoolClass &, size_t count, size_t used, uint64_t) {
         ++keys;
         textures += count;
         inUse += used;
@@ -103,7 +103,7 @@ void visit() {
 
 void budgetAndBestFit() {
     Storage storage;
-    auto metrics = std::make_shared<ipr::FrameMetrics>();
+    auto metrics = std::make_shared<lightmorph::FrameMetrics>();
     storage.setFrameMetrics(metrics);
     const uint64_t slot = 128 * 128 * 8;
     storage.setByteBudget(3 * slot);
@@ -162,7 +162,7 @@ void budgetAndBestFit() {
 /// request of that size gets the same entry back.
 void midFrameReleaseSurvivesAcquireEviction() {
     Storage storage;
-    auto metrics = std::make_shared<ipr::FrameMetrics>();
+    auto metrics = std::make_shared<lightmorph::FrameMetrics>();
     storage.setFrameMetrics(metrics);
     const uint64_t slot = 128 * 128 * 8;
     storage.setByteBudget(2 * slot);
@@ -219,15 +219,15 @@ void lruEvictionOrder() {
 }
 
 void tieredBucketingAndExpandedBestFit() {
-    CHECK(ipr::rendering::pooledTextureDimension(0) == 0);
-    CHECK(ipr::rendering::pooledTextureDimension(300) == 320);
-    CHECK(ipr::rendering::pooledTextureDimension(512) == 512);
-    CHECK(ipr::rendering::pooledTextureDimension(513) == 640);
-    CHECK(ipr::rendering::pooledTextureDimension(1025) == 1152);
-    CHECK(ipr::rendering::pooledTextureDimension(2049) == 2304);
+    CHECK(lightmorph::rendering::pooledTextureDimension(0) == 0);
+    CHECK(lightmorph::rendering::pooledTextureDimension(300) == 320);
+    CHECK(lightmorph::rendering::pooledTextureDimension(512) == 512);
+    CHECK(lightmorph::rendering::pooledTextureDimension(513) == 640);
+    CHECK(lightmorph::rendering::pooledTextureDimension(1025) == 1152);
+    CHECK(lightmorph::rendering::pooledTextureDimension(2049) == 2304);
 
     Storage storage;
-    auto metrics = std::make_shared<ipr::FrameMetrics>();
+    auto metrics = std::make_shared<lightmorph::FrameMetrics>();
     storage.setFrameMetrics(metrics);
     const auto large = storage.acquire({520, 780, 1, 1}, allocate, bytes);
     // 520->640, 780->896.
@@ -240,7 +240,7 @@ void tieredBucketingAndExpandedBestFit() {
 } // namespace
 
 int main() {
-    return iprtest::runTests(
+    return lightmorphtest::runTests(
         {{"accounting", accounting},
          {"idleEviction", idleEviction},
          {"visit", visit},

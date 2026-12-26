@@ -10,7 +10,7 @@
 #include <span>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Pixels an update must redraw in frame pixel space, stored as a list of integer rectangles.
 /// Invalid rectangles are unioned into the region and collapsed to their bounding box once the
@@ -90,4 +90,4 @@ void forEachOutside(PixelBounds rect, PixelBounds hole, const Body &body) {
     }
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

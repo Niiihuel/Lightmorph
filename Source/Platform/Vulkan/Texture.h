@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <span>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Native image storage owned by the renderer or a content rasterizer. Destroy only after submitted
 /// draws finish, and before its device is destroyed. Upload storage survives until that fence.
@@ -77,4 +77,4 @@ private:
     bool opaque_ = false;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

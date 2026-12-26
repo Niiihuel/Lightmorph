@@ -17,7 +17,7 @@
 #include <stdexcept>
 #include <cstring>
 
-namespace ipr {
+namespace lightmorph {
 
 namespace {
 
@@ -597,7 +597,7 @@ bool Layer::setContentTransform(AffineTransform transform) {
     const bool finite = std::isfinite(transform.a) && std::isfinite(transform.d) &&
                         std::isfinite(transform.tx) && std::isfinite(transform.ty);
     if (!finite || transform.b != 0 || transform.c != 0 || !(transform.a > 0) || !(transform.d > 0)) {
-        IPR_REPORT_MISUSE(
+        LIGHTMORPH_REPORT_MISUSE(
             "Layer",
             static_cast<const void *>(this),
             " content transform must scale by positive factors and translate"
@@ -720,4 +720,4 @@ Rect Layer::contentBounds(Size contentPixelSize, double renderScale) const {
     );
 }
 
-} // namespace ipr
+} // namespace lightmorph

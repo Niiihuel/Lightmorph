@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 bool VariableBlurFilter::setRadius(double value) {
     return std::isfinite(value) && assign(radius_, std::max(0.0, value));
 }
@@ -43,4 +43,4 @@ bool VariableBlurFilter::setFillNormalOpacity(double value) {
 bool VariableBlurFilter::setFillMask(std::shared_ptr<Layer> value) {
     return assign(fillMask_, std::move(value));
 }
-} // namespace ipr
+} // namespace lightmorph

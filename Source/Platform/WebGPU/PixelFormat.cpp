@@ -5,7 +5,7 @@
 
 #include "WebGPU/PixelFormat.h"
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 WGPUTextureFormat textureFormat(PixelFormat format, const DeviceCapabilities &capabilities) {
     switch (format) {
@@ -163,4 +163,4 @@ TextureUsage coreUsage(WGPUTextureUsage usage) {
     return result;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

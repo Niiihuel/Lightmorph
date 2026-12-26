@@ -14,7 +14,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// Prepared path segments in raster pixels and premultiplied fill/stroke colors for `PathFieldRasterizer`.
 struct PathFieldInput {
@@ -23,7 +23,7 @@ struct PathFieldInput {
     std::array<float, 4> strokeColor{0, 0, 0, 0};
 };
 
-/// The WebGL execution of a content model (`ipr::LayerContent`), as `metal::ContentRasterizer` is Metal's:
+/// The WebGL execution of a content model (`lightmorph::LayerContent`), as `metal::ContentRasterizer` is Metal's:
 /// it references its model without owning it, and the renderer caches one per model.
 class ContentRasterizer {
 public:
@@ -90,4 +90,4 @@ public:
 /// The rasterizer of `content` through the WebGL content registry; null for `LayerOutputContent`.
 std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<LayerContent> &content);
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

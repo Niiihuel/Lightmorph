@@ -8,24 +8,24 @@
 #include "Vulkan/Contents/ContentRasterizer.h"
 #include <memory>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
-/// Factory matching and creating a `vulkan::ContentRasterizer` for an `ipr::LayerContent` model type.
+/// Factory matching and creating a `vulkan::ContentRasterizer` for a `lightmorph::LayerContent` model type.
 struct ContentRasterizerFactory {
-    bool (*matches)(const ipr::LayerContent &content) = nullptr;
-    std::shared_ptr<ContentRasterizer> (*create)(const std::shared_ptr<ipr::LayerContent> &content) = nullptr;
+    bool (*matches)(const lightmorph::LayerContent &content) = nullptr;
+    std::shared_ptr<ContentRasterizer> (*create)(const std::shared_ptr<lightmorph::LayerContent> &content) = nullptr;
     bool frozenInput = false;
 };
 
 template <typename Model>
-bool matchesContent(const ipr::LayerContent &content) {
+bool matchesContent(const lightmorph::LayerContent &content) {
     return dynamic_cast<const Model *>(&content) != nullptr;
 }
 
-std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<ipr::LayerContent> &content);
+std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<lightmorph::LayerContent> &content);
 
 void registerContentRasterizerFactory(ContentRasterizerFactory factory);
 
 bool registeredContentRasterizerFactoriesAcceptFrozenInput();
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 struct SDFFieldData {
     std::array<float, 4> atlasRectPx{};
@@ -207,4 +207,4 @@ struct SDFInputSizeData {
 };
 static_assert(sizeof(SDFInputSizeData) == 16);
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

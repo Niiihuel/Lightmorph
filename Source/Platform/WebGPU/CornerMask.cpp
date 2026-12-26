@@ -14,7 +14,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 static_assert(sizeof(rendering::CornerMaskVertex) == 24, "the corner mask's vertex layout");
 
@@ -87,7 +87,7 @@ bool withPipelineDescriptor(
     vertices.attributeCount = 3;
     vertices.attributes = attributes;
     WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    descriptor.label = stringView("IPR corner mask");
+    descriptor.label = stringView("Lightmorph corner mask");
     descriptor.layout = save ? savePipelineLayout : restorePipelineLayout;
     descriptor.vertex.module = shader;
     descriptor.vertex.entryPoint = stringView(save ? "cornerMaskSaveVertex" : "cornerMaskVertex");
@@ -110,7 +110,7 @@ CornerMaskPipelines::CornerMaskPipelines(WGPUDevice device) : device_(device) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR corner mask");
+    shaderDescriptor.label = stringView("Lightmorph corner mask");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
     saveLayout_ = makeLayout(device_, 0, WGPUShaderStage_Vertex | WGPUShaderStage_Fragment);
     restoreLayout_ = makeLayout(device_, 2, WGPUShaderStage_Vertex | WGPUShaderStage_Fragment);
@@ -343,4 +343,4 @@ bool CornerMaskPipelines::recordRestore(
     return true;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

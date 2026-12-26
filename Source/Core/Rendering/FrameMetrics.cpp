@@ -9,7 +9,7 @@
 #include <locale>
 #include <sstream>
 
-namespace ipr {
+namespace lightmorph {
 
 namespace {
 
@@ -292,7 +292,7 @@ std::vector<std::string> passDescriptions(const FrameMetrics &metrics) {
     };
     for (size_t index = 0; index < metrics.passes.size(); ++index) {
         const auto &pass = metrics.passes[index];
-        std::string text = "IPR_PASS ";
+        std::string text = "LIGHTMORPH_PASS ";
         appendField(text, "sequence", (unsigned long long)metrics.sequence);
         appendField(text, "submission", (unsigned long long)metrics.submission);
         appendField(text, "pass", (unsigned long long)index);
@@ -312,7 +312,7 @@ std::vector<std::string> passDescriptions(const FrameMetrics &metrics) {
         lines.push_back(std::move(text));
         for (uint32_t offset = 0; offset < pass.drawCount; ++offset) {
             const auto &draw = metrics.draws[pass.firstDraw + offset];
-            std::string line = "IPR_DRAW ";
+            std::string line = "LIGHTMORPH_DRAW ";
             appendField(line, "sequence", (unsigned long long)metrics.sequence);
             appendField(line, "pass", (unsigned long long)draw.pass);
             appendField(line, "draw", (unsigned long long)(pass.firstDraw + offset));
@@ -339,4 +339,4 @@ std::vector<std::string> passDescriptions(const FrameMetrics &metrics) {
     return lines;
 }
 
-} // namespace ipr
+} // namespace lightmorph

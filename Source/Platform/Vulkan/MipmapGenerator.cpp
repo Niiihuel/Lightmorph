@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <span>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -414,4 +414,4 @@ bool MipmapGenerator::encodeFragmentChain(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

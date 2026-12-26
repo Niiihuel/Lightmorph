@@ -9,7 +9,7 @@
 #include <cmath>
 #include <limits>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -1064,4 +1064,4 @@ std::array<float, 20> foldedBlurColorMatrix(
     return folded;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

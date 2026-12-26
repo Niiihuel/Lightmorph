@@ -7,7 +7,7 @@
 
 #include <vulkan/vulkan.h>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Allocates ordinary, unprotected storage without optional memory features. The caller must
 /// provide an empty output handle and release successful allocations after native users finish.
@@ -20,4 +20,4 @@ VkResult allocateDeviceMemory(
     VkDeviceMemory &memory
 );
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

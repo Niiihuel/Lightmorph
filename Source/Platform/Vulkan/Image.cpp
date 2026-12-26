@@ -7,7 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include <algorithm>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -60,7 +60,7 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
 
     VkImage vkImage = VK_NULL_HANDLE;
     if (vkCreateImage(device.device(), &imageInfo, nullptr, &vkImage) != VK_SUCCESS) {
-        IPR_REPORT_ERROR(kCategory, "vkCreateImage failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateImage failed");
         return nullptr;
     }
 
@@ -79,14 +79,14 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
             memoryAllocation
         ) != VK_SUCCESS) {
         vkDestroyImage(device.device(), vkImage, nullptr);
-        IPR_REPORT_ERROR(kCategory, "image memory allocation failed for VkImage");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "image memory allocation failed for VkImage");
         return nullptr;
     }
 
     if (vkBindImageMemory(device.device(), vkImage, memoryAllocation.memory, memoryAllocation.offset) != VK_SUCCESS) {
         device.imageMemory().free(memoryAllocation);
         vkDestroyImage(device.device(), vkImage, nullptr);
-        IPR_REPORT_ERROR(kCategory, "vkBindImageMemory failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkBindImageMemory failed");
         return nullptr;
     }
 
@@ -105,7 +105,7 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
         if (fullView == VK_NULL_HANDLE) {
             device.imageMemory().free(memoryAllocation);
             vkDestroyImage(device.device(), vkImage, nullptr);
-            IPR_REPORT_ERROR(kCategory, "vkCreateImageView failed");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateImageView failed");
             return nullptr;
         }
 
@@ -120,7 +120,7 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
                     vkDestroyImageView(device.device(), fullView, nullptr);
                     device.imageMemory().free(memoryAllocation);
                     vkDestroyImage(device.device(), vkImage, nullptr);
-                    IPR_REPORT_ERROR(kCategory, "vkCreateImageView failed for mip level");
+                    LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateImageView failed for mip level");
                     return nullptr;
                 }
                 mipViews.push_back(levelView);
@@ -177,7 +177,7 @@ std::shared_ptr<Image> Image::leadingLevels(const std::shared_ptr<Image> &source
     if (subsetView == VK_NULL_HANDLE) {
         subsetView = createView(root->device_->device(), root->image_, root->descriptor_.format, 0, mipLevelCount);
         if (subsetView == VK_NULL_HANDLE) {
-            IPR_REPORT_ERROR(kCategory, "vkCreateImageView failed for leadingLevels");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateImageView failed for leadingLevels");
             return nullptr;
         }
         root->leadingLevelViews_[mipLevelCount] = subsetView;
@@ -325,4 +325,4 @@ void Image::setAllMipStates(MipState state) {
     }
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

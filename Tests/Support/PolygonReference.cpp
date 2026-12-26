@@ -10,7 +10,7 @@
 #include <limits>
 #include <set>
 
-namespace iprtest {
+namespace lightmorphtest {
 
 namespace {
 
@@ -244,9 +244,9 @@ double maxRoundingDisplacement(const Paths64 &inputs, const Paths64 &outputs, si
     return worst;
 }
 
-}  // namespace iprtest
+}  // namespace lightmorphtest
 
-namespace iprtest {
+namespace lightmorphtest {
 
 static double pointSegmentDistance(double px, double py, double ax, double ay, double bx, double by) {
     const double dx = bx - ax, dy = by - ay;
@@ -292,4 +292,4 @@ double crossingDepth(const Paths64 &paths, size_t pathA, size_t vertexA, size_t 
                       std::hypot(ix - b.ax, iy - b.ay), std::hypot(ix - b.bx, iy - b.by) });
 }
 
-}  // namespace iprtest
+}  // namespace lightmorphtest

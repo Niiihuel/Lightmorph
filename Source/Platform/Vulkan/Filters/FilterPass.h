@@ -14,7 +14,7 @@
 #include <memory>
 #include <optional>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Execution context supplied to built-in pointwise filters and registered external `FilterPass`es.
 struct FilterContext {
@@ -30,7 +30,7 @@ struct FilterContext {
     std::function<rendering::SurfaceRef()> acquireOutput;
 };
 
-/// Vulkan execution counterpart of an external `ipr::Filter` (`Metal/Filters/FilterPass.h`).
+/// Vulkan execution counterpart of an external `lightmorph::Filter` (`Metal/Filters/FilterPass.h`).
 class FilterPass {
 public:
     virtual ~FilterPass() = default;
@@ -63,4 +63,4 @@ std::optional<rendering::FilterOutput> drawColorMatrixNode(
     FilterContext &context
 );
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

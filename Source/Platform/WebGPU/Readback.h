@@ -12,7 +12,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The texels of one level of a texture, rows packed without padding.
 struct TextureContents {
@@ -31,4 +31,4 @@ using ReadbackCompletion = std::function<void(std::optional<TextureContents> con
 /// with the texels, or empty on failure, which is reported. It serves the tests and the frame digest.
 void readTexture(Device &device, const Texture &texture, uint32_t level, ReadbackCompletion completion);
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

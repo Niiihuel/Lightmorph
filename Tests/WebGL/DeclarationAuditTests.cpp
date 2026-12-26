@@ -28,10 +28,10 @@
 #include <memory>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgl;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevicePtr;
+using namespace lightmorph;
+using namespace lightmorph::webgl;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevicePtr;
 
 namespace {
 
@@ -345,7 +345,7 @@ void testMeshGradientMaskAndLumaScenesDeclareEveryAccess() {
 
 } // namespace
 
-namespace iprtest {
+namespace lightmorphtest {
 
 void registerDeclarationAuditTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"DeclarationAudit", "PlainAndGroupOpacityScenesDeclareEveryAccess", testPlainAndGroupOpacityScenesDeclareEveryAccess});
@@ -356,4 +356,4 @@ void registerDeclarationAuditTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"DeclarationAudit", "MeshGradientMaskAndLumaScenesDeclareEveryAccess", testMeshGradientMaskAndLumaScenesDeclareEveryAccess});
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest

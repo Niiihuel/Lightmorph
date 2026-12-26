@@ -13,14 +13,14 @@
 #include "WebGL/Contents/EncodedContent.h"
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
 class UnsupportedContent final : public ContentRasterizer {
 public:
     explicit UnsupportedContent(LayerContent &content) : content_(content) {
-        IPR_REPORT_ERROR("WebGL", "content has no WebGL implementation yet; content not drawn");
+        LIGHTMORPH_REPORT_ERROR("WebGL", "content has no WebGL implementation yet; content not drawn");
         content_.setPreparationState(RenderState::Failed);
     }
 
@@ -43,7 +43,7 @@ std::array<float, 4> premultiplied(Color color) {
 
 class ShapeContent final : public ContentRasterizer {
 public:
-    explicit ShapeContent(ipr::ShapeContent &content) : content_(content) {}
+    explicit ShapeContent(lightmorph::ShapeContent &content) : content_(content) {}
 
     LayerContent &model() const override {
         return content_;
@@ -115,7 +115,7 @@ private:
         );
     }
 
-    ipr::ShapeContent &content_;
+    lightmorph::ShapeContent &content_;
     path::PathSegmentCache<> segments_;
     uint64_t geometryRevision_ = 0;
     DiagnosticGate gate_;
@@ -123,7 +123,7 @@ private:
 
 class ImageContent final : public ContentRasterizer {
 public:
-    explicit ImageContent(ipr::ImageContent &content) : content_(content) {}
+    explicit ImageContent(lightmorph::ImageContent &content) : content_(content) {}
 
     LayerContent &model() const override {
         return content_;
@@ -164,7 +164,7 @@ public:
     }
 
 private:
-    ipr::ImageContent &content_;
+    lightmorph::ImageContent &content_;
     bool opaque_ = false;
 };
 
@@ -177,16 +177,16 @@ std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<La
     if (dynamic_cast<LayerOutputContent *>(content.get())) {
         return nullptr;
     }
-    if (auto *image = dynamic_cast<ipr::ImageContent *>(content.get())) {
+    if (auto *image = dynamic_cast<lightmorph::ImageContent *>(content.get())) {
         return std::make_shared<ImageContent>(*image);
     }
-    if (auto *shape = dynamic_cast<ipr::ShapeContent *>(content.get())) {
+    if (auto *shape = dynamic_cast<lightmorph::ShapeContent *>(content.get())) {
         return std::make_shared<ShapeContent>(*shape);
     }
-    if (auto *encoded = dynamic_cast<ipr::EncodedContent *>(content.get())) {
+    if (auto *encoded = dynamic_cast<lightmorph::EncodedContent *>(content.get())) {
         return std::make_shared<EncodedContent>(*encoded);
     }
     return std::make_shared<UnsupportedContent>(*content);
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

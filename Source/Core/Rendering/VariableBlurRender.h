@@ -12,7 +12,7 @@
 #include <memory>
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Standard Gaussian deviation per point-space blur radius (sigma = 2 * radius).
 inline constexpr double kVariableBlurSigmaScale = 2.0;
@@ -97,4 +97,4 @@ struct VariableBlurDraw {
     bool fade = false;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

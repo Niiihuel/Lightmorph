@@ -12,7 +12,7 @@
 
 #include "RTree/RTree.h"
 
-namespace ipr::polygon {
+namespace lightmorph::polygon {
 
 namespace {
 
@@ -312,4 +312,4 @@ ValidityReport validatePolygons(Paths64 &paths) {
     return report;
 }
 
-}  // namespace ipr::polygon
+}  // namespace lightmorph::polygon

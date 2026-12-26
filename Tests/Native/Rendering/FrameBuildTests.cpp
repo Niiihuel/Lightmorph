@@ -29,9 +29,9 @@
 #include <string>
 #include <vector>
 
-using namespace ipr::rendering;
-using ipr::Layer;
-using ipr::Rect;
+using namespace lightmorph::rendering;
+using lightmorph::Layer;
+using lightmorph::Rect;
 
 namespace {
 
@@ -75,8 +75,8 @@ std::shared_ptr<RenderContent> entry(Rect frame, SurfaceRef surface = nullptr, b
     result->frame = frame;
     result->atlasRect = result->sampleRect = {0, 0, 1, 1};
     result->opacity = 1;
-    result->state = ipr::RenderState::Ready;
-    result->encoding = ipr::colorEncoding();
+    result->state = lightmorph::RenderState::Ready;
+    result->encoding = lightmorph::colorEncoding();
     result->surface = std::move(surface);
     result->pooled = pooled;
     if (!result->surface) {
@@ -88,10 +88,10 @@ std::shared_ptr<RenderContent> entry(Rect frame, SurfaceRef surface = nullptr, b
 /// An offscreen raster's execution: pooled surfaces, a recorded draw list, and stubbed blur and pointwise draws.
 class Raster final : public RasterExecution {
 public:
-    Raster(const ipr::RenderContext &context, Surfaces &surfaces, std::vector<std::string> &calls, bool programmableBlending = true)
+    Raster(const lightmorph::RenderContext &context, Surfaces &surfaces, std::vector<std::string> &calls, bool programmableBlending = true)
         : context_(context), surfaces_(surfaces), calls_(calls), programmableBlending_(programmableBlending) {}
-    const ipr::RenderContext &context() const override { return context_; }
-    std::optional<FilterOutput> applyFilter(const std::shared_ptr<ipr::Filter> &, const FilterInputs &) override { return std::nullopt; }
+    const lightmorph::RenderContext &context() const override { return context_; }
+    std::optional<FilterOutput> applyFilter(const std::shared_ptr<lightmorph::Filter> &, const FilterInputs &) override { return std::nullopt; }
     std::optional<FilterOutput> drawColorMatrix(const FilterChainNode &, const RenderContent &, bool) override { return std::nullopt; }
     void releaseSurface(const SurfaceRef &) override {}
     bool isPlaceholderSurface(const SurfaceRef &) const override { return false; }
@@ -106,56 +106,56 @@ public:
     SurfaceRef acquireFieldSurface(size_t width, size_t height) override {
         return surfaces_.make(width, height);
     }
-    SurfaceRef allocateRetainedFieldSurface(const ipr::rendering::PixelBounds &) override { return nullptr; }
-    bool drawSDFField(const ipr::rendering::SDFFieldDraw &, const SurfaceRef &) override {
+    SurfaceRef allocateRetainedFieldSurface(const lightmorph::rendering::PixelBounds &) override { return nullptr; }
+    bool drawSDFField(const lightmorph::rendering::SDFFieldDraw &, const SurfaceRef &) override {
         calls_.push_back("sdfField " + std::to_string(context_.instance));
         return true;
     }
-    ipr::DestinationPrecision destinationPrecision() const override {
-        return ipr::DestinationPrecision::Unorm8;
+    lightmorph::DestinationPrecision destinationPrecision() const override {
+        return lightmorph::DestinationPrecision::Unorm8;
     }
-    SurfaceRef prepareBlurSource(const RenderContent &, const ipr::rendering::PixelBounds &bounds) override {
+    SurfaceRef prepareBlurSource(const RenderContent &, const lightmorph::rendering::PixelBounds &bounds) override {
         const size_t width = (size_t)std::max<int32_t>(1, bounds.width);
         const size_t height = (size_t)std::max<int32_t>(1, bounds.height);
         return surfaces_.make(width, height);
     }
-    ipr::rendering::BlurCapabilities blurCapabilities() const override {
+    lightmorph::rendering::BlurCapabilities blurCapabilities() const override {
         return {};
     }
-    SurfaceRef drawBlur(const ipr::rendering::BlurDraw &blur) override {
+    SurfaceRef drawBlur(const lightmorph::rendering::BlurDraw &blur) override {
         const size_t width = (size_t)std::max<int32_t>(1, blur.destinationBounds.width);
         const size_t height = (size_t)std::max<int32_t>(1, blur.destinationBounds.height);
         return surfaces_.make(width, height);
     }
-    SurfaceRef drawVariableBlur(const ipr::rendering::VariableBlurDraw &) override {
+    SurfaceRef drawVariableBlur(const lightmorph::rendering::VariableBlurDraw &) override {
         return nullptr;
     }
-    const ipr::rendering::BackdropChain *backdropChainFor(const SurfaceRef &) const override {
+    const lightmorph::rendering::BackdropChain *backdropChainFor(const SurfaceRef &) const override {
         return nullptr;
     }
-    SurfaceRef drawPointwiseFilter(const ipr::rendering::PointwiseFilterDraw &) override {
+    SurfaceRef drawPointwiseFilter(const lightmorph::rendering::PointwiseFilterDraw &) override {
         const size_t width = std::max<size_t>(1, (size_t)context_.drawablePixelSize.width);
         const size_t height = std::max<size_t>(1, (size_t)context_.drawablePixelSize.height);
         return surfaces_.make(width, height);
     }
-    SurfaceRef drawGlassBackground(const ipr::rendering::GlassBackgroundFilterDraw &) override {
+    SurfaceRef drawGlassBackground(const lightmorph::rendering::GlassBackgroundFilterDraw &) override {
         return nullptr;
     }
-    SurfaceRef drawGlassForeground(const ipr::rendering::GlassForegroundFilterDraw &) override {
+    SurfaceRef drawGlassForeground(const lightmorph::rendering::GlassForegroundFilterDraw &) override {
         return nullptr;
     }
     SurfaceRef drawSDFEffect(
-        const ipr::rendering::SDFEffectDraws &,
+        const lightmorph::rendering::SDFEffectDraws &,
         const RenderContent &,
         const std::array<uint32_t, 4> &,
-        const ipr::RenderContext &effectContext
+        const lightmorph::RenderContext &effectContext
     ) override {
         calls_.push_back("sdfEffect " + std::to_string(effectContext.instance));
         return surfaces_.make((size_t)effectContext.drawablePixelSize.width, (size_t)effectContext.drawablePixelSize.height);
     }
 
 private:
-    ipr::RenderContext context_;
+    lightmorph::RenderContext context_;
     Surfaces &surfaces_;
     std::vector<std::string> &calls_;
     bool programmableBlending_ = true;
@@ -164,11 +164,11 @@ private:
 /// The traversal's backend: a layer's content is a solid fill; an offscreen layer is a pooled raster.
 class Traversal final : public FrameTraversalBackend {
 public:
-    Traversal(Surfaces &surfaces, iprtest::SolidContents &contents) : surfaces_(surfaces), contents_(contents) {}
+    Traversal(Surfaces &surfaces, lightmorphtest::SolidContents &contents) : surfaces_(surfaces), contents_(contents) {}
     std::vector<std::string> calls;
     bool programmableBlending = true;
 
-    std::unique_ptr<RasterExecution> rasterExecution(const ipr::RenderContext &context) override {
+    std::unique_ptr<RasterExecution> rasterExecution(const lightmorph::RenderContext &context) override {
         return std::make_unique<Raster>(context, surfaces_, calls, programmableBlending);
     }
     bool supportsProgrammableBlending() const override { return programmableBlending; }
@@ -180,16 +180,16 @@ public:
     }
     SurfaceRegistry projectionSurfaces;
     std::unique_ptr<ProjectionBackend> projection() override {
-        return std::make_unique<iprtest::TestProjection>(projectionSurfaces, calls);
+        return std::make_unique<lightmorphtest::TestProjection>(projectionSurfaces, calls);
     }
-    iprtest::TestShadows testShadows;
+    lightmorphtest::TestShadows testShadows;
     ShadowBackend &shadows() override { return testShadows; }
     ContentBackend &contents() override { return contents_; }
     SurfaceRef errorSurface() override { return nullptr; }
 
 private:
     Surfaces &surfaces_;
-    iprtest::SolidContents &contents_;
+    lightmorphtest::SolidContents &contents_;
 };
 
 /// One composite run as the backend received it.
@@ -219,7 +219,7 @@ struct RecordedRun {
 /// A draw list's backend that records what the list asks for, in order.
 class RecordingDrawList final : public DrawListBackend {
 public:
-    RecordingDrawList(const ipr::RenderContext &context, Surfaces &surfaces) : context_(context), surfaces_(surfaces) {}
+    RecordingDrawList(const lightmorph::RenderContext &context, Surfaces &surfaces) : context_(context), surfaces_(surfaces) {}
 
     std::vector<std::string> calls;
     std::vector<RecordedRun> runs;
@@ -234,7 +234,7 @@ public:
     SurfaceRef target;
     size_t openOperation = 0;
 
-    const ipr::RenderContext &context() const override { return context_; }
+    const lightmorph::RenderContext &context() const override { return context_; }
     bool canDrawComposites() override { return true; }
     bool hasOpenPass() const override { return passOpen; }
     void drawCompositeRun(CompositeBatcher &batcher, CompositeRun &run, LoadAction load) override {
@@ -295,10 +295,10 @@ public:
         return true;
     }
     SurfaceRef errorSurface() override { return nullptr; }
-    std::unique_ptr<RasterExecution> groupExecution(const ipr::RenderContext &layout, const BackdropChain *, const SurfaceRef &) override {
+    std::unique_ptr<RasterExecution> groupExecution(const lightmorph::RenderContext &layout, const BackdropChain *, const SurfaceRef &) override {
         return std::make_unique<Raster>(layout, surfaces_, calls, programmableBlending);
     }
-    void drawGroupList(const DrawListRequest &request, const ipr::RenderContext &layout, const BackdropChain *, const SurfaceRef &) override {
+    void drawGroupList(const DrawListRequest &request, const lightmorph::RenderContext &layout, const BackdropChain *, const SurfaceRef &) override {
         calls.push_back("group list " + std::to_string(request.contents ? request.contents->size() : 0));
         if (builder && executeGroupLists) {
             RecordingDrawList nested(layout, surfaces_);
@@ -311,7 +311,7 @@ public:
             }
         }
     }
-    bool compositeVibrantColorMatrix(const ipr::rendering::PointwiseFilterDraw &, const DeferredGroup &, const ipr::RenderContext &) override {
+    bool compositeVibrantColorMatrix(const lightmorph::rendering::PointwiseFilterDraw &, const DeferredGroup &, const lightmorph::RenderContext &) override {
         if (!programmableBlending) {
             return false;
         }
@@ -349,7 +349,7 @@ public:
     }
     SurfaceRegistry projectionSurfaces;
     std::unique_ptr<ProjectionBackend> projection() override {
-        return std::make_unique<iprtest::TestProjection>(projectionSurfaces, calls);
+        return std::make_unique<lightmorphtest::TestProjection>(projectionSurfaces, calls);
     }
     /// Whether the device has image blocks (the compute form of a backdrop copy).
     bool imageBlocks = false;
@@ -375,7 +375,7 @@ public:
         }
         return true;
     }
-    std::optional<BackdropChain> prepareGlassChain(const SurfaceRef &, const PixelBounds &, const ipr::rendering::VariableBlurChain &) override {
+    std::optional<BackdropChain> prepareGlassChain(const SurfaceRef &, const PixelBounds &, const lightmorph::rendering::VariableBlurChain &) override {
         calls.push_back("glass chain");
         return std::nullopt;
     }
@@ -431,7 +431,7 @@ public:
     void traceGroup(const DeferredGroup &, bool, uint64_t, uint64_t, bool) override {}
 
 private:
-    const ipr::RenderContext &context_;
+    const lightmorph::RenderContext &context_;
     Surfaces &surfaces_;
 };
 
@@ -508,14 +508,14 @@ public:
     void sceneDidUpdate() override { calls.push_back("sceneDidUpdate"); }
 
     SurfaceRef drawable;
-    const ipr::RenderContext *rootContext = nullptr;
+    const lightmorph::RenderContext *rootContext = nullptr;
 
 private:
     SceneSnapshot &scene_;
     FrameBuilder &builder_;
     std::shared_ptr<Layer> root_;
     Surfaces &surfaces_;
-    iprtest::SolidContents contents_;
+    lightmorphtest::SolidContents contents_;
     Traversal traversal_;
 };
 
@@ -526,7 +526,7 @@ struct Frame {
     FrameBuilder builder{scene};
     /// The root list's operations, scheduled once the frame is built (`schedule`).
     FrameRecorder recorder;
-    ipr::RenderContext root;
+    lightmorph::RenderContext root;
     RecordingFrame backend;
     FrameBuildResult result;
 
@@ -541,7 +541,7 @@ struct Frame {
         root.drawablePixelSize = {100, 100};
         root.targetBounds = Rect{0, 0, 100, 100};
         root.clipRect = Rect{0, 0, 100, 100};
-        root.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+        root.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
         backend.drawable = surfaces.make(100, 100, SurfaceLifetime::external);
         backend.drawableSampleable = sampleable;
         backend.cornerMaskAttachment = cornerMaskAttachment;
@@ -573,7 +573,7 @@ struct Frame {
         scene.releaseFrame();
         backend.calls.clear();
         recorder.discard();
-        root.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+        root.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
         result = builder.buildFrame(root, backend.drawable, backend);
     }
 };
@@ -581,16 +581,16 @@ struct Frame {
 void removedFilterReleasesItsDrawDescription() {
     auto root = layer({0, 0, 100, 100}, false);
     auto child = layer({0, 0, 40, 40}, true);
-    auto blur = std::make_shared<ipr::BlurFilter>();
+    auto blur = std::make_shared<lightmorph::BlurFilter>();
     blur->setRadius(4);
     child->setFilters({blur});
     root->addSublayer(child);
     Frame frame(root);
-    std::weak_ptr<ipr::Filter> previous = blur;
+    std::weak_ptr<lightmorph::Filter> previous = blur;
     blur.reset();
     child->setFilters({});
-    frame.scene.noteChange(*child, ipr::LayerChange::Filters);
-    frame.builder.invalidatePreparedFilters(*child, ipr::LayerChange::Filters);
+    frame.scene.noteChange(*child, lightmorph::LayerChange::Filters);
+    frame.builder.invalidatePreparedFilters(*child, lightmorph::LayerChange::Filters);
     CHECK(previous.expired());
     frame.rebuild();
     CHECK(previous.expired());
@@ -737,15 +737,15 @@ struct List {
     Surfaces surfaces;
     SceneSnapshot scene;
     FrameBuilder builder{scene};
-    ipr::RenderContext context;
+    lightmorph::RenderContext context;
     SurfaceRef target;
     CaptureTarget capture;
     std::unique_ptr<RecordingDrawList> backend;
 
     List() {
-        context.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+        context.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
         target = surfaces.make(100, 100, SurfaceLifetime::external);
-        capture = {target, ipr::Size{100, 100}, ipr::Point{}};
+        capture = {target, lightmorph::Size{100, 100}, lightmorph::Point{}};
         backend = std::make_unique<RecordingDrawList>(context, surfaces);
     }
 
@@ -761,10 +761,10 @@ struct List {
 };
 
 /// A content layer under a backdrop layer, both in the root.
-std::shared_ptr<Layer> backdropScene(std::shared_ptr<ipr::BackdropLayer> &backdrop) {
+std::shared_ptr<Layer> backdropScene(std::shared_ptr<lightmorph::BackdropLayer> &backdrop) {
     auto root = layer({0, 0, 100, 100}, false);
     root->addSublayer(layer({0, 0, 60, 60}, true));
-    backdrop = std::make_shared<ipr::BackdropLayer>();
+    backdrop = std::make_shared<lightmorph::BackdropLayer>();
     backdrop->setFrame({20, 20, 40, 40});
     root->addSublayer(backdrop);
     return root;
@@ -775,7 +775,7 @@ std::shared_ptr<Layer> backdropScene(std::shared_ptr<ipr::BackdropLayer> &backdr
 /// frame-target segment) and draws up from its buffer in the run after it, which loads. The buffer is
 /// kept past the frame.
 void backdropIsCapturedBeforeItsMember() {
-    std::shared_ptr<ipr::BackdropLayer> backdrop;
+    std::shared_ptr<lightmorph::BackdropLayer> backdrop;
     Frame frame(backdropScene(backdrop));
     const auto &list = frame.list();
     CHECK((list.calls == std::vector<std::string>{"run clear", "copy render", "retain", "end", "run load", "end"}));
@@ -789,7 +789,7 @@ void backdropIsCapturedBeforeItsMember() {
     if (!list.copies.empty()) {
         const auto &copy = list.copies[0];
         // At full scale: direct copy, nearest sampling from the drawable.
-        CHECK(copy.mode == BackdropDownsampleMode::None && copy.filter == ipr::ContentFilter::Nearest);
+        CHECK(copy.mode == BackdropDownsampleMode::None && copy.filter == lightmorph::ContentFilter::Nearest);
         CHECK(copy.source == frame.backend.drawable);
         CHECK(!copy.vertices.empty() && copy.vertices.size() % 6 == 0);
     }
@@ -799,7 +799,7 @@ void backdropIsCapturedBeforeItsMember() {
 /// attributed to the backdrop; it depends on the first segment, and the member's segment on the capture
 /// (it samples the buffer the capture wrote). The drawable ends presented.
 void backdropFrameSchedules() {
-    std::shared_ptr<ipr::BackdropLayer> backdrop;
+    std::shared_ptr<lightmorph::BackdropLayer> backdrop;
     Frame frame(backdropScene(backdrop));
     const FrameSchedule &schedule = frame.schedule();
     const auto &operations = frame.recorder.operations();
@@ -807,7 +807,7 @@ void backdropFrameSchedules() {
     if (operations.size() != 3) {
         return;
     }
-    CHECK(operations[1].reason == ipr::RenderPassReason::backdrop && operations[1].output != frame.backend.drawable);
+    CHECK(operations[1].reason == lightmorph::RenderPassReason::backdrop && operations[1].output != frame.backend.drawable);
     CHECK(schedule.passes.size() == 3);
     CHECK(schedule.segments.size() == 2);
     if (schedule.segments.size() == 2) {
@@ -829,7 +829,7 @@ void backdropFrameSchedules() {
 /// (early retention), and captures nothing; damage beneath it recaptures, returning the kept surface
 /// to the pool first.
 void keptBackdropIsRetainedEarly() {
-    std::shared_ptr<ipr::BackdropLayer> backdrop;
+    std::shared_ptr<lightmorph::BackdropLayer> backdrop;
     auto root = backdropScene(backdrop);
     Frame frame(root);
     frame.rebuild();
@@ -842,7 +842,7 @@ void keptBackdropIsRetainedEarly() {
     const auto &under = root->sublayers()[0];
     under->setOpacity(0.5);
     // A renderer's observer reports the change to the scene (`LayerRenderer::layerDidChange`).
-    frame.scene.noteChange(*under, ipr::LayerChange::Composition);
+    frame.scene.noteChange(*under, lightmorph::LayerChange::Composition);
     frame.rebuild();
     const auto &recaptured = frame.list();
     CHECK((recaptured.calls == std::vector<std::string>{"run clear", "return", "copy render", "retain", "end", "run load", "end"}));
@@ -855,7 +855,7 @@ void backdropRecapturesOnlyChangedSourcePixels() {
         auto root = layer({0, 0, 100, 100}, false);
         auto under = layer({40, 40, 6, 8}, true);
         auto above = layer({40, 40, 3, 3}, true);
-        auto backdrop = std::make_shared<ipr::BackdropLayer>();
+        auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
         backdrop->setFrame({12, 12, 76, 76});
         backdrop->setScale(1);
         root->addSublayer(under);
@@ -865,11 +865,11 @@ void backdropRecapturesOnlyChangedSourcePixels() {
         CHECK(frame.list().copies.size() == 1);
         const auto first = frame.list().copies.at(0).surface;
         above->setOpacity(0.5);
-        frame.scene.noteChange(*above, ipr::LayerChange::Composition);
+        frame.scene.noteChange(*above, lightmorph::LayerChange::Composition);
         frame.rebuild();
         CHECK(frame.list().copies.empty());
         under->setOpacity(0.5);
-        frame.scene.noteChange(*under, ipr::LayerChange::Composition);
+        frame.scene.noteChange(*under, lightmorph::LayerChange::Composition);
         frame.rebuild();
         CHECK(frame.list().copies.size() == 1);
         const auto &copy = frame.list().copies.at(0);
@@ -882,7 +882,7 @@ void backdropRecapturesOnlyChangedSourcePixels() {
             CHECK(!copy.clears && !copy.records.empty());
         }
         backdrop->setPosition({60, 50});
-        frame.scene.noteChange(*backdrop, ipr::LayerChange::Layout);
+        frame.scene.noteChange(*backdrop, lightmorph::LayerChange::Layout);
         frame.rebuild();
         CHECK(frame.root.frameMetrics->backdropCaptures == 1);
         CHECK(frame.root.frameMetrics->partialBackdropCaptures == 0);
@@ -892,7 +892,7 @@ void backdropRecapturesOnlyChangedSourcePixels() {
 /// The copy's form follows the device: the compute form with image blocks, its records covering the
 /// buffer and dispatched in 32-texel tiles; the render form without.
 void backdropCopyFormFollowsImageBlocks() {
-    std::shared_ptr<ipr::BackdropLayer> backdrop;
+    std::shared_ptr<lightmorph::BackdropLayer> backdrop;
     Frame frame(backdropScene(backdrop), true, false, true);
     const auto &list = frame.list();
     CHECK((list.calls == std::vector<std::string>{"run clear", "copy compute", "retain", "end", "run load", "end"}));
@@ -907,10 +907,10 @@ void backdropCopyFormFollowsImageBlocks() {
 /// Two members of one named group: the first captures, the second draws up from the same buffer in the
 /// open pass, so the group is captured once and one run holds both members.
 void groupMembersDrawUpInPass() {
-    std::shared_ptr<ipr::BackdropLayer> first;
+    std::shared_ptr<lightmorph::BackdropLayer> first;
     auto root = backdropScene(first);
     first->setGroupName(std::string("glass"));
-    auto second = std::make_shared<ipr::BackdropLayer>();
+    auto second = std::make_shared<lightmorph::BackdropLayer>();
     second->setFrame({50, 50, 30, 30});
     second->setGroupName(std::string("glass"));
     root->addSublayer(second);
@@ -924,7 +924,7 @@ void groupMembersDrawUpInPass() {
 /// A backdrop with a sublayer draws its draw-up and the sublayer into a raster of its own, which the
 /// list composites.
 void backdropWithSublayerDrawsIntoItsOwnSurface() {
-    std::shared_ptr<ipr::BackdropLayer> backdrop;
+    std::shared_ptr<lightmorph::BackdropLayer> backdrop;
     auto root = backdropScene(backdrop);
     backdrop->addSublayer(layer({5, 5, 10, 10}, true));
     Frame frame(root);
@@ -936,12 +936,12 @@ void backdropWithSublayerDrawsIntoItsOwnSurface() {
 /// A member that filters in place (one vibrant color matrix, `allowsInPlaceFiltering`) composites into
 /// the open pass: nothing is captured and the pass does not end.
 void inPlaceBackdropCompositesInThePass() {
-    std::shared_ptr<ipr::BackdropLayer> backdrop;
+    std::shared_ptr<lightmorph::BackdropLayer> backdrop;
     auto root = backdropScene(backdrop);
     backdrop->setAllowsInPlaceFiltering(true);
     // An identity matrix leaves SDR input unchanged and is not composited; this one darkens.
-    auto vibrant = std::make_shared<ipr::VibrantColorMatrixFilter>();
-    ipr::ColorMatrix matrix;
+    auto vibrant = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
+    lightmorph::ColorMatrix matrix;
     matrix.m11 = matrix.m22 = matrix.m33 = 0.5f;
     vibrant->setColorMatrix(matrix);
     backdrop->setFilters({vibrant});
@@ -970,7 +970,7 @@ void keptPassStaysOpen() {
 
 /// The bands of colour 0 a list draws after an entry whose blend needs a transparent source, in its mode, from
 /// a recorded run's items after `first`.
-std::vector<Rect> restBands(const RecordingDrawList &backend, size_t first, ipr::CompositingMode mode) {
+std::vector<Rect> restBands(const RecordingDrawList &backend, size_t first, lightmorph::CompositingMode mode) {
     std::vector<Rect> bands;
     size_t index = 0;
     for (const auto &run : backend.runs) {
@@ -1001,10 +1001,10 @@ void transparentSourceRestIsCleared() {
     {
         List list;
         auto mask = entry({20, 20, 40, 40});
-        mask->compositingMode = ipr::CompositingMode::DestinationIn;
+        mask->compositingMode = lightmorph::CompositingMode::DestinationIn;
         mask->transparentSourceClip = Rect{10, 10, 80, 80};
         list.draw({entry({0, 0, 100, 100}), mask}, false);
-        const auto bands = restBands(*list.backend, 2, ipr::CompositingMode::DestinationIn);
+        const auto bands = restBands(*list.backend, 2, lightmorph::CompositingMode::DestinationIn);
         CHECK(bands == (std::vector<Rect>{{10, 10, 80, 10}, {10, 60, 80, 30}, {10, 20, 10, 40}, {60, 20, 30, 40}}));
         CHECK(area(bands) + 40 * 40 == 80 * 80);
     }
@@ -1012,21 +1012,21 @@ void transparentSourceRestIsCleared() {
         // Without a clip the rest is the target's.
         List list;
         auto tint = entry({20, 20, 40, 40});
-        tint->compositingMode = ipr::CompositingMode::Multiply;
+        tint->compositingMode = lightmorph::CompositingMode::Multiply;
         list.draw({entry({0, 0, 100, 100}), tint}, false);
-        const auto bands = restBands(*list.backend, 2, ipr::CompositingMode::Multiply);
+        const auto bands = restBands(*list.backend, 2, lightmorph::CompositingMode::Multiply);
         CHECK(bands.size() == 4 && area(bands) + 40 * 40 == 100 * 100);
     }
     {
         // An entry outside its clip clears the whole clip.
         List list;
         auto mask = entry({70, 70, 10, 10});
-        mask->compositingMode = ipr::CompositingMode::DestinationIn;
+        mask->compositingMode = lightmorph::CompositingMode::DestinationIn;
         mask->transparentSourceClip = Rect{0, 0, 50, 50};
         list.draw({mask}, false);
-        CHECK(restBands(*list.backend, 1, ipr::CompositingMode::DestinationIn) == (std::vector<Rect>{{0, 0, 50, 50}}));
+        CHECK(restBands(*list.backend, 1, lightmorph::CompositingMode::DestinationIn) == (std::vector<Rect>{{0, 0, 50, 50}}));
     }
-    for (const auto mode : {ipr::CompositingMode::SourceOver, ipr::CompositingMode::DestinationOut}) {
+    for (const auto mode : {lightmorph::CompositingMode::SourceOver, lightmorph::CompositingMode::DestinationOut}) {
         List list;
         auto plain = entry({20, 20, 40, 40});
         plain->compositingMode = mode;
@@ -1044,17 +1044,17 @@ void destinationInLayerClearsTheRoot() {
     root->setAllowsGroupBlending(false);
     root->addSublayer(layer({0, 0, 100, 100}, true));
     auto mask = layer({20, 20, 40, 40}, true);
-    mask->setCompositingMode(ipr::CompositingMode::DestinationIn);
+    mask->setCompositingMode(lightmorph::CompositingMode::DestinationIn);
     root->addSublayer(mask);
     {
         Frame frame(root);
-        const auto bands = restBands(frame.list(), 0, ipr::CompositingMode::DestinationIn);
+        const auto bands = restBands(frame.list(), 0, lightmorph::CompositingMode::DestinationIn);
         CHECK(bands.size() == 4);
         CHECK(area(bands) + 40 * 40 == 100 * 100);
     }
     root->setAllowsGroupBlending(true);
     Frame frame(root);
-    CHECK(restBands(frame.list(), 0, ipr::CompositingMode::DestinationIn).empty());
+    CHECK(restBands(frame.list(), 0, lightmorph::CompositingMode::DestinationIn).empty());
 }
 
 /// Disjoint ungrouped backdrops capture the same pending background without opening an intermediate
@@ -1063,12 +1063,12 @@ void destinationInLayerClearsTheRoot() {
 void disjointBackdropsShareResumedPassAndWavefront() {
     auto root = layer({0, 0, 100, 100}, false);
     root->addSublayer(layer({0, 0, 100, 100}, true));
-    auto first = std::make_shared<ipr::BackdropLayer>();
+    auto first = std::make_shared<lightmorph::BackdropLayer>();
     first->setFrame({10, 10, 20, 20});
     root->addSublayer(first);
     auto independent = layer({10, 60, 20, 20}, true);
     root->addSublayer(independent);
-    auto second = std::make_shared<ipr::BackdropLayer>();
+    auto second = std::make_shared<lightmorph::BackdropLayer>();
     second->setFrame({60, 10, 20, 20});
     root->addSublayer(second);
 
@@ -1084,7 +1084,7 @@ void disjointBackdropsShareResumedPassAndWavefront() {
     }
 
     second->setFrame({20, 10, 20, 20});
-    auto third = std::make_shared<ipr::BackdropLayer>();
+    auto third = std::make_shared<lightmorph::BackdropLayer>();
     third->setFrame({60, 60, 20, 20});
     root->addSublayer(third);
     Frame overlapping(root);
@@ -1106,21 +1106,21 @@ void disjointBackdropsShareResumedPassAndWavefront() {
 void offscreenBackdropPrunesUnconsumedFieldSource() {
     auto root = layer({0, 0, 100, 100}, false);
     auto container = layer({0, 200, 50, 50}, false);
-    auto shape = std::make_shared<ipr::SDFLayer>();
+    auto shape = std::make_shared<lightmorph::SDFLayer>();
     shape->setFrame({0, 0, 50, 50});
     shape->setSmoothness(2.0);
-    shape->setEffect(ipr::SDFOutputEffect{});
-    auto firstElement = std::make_shared<ipr::SDFElementLayer>();
+    shape->setEffect(lightmorph::SDFOutputEffect{});
+    auto firstElement = std::make_shared<lightmorph::SDFElementLayer>();
     firstElement->setFrame({0, 0, 25, 50});
-    auto secondElement = std::make_shared<ipr::SDFElementLayer>();
+    auto secondElement = std::make_shared<lightmorph::SDFElementLayer>();
     secondElement->setFrame({25, 0, 25, 50});
     shape->addSublayer(firstElement);
     shape->addSublayer(secondElement);
     container->addSublayer(shape);
 
-    auto backdrop = std::make_shared<ipr::BackdropLayer>();
+    auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
     backdrop->setFrame({0, 0, 50, 50});
-    auto glass = std::make_shared<ipr::GlassBackgroundFilter>();
+    auto glass = std::make_shared<lightmorph::GlassBackgroundFilter>();
     glass->setShape(shape);
     backdrop->setFilters({glass});
     container->addSublayer(backdrop);
@@ -1144,9 +1144,9 @@ void singleDirectVibrantCoverageSkipsOffscreenSurface() {
     auto root = layer({0, 0, 100, 100}, false);
     root->addSublayer(layer({0, 0, 100, 100}, true));
     auto vibrantLayer = layer({10, 10, 40, 40}, false);
-    auto vibrant = std::make_shared<ipr::VibrantColorMatrixFilter>();
+    auto vibrant = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
     vibrant->setBackdropAware(true);
-    ipr::ColorMatrix matrix;
+    lightmorph::ColorMatrix matrix;
     matrix.m11 = matrix.m22 = matrix.m33 = 0.5f;
     vibrant->setColorMatrix(matrix);
     vibrantLayer->setFilters({vibrant});
@@ -1177,16 +1177,16 @@ void disjointCornerMaskedBackdropCardsSharePasses() {
     auto root = layer({0, 0, 100, 100}, false);
     root->addSublayer(layer({0, 0, 100, 100}, true));
 
-    ipr::ColorMatrix matrix;
+    lightmorph::ColorMatrix matrix;
     matrix.m11 = matrix.m22 = matrix.m33 = 0.5f;
     for (const double cardX : {5.0, 55.0}) {
         auto wrapper = layer({cardX, 10, 40, 60}, false);
         wrapper->setCornerRadius(8);
         wrapper->setClipToBounds(true);
-        auto backdrop = std::make_shared<ipr::BackdropLayer>();
+        auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
         backdrop->setFrame({0, 0, 40, 60});
         backdrop->setScale(0.25);
-        auto blur = std::make_shared<ipr::BlurFilter>();
+        auto blur = std::make_shared<lightmorph::BlurFilter>();
         blur->setRadius(20);
         blur->setNormalizesEdges(true);
         backdrop->setFilters({blur});
@@ -1195,7 +1195,7 @@ void disjointCornerMaskedBackdropCardsSharePasses() {
 
         for (const double vibrantY : {14.0, 34.0}) {
             auto vibrantLayer = layer({cardX, vibrantY, 40, 12}, false);
-            auto vibrant = std::make_shared<ipr::VibrantColorMatrixFilter>();
+            auto vibrant = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
             vibrant->setBackdropAware(true);
             vibrant->setColorMatrix(matrix);
             vibrantLayer->setFilters({vibrant});
@@ -1247,12 +1247,12 @@ void disjointCornerMaskedBackdropCardsSharePasses() {
 /// clear and overlapping backdrop writes before reading the target, while disjoint vibrant siblings
 /// still coalesce into one composite pass.
 void destinationSampledVibrantFlushesPrecedingWrites() {
-    ipr::ColorMatrix matrix;
+    lightmorph::ColorMatrix matrix;
     matrix.m11 = matrix.m22 = matrix.m33 = 0.5f;
 
     auto emptyBackgroundRoot = layer({0, 0, 100, 100}, false);
     auto firstVibrant = layer({10, 10, 40, 20}, false);
-    auto vibrantFilter = std::make_shared<ipr::VibrantColorMatrixFilter>();
+    auto vibrantFilter = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
     vibrantFilter->setBackdropAware(true);
     vibrantFilter->setColorMatrix(matrix);
     firstVibrant->setFilters({vibrantFilter});
@@ -1273,13 +1273,13 @@ void destinationSampledVibrantFlushesPrecedingWrites() {
     auto root = layer({0, 0, 100, 100}, false);
     root->addSublayer(layer({0, 0, 100, 100}, true));
 
-    auto backdrop = std::make_shared<ipr::BackdropLayer>();
+    auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
     backdrop->setFrame({10, 10, 80, 40});
     root->addSublayer(backdrop);
 
     for (const double x : {15.0, 55.0}) {
         auto vibrantLayer = layer({x, 15, 25, 20}, false);
-        auto filter = std::make_shared<ipr::VibrantColorMatrixFilter>();
+        auto filter = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
         filter->setBackdropAware(true);
         filter->setColorMatrix(matrix);
         vibrantLayer->setFilters({filter});
@@ -1307,33 +1307,33 @@ void sdfPortalCopyRetainsOffscreenSourceField() {
     auto root = layer({0, 0, 100, 100}, false);
     auto group = layer({10, -55, 50, 80}, false);
 
-    auto shape = std::make_shared<ipr::SDFLayer>();
+    auto shape = std::make_shared<lightmorph::SDFLayer>();
     shape->setFrame({0, 0, 50, 40});
     shape->setSmoothness(2.0);
-    shape->setEffect(ipr::SDFOutputEffect{});
+    shape->setEffect(lightmorph::SDFOutputEffect{});
     shape->setCompositesInParent(false);
     auto elementContainer = layer({0, 0, 50, 40}, false);
-    auto firstElement = std::make_shared<ipr::SDFElementLayer>();
+    auto firstElement = std::make_shared<lightmorph::SDFElementLayer>();
     firstElement->setFrame({0, 0, 25, 40});
-    auto secondElement = std::make_shared<ipr::SDFElementLayer>();
+    auto secondElement = std::make_shared<lightmorph::SDFElementLayer>();
     secondElement->setFrame({25, 0, 25, 40});
     elementContainer->addSublayer(firstElement);
     elementContainer->addSublayer(secondElement);
     shape->addSublayer(elementContainer);
     group->addSublayer(shape);
 
-    auto backdrop = std::make_shared<ipr::BackdropLayer>();
+    auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
     backdrop->setFrame({0, 0, 50, 40});
-    auto glass = std::make_shared<ipr::GlassBackgroundFilter>();
+    auto glass = std::make_shared<lightmorph::GlassBackgroundFilter>();
     glass->setShape(shape);
     backdrop->setFilters({glass});
     group->addSublayer(backdrop);
 
-    auto highlight = std::make_shared<ipr::SDFLayer>();
+    auto highlight = std::make_shared<lightmorph::SDFLayer>();
     highlight->setFrame({0, 0, 50, 80});
     highlight->setSmoothness(2.0);
-    highlight->setEffect(ipr::SDFKeyFillHighlightEffect{});
-    auto portal = std::make_shared<ipr::PortalLayer>();
+    highlight->setEffect(lightmorph::SDFKeyFillHighlightEffect{});
+    auto portal = std::make_shared<lightmorph::PortalLayer>();
     portal->setFrame({0, 30, 50, 40});
     portal->setSourceLayer(elementContainer);
     highlight->addSublayer(portal);
@@ -1377,7 +1377,7 @@ void hiddenSublayerDoesNotBlockOwnRoundedShapes() {
     hiddenWallpaper->setCompositesInParent(false);
     card->addSublayer(hiddenWallpaper);
 
-    auto backdrop = std::make_shared<ipr::BackdropLayer>();
+    auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
     backdrop->setFrame({10, 10, 40, 40});
     backdrop->setCompositesInParent(false);
     card->addSublayer(backdrop);
@@ -1403,11 +1403,11 @@ void localVibrantClusterComposesIntoSmallTarget() {
     auto card = layer({20, 20, 40, 40}, true);
     root->addSublayer(card);
 
-    ipr::ColorMatrix matrix;
+    lightmorph::ColorMatrix matrix;
     matrix.m11 = matrix.m22 = matrix.m33 = 0.5f;
     for (int i = 0; i < 2; ++i) {
         auto vibrantLayer = layer({24, 24, 32, 32}, false);
-        auto filter = std::make_shared<ipr::VibrantColorMatrixFilter>();
+        auto filter = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
         filter->setBackdropAware(true);
         filter->setColorMatrix(matrix);
         vibrantLayer->setFilters({filter});
@@ -1419,12 +1419,12 @@ void localVibrantClusterComposesIntoSmallTarget() {
     SceneSnapshot scene;
     FrameBuilder builder{scene};
     FrameRecorder recorder;
-    ipr::RenderContext rootContext;
+    lightmorph::RenderContext rootContext;
     rootContext.targetSize = {256, 256};
     rootContext.drawablePixelSize = {256, 256};
     rootContext.targetBounds = Rect{0, 0, 256, 256};
     rootContext.clipRect = Rect{0, 0, 256, 256};
-    rootContext.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+    rootContext.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
     RecordingFrame backend(scene, builder, root, surfaces);
     backend.drawable = surfaces.make(256, 256, SurfaceLifetime::external);
     backend.drawableSampleable = true;
@@ -1453,11 +1453,11 @@ void siblingVibrantGroupsBatchIntoOneAtlas() {
     auto root = layer({0, 0, 100, 100}, false);
     root->addSublayer(layer({0, 0, 100, 100}, true));
 
-    ipr::ColorMatrix matrix;
+    lightmorph::ColorMatrix matrix;
     matrix.m11 = matrix.m22 = matrix.m33 = 0.5f;
     for (const double x : {6.0, 36.0, 66.0}) {
         auto vibrantLayer = layer({x, 20, 24, 24}, false);
-        auto filter = std::make_shared<ipr::VibrantColorMatrixFilter>();
+        auto filter = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
         filter->setBackdropAware(true);
         filter->setColorMatrix(matrix);
         vibrantLayer->setFilters({filter});
@@ -1469,12 +1469,12 @@ void siblingVibrantGroupsBatchIntoOneAtlas() {
     SceneSnapshot scene;
     FrameBuilder builder{scene};
     FrameRecorder recorder;
-    ipr::RenderContext rootContext;
+    lightmorph::RenderContext rootContext;
     rootContext.targetSize = {100, 100};
     rootContext.drawablePixelSize = {100, 100};
     rootContext.targetBounds = Rect{0, 0, 100, 100};
     rootContext.clipRect = Rect{0, 0, 100, 100};
-    rootContext.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+    rootContext.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
     RecordingFrame backend(scene, builder, root, surfaces);
     backend.drawable = surfaces.make(100, 100, SurfaceLifetime::external);
     backend.drawableSampleable = true;
@@ -1503,16 +1503,16 @@ void materialBlurGroupsBatchIntoSharedStages() {
     const std::array<double, 2> cardXs = {{6.0, 54.0}};
     const std::array<double, 2> curveAmounts = {{0.55, 0.72}};
     for (size_t i = 0; i < cardXs.size(); ++i) {
-        auto backdrop = std::make_shared<ipr::BackdropLayer>();
+        auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
         backdrop->setFrame({cardXs[i], 12, 40, 40});
         backdrop->setGroupName("materials");
         backdrop->setScale(0.25);
-        auto curve = std::make_shared<ipr::LuminanceCurveMapFilter>(
+        auto curve = std::make_shared<lightmorph::LuminanceCurveMapFilter>(
             std::array<double, 4>{0.06, 0.94, 0.3, 0.85}, curveAmounts[i]
         );
-        auto matrix = std::make_shared<ipr::ColorMatrixFilter>();
-        matrix->setColorMatrix(ipr::ColorMatrix::saturation(1.4f + 0.1f * float(i)));
-        auto blur = std::make_shared<ipr::BlurFilter>();
+        auto matrix = std::make_shared<lightmorph::ColorMatrixFilter>();
+        matrix->setColorMatrix(lightmorph::ColorMatrix::saturation(1.4f + 0.1f * float(i)));
+        auto blur = std::make_shared<lightmorph::BlurFilter>();
         blur->setRadius(20);
         blur->setNormalizesEdges(true);
         backdrop->setFilters({curve, matrix, blur});
@@ -1523,12 +1523,12 @@ void materialBlurGroupsBatchIntoSharedStages() {
     SceneSnapshot scene;
     FrameBuilder builder{scene};
     FrameRecorder recorder;
-    ipr::RenderContext rootContext;
+    lightmorph::RenderContext rootContext;
     rootContext.targetSize = {100, 100};
     rootContext.drawablePixelSize = {100, 100};
     rootContext.targetBounds = Rect{0, 0, 100, 100};
     rootContext.clipRect = Rect{0, 0, 100, 100};
-    rootContext.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+    rootContext.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
     RecordingFrame backend(scene, builder, root, surfaces);
     backend.drawable = surfaces.make(100, 100, SurfaceLifetime::external);
     backend.drawableSampleable = true;
@@ -1551,16 +1551,16 @@ void nestedBackdropGroupInOffscreenContainerSkipsEmptyClearPass() {
     root->addSublayer(layer({0, 0, 100, 100}, true));
 
     auto outer = layer({10, 10, 60, 60}, false);
-    auto outerMatrix = std::make_shared<ipr::ColorMatrixFilter>();
-    outerMatrix->setColorMatrix(ipr::ColorMatrix::saturation(1.2f));
+    auto outerMatrix = std::make_shared<lightmorph::ColorMatrixFilter>();
+    outerMatrix->setColorMatrix(lightmorph::ColorMatrix::saturation(1.2f));
     outer->setFilters({outerMatrix});
 
     auto inner = layer({0, 0, 60, 60}, false);
-    auto innerMatrix = std::make_shared<ipr::ColorMatrixFilter>();
-    innerMatrix->setColorMatrix(ipr::ColorMatrix::saturation(1.1f));
+    auto innerMatrix = std::make_shared<lightmorph::ColorMatrixFilter>();
+    innerMatrix->setColorMatrix(lightmorph::ColorMatrix::saturation(1.1f));
     inner->setFilters({innerMatrix});
 
-    auto backdrop = std::make_shared<ipr::BackdropLayer>();
+    auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
     backdrop->setFrame({0, 0, 60, 60});
     inner->addSublayer(backdrop);
     outer->addSublayer(inner);
@@ -1570,12 +1570,12 @@ void nestedBackdropGroupInOffscreenContainerSkipsEmptyClearPass() {
     SceneSnapshot scene;
     FrameBuilder builder{scene};
     FrameRecorder recorder;
-    ipr::RenderContext rootContext;
+    lightmorph::RenderContext rootContext;
     rootContext.targetSize = {100, 100};
     rootContext.drawablePixelSize = {100, 100};
     rootContext.targetBounds = Rect{0, 0, 100, 100};
     rootContext.clipRect = Rect{0, 0, 100, 100};
-    rootContext.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+    rootContext.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
     RecordingFrame backend(scene, builder, root, surfaces);
     backend.drawable = surfaces.make(100, 100, SurfaceLifetime::external);
     backend.drawableSampleable = true;
@@ -1596,7 +1596,7 @@ void backdropLumaUpdateRateThrottlesReadbacks() {
     auto root = layer({0, 0, 100, 100}, false);
     auto background = layer({0, 0, 100, 100}, true);
     root->addSublayer(background);
-    auto backdrop = std::make_shared<ipr::BackdropLayer>();
+    auto backdrop = std::make_shared<lightmorph::BackdropLayer>();
     backdrop->setFrame({10, 10, 60, 20});
     backdrop->setTracksLuma(true);
     backdrop->setLumaUpdateRate(0.25);
@@ -1623,19 +1623,19 @@ void backdropLumaUpdateRateThrottlesReadbacks() {
 
     // Changing background within lumaUpdateRate recaptures backdrop but skips GPU luma readback.
     background->setOpacity(0.8);
-    frame.scene.noteChange(*background, ipr::LayerChange::Composition);
+    frame.scene.noteChange(*background, lightmorph::LayerChange::Composition);
     const LumaRun throttled = runAt(0.05);
     CHECK(throttled.captures == 1 && throttled.measurements == 0);
     // Once lumaUpdateRate has elapsed, luma is measured again.
     background->setOpacity(0.6);
-    frame.scene.noteChange(*background, ipr::LayerChange::Composition);
+    frame.scene.noteChange(*background, lightmorph::LayerChange::Composition);
     const LumaRun elapsed = runAt(0.30);
     CHECK(elapsed.captures == 1 && elapsed.measurements == 1);
     // Changing lumaSubrect with a backdrop recapture measures immediately without waiting for lumaUpdateRate.
     backdrop->setLumaSubrect({4, 4, 20, 12});
-    frame.scene.noteChange(*backdrop, ipr::LayerChange::Composition);
+    frame.scene.noteChange(*backdrop, lightmorph::LayerChange::Composition);
     background->setOpacity(0.4);
-    frame.scene.noteChange(*background, ipr::LayerChange::Composition);
+    frame.scene.noteChange(*background, lightmorph::LayerChange::Composition);
     const LumaRun subrectMoved = runAt(0.32);
     CHECK(subrectMoved.captures == 1 && subrectMoved.measurements == 1);
 }
@@ -1645,31 +1645,31 @@ void distinctSDFLayersShareMatchingFieldSurfaceWithinFrame() {
     root->addSublayer(layer({0, 0, 120, 120}, true));
 
     auto makeElement = []() {
-        auto element = std::make_shared<ipr::SDFElementLayer>();
+        auto element = std::make_shared<lightmorph::SDFElementLayer>();
         element->setFrame({20, 20, 60, 40});
         element->setCornerRadius(16);
-        element->setCornerCurve(ipr::CornerCurve::Continuous);
+        element->setCornerCurve(lightmorph::CornerCurve::Continuous);
         return element;
     };
 
-    auto outputField = std::make_shared<ipr::SDFLayer>();
+    auto outputField = std::make_shared<lightmorph::SDFLayer>();
     outputField->setFrame({0, 0, 120, 120});
     outputField->setGaussianRadius(6.0);
-    outputField->setEffect(ipr::SDFOutputEffect{});
+    outputField->setEffect(lightmorph::SDFOutputEffect{});
     outputField->addSublayer(makeElement());
     root->addSublayer(outputField);
 
-    auto highlightField = std::make_shared<ipr::SDFLayer>();
+    auto highlightField = std::make_shared<lightmorph::SDFLayer>();
     highlightField->setFrame({0, 0, 120, 120});
     highlightField->setGaussianRadius(6.0);
-    highlightField->setEffect(ipr::SDFKeyFillHighlightEffect{});
+    highlightField->setEffect(lightmorph::SDFKeyFillHighlightEffect{});
     highlightField->addSublayer(makeElement());
     root->addSublayer(highlightField);
 
-    auto displacementField = std::make_shared<ipr::SDFLayer>();
+    auto displacementField = std::make_shared<lightmorph::SDFLayer>();
     displacementField->setFrame({0, 0, 120, 120});
     displacementField->setGaussianRadius(6.0);
-    displacementField->setEffect(ipr::SDFGlassDisplacementEffect{});
+    displacementField->setEffect(lightmorph::SDFGlassDisplacementEffect{});
     displacementField->addSublayer(makeElement());
     root->addSublayer(displacementField);
 
@@ -1686,28 +1686,28 @@ void distinctSDFLayersShareMatchingFieldSurfaceWithinFrame() {
     // elements' raster domain with cleared exterior padding (despite the effect layer's 1px input border).
     auto unblurredRoot = layer({0, 0, 160, 160}, false);
     unblurredRoot->addSublayer(layer({0, 0, 160, 160}, true));
-    auto makePair = [](ipr::SDFLayer &target) {
-        auto a = std::make_shared<ipr::SDFElementLayer>();
+    auto makePair = [](lightmorph::SDFLayer &target) {
+        auto a = std::make_shared<lightmorph::SDFElementLayer>();
         a->setFrame({30, 30, 40, 40});
         a->setCornerRadius(10);
-        auto b = std::make_shared<ipr::SDFElementLayer>();
+        auto b = std::make_shared<lightmorph::SDFElementLayer>();
         b->setFrame({55, 30, 40, 40});
         b->setCornerRadius(10);
         target.addSublayer(a);
         target.addSublayer(b);
     };
-    auto unblurredOutput = std::make_shared<ipr::SDFLayer>();
+    auto unblurredOutput = std::make_shared<lightmorph::SDFLayer>();
     unblurredOutput->setFrame({0, 0, 160, 160});
-    ipr::SDFOutputEffect outputEffect;
+    lightmorph::SDFOutputEffect outputEffect;
     outputEffect.maximum = 16;
     outputEffect.minimum = -16;
     unblurredOutput->setEffect(outputEffect);
     makePair(*unblurredOutput);
     unblurredRoot->addSublayer(unblurredOutput);
 
-    auto unblurredHighlight = std::make_shared<ipr::SDFLayer>();
+    auto unblurredHighlight = std::make_shared<lightmorph::SDFLayer>();
     unblurredHighlight->setFrame({0, 0, 160, 160});
-    unblurredHighlight->setEffect(ipr::SDFKeyFillHighlightEffect{});
+    unblurredHighlight->setEffect(lightmorph::SDFKeyFillHighlightEffect{});
     makePair(*unblurredHighlight);
     unblurredRoot->addSublayer(unblurredHighlight);
 
@@ -1724,14 +1724,14 @@ void distinctSDFLayersShareMatchingFieldSurfaceWithinFrame() {
     // shares both its field surface and its rendered effect output within the frame.
     auto edgeRoot = layer({0, 0, 100, 100}, false);
     edgeRoot->addSublayer(layer({0, 0, 100, 100}, true));
-    auto edgeHighlight = std::make_shared<ipr::SDFLayer>();
+    auto edgeHighlight = std::make_shared<lightmorph::SDFLayer>();
     edgeHighlight->setFrame({0, 0, 100, 100});
     edgeHighlight->setGaussianRadius(4.0);
-    edgeHighlight->setEffect(ipr::SDFKeyFillHighlightEffect{});
-    auto edgeFilter = std::make_shared<ipr::BlurFilter>();
+    edgeHighlight->setEffect(lightmorph::SDFKeyFillHighlightEffect{});
+    auto edgeFilter = std::make_shared<lightmorph::BlurFilter>();
     edgeFilter->setRadius(1.0);
     edgeHighlight->setFilters({edgeFilter});
-    auto edgeElem = std::make_shared<ipr::SDFElementLayer>();
+    auto edgeElem = std::make_shared<lightmorph::SDFElementLayer>();
     edgeElem->setFrame({72, 10, 28, 40});
     edgeElem->setCornerRadius(10);
     edgeHighlight->addSublayer(edgeElem);
@@ -1741,7 +1741,7 @@ void distinctSDFLayersShareMatchingFieldSurfaceWithinFrame() {
         host->setClipToBounds(true);
         host->setOpacity(0.5);
         host->addSublayer(layer({0, 0, hostFrame.size.width, hostFrame.size.height}, true));
-        auto portal = std::make_shared<ipr::PortalLayer>();
+        auto portal = std::make_shared<lightmorph::PortalLayer>();
         portal->setFrame({0, 0, hostFrame.size.width, hostFrame.size.height});
         portal->setSourceLayer(edgeHighlight);
         portal->setHidesSourceLayer(true);
@@ -1768,7 +1768,7 @@ void distinctSDFLayersShareMatchingFieldSurfaceWithinFrame() {
 void duplicatePortalReplaysSharePureOffscreenRasterWithinFrame() {
     auto root = layer({0, 0, 100, 100}, false);
     auto source = layer({10, 10, 60, 60}, false);
-    auto blur = std::make_shared<ipr::BlurFilter>();
+    auto blur = std::make_shared<lightmorph::BlurFilter>();
     blur->setRadius(4.0);
     source->setFilters({blur});
     source->addSublayer(layer({4, 4, 52, 52}, true));
@@ -1777,7 +1777,7 @@ void duplicatePortalReplaysSharePureOffscreenRasterWithinFrame() {
     auto makePortal = [&](double opacity) {
         auto host = layer({0, 0, 100, 100}, false);
         host->setOpacity(opacity);
-        auto portal = std::make_shared<ipr::PortalLayer>();
+        auto portal = std::make_shared<lightmorph::PortalLayer>();
         portal->setFrame({0, 0, 100, 100});
         portal->setSourceLayer(source);
         portal->setHidesSourceLayer(true);
@@ -1834,9 +1834,9 @@ void accumulatedVibrantSkipsBackdropCopy() {
         container->addSublayer(layer({10, 10, 80, 80}, true));
 
         auto vibrantLayer = layer({20, 20, 40, 20}, false);
-        auto vibrant = std::make_shared<ipr::VibrantColorMatrixFilter>();
+        auto vibrant = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
         vibrant->setBackdropAware(true);
-        ipr::ColorMatrix matrix;
+        lightmorph::ColorMatrix matrix;
         matrix.m11 = matrix.m22 = matrix.m33 = 0.5f;
         vibrant->setColorMatrix(matrix);
         vibrantLayer->setFilters({vibrant});
@@ -1848,12 +1848,12 @@ void accumulatedVibrantSkipsBackdropCopy() {
         SceneSnapshot scene;
         FrameBuilder builder{scene};
         FrameRecorder recorder;
-        ipr::RenderContext rootContext;
+        lightmorph::RenderContext rootContext;
         rootContext.targetSize = {100, 100};
         rootContext.drawablePixelSize = {100, 100};
         rootContext.targetBounds = Rect{0, 0, 100, 100};
         rootContext.clipRect = Rect{0, 0, 100, 100};
-        rootContext.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+        rootContext.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
         RecordingFrame backend(scene, builder, root, surfaces);
         backend.drawable = surfaces.make(100, 100, SurfaceLifetime::external);
         backend.drawableSampleable = true;
@@ -1873,7 +1873,7 @@ void accumulatedVibrantSkipsBackdropCopy() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"transparentSourceRestIsCleared", transparentSourceRestIsCleared},
         {"destinationInLayerClearsTheRoot", destinationInLayerClearsTheRoot},
         {"phasesRunInOrder", phasesRunInOrder},

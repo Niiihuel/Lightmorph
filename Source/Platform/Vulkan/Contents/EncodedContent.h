@@ -13,14 +13,14 @@
 #include "Vulkan/FrameEncoder.h"
 #include "Vulkan/UploadArena.h"
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
-/// Vulkan execution of an encoded content (`ipr::EncodedContent`): records the content's render task
+/// Vulkan execution of an encoded content (`lightmorph::EncodedContent`): records the content's render task
 /// (`rendering::EncodedContentDraw`) as one draw operation whose native draw invokes the client encoder
 /// registered for the content on the renderer's `VkDevice` (`ContentEncoder`).
 class EncodedContent final : public ContentRasterizer {
 public:
-    explicit EncodedContent(ipr::EncodedContent &content)
+    explicit EncodedContent(lightmorph::EncodedContent &content)
         : content_(content) {}
 
     LayerContent &model() const override {
@@ -37,8 +37,8 @@ public:
     );
 
 private:
-    ipr::EncodedContent &content_;
+    lightmorph::EncodedContent &content_;
     DiagnosticGate encoderGate_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

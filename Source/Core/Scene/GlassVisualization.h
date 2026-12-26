@@ -6,7 +6,7 @@
 #pragma once
 #include <cstdint>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Coverage-premultiplied diagnostic output replacing the refracted color.
 enum class GlassVisualization : intptr_t {
@@ -15,4 +15,4 @@ enum class GlassVisualization : intptr_t {
     OffsetDirection = 2,
 };
 
-} // namespace ipr
+} // namespace lightmorph

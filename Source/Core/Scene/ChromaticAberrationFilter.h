@@ -8,7 +8,7 @@
 #include "Scene/Filter.h"
 #include <array>
 
-namespace ipr {
+namespace lightmorph {
 
 class ChromaticAberrationFilter : public Filter {
 public:
@@ -85,4 +85,4 @@ private:
     bool extendsEdges_ = false;
 };
 
-} // namespace ipr
+} // namespace lightmorph

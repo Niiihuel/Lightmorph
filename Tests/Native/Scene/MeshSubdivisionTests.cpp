@@ -10,21 +10,21 @@
 #include <cmath>
 #include <memory>
 
-using ipr::MeshDepthNormalization;
-using ipr::MeshTransform;
-using iprtest::mesh::Sample;
-using iprtest::mesh::subdivisionSample;
+using lightmorph::MeshDepthNormalization;
+using lightmorph::MeshTransform;
+using lightmorphtest::mesh::Sample;
+using lightmorphtest::mesh::subdivisionSample;
 
 namespace {
 
 std::shared_ptr<const MeshTransform> makeMesh(const Sample &sample, MeshDepthNormalization normalization) {
-    std::vector<ipr::MeshVertex> vertices;
+    std::vector<lightmorph::MeshVertex> vertices;
     for (const auto &values : sample.vertices) {
         vertices.push_back({{values[0], values[1]}, {values[2], values[3], values[4]}});
     }
-    std::vector<ipr::MeshFace> faces;
+    std::vector<lightmorph::MeshFace> faces;
     for (size_t index = 0; index < sample.faces.size(); index++) {
-        ipr::MeshFace face;
+        lightmorph::MeshFace face;
         face.indices = sample.faces[index];
         for (size_t corner = 0; corner < 4; corner++) {
             face.weights[corner] = sample.weights[4 * index + corner];
@@ -76,8 +76,8 @@ void subdivision() {
         CHECK_EQUAL(result->faces().size(), expectedFaces);
         CHECK(result->isValid());
         // Subdivided vertices lie within the source mesh's convex hull bounds.
-        const ipr::Volume sourceVol = mesh->toVolume();
-        const ipr::Volume subVol = result->toVolume();
+        const lightmorph::Volume sourceVol = mesh->toVolume();
+        const lightmorph::Volume subVol = result->toVolume();
         for (int axis = 0; axis < 3; ++axis) {
             CHECK(subVol.minimum[axis] >= sourceVol.minimum[axis] - 1e-4);
             CHECK(subVol.maximum[axis] <= sourceVol.maximum[axis] + 1e-4);
@@ -138,7 +138,7 @@ void degenerateEdge() {
 
 // Verifies scale and translation across all seven depth normalization modes.
 void vertexTransform() {
-    const ipr::Rect rect(10, -20, 100, 50);
+    const lightmorph::Rect rect(10, -20, 100, 50);
     struct ExpectedTransform {
         MeshDepthNormalization mode;
         std::array<float, 3> scale;
@@ -172,7 +172,7 @@ void vertexTransform() {
     for (uint32_t mode = 0; mode < 7; mode++) {
         const auto mesh = MeshTransform::create({}, {}, static_cast<MeshDepthNormalization>(mode));
         for (const auto &values : edgeRects) {
-            (void)mesh->vertexTransform(ipr::Rect(values[0], values[1], values[2], values[3]));
+            (void)mesh->vertexTransform(lightmorph::Rect(values[0], values[1], values[2], values[3]));
         }
     }
 }
@@ -180,7 +180,7 @@ void vertexTransform() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"subdivision", subdivision},
         {"subdivisionOfSubdivided", subdivisionOfSubdivided},
         {"shortcuts", shortcuts},

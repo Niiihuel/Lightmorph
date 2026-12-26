@@ -6,7 +6,7 @@
 #include "WebGPU/Device.h"
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -65,7 +65,7 @@ std::shared_ptr<DeviceRequest> DeviceRequest::start(Completion completion) {
     request->completion_ = std::move(completion);
     request->instance_ = InstanceHandle(wgpuCreateInstance(nullptr));
     if (!request->instance_) {
-        IPR_REPORT_ERROR(kCategory, "could not create a WebGPU instance");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "could not create a WebGPU instance");
         return nullptr;
     }
     request->device_.reset(new Device());
@@ -82,7 +82,7 @@ std::shared_ptr<DeviceRequest> DeviceRequest::start(Completion completion) {
             return;
         }
         if (status != WGPURequestAdapterStatus_Success || !adapter) {
-            IPR_REPORT_ERROR(kCategory, "no WebGPU adapter: ", string(message));
+            LIGHTMORPH_REPORT_ERROR(kCategory, "no WebGPU adapter: ", string(message));
             request->finish(false);
             return;
         }
@@ -144,7 +144,7 @@ void DeviceRequest::requestDevice(WGPUAdapter adapter) {
     }
 
     WGPUDeviceDescriptor descriptor = WGPU_DEVICE_DESCRIPTOR_INIT;
-    descriptor.label = stringView("IPR");
+    descriptor.label = stringView("Lightmorph");
     descriptor.requiredFeatureCount = features.size();
     descriptor.requiredFeatures = features.data();
     descriptor.requiredLimits = &requiredLimits;
@@ -164,7 +164,7 @@ void DeviceRequest::requestDevice(WGPUAdapter adapter) {
             return;
         }
         if (status != WGPURequestDeviceStatus_Success || !created) {
-            IPR_REPORT_ERROR(kCategory, "could not create a WebGPU device on ", request->device_->adapterDescription_, ": ", string(message));
+            LIGHTMORPH_REPORT_ERROR(kCategory, "could not create a WebGPU device on ", request->device_->adapterDescription_, ": ", string(message));
             request->finish(false);
             return;
         }
@@ -242,7 +242,7 @@ void Device::reportDeviceLost(WGPUDevice const *, WGPUDeviceLostReason reason, W
     if (device->destroying_ || reason == WGPUDeviceLostReason_Destroyed || reason == WGPUDeviceLostReason_CallbackCancelled) {
         return;
     }
-    IPR_REPORT_ERROR(kCategory, "the WebGPU device was lost (reason ", static_cast<int>(reason), "): ", string(message));
+    LIGHTMORPH_REPORT_ERROR(kCategory, "the WebGPU device was lost (reason ", static_cast<int>(reason), "): ", string(message));
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

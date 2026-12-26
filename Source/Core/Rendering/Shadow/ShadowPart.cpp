@@ -6,7 +6,7 @@
 #include "Rendering/Shadow/ShadowPart.h"
 #include <algorithm>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 namespace {
 
 std::vector<double> shadowCoordinates(
@@ -127,4 +127,4 @@ void appendShadowSurround(std::vector<ShadowPart> &parts, Rect quad, Rect clip) 
     append({right, top, clip.origin.x + clip.size.width - right, bottom - top});
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

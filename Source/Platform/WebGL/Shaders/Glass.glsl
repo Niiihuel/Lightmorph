@@ -6,22 +6,22 @@
 // Glass background and foreground optical passes assembled after Common.glsl, Sampling.glsl,
 // and SDFElement.glsl.
 
-#ifndef IPR_GLASS_KIND
-    #define IPR_GLASS_KIND 0
+#ifndef LIGHTMORPH_GLASS_KIND
+    #define LIGHTMORPH_GLASS_KIND 0
 #endif
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 void main() {
-    gl_Position = iprPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
 }
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 uniform sampler2D source;
 uniform sampler2D shape;
 
-#if IPR_GLASS_KIND == 0 || IPR_GLASS_KIND == 1
+#if LIGHTMORPH_GLASS_KIND == 0 || LIGHTMORPH_GLASS_KIND == 1
 
 layout(std140) uniform GlassBackgroundParams {
     vec4 uvMatrix;
@@ -193,7 +193,7 @@ vec2 glassSDFPoint(vec2 position) {
     return vec2(dot(field.elementMatrix.xz, position), dot(field.elementMatrix.yw, position)) + field.elementOffset;
 }
 
-#if IPR_GLASS_KIND == 0 || IPR_GLASS_KIND == 1
+#if LIGHTMORPH_GLASS_KIND == 0 || LIGHTMORPH_GLASS_KIND == 1
 
 const uint kGlassFlagRefraction = 1u << 0u;
 const uint kGlassFlagBlurFill = 1u << 1u;
@@ -542,7 +542,7 @@ vec4 shadeGlassBackground(GlassSurface surface) {
     return applyToneHoldAndClamp(composited, surface.distance, surface.edrScale);
 }
 
-#if IPR_GLASS_KIND == 0
+#if LIGHTMORPH_GLASS_KIND == 0
 
 void main() {
     vec2 position = gl_FragCoord.xy;
@@ -690,7 +690,7 @@ vec4 shadeGlassForeground(vec2 sourcePoint, vec4 shapeField, bool visible, float
     return (1.0 - edgeMaskOpacity) * premultiplied;
 }
 
-#if IPR_GLASS_KIND == 2
+#if LIGHTMORPH_GLASS_KIND == 2
 
 void main() {
     vec2 position = gl_FragCoord.xy;

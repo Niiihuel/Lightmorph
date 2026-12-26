@@ -6,8 +6,8 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
-#ifndef IPR_GLASS_KIND
-#define IPR_GLASS_KIND 0
+#ifndef LIGHTMORPH_GLASS_KIND
+#define LIGHTMORPH_GLASS_KIND 0
 #endif
 
 #include "Common.glsl"
@@ -17,7 +17,7 @@
 layout(set = 0, binding = 0) uniform sampler2D source;
 layout(set = 0, binding = 1) uniform sampler2D shape;
 
-#if IPR_GLASS_KIND == 0 || IPR_GLASS_KIND == 1
+#if LIGHTMORPH_GLASS_KIND == 0 || LIGHTMORPH_GLASS_KIND == 1
 
 layout(std430, set = 0, binding = 2) readonly buffer GlassBackgroundBuffer {
     vec4 uvMatrix;
@@ -195,7 +195,7 @@ vec2 glassSDFPoint(vec2 position) {
     return vec2(dot(field.elementMatrix.xz, position), dot(field.elementMatrix.yw, position)) + field.elementOffset;
 }
 
-#if IPR_GLASS_KIND == 0 || IPR_GLASS_KIND == 1
+#if LIGHTMORPH_GLASS_KIND == 0 || LIGHTMORPH_GLASS_KIND == 1
 
 const uint kGlassFlagRefraction = 1u << 0;
 const uint kGlassFlagBlurFill = 1u << 1;
@@ -544,7 +544,7 @@ vec4 shadeGlassBackground(GlassSurface surface) {
     return applyToneHoldAndClamp(composited, surface.distance, surface.edrScale);
 }
 
-#if IPR_GLASS_KIND == 0
+#if LIGHTMORPH_GLASS_KIND == 0
 
 void main() {
     vec2 position = gl_FragCoord.xy;
@@ -692,7 +692,7 @@ vec4 shadeGlassForeground(vec2 sourcePoint, vec4 shapeField, bool visible, float
     return (1.0 - edgeMaskOpacity) * premultiplied;
 }
 
-#if IPR_GLASS_KIND == 2
+#if LIGHTMORPH_GLASS_KIND == 2
 
 void main() {
     vec2 position = gl_FragCoord.xy;

@@ -19,8 +19,8 @@
 #include "Support/PolygonReference.h"
 #include "Support/StrokeReference.h"
 
-using namespace ipr::path;
-using namespace iprtest;
+using namespace lightmorph::path;
+using namespace lightmorphtest;
 
 
 
@@ -109,7 +109,7 @@ static StrokeResult stroke(const Data &data, const StrokeStyle &style, double to
     CHECK_EQUAL(badPieces, 0u);
     r.region = booleanWithRepair(BooleanOperation::Union, r.pieces.polygons, {}, Clipper2Lib::FillRule::NonZero, q, 3, r.report);
     CHECK(r.report.ok, "%s", r.report.diagnostic.c_str());
-    CHECK(ipr::polygon::validatePolygons(r.region.paths).valid());
+    CHECK(lightmorph::polygon::validatePolygons(r.region.paths).valid());
     return r;
 }
 
@@ -417,7 +417,7 @@ static void testZeroLengthSubpathDots() {
 
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"testCircleR10StrokedWithH20FillsTheDisc", testCircleR10StrokedWithH20FillsTheDisc},
         {"testBilinearFoldCounterexample", testBilinearFoldCounterexample},
         {"testDoubleRootFootIsFound", testDoubleRootFootIsFound},

@@ -11,7 +11,7 @@
 #include <optional>
 #include <typeinfo>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Immutable parameters of one color threshold in the frame's task/draw description.
 struct AlphaThresholdParameters {
@@ -46,4 +46,4 @@ inline std::optional<AlphaThresholdParameters> alphaThresholdParameters(const Fi
     return result.isFinite() ? std::optional<AlphaThresholdParameters>{result} : std::nullopt;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

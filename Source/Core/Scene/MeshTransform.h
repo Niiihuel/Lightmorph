@@ -16,7 +16,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 
 enum class MeshDepthNormalization : uint8_t {
     Absolute = 0,
@@ -196,4 +196,4 @@ class MeshTransform : public std::enable_shared_from_this<MeshTransform> {
     mutable std::shared_ptr<const MeshTransform> subdivided_;
 };
 
-} // namespace ipr
+} // namespace lightmorph

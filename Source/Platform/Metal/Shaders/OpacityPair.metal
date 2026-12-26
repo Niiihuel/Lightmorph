@@ -8,7 +8,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 fragment float4 opacityPairFragment(
     FullScreenVertexOut in [[stage_in]],

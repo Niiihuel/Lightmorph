@@ -7,7 +7,7 @@
 
 #include "ShaderTypes.h"
 
-namespace ipr {
+namespace lightmorph {
 namespace shader {
 
 enum LayerShadowKind : uint32_t {
@@ -39,4 +39,4 @@ struct LayerShadowUniforms {
 };
 
 } // namespace shader
-} // namespace ipr
+} // namespace lightmorph

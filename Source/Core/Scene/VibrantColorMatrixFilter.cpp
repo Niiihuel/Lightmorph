@@ -6,7 +6,7 @@
 #include "Scene/VibrantColorMatrixFilter.h"
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 namespace {
 bool finite(const ColorMatrix &value) {
     const float entries[] = {
@@ -39,4 +39,4 @@ bool VibrantColorMatrixFilter::setClampLimit(double value) {
 bool VibrantColorMatrixFilter::setPreservesHue(bool value) {
     return assign(preservesHue_, value);
 }
-} // namespace ipr
+} // namespace lightmorph

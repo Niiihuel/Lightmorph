@@ -21,7 +21,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Execution context shared by Gaussian blurs, variable blurs, glass, and SDF passes.
 struct BlurContext {
@@ -120,4 +120,4 @@ bool encodeBlurBatchStage(
     std::string &failure
 );
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

@@ -12,7 +12,7 @@
 #include <cmath>
 
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -461,4 +461,4 @@ ContentList FrameBuilder::renderMeshedLayer(
     }, backend, context);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

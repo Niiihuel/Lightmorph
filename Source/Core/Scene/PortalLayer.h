@@ -6,7 +6,7 @@
 #pragma once
 #include "Scene/Layer.h"
 
-namespace ipr {
+namespace lightmorph {
 
 class PortalLayer : public Layer {
 public:
@@ -165,4 +165,4 @@ private:
     bool notifying_ = false;
 };
 
-} // namespace ipr
+} // namespace lightmorph

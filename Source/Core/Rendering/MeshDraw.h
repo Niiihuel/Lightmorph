@@ -15,11 +15,11 @@
 #include <optional>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 class MeshTransform;
 }
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// A 4 x 4 row-major transform applied to row vectors (point (x, y, z, w) maps to component
 /// c = sum_r m[4r + c] * p[r]), equivalently column-major storage for column vectors.
@@ -122,4 +122,4 @@ std::optional<MeshDrawGeometry> meshDrawGeometry(
 /// zeroes z, and keeps w so mesh depth never triggers depth clipping.
 MeshMatrix meshClipSpace(double width, double height);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

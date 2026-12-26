@@ -5,7 +5,7 @@
 
 #include "Rendering/EncodedContentDraw.h"
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 std::optional<ColorMatrix> encodedContentColorMatrix(const EncodedContent &content) {
     if (content.pixelFormat() == PixelFormat::RG16Float) {
@@ -28,4 +28,4 @@ std::optional<ColorMatrix> encodedContentColorMatrix(const EncodedContent &conte
     return std::nullopt;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

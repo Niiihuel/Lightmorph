@@ -28,10 +28,10 @@
 #include <memory>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::vulkan;
-using iprtest::requireNoValidationIssues;
-using iprtest::sharedDevicePtr;
+using namespace lightmorph;
+using namespace lightmorph::vulkan;
+using lightmorphtest::requireNoValidationIssues;
+using lightmorphtest::sharedDevicePtr;
 
 namespace {
 
@@ -125,7 +125,7 @@ std::array<uint64_t, 3> assertDeclarationsComplete(
     CHECK(schedule.presents);
     std::fprintf(
         stderr,
-        "IPR_VULKAN_SCHEDULE scene=%s passes=%zu transitions=%zu dependencies=%zu resources=%zu segments=%zu\n",
+        "LIGHTMORPH_VULKAN_SCHEDULE scene=%s passes=%zu transitions=%zu dependencies=%zu resources=%zu segments=%zu\n",
         scene,
         schedule.passes,
         schedule.transitions,
@@ -340,7 +340,7 @@ void testMeshGradientMaskAndLumaScenesDeclareEveryAccess() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"PlainAndGroupOpacityScenesDeclareEveryAccess", testPlainAndGroupOpacityScenesDeclareEveryAccess},
         {"FilterScenesDeclareEveryAccess", testFilterScenesDeclareEveryAccess},
         {"BackdropGroupWithRetentionDeclaresEveryAccess", testBackdropGroupWithRetentionDeclaresEveryAccess},

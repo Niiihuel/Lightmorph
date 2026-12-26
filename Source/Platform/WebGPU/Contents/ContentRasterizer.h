@@ -14,7 +14,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// What a content rasterized on the GPU by the path field kernel hands the atlas update: its prepared
 /// segments, in raster pixels, and its premultiplied fill and stroke colors.
@@ -24,7 +24,7 @@ struct PathFieldInput {
     std::array<float, 4> strokeColor{0, 0, 0, 0};
 };
 
-/// The WebGPU execution of a content model (`ipr::LayerContent`), as `metal::ContentRasterizer` is
+/// The WebGPU execution of a content model (`lightmorph::LayerContent`), as `metal::ContentRasterizer` is
 /// Metal's: it references its model without owning it, and the renderer caches one per model. Core's
 /// atlas update rasterizes a content in one of two ways: on the
 /// host, as premultiplied BGRA8 pixels the renderer stages and copies into the slot (images), or on the
@@ -59,4 +59,4 @@ public:
 /// null for an output reference, which is a scheduled resource and never occupies an atlas slot.
 std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<LayerContent> &content);
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -4,24 +4,24 @@
 import PackageDescription
 
 let package = Package(
-    name: "IPR",
+    name: "Lightmorph",
     platforms: [
         .iOS(.v15),
         .macOS(.v12),
     ],
     products: [
-        .library(name: "IPR", targets: ["IPR"]),
-        .library(name: "IPRPlatform", targets: ["IPRPlatform"]),
-        .library(name: "IPRCore", targets: ["IPRCore"]),
+        .library(name: "Lightmorph", targets: ["Lightmorph"]),
+        .library(name: "LightmorphPlatform", targets: ["LightmorphPlatform"]),
+        .library(name: "LightmorphCore", targets: ["LightmorphCore"]),
         .library(name: "Clipper2", targets: ["Clipper2"]),
     ],
     targets: [
         .target(
-            name: "IPR",
+            name: "Lightmorph",
             dependencies: [
-                "IPRPlatform",
+                "LightmorphPlatform",
             ],
-            path: "Source/IPR"
+            path: "Source/Lightmorph"
         ),
         .target(
             name: "Clipper2",
@@ -32,27 +32,27 @@ let package = Package(
         ),
         // The portable C++ core: scene model, geometry, precision and caching policy. No Apple headers.
         .target(
-            name: "IPRCore",
+            name: "LightmorphCore",
             dependencies: ["Clipper2"],
             path: "Source/Core",
             exclude: ["RTree/LICENSE", "MaxRects/LICENSE"],
             publicHeadersPath: ".",
             cxxSettings: [
-                .define("IPR_DEBUG", to: "1", .when(configuration: .debug)),
+                .define("LIGHTMORPH_DEBUG", to: "1", .when(configuration: .debug)),
             ]
         ),
         // The Apple platform layer: Metal execution in `Metal/`, the Objective-C API in `include/`
         // and its bridge in `Bridge/`. Includes are spelled relative to `Source/Platform`.
         .target(
-            name: "IPRPlatform",
-            dependencies: ["IPRCore"],
+            name: "LightmorphPlatform",
+            dependencies: ["LightmorphCore"],
             path: "Source/Platform",
             exclude: ["Vulkan", "Android", "WebGPU", "WebGL"],
             publicHeadersPath: "include",
             cSettings: [
                 // C settings reach every C-family source, including the Objective-C bundle lookup.
                 .headerSearchPath("."),
-                .define("IPR_DEBUG", to: "1", .when(configuration: .debug)),
+                .define("LIGHTMORPH_DEBUG", to: "1", .when(configuration: .debug)),
             ],
             linkerSettings: [
                 .linkedFramework("Metal"),
@@ -60,25 +60,25 @@ let package = Package(
             ]
         ),
         .target(
-            name: "IPRTestSupport",
-            dependencies: ["IPRCore", "Clipper2"],
+            name: "LightmorphTestSupport",
+            dependencies: ["LightmorphCore", "Clipper2"],
             path: "Tests/Support",
             publicHeadersPath: ".",
             cxxSettings: [
                 .headerSearchPath(".."),
-                .define("IPR_DEBUG", to: "1", .when(configuration: .debug)),
+                .define("LIGHTMORPH_DEBUG", to: "1", .when(configuration: .debug)),
             ]
         ),
         .testTarget(
-            name: "IPRPlatformTests",
-            dependencies: ["IPRPlatform", "IPRCore", "Clipper2", "IPRTestSupport"],
+            name: "LightmorphPlatformTests",
+            dependencies: ["LightmorphPlatform", "LightmorphCore", "Clipper2", "LightmorphTestSupport"],
             path: "Tests/PlatformTests",
             cxxSettings: [
                 // Tests are Objective-C++ and reach the platform layer's private headers by their
                 // root-relative names (`Bridge/…`, `Metal/…`).
                 .headerSearchPath(".."),
                 .headerSearchPath("../../Source/Platform"),
-                .define("IPR_DEBUG", to: "1", .when(configuration: .debug)),
+                .define("LIGHTMORPH_DEBUG", to: "1", .when(configuration: .debug)),
             ],
             linkerSettings: [
                 .linkedFramework("Metal"),

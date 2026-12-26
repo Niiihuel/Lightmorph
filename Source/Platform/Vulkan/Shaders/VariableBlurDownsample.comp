@@ -5,14 +5,14 @@
 
 #version 450
 
-#ifndef IPR_STORAGE_FORMAT
-#define IPR_STORAGE_FORMAT rgba8
+#ifndef LIGHTMORPH_STORAGE_FORMAT
+#define LIGHTMORPH_STORAGE_FORMAT rgba8
 #endif
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
 layout(set = 0, binding = 0) uniform sampler2D chainInput;
-layout(IPR_STORAGE_FORMAT, set = 0, binding = 1) writeonly uniform image2D chainLevel;
+layout(LIGHTMORPH_STORAGE_FORMAT, set = 0, binding = 1) writeonly uniform image2D chainLevel;
 
 layout(std430, set = 0, binding = 2) readonly buffer DownsampleUniformBuffer {
     vec2 texel;

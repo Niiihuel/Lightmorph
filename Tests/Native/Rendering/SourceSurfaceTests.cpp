@@ -8,11 +8,11 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
-bool sameSize(ipr::Size size, double width, double height) {
+bool sameSize(lightmorph::Size size, double width, double height) {
     return size.width == width && size.height == height;
 }
 
@@ -99,7 +99,7 @@ void followsNearlyUniformLifts() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"roundsEachDimensionToSurfaceGranularity", roundsEachDimensionToSurfaceGranularity},
         {"clipsTheMarginToTheTargetBeforeRounding", clipsTheMarginToTheTargetBeforeRounding},
         {"groupsUnionTheirRegions", groupsUnionTheirRegions},

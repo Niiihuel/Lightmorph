@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 class BackdropGroup;
 
@@ -348,4 +348,4 @@ class BackdropLists {
     std::vector<std::weak_ptr<BackdropGroup>> groups_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

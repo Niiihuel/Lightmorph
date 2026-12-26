@@ -14,12 +14,12 @@
 #include <memory>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgl;
-using iprtest::nearRGBA;
-using iprtest::QuietDiagnostics;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevicePtr;
+using namespace lightmorph;
+using namespace lightmorph::webgl;
+using lightmorphtest::nearRGBA;
+using lightmorphtest::QuietDiagnostics;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevicePtr;
 
 namespace {
 
@@ -88,7 +88,7 @@ struct ClientColorEncoder {
             return;
         }
         // Deliberately mutate raw GL state (program, VAO, blend, active texture unit, color mask, scissor)
-        // outside StateCache to verify IPRWebGL's post-callback cache invalidation and restoration.
+        // outside StateCache to verify LightmorphWebGL's post-callback cache invalidation and restoration.
         glUseProgram(program);
         glBindVertexArray(vao);
         glDisable(GL_BLEND);
@@ -150,7 +150,7 @@ void testEncodedContentSharesEncoderAndIsolatesGLStateMutations() {
     fixture.root->setBackgroundColor({1, 1, 1, 1});
 
     // Two encoded contents sharing the same "color" encoder in one frame keep distinct UBO slices.
-    auto leftContent = std::make_shared<ipr::EncodedContent>("color");
+    auto leftContent = std::make_shared<lightmorph::EncodedContent>("color");
     leftContent->setPixelSize(Size{12, 12});
     leftContent->setParameters(colorBlock({1.0f, 0.0f, 0.0f, 1.0f}));
     auto left = std::make_shared<Layer>();
@@ -158,7 +158,7 @@ void testEncodedContentSharesEncoderAndIsolatesGLStateMutations() {
     left->setContent(leftContent);
     fixture.root->addSublayer(left);
 
-    auto rightContent = std::make_shared<ipr::EncodedContent>("color");
+    auto rightContent = std::make_shared<lightmorph::EncodedContent>("color");
     rightContent->setPixelSize(Size{12, 12});
     rightContent->setParameters(colorBlock({0.0f, 0.5f, 1.0f, 1.0f}));
     auto right = std::make_shared<Layer>();
@@ -171,7 +171,7 @@ void testEncodedContentSharesEncoderAndIsolatesGLStateMutations() {
     right->setFilters({tint});
     fixture.root->addSublayer(right);
 
-    // Subsequent ordinary IPR layer verifies client's mutated blend/colorMask/VAO did not leak.
+    // Subsequent ordinary Lightmorph layer verifies client's mutated blend/colorMask/VAO did not leak.
     auto bottom = std::make_shared<Layer>();
     bottom->setFrame(Rect(2, 18, 28, 12));
     bottom->setBackgroundColor({0.0f, 1.0f, 0.0f, 0.5f});
@@ -196,7 +196,7 @@ void testEncodedContentTenBitAndUnregisteredEncoder() {
     const uint64_t baseline = fixture.device->errorCount();
     fixture.root->setBackgroundColor({0, 0, 0, 1});
 
-    auto tenBitContent = std::make_shared<ipr::EncodedContent>("color");
+    auto tenBitContent = std::make_shared<lightmorph::EncodedContent>("color");
     tenBitContent->setPixelSize(Size{16, 16});
     tenBitContent->setPixelFormat(PixelFormat::RGB10A2Unorm);
     tenBitContent->setParameters(colorBlock({0.25f, 0.75f, 1.0f, 1.0f}));
@@ -205,7 +205,7 @@ void testEncodedContentTenBitAndUnregisteredEncoder() {
     tenBitLayer->setContent(tenBitContent);
     fixture.root->addSublayer(tenBitLayer);
 
-    auto missingContent = std::make_shared<ipr::EncodedContent>("missing_encoder");
+    auto missingContent = std::make_shared<lightmorph::EncodedContent>("missing_encoder");
     missingContent->setPixelSize(Size{16, 16});
     auto missingLayer = std::make_shared<Layer>();
     missingLayer->setFrame(Rect(16, 0, 16, 16));
@@ -227,11 +227,11 @@ void testEncodedContentTenBitAndUnregisteredEncoder() {
 
 } // namespace
 
-namespace iprtest {
+namespace lightmorphtest {
 
 void registerEncodedContentTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"EncodedContent", "EncodedContentSharesEncoderAndIsolatesGLStateMutations", testEncodedContentSharesEncoderAndIsolatesGLStateMutations});
     cases.push_back({"EncodedContent", "EncodedContentTenBitAndUnregisteredEncoder", testEncodedContentTenBitAndUnregisteredEncoder});
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest

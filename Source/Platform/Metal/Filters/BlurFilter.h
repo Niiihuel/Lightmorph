@@ -9,15 +9,15 @@
 #include "Metal/RenderContext.h"
 #include "Diagnostics/Diagnostics.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 class BlurFilter : public FilterPass {
 public:
-    explicit BlurFilter(const ipr::BlurFilter &filter) : filter_(filter) {}
+    explicit BlurFilter(const lightmorph::BlurFilter &filter) : filter_(filter) {}
     std::optional<FilterOutput> apply(const FilterInputs &inputs, RenderContext &context) override;
 private:
-    const ipr::BlurFilter &filter_;
-    ipr::DiagnosticGate gate_;
+    const lightmorph::BlurFilter &filter_;
+    lightmorph::DiagnosticGate gate_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

@@ -10,7 +10,7 @@
 #include <cmath>
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 inline constexpr double kSourceSurfaceGranularity = 64;
 
@@ -106,4 +106,4 @@ inline Rect sourceSurfaceUnion(Rect a, Rect b) {
     return {minX, minY, maxX - minX, maxY - minY};
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

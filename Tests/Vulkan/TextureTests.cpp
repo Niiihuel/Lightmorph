@@ -456,7 +456,7 @@ VKAPI_ATTR void VKAPI_CALL vkDestroyImage(VkDevice device, VkImage object, const
 }
 }
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 class RendererTestAccess {
 public:
@@ -531,13 +531,13 @@ public:
     }
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan
 
 namespace {
 
 void pendingUploadsKeepStorage() {
     reset((1u << resourceCount) - 1);
-    auto texture = ipr::vulkan::RendererTestAccess::texture((1u << resourceCount) - 1, true);
+    auto texture = lightmorph::vulkan::RendererTestAccess::texture((1u << resourceCount) - 1, true);
     texture->releaseUploadStorage();
     for (bool exists : live) {
         CHECK(exists);
@@ -548,8 +548,8 @@ void pendingUploadsKeepStorage() {
 
 void completedUploadsReleaseOnlyStaging() {
     reset((1u << resourceCount) - 1);
-    auto texture = ipr::vulkan::RendererTestAccess::texture((1u << resourceCount) - 1, true);
-    ipr::vulkan::RendererTestAccess::completeUpload(*texture);
+    auto texture = lightmorph::vulkan::RendererTestAccess::texture((1u << resourceCount) - 1, true);
+    lightmorph::vulkan::RendererTestAccess::completeUpload(*texture);
     texture->releaseUploadStorage();
     texture->releaseUploadStorage();
     CHECK_FALSE(live[uploadBuffer]);
@@ -564,7 +564,7 @@ void completedUploadsReleaseOnlyStaging() {
 void partialCreationReleasesOwnedResources() {
     for (unsigned mask = 0; mask < (1u << resourceCount); ++mask) {
         reset(mask);
-        auto texture = ipr::vulkan::RendererTestAccess::texture(mask, true);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(mask, true);
         texture.reset();
         checkReleased();
     }
@@ -581,8 +581,8 @@ void uploadsMakeEveryLevelReadable() {
             uploadWidth = extent[0];
             uploadHeight = extent[1];
             uploadLevels = mipmapped ? std::bit_width(std::max(uploadWidth, uploadHeight)) : 1;
-            auto texture = ipr::vulkan::RendererTestAccess::texture((1u << resourceCount) - 1, true);
-            ipr::vulkan::RendererTestAccess::encodeUpload(*texture);
+            auto texture = lightmorph::vulkan::RendererTestAccess::texture((1u << resourceCount) - 1, true);
+            lightmorph::vulkan::RendererTestAccess::encodeUpload(*texture);
             CHECK_EQUAL(copies, 1u);
             CHECK_EQUAL(blits, uploadLevels - 1);
             for (uint32_t level = 0; level < uploadLevels; ++level) {
@@ -603,11 +603,11 @@ void descriptorFailuresReleaseOnlyOwnedPool() {
     for (bool failsPool : {false, true}) {
         const unsigned mask = (1u << imageMemory) | (1u << image) | (1u << view);
         reset(mask);
-        auto texture = ipr::vulkan::RendererTestAccess::texture(mask, false);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(mask, false);
         const auto error = failsPool ? VK_ERROR_OUT_OF_HOST_MEMORY : VK_ERROR_OUT_OF_POOL_MEMORY;
         poolResult = failsPool ? error : VK_SUCCESS;
         descriptorResult = failsPool ? VK_SUCCESS : error;
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM), error);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM), error);
         CHECK_EQUAL(descriptorWrites, 0u);
         CHECK_EQUAL(live[descriptors], !failsPool);
         texture.reset();
@@ -619,9 +619,9 @@ void descriptorsHonorFormatFiltering() {
     for (auto format : {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R16G16B16A16_UNORM, VK_FORMAT_R32G32B32A32_SFLOAT}) {
         const unsigned mask = (1u << imageMemory) | (1u << image) | (1u << view);
         reset(mask);
-        auto texture = ipr::vulkan::RendererTestAccess::texture(mask, false);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(mask, false);
         fieldDescriptors = format == VK_FORMAT_R32G32B32A32_SFLOAT;
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createDescriptors(*texture, format), VK_SUCCESS);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createDescriptors(*texture, format), VK_SUCCESS);
         CHECK_EQUAL(descriptorWrites, 6u);
         texture.reset();
         checkReleased();
@@ -632,14 +632,14 @@ void imageFailuresPreserveOwnership() {
     for (size_t step = 0; step < size_t(ImageStep::count); ++step) {
         reset(0);
         imageResults[step] = VK_ERROR_OUT_OF_HOST_MEMORY;
-        auto texture = ipr::vulkan::RendererTestAccess::texture(0, false);
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createStorage(*texture), VK_ERROR_OUT_OF_HOST_MEMORY);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(0, false);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createStorage(*texture), VK_ERROR_OUT_OF_HOST_MEMORY);
         texture.reset();
         checkReleased();
     }
     reset(0);
-    auto texture = ipr::vulkan::RendererTestAccess::texture(0, false);
-    CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createStorage(*texture), VK_SUCCESS);
+    auto texture = lightmorph::vulkan::RendererTestAccess::texture(0, false);
+    CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createStorage(*texture), VK_SUCCESS);
     CHECK_EQUAL(texture->width(), 8u);
     CHECK_EQUAL(texture->height(), 4u);
     CHECK_EQUAL(texture->allocatedBytes(), 4096u);
@@ -654,10 +654,10 @@ void imageRetriesPreserveOwnedStorage() {
         if (step < size_t(ImageStep::count)) {
             imageResults[step] = VK_ERROR_OUT_OF_HOST_MEMORY;
         }
-        auto texture = ipr::vulkan::RendererTestAccess::texture(0, false);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(0, false);
         const bool succeeds = step == size_t(ImageStep::count);
         CHECK_EQUAL(
-            ipr::vulkan::RendererTestAccess::createStorage(*texture),
+            lightmorph::vulkan::RendererTestAccess::createStorage(*texture),
             succeeds ? VK_SUCCESS : VK_ERROR_OUT_OF_HOST_MEMORY
         );
         const bool ownsImage = live[image];
@@ -666,7 +666,7 @@ void imageRetriesPreserveOwnedStorage() {
         const auto resources = live;
         imageResults.fill(VK_SUCCESS);
         CHECK_EQUAL(
-            ipr::vulkan::RendererTestAccess::createStorage(*texture),
+            lightmorph::vulkan::RendererTestAccess::createStorage(*texture),
             ownsImage ? VK_ERROR_INITIALIZATION_FAILED : VK_SUCCESS
         );
         if (ownsImage) {
@@ -683,16 +683,16 @@ void descriptorRetriesPreserveOwnedPool() {
     for (unsigned step = 0; step < 3; ++step) {
         const unsigned mask = (1u << imageMemory) | (1u << image) | (1u << view);
         reset(mask);
-        auto texture = ipr::vulkan::RendererTestAccess::texture(mask, false);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(mask, false);
         poolResult = step == 0 ? VK_ERROR_OUT_OF_HOST_MEMORY : VK_SUCCESS;
         descriptorResult = step == 1 ? VK_ERROR_OUT_OF_POOL_MEMORY : VK_SUCCESS;
         const auto expected = step == 0 ? poolResult : descriptorResult;
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM), expected);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM), expected);
         poolResult = VK_SUCCESS;
         descriptorResult = VK_SUCCESS;
         const auto writes = descriptorWrites;
         CHECK_EQUAL(
-            ipr::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM),
+            lightmorph::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM),
             step == 0 ? VK_SUCCESS : VK_ERROR_INITIALIZATION_FAILED
         );
         CHECK_EQUAL(descriptorWrites, step == 0 ? 6u : writes);
@@ -700,8 +700,8 @@ void descriptorRetriesPreserveOwnedPool() {
         checkReleased();
     }
     reset(0);
-    auto texture = ipr::vulkan::RendererTestAccess::texture(0, false);
-    CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM), VK_ERROR_INITIALIZATION_FAILED);
+    auto texture = lightmorph::vulkan::RendererTestAccess::texture(0, false);
+    CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM), VK_ERROR_INITIALIZATION_FAILED);
     CHECK_FALSE(live[descriptors]);
     texture.reset();
     checkReleased();
@@ -730,8 +730,8 @@ void imageLimitsRejectBeforeCreation() {
                 imageLimits.sampleCounts = VK_SAMPLE_COUNT_4_BIT;
                 break;
         }
-        auto texture = ipr::vulkan::RendererTestAccess::texture(0, false);
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createStorage(*texture), VK_ERROR_FORMAT_NOT_SUPPORTED);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(0, false);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createStorage(*texture), VK_ERROR_FORMAT_NOT_SUPPORTED);
         CHECK_EQUAL(imageQueries, 1u);
         CHECK_EQUAL(imageCreations, 0u);
         texture.reset();
@@ -739,8 +739,8 @@ void imageLimitsRejectBeforeCreation() {
     }
     for (auto extent : {std::array{0u, 4u, 1u}, std::array{8u, 0u, 1u}, std::array{8u, 4u, 0u}, std::array{8u, 4u, 5u}}) {
         reset(0);
-        auto texture = ipr::vulkan::RendererTestAccess::texture(0, false);
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createStorage(*texture, extent[0], extent[1], extent[2]), VK_ERROR_INITIALIZATION_FAILED);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(0, false);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createStorage(*texture, extent[0], extent[1], extent[2]), VK_ERROR_INITIALIZATION_FAILED);
         CHECK_EQUAL(imageQueries, 0u);
         CHECK_EQUAL(imageCreations, 0u);
         texture.reset();
@@ -752,9 +752,9 @@ void uploadStorageFailuresRetainOnlyOwnedResources() {
     for (size_t step = 0; step < size_t(UploadStep::count); ++step) {
         reset(1u << image);
         uploadResults[step] = VK_ERROR_OUT_OF_HOST_MEMORY;
-        auto texture = ipr::vulkan::RendererTestAccess::texture(1u << image, true);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(1u << image, true);
         const std::array<uint8_t, 16> pixels{};
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createUploadStorage(*texture, pixels, 1, VK_FORMAT_R8G8B8A8_UNORM), VK_ERROR_OUT_OF_HOST_MEMORY);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createUploadStorage(*texture, pixels, 1, VK_FORMAT_R8G8B8A8_UNORM), VK_ERROR_OUT_OF_HOST_MEMORY);
         CHECK_EQUAL(uploadUnmaps, 0u);
         CHECK_FALSE(texture->isOpaque());
         texture.reset();
@@ -770,7 +770,7 @@ void uploadStorageConvertsAndRetainsPixels() {
             }
             for (bool opaque : {false, true}) {
                 reset(1u << image);
-                auto texture = ipr::vulkan::RendererTestAccess::texture(1u << image, true);
+                auto texture = lightmorph::vulkan::RendererTestAccess::texture(1u << image, true);
                 // Deliberately unaligned input proves that 16-bit conversion does not dereference uint16_t pointers.
                 std::array<uint8_t, 33> source{};
                 for (size_t pixel = 0; pixel < 4; ++pixel) {
@@ -781,7 +781,7 @@ void uploadStorageConvertsAndRetainsPixels() {
                     }
                 }
                 const auto format = outputBytes == 1 ? VK_FORMAT_R8G8B8A8_UNORM : VK_FORMAT_R16G16B16A16_UNORM;
-                CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createUploadStorage(*texture, {source.data() + 1, 16 * inputBytes}, inputBytes, format), VK_SUCCESS);
+                CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createUploadStorage(*texture, {source.data() + 1, 16 * inputBytes}, inputBytes, format), VK_SUCCESS);
                 CHECK_EQUAL(uploadBytes, 16u * outputBytes);
                 CHECK_EQUAL(uploadUnmaps, 1u);
                 CHECK_EQUAL(texture->isOpaque(), opaque && inputBytes == 1);
@@ -795,12 +795,12 @@ void uploadStorageConvertsAndRetainsPixels() {
                 }
                 CHECK_EQUAL(uploadContents[16 * outputBytes], 0xcdu);
                 // Repeated initialization must not overwrite live staging handles.
-                CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createUploadStorage(*texture, {source.data() + 1, 16 * inputBytes}, inputBytes, format), VK_ERROR_INITIALIZATION_FAILED);
+                CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createUploadStorage(*texture, {source.data() + 1, 16 * inputBytes}, inputBytes, format), VK_ERROR_INITIALIZATION_FAILED);
                 CHECK_EQUAL(uploadCreations, 1u);
                 texture->releaseUploadStorage();
                 CHECK(live[uploadBuffer]);
                 CHECK(live[uploadMemory]);
-                ipr::vulkan::RendererTestAccess::completeUpload(*texture);
+                lightmorph::vulkan::RendererTestAccess::completeUpload(*texture);
                 texture->releaseUploadStorage();
                 texture.reset();
                 checkReleased();
@@ -812,12 +812,12 @@ void uploadStorageConvertsAndRetainsPixels() {
 void invalidUploadInputDoesNotAllocate() {
     for (unsigned invalid = 0; invalid < 4; ++invalid) {
         reset(1u << image);
-        auto texture = ipr::vulkan::RendererTestAccess::texture(1u << image, true);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(1u << image, true);
         const std::array<uint8_t, 32> pixels{};
         auto format = invalid == 0 ? VK_FORMAT_R32G32B32A32_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM;
         const size_t componentBytes = invalid == 1 ? 0 : invalid == 2 ? 2 : 1;
         const size_t length = invalid == 3 ? 15 : pixels.size();
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createUploadStorage(*texture, {pixels.data(), length}, componentBytes, format), VK_ERROR_INITIALIZATION_FAILED);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createUploadStorage(*texture, {pixels.data(), length}, componentBytes, format), VK_ERROR_INITIALIZATION_FAILED);
         CHECK_EQUAL(uploadCreations, 0u);
         texture.reset();
         checkReleased();
@@ -828,17 +828,17 @@ void incompatibleImageUsageRejectsNativeOperations() {
     for (unsigned operation = 0; operation < 3; ++operation) {
         constexpr unsigned kMask = (1u << image) | (1u << view);
         reset(kMask);
-        auto texture = ipr::vulkan::RendererTestAccess::texture(kMask, true);
-        ipr::vulkan::RendererTestAccess::setUsage(*texture,
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(kMask, true);
+        lightmorph::vulkan::RendererTestAccess::setUsage(*texture,
             operation == 2 ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
             operation == 2 ? 2 : 1);
         if (operation == 0) {
-            CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM), VK_ERROR_INITIALIZATION_FAILED);
+            CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createDescriptors(*texture, VK_FORMAT_R8G8B8A8_UNORM), VK_ERROR_INITIALIZATION_FAILED);
             CHECK_FALSE(live[descriptors]);
             CHECK_EQUAL(descriptorWrites, 0u);
         } else {
             const std::array<uint8_t, 16> pixels{};
-            CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createUploadStorage(*texture, pixels, 1, VK_FORMAT_R8G8B8A8_UNORM), VK_ERROR_INITIALIZATION_FAILED);
+            CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createUploadStorage(*texture, pixels, 1, VK_FORMAT_R8G8B8A8_UNORM), VK_ERROR_INITIALIZATION_FAILED);
             CHECK_EQUAL(uploadCreations, 0u);
         }
         texture.reset();
@@ -850,23 +850,23 @@ void framebufferCreationPreservesOwnershipAndViewContract() {
     for (auto result : {VK_SUCCESS, VK_ERROR_OUT_OF_DEVICE_MEMORY}) {
         constexpr unsigned kMask = (1u << image) | (1u << view);
         reset(kMask);
-        auto texture = ipr::vulkan::RendererTestAccess::texture(kMask, false);
+        auto texture = lightmorph::vulkan::RendererTestAccess::texture(kMask, false);
         framebufferResult = result;
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createFramebuffer(*texture, 1, false), VK_ERROR_INITIALIZATION_FAILED);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createFramebuffer(*texture, 1, false), VK_ERROR_INITIALIZATION_FAILED);
         CHECK_EQUAL(framebufferCreations, 0u);
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createFramebuffer(*texture, 2), VK_ERROR_INITIALIZATION_FAILED);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createFramebuffer(*texture, 2), VK_ERROR_INITIALIZATION_FAILED);
         CHECK_EQUAL(framebufferCreations, 0u);
-        CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createFramebuffer(*texture), result);
+        CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createFramebuffer(*texture), result);
         if (result == VK_SUCCESS) {
-            CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createFramebuffer(*texture), VK_ERROR_INITIALIZATION_FAILED);
+            CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createFramebuffer(*texture), VK_ERROR_INITIALIZATION_FAILED);
         }
         CHECK_EQUAL(framebufferCreations, 1u);
         texture.reset();
         checkReleased();
     }
     reset(0);
-    auto texture = ipr::vulkan::RendererTestAccess::texture(0, false);
-    CHECK_EQUAL(ipr::vulkan::RendererTestAccess::createFramebuffer(*texture), VK_ERROR_INITIALIZATION_FAILED);
+    auto texture = lightmorph::vulkan::RendererTestAccess::texture(0, false);
+    CHECK_EQUAL(lightmorph::vulkan::RendererTestAccess::createFramebuffer(*texture), VK_ERROR_INITIALIZATION_FAILED);
     CHECK_EQUAL(framebufferCreations, 0u);
     texture.reset();
     checkReleased();
@@ -875,7 +875,7 @@ void framebufferCreationPreservesOwnershipAndViewContract() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"Framebuffer creation preserves ownership and single-level views", framebufferCreationPreservesOwnershipAndViewContract},
         {"Image usages reject incompatible native operations", incompatibleImageUsageRejectsNativeOperations},
         {"Pending uploads retain staging", pendingUploadsKeepStorage},

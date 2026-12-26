@@ -16,11 +16,11 @@
 #include <optional>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 struct FrameMetrics;
 }
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 enum class ShadowDrawKind : uint32_t {
     /// A solid part of the shadow (its interior or an inverted surround).
@@ -87,4 +87,4 @@ public:
     virtual bool prepareShadowMesh(const ShadowDraw &draw, DiagnosticGate &diagnostics, FrameMetrics *metrics) = 0;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

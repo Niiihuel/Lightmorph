@@ -14,7 +14,7 @@
 #include <span>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 struct DescriptorBinding {
     uint32_t binding = 0;
@@ -158,4 +158,4 @@ private:
     std::shared_ptr<PoolState> poolState_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

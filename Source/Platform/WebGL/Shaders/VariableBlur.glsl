@@ -14,13 +14,13 @@ struct InputRegion {
     vec2 frameMax;
 };
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 void main() {
-    gl_Position = iprPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
 }
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 layout(location = 0) out vec4 fragColor;
 
@@ -36,7 +36,7 @@ vec4 combineBinomial3x3(vec4 center, vec4 cardinalSum, vec4 diagonalSum) {
     return center * 0.25 + cardinalSum * 0.125 + diagonalSum * 0.0625;
 }
 
-#if defined(IPR_VB_COPY)
+#if defined(LIGHTMORPH_VB_COPY)
 
 uniform sampler2D chainInput;
 
@@ -63,7 +63,7 @@ void main() {
     fragColor = value;
 }
 
-#elif defined(IPR_VB_MIRROR_COPY)
+#elif defined(LIGHTMORPH_VB_MIRROR_COPY)
 
 uniform sampler2D chainInput;
 
@@ -131,7 +131,7 @@ void main() {
     fragColor = combineBinomial3x3(center, cardinalSum, diagonalSum);
 }
 
-#elif defined(IPR_VB_DOWNSAMPLE)
+#elif defined(LIGHTMORPH_VB_DOWNSAMPLE)
 
 uniform sampler2D chainInput;
 

@@ -52,7 +52,7 @@ void *operator new(size_t size) {
 void operator delete(void *memory) noexcept { std::free(memory); }
 void operator delete(void *memory, size_t) noexcept { std::free(memory); }
 
-using namespace ipr;
+using namespace lightmorph;
 
 namespace {
 

@@ -9,7 +9,7 @@
 #include <mutex>
 #include "Path/PathTopology.h"
 
-namespace ipr::path {
+namespace lightmorph::path {
 
 /// Two recent preparation keys per immutable snapshot owner. Published geometry never changes, and owners of equal
 /// geometry share it.
@@ -41,4 +41,4 @@ private:
     size_t preparationCount_ = 0;
 };
 
-} // namespace ipr::path
+} // namespace lightmorph::path

@@ -6,7 +6,7 @@
 #include "Rendering/SurfaceRegistry.h"
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -16,7 +16,7 @@ SurfaceDescription description(SurfaceLifetime lifetime, size_t width = 64, size
     result.requestedHeight = height;
     result.allocatedWidth = normalizedTextureDimension(width);
     result.allocatedHeight = normalizedTextureDimension(height);
-    result.format = ipr::PixelFormat::BGRA8Unorm;
+    result.format = lightmorph::PixelFormat::BGRA8Unorm;
     result.lifetime = lifetime;
     return result;
 }
@@ -97,7 +97,7 @@ void allocationGrid() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"identitiesFollowReferences", identitiesFollowReferences},
         {"removeWithdrawsTheIdentity", removeWithdrawsTheIdentity},
         {"lifetimesAreCounted", lifetimesAreCounted},

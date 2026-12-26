@@ -5,7 +5,7 @@
 
 #include "WebGL/TexturePool.h"
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 using rendering::TexturePoolKey;
 
@@ -40,7 +40,7 @@ std::shared_ptr<Texture> TexturePool::acquireTexture(size_t width, size_t height
     const TextureFormat format = textureFormat(descriptor.pixelFormat, capabilities_);
     if (format == TextureFormat::Undefined) {
         if (unsupported_.shouldReport(static_cast<uint64_t>(descriptor.pixelFormat), kUnsupportedFormat)) {
-            IPR_REPORT_ERROR("WebGL", "WebGL 2 has no texture format for Core format ", static_cast<int>(descriptor.pixelFormat));
+            LIGHTMORPH_REPORT_ERROR("WebGL", "WebGL 2 has no texture format for Core format ", static_cast<int>(descriptor.pixelFormat));
         }
         return nullptr;
     }
@@ -60,13 +60,13 @@ std::shared_ptr<Texture> TexturePool::acquireTexture(
     const bool rendersInto = (static_cast<uint8_t>(usage) & static_cast<uint8_t>(TextureUsage::RenderTarget)) != 0;
     if (rendersInto && !isRenderable(format, capabilities_)) {
         if (unsupported_.shouldReport(static_cast<uint64_t>(format), kUnsupportedRendering)) {
-            IPR_REPORT_ERROR("WebGL", "the context cannot render into texture format ", static_cast<int>(format),
+            LIGHTMORPH_REPORT_ERROR("WebGL", "the context cannot render into texture format ", static_cast<int>(format),
                 " (EXT_color_buffer_float is missing)");
         }
         return nullptr;
     }
     if (width > capabilities_.maxTextureDimension2D || height > capabilities_.maxTextureDimension2D) {
-        IPR_REPORT_ERROR("WebGL", "a ", width, " x ", height, " texture exceeds the context's limit of ", capabilities_.maxTextureDimension2D);
+        LIGHTMORPH_REPORT_ERROR("WebGL", "a ", width, " x ", height, " texture exceeds the context's limit of ", capabilities_.maxTextureDimension2D);
         return nullptr;
     }
     const uint8_t native = creationUsage(format, usage, capabilities_);
@@ -116,4 +116,4 @@ void TexturePool::setByteBudget(uint64_t bytes) {
     textures_.setByteBudget(bytes);
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

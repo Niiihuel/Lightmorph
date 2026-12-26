@@ -6,7 +6,7 @@
 #pragma once
 #include "Scene/ImageContent.h"
 
-namespace ipr {
+namespace lightmorph {
 
 class InterpolatedImageSource final : public ImageSource {
 public:
@@ -30,4 +30,4 @@ std::shared_ptr<LayerContent> interpolateContents(
 /// The image an interpolated image is heading to, or `content` when it is not interpolated.
 std::shared_ptr<LayerContent> interpolationDestination(const std::shared_ptr<LayerContent> &content);
 
-} // namespace ipr
+} // namespace lightmorph

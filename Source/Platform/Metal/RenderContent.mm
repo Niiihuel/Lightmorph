@@ -7,7 +7,7 @@
 #include "Rendering/Projection.h"
 #include <cmath>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -21,7 +21,7 @@ simd_float4 vector(const std::array<float, 4> &value) {
 
 } // namespace
 
-shader::SDFFieldInput fieldInput(const ipr::rendering::SDFFieldRead &read) {
+shader::SDFFieldInput fieldInput(const lightmorph::rendering::SDFFieldRead &read) {
     shader::SDFFieldInput input = {};
     input.atlasRectPx = vector(read.atlasRectPx);
     input.sampleRectPx = vector(read.sampleRectPx);
@@ -41,11 +41,11 @@ shader::SDFFieldInput fieldInput(const ipr::rendering::SDFFieldRead &read) {
 }
 
 shader::SDFFieldInput fieldInput(const RenderContent &content, double renderScale) {
-    return fieldInput(ipr::rendering::sdfFieldRead(content, renderScale));
+    return fieldInput(lightmorph::rendering::sdfFieldRead(content, renderScale));
 }
 
 SubcontentRegion contentRegion(const RenderContent &content, double renderScale) {
-    const auto read = ipr::rendering::renderContentRegion(content, renderScale);
+    const auto read = lightmorph::rendering::renderContentRegion(content, renderScale);
     SubcontentRegion region;
     region.frameMinPx = vector(read.frameMinPx);
     region.frameMaxPx = vector(read.frameMaxPx);
@@ -62,4 +62,4 @@ SubcontentRegion contentRegion(const RenderContent &content, double renderScale)
     return region;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

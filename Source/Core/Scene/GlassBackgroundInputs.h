@@ -8,7 +8,7 @@
 #include "Scene/GlassConfiguration.h"
 #include <optional>
 
-namespace ipr {
+namespace lightmorph {
 
 /// A two-component input.
 struct GlassVector {
@@ -129,4 +129,4 @@ struct GlassBackgroundInputs {
     }
 };
 
-} // namespace ipr
+} // namespace lightmorph

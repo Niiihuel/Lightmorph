@@ -13,7 +13,7 @@
 #include <span>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// Parameters for exact path-field coverage rasterization,
 /// matching `Metal/Shaders/PathField.metal` and `WebGPU/Shaders/PathField.wgsl`.
@@ -58,4 +58,4 @@ public:
     );
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

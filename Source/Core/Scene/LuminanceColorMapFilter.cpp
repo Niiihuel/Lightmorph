@@ -7,7 +7,7 @@
 #include <cmath>
 #include <utility>
 
-namespace ipr {
+namespace lightmorph {
 
 bool LuminanceColorMapFilter::resolveOwningThreadInputs() {
     return resolveOwningThreadImageSource(colorMap_);
@@ -47,4 +47,4 @@ bool LuminanceColorMapFilter::setAddColor(std::optional<Color> value) {
     return assign(addColor_, value);
 }
 
-} // namespace ipr
+} // namespace lightmorph

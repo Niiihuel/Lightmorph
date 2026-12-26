@@ -17,14 +17,14 @@
 
 namespace {
 
-using namespace ipr::rendering;
-using iprtest::require;
+using namespace lightmorph::rendering;
+using lightmorphtest::require;
 
 const PixelBounds updateBounds{0, 0, 400, 300};
 
-std::shared_ptr<ipr::BackdropLayer>
-member(ipr::Rect bounds, std::vector<std::shared_ptr<ipr::Filter>> filters = {}, double scale = 1) {
-    auto layer = std::make_shared<ipr::BackdropLayer>();
+std::shared_ptr<lightmorph::BackdropLayer>
+member(lightmorph::Rect bounds, std::vector<std::shared_ptr<lightmorph::Filter>> filters = {}, double scale = 1) {
+    auto layer = std::make_shared<lightmorph::BackdropLayer>();
     layer->setBounds(bounds);
     layer->setGroupName("group");
     layer->setFilters(std::move(filters));
@@ -32,8 +32,8 @@ member(ipr::Rect bounds, std::vector<std::shared_ptr<ipr::Filter>> filters = {},
     return layer;
 }
 
-std::shared_ptr<ipr::GlassBackgroundFilter> glass(double innerRefraction) {
-    auto filter = std::make_shared<ipr::GlassBackgroundFilter>();
+std::shared_ptr<lightmorph::GlassBackgroundFilter> glass(double innerRefraction) {
+    auto filter = std::make_shared<lightmorph::GlassBackgroundFilter>();
     auto inputs = filter->inputs();
     inputs.innerRefractionAmount = innerRefraction;
     inputs.outerRefractionAmount = 0;
@@ -47,12 +47,12 @@ std::shared_ptr<ipr::GlassBackgroundFilter> glass(double innerRefraction) {
 /// Prepares `layers` in order at their offsets (in the update's pixels) and finalizes the update.
 struct Members {
     BackdropLists lists;
-    std::vector<std::shared_ptr<ipr::BackdropLayer>> layers;
+    std::vector<std::shared_ptr<lightmorph::BackdropLayer>> layers;
     std::vector<ProjectionMatrix> transforms;
     std::vector<std::shared_ptr<BackdropState>> states;
     std::optional<BackdropUpdate> update;
 
-    void add(const std::shared_ptr<ipr::BackdropLayer> &layer, ProjectionMatrix transform) {
+    void add(const std::shared_ptr<lightmorph::BackdropLayer> &layer, ProjectionMatrix transform) {
         layers.push_back(layer);
         transforms.push_back(transform);
     }
@@ -87,11 +87,11 @@ void testRounding() {
     require(rasterRoundRect({10.4, 10.5, 20.2, 20}) == PixelBounds{10, 11, 21, 20}, "edges round at half a pixel");
     require(rasterRoundRect({-0.5, 0.49, 1, 1}) == PixelBounds{0, 0, 1, 1}, "half a pixel rounds up");
     require(
-        roundInwardsClamped({10.2, 10.8, 20.6, 10}) == ipr::Rect{11, 11, 19, 9},
+        roundInwardsClamped({10.2, 10.8, 20.6, 10}) == lightmorph::Rect{11, 11, 19, 9},
         "inward rounding keeps whole pixels"
     );
     require(
-        roundInwardsClamped({10.2, 3.5, 1.5, 1.2}) == ipr::Rect{10, 3, 1, 1},
+        roundInwardsClamped({10.2, 3.5, 1.5, 1.2}) == lightmorph::Rect{10, 3, 1, 1},
         "a side shorter than two keeps the pixel at its origin"
     );
     require(exteriorOf({0.5, 0.25, 10, 10}) == PixelBounds{0, 0, 11, 11}, "the exterior rounds outward");
@@ -106,7 +106,7 @@ void testUnionInTheCapturingMember() {
     const auto geometry = members.capture(1);
     require(geometry.has_value(), "a group with area captures");
     require(geometry->capturingItem == 1, "the capturing item is the first member drawn's");
-    require(geometry->groupRect == ipr::Rect{-50, -20, 70, 30}, "the members' rects united in its layer");
+    require(geometry->groupRect == lightmorph::Rect{-50, -20, 70, 30}, "the members' rects united in its layer");
     require(geometry->bufferRect == PixelBounds{100, 100, 70, 30}, "the buffer covers the union in device pixels");
     require(geometry->corners[0][2][0] == -10.0f && geometry->corners[0][2][1] == 10.0f, "corners mapped in float");
     require(geometry->padding == 16, "an undisplaced surface extends 16 texels");
@@ -338,13 +338,13 @@ void testCopyFormSelection() {
 }
 
 void testVibrantCoverageKeepsExteriorBounds() {
-    auto vibrant = std::make_shared<ipr::VibrantColorMatrixFilter>();
+    auto vibrant = std::make_shared<lightmorph::VibrantColorMatrixFilter>();
     vibrant->setBackdropAware(true);
-    ipr::ColorMatrix matrix;
+    lightmorph::ColorMatrix matrix;
     matrix.m11 = matrix.m22 = matrix.m33 = 0.5f;
     vibrant->setColorMatrix(matrix);
 
-    auto glyph = std::make_shared<ipr::Layer>();
+    auto glyph = std::make_shared<lightmorph::Layer>();
     glyph->setBounds({0, 0, 24, 8.333333});
     glyph->setAllowsEdgeAntialiasing(true);
     glyph->setFilters({vibrant});
@@ -352,7 +352,7 @@ void testVibrantCoverageKeepsExteriorBounds() {
     BackdropLists lists;
     BackdropUpdate update(lists, 1, 0, updateBounds, nullptr);
     const auto state = lists.update(lists.commitVibrantLayer(glyph), {}, true, 1);
-    const ipr::Rect coverage{2, 2, 20, 4.5};
+    const lightmorph::Rect coverage{2, 2, 20, 4.5};
     const ProjectionMatrix toPixels{2, 0, 0, 0, 2, 0, 12, 27.666667, 1};
     update.prepareLayer(
         state,

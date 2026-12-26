@@ -9,7 +9,7 @@
     #include <wasm_simd128.h>
 #endif
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 TextureFormat textureFormat(PixelFormat format, const DeviceCapabilities &capabilities) {
     switch (format) {
@@ -214,4 +214,4 @@ void swizzleBGRA8(const uint8_t *bgra, uint8_t *rgba, size_t count) {
     }
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

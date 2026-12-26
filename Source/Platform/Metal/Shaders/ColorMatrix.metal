@@ -9,7 +9,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 template <typename T>
 static inline float4 colorMatrixStage(float4 color, constant ColorMatrixUniforms &u) {

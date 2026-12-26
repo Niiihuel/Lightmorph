@@ -17,7 +17,7 @@
 #include <cmath>
 #include <limits>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 // MARK: - Offscreen surfaces
 
@@ -582,4 +582,4 @@ std::shared_ptr<RenderContent> FrameBuilder::resolvedOutput(
     return result;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

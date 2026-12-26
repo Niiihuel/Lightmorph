@@ -10,7 +10,7 @@
 #include <cmath>
 #include <initializer_list>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -465,4 +465,4 @@ std::vector<SDFFieldPassBatch> sdfFieldPassBatches(const SDFFieldDraw &draw) {
     return batches;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -8,7 +8,7 @@
 #include <algorithm>
 #include "Rendering/ContentEncoding.h"
 
-namespace ipr {
+namespace lightmorph {
 
 class Filter {
 public:
@@ -126,4 +126,4 @@ private:
     uint64_t revision_ = 0;
 };
 
-} // namespace ipr
+} // namespace lightmorph

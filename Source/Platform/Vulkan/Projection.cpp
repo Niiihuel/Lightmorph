@@ -8,7 +8,7 @@
 #include <cstring>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -273,4 +273,4 @@ bool ProjectionPipelines::record(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

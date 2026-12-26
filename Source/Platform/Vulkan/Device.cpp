@@ -18,7 +18,7 @@
 #include <vulkan/vulkan_android.h>
 #endif
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -125,7 +125,7 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Device::receiveValidation(
         first = owner.validationMessages_.insert(formatted).second;
     }
     if (first) {
-        IPR_REPORT_ERROR("VulkanValidation", formatted);
+        LIGHTMORPH_REPORT_ERROR("VulkanValidation", formatted);
     }
     return VK_FALSE;
 }
@@ -194,8 +194,8 @@ bool Device::initialize(const Options &options) {
     enablesValidation_ = options.enablesValidation;
 
     VkApplicationInfo application{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-    application.pApplicationName = "IPR";
-    application.pEngineName = "IPR";
+    application.pApplicationName = "Lightmorph";
+    application.pEngineName = "Lightmorph";
     application.apiVersion = VK_API_VERSION_1_0;
     const auto enumerateVersion = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(
         vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceVersion")
@@ -211,7 +211,7 @@ bool Device::initialize(const Options &options) {
     if (enumerate(availableInstanceExtensions, [](uint32_t *count, VkExtensionProperties *values) {
             return vkEnumerateInstanceExtensionProperties(nullptr, count, values);
         }) != VK_SUCCESS) {
-        IPR_REPORT_ERROR(kCategory, "vkEnumerateInstanceExtensionProperties failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkEnumerateInstanceExtensionProperties failed");
         return false;
     }
 
@@ -272,14 +272,14 @@ bool Device::initialize(const Options &options) {
         if (enumerate(layers, [](uint32_t *count, VkLayerProperties *values) {
                 return vkEnumerateInstanceLayerProperties(count, values);
             }) != VK_SUCCESS) {
-            IPR_REPORT_ERROR(kCategory, "vkEnumerateInstanceLayerProperties failed");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "vkEnumerateInstanceLayerProperties failed");
             return false;
         }
         const bool layerPresent = std::any_of(layers.begin(), layers.end(), [&](const VkLayerProperties &layer) {
             return std::strcmp(layer.layerName, validationLayer) == 0;
         });
         if (!layerPresent) {
-            IPR_REPORT_ERROR(kCategory, "Requested VK_LAYER_KHRONOS_validation is unavailable");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "Requested VK_LAYER_KHRONOS_validation is unavailable");
             return false;
         }
         bool hasDebugUtils = hasExtension(availableInstanceExtensions, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
@@ -292,7 +292,7 @@ bool Device::initialize(const Options &options) {
             hasValidationFeatures = hasValidationFeatures || hasExtension(layerExtensions, VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME);
         }
         if (!hasDebugUtils || !hasValidationFeatures) {
-            IPR_REPORT_ERROR(kCategory, "Requested validation requires debug utils and synchronization validation features");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "Requested validation requires debug utils and synchronization validation features");
             return false;
         }
         instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
@@ -323,7 +323,7 @@ bool Device::initialize(const Options &options) {
         instanceInfo.pNext = &validationFeatures;
     }
     if (vkCreateInstance(&instanceInfo, nullptr, &instance_) != VK_SUCCESS) {
-        IPR_REPORT_ERROR(kCategory, "vkCreateInstance failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateInstance failed");
         return false;
     }
 
@@ -332,17 +332,17 @@ bool Device::initialize(const Options &options) {
             vkGetInstanceProcAddr(instance_, "vkCreateDebugUtilsMessengerEXT")
         );
         if (!createMessenger || createMessenger(instance_, &messengerInfo, nullptr, &messenger_) != VK_SUCCESS) {
-            IPR_REPORT_ERROR(kCategory, "vkCreateDebugUtilsMessengerEXT failed");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateDebugUtilsMessengerEXT failed");
             return false;
         }
-        IPR_TRACE("VulkanValidation", "Khronos validation enabled (including synchronization)");
+        LIGHTMORPH_TRACE("VulkanValidation", "Khronos validation enabled (including synchronization)");
     }
 
     std::vector<VkPhysicalDevice> physicalDevices;
     if (enumerate(physicalDevices, [&](uint32_t *count, VkPhysicalDevice *values) {
             return vkEnumeratePhysicalDevices(instance_, count, values);
         }) != VK_SUCCESS || physicalDevices.empty()) {
-        IPR_REPORT_ERROR(kCategory, "no Vulkan physical device is available");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "no Vulkan physical device is available");
         return false;
     }
 
@@ -389,7 +389,7 @@ bool Device::initialize(const Options &options) {
         }
     }
     if (physicalDevice_ == VK_NULL_HANDLE) {
-        IPR_REPORT_ERROR(kCategory, "no graphics+compute Vulkan queue family is available");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "no graphics+compute Vulkan queue family is available");
         return false;
     }
 
@@ -445,7 +445,7 @@ bool Device::initialize(const Options &options) {
     if (enumerate(deviceExtensions, [&](uint32_t *count, VkExtensionProperties *values) {
             return vkEnumerateDeviceExtensionProperties(physicalDevice_, nullptr, count, values);
         }) != VK_SUCCESS) {
-        IPR_REPORT_ERROR(kCategory, "vkEnumerateDeviceExtensionProperties failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkEnumerateDeviceExtensionProperties failed");
         return false;
     }
 
@@ -541,7 +541,7 @@ bool Device::initialize(const Options &options) {
     deviceInfo.pNext = devicePNext;
 
     if (vkCreateDevice(physicalDevice_, &deviceInfo, nullptr, &device_) != VK_SUCCESS) {
-        IPR_REPORT_ERROR(kCategory, "vkCreateDevice failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateDevice failed");
         return false;
     }
     vkGetDeviceQueue(device_, queueFamilyIndex_, 0, &queue_);
@@ -551,7 +551,7 @@ bool Device::initialize(const Options &options) {
     poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT | VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
     poolInfo.queueFamilyIndex = queueFamilyIndex_;
     if (vkCreateCommandPool(device_, &poolInfo, nullptr, &commandPool_) != VK_SUCCESS) {
-        IPR_REPORT_ERROR(kCategory, "vkCreateCommandPool failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateCommandPool failed");
         return false;
     }
 
@@ -645,7 +645,7 @@ bool Device::createSamplers() {
                     info.maxLod = clampToZeroMip ? 0.25f : VK_LOD_CLAMP_NONE;
                     VkSampler created = VK_NULL_HANDLE;
                     if (vkCreateSampler(device_, &info, nullptr, &created) != VK_SUCCESS) {
-                        IPR_REPORT_ERROR(kCategory, "vkCreateSampler failed");
+                        LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateSampler failed");
                         return false;
                     }
                     samplers_.emplace(SamplerKey{minFilter, magFilter, mipmapMode, clampToZeroMip}, created);
@@ -695,7 +695,7 @@ VkCommandBuffer Device::beginCommands() {
         allocateInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         allocateInfo.commandBufferCount = 1;
         if (vkAllocateCommandBuffers(device_, &allocateInfo, &commandBuffer) != VK_SUCCESS) {
-            IPR_REPORT_ERROR(kCategory, "vkAllocateCommandBuffers failed");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "vkAllocateCommandBuffers failed");
             return VK_NULL_HANDLE;
         }
     }
@@ -704,7 +704,7 @@ VkCommandBuffer Device::beginCommands() {
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
         freeCommandBuffers_.push_back(commandBuffer);
-        IPR_REPORT_ERROR(kCategory, "vkBeginCommandBuffer failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkBeginCommandBuffer failed");
         return VK_NULL_HANDLE;
     }
     activeCommandBuffer_ = commandBuffer;
@@ -741,7 +741,7 @@ uint64_t Device::submitCommands(
         if (outResult) {
             *outResult = endResult;
         }
-        IPR_REPORT_ERROR(kCategory, "vkEndCommandBuffer failed: ", int(endResult));
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkEndCommandBuffer failed: ", int(endResult));
         return 0;
     }
 
@@ -757,7 +757,7 @@ uint64_t Device::submitCommands(
             if (outResult) {
                 *outResult = VK_ERROR_OUT_OF_HOST_MEMORY;
             }
-            IPR_REPORT_ERROR(kCategory, "vkCreateFence failed");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateFence failed");
             return 0;
         }
     }
@@ -792,7 +792,7 @@ uint64_t Device::submitCommands(
         } else {
             runCleanups(activeCleanups_);
         }
-        IPR_REPORT_ERROR(kCategory, "vkQueueSubmit failed: ", int(submitResult));
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkQueueSubmit failed: ", int(submitResult));
         return 0;
     }
 
@@ -929,7 +929,7 @@ void Device::pollCompletedSubmissions() {
 }
 
 void Device::reportLoss() const {
-    IPR_REPORT_ERROR(kCategory, "the device was lost; the host has to make a new one");
+    LIGHTMORPH_REPORT_ERROR(kCategory, "the device was lost; the host has to make a new one");
 }
 
 bool Device::waitUntilIdle() {
@@ -995,4 +995,4 @@ void Device::recycleTimestampQueryPool(VkQueryPool pool, uint32_t queryCount) {
     freeTimestampPools_.emplace_back(queryCount, pool);
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

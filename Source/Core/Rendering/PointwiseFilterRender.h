@@ -12,7 +12,7 @@
 #include <memory>
 #include <variant>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// `AlphaThresholdFilter`'s pass: the input's alpha at a pixel's four corners against `amount`, painting
 /// the premultiplied `color`.
@@ -126,4 +126,4 @@ enum class PointwiseFilterKind : uint8_t {
 
 inline constexpr size_t kPointwiseFilterKindCount = 8;
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

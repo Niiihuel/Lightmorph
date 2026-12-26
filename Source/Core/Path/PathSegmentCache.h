@@ -9,7 +9,7 @@
 #include <optional>
 #include <type_traits>
 
-namespace ipr::path {
+namespace lightmorph::path {
 
 struct PathSegmentCacheEntry {
     std::shared_ptr<const PathTopology> topology;
@@ -54,7 +54,7 @@ public:
             entry->diagnostic = "path topology is unavailable";
             return entry;
         }
-        entry->segments = ipr::path::materializeSegments(*topology, origin, sdg);
+        entry->segments = lightmorph::path::materializeSegments(*topology, origin, sdg);
         ++materializationCount_;
         if (!std::isfinite(entry->segments.storageErrorPixels)) {
             entry->diagnostic = "path segment storage error is not finite";
@@ -78,4 +78,4 @@ private:
     size_t materializationCount_ = 0;
 };
 
-} // namespace ipr::path
+} // namespace lightmorph::path

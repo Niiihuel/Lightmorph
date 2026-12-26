@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// Glass background and foreground optical programs (`Shaders/Glass.glsl`).
 class GlassPrograms {
@@ -71,4 +71,4 @@ private:
     GLuint mipmapNearest_ = 0;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

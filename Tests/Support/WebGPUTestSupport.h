@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <thread>
 
-namespace iprtest {
+namespace lightmorphtest {
 
 /// Calls `processEvents` until `finished` holds. The backend never blocks (its main target is the
 /// browser's event loop); a native test process stands in for that loop here.
@@ -32,11 +32,11 @@ void processEventsUntil(ProcessEvents processEvents, Finished finished) {
 
 /// One device for every case of a test process. A machine without a WebGPU adapter fails the case
 /// that asks for it: these tests run on the GPU.
-inline ipr::webgpu::Device &sharedDevice() {
-    static std::unique_ptr<ipr::webgpu::Device> device = [] {
-        std::unique_ptr<ipr::webgpu::Device> result;
+inline lightmorph::webgpu::Device &sharedDevice() {
+    static std::unique_ptr<lightmorph::webgpu::Device> device = [] {
+        std::unique_ptr<lightmorph::webgpu::Device> result;
         bool finished = false;
-        auto request = ipr::webgpu::DeviceRequest::start([&](std::unique_ptr<ipr::webgpu::Device> created) {
+        auto request = lightmorph::webgpu::DeviceRequest::start([&](std::unique_ptr<lightmorph::webgpu::Device> created) {
             result = std::move(created);
             finished = true;
         });
@@ -57,7 +57,7 @@ inline void requireNoDeviceErrors(uint64_t baseline) {
 }
 
 /// Waits for every submission so far.
-inline bool waitForSubmittedWork(ipr::webgpu::Device &device) {
+inline bool waitForSubmittedWork(lightmorph::webgpu::Device &device) {
     bool finished = false;
     bool succeeded = false;
     device.onSubmittedWorkDone([&](bool done) {
@@ -69,14 +69,14 @@ inline bool waitForSubmittedWork(ipr::webgpu::Device &device) {
 }
 
 /// Reads back `level` of `texture`, waiting for the map.
-inline std::optional<ipr::webgpu::TextureContents> readTexture(
-    ipr::webgpu::Device &device,
-    const ipr::webgpu::Texture &texture,
+inline std::optional<lightmorph::webgpu::TextureContents> readTexture(
+    lightmorph::webgpu::Device &device,
+    const lightmorph::webgpu::Texture &texture,
     uint32_t level = 0
 ) {
-    std::optional<ipr::webgpu::TextureContents> result;
+    std::optional<lightmorph::webgpu::TextureContents> result;
     bool finished = false;
-    ipr::webgpu::readTexture(device, texture, level, [&](std::optional<ipr::webgpu::TextureContents> contents) {
+    lightmorph::webgpu::readTexture(device, texture, level, [&](std::optional<lightmorph::webgpu::TextureContents> contents) {
         result = std::move(contents);
         finished = true;
     });
@@ -84,4 +84,4 @@ inline std::optional<ipr::webgpu::TextureContents> readTexture(
     return result;
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest

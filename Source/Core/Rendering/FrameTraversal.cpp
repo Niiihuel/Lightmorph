@@ -18,7 +18,7 @@
 // node's context, its route and the draw order of its entries. The backend's execution is reached
 // through `FrameTraversalBackend`.
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -1059,4 +1059,4 @@ bool FrameBuilder::subtreeHasConsumers(size_t node) const {
     return false;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -13,35 +13,35 @@
 #include <vector>
 #include "Scene/LayerOutput.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
 class UnsupportedContent : public ContentRasterizer {
 public:
-    explicit UnsupportedContent(ipr::LayerContent &content) : content_(content) {
-        IPR_REPORT_ERROR("Renderer", "content has no Metal implementation; content not drawn");
-        content_.setPreparationState(ipr::RenderState::Failed);
+    explicit UnsupportedContent(lightmorph::LayerContent &content) : content_(content) {
+        LIGHTMORPH_REPORT_ERROR("Renderer", "content has no Metal implementation; content not drawn");
+        content_.setPreparationState(lightmorph::RenderState::Failed);
     }
-    ipr::LayerContent &model() const override { return content_; }
+    lightmorph::LayerContent &model() const override { return content_; }
     bool render(id<MTLTexture>, CGRect, RenderContext &) override { return false; }
 private:
-    ipr::LayerContent &content_;
+    lightmorph::LayerContent &content_;
 };
 
 template <typename Model, typename Rasterizer>
-std::shared_ptr<ContentRasterizer> createRasterizer(const std::shared_ptr<ipr::LayerContent> &content) {
+std::shared_ptr<ContentRasterizer> createRasterizer(const std::shared_ptr<lightmorph::LayerContent> &content) {
     return std::make_shared<Rasterizer>(static_cast<Model &>(*content));
 }
 
 /// Adding a built-in content: its Core header, one row here, and its Objective-C wrapper.
 const ContentRasterizerFactory builtInFactories[] = {
     // Output references are scheduled resources; they never occupy an atlas slot.
-    {matchesContent<ipr::LayerOutputContent>, [](const std::shared_ptr<ipr::LayerContent> &) -> std::shared_ptr<ContentRasterizer> { return nullptr; }},
-    {matchesContent<ipr::ImageContent>, createRasterizer<ipr::ImageContent, ImageContent>},
-    {matchesContent<ipr::ShapeContent>, createRasterizer<ipr::ShapeContent, ShapeContent>},
+    {matchesContent<lightmorph::LayerOutputContent>, [](const std::shared_ptr<lightmorph::LayerContent> &) -> std::shared_ptr<ContentRasterizer> { return nullptr; }},
+    {matchesContent<lightmorph::ImageContent>, createRasterizer<lightmorph::ImageContent, ImageContent>},
+    {matchesContent<lightmorph::ShapeContent>, createRasterizer<lightmorph::ShapeContent, ShapeContent>},
     // Drawn by a client encoder from the render copy's parameter block (`ContentEncoder`).
-    {matchesContent<ipr::EncodedContent>, createRasterizer<ipr::EncodedContent, EncodedContent>},
+    {matchesContent<lightmorph::EncodedContent>, createRasterizer<lightmorph::EncodedContent, EncodedContent>},
 };
 
 struct RegisteredFactories {
@@ -56,7 +56,7 @@ RegisteredFactories &registeredFactories() {
 
 } // namespace
 
-std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<ipr::LayerContent> &content) {
+std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<lightmorph::LayerContent> &content) {
     if (!content) {
         return nullptr;
     }
@@ -95,4 +95,4 @@ bool registeredContentRasterizerFactoriesAcceptFrozenInput() {
     });
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

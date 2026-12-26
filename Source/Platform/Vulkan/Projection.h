@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Storage-buffer layout of `Shaders/Projection.frag` parameters.
 struct ProjectionParameters {
@@ -70,4 +70,4 @@ private:
     std::unordered_map<uint32_t, VkPipeline> pipelines_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

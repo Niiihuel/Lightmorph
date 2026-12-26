@@ -53,21 +53,21 @@ namespace {
 
 constexpr const char *kLogCategory = "AndroidExample";
 
-class UnregisteredExampleFilter final : public ipr::Filter {
+class UnregisteredExampleFilter final : public lightmorph::Filter {
 public:
-    std::shared_ptr<ipr::Filter> makeCopy() const override {
+    std::shared_ptr<lightmorph::Filter> makeCopy() const override {
         return std::make_shared<UnregisteredExampleFilter>(*this);
     }
 };
 
-/// External `ipr::Filter` model paired with a registered `ipr::vulkan::FilterPass` factory.
-class ExampleBrightnessFilter final : public ipr::Filter {
+/// External `lightmorph::Filter` model paired with a registered `lightmorph::vulkan::FilterPass` factory.
+class ExampleBrightnessFilter final : public lightmorph::Filter {
 public:
-    std::shared_ptr<ipr::Filter> makeCopy() const override {
+    std::shared_ptr<lightmorph::Filter> makeCopy() const override {
         return std::make_shared<ExampleBrightnessFilter>(*this);
     }
 
-    void copyParameters(const ipr::Filter &source) override {
+    void copyParameters(const lightmorph::Filter &source) override {
         *this = static_cast<const ExampleBrightnessFilter &>(source);
     }
 
@@ -94,7 +94,7 @@ private:
     double amount_ = 0.0;
 };
 
-class ExampleBrightnessPass final : public ipr::vulkan::FilterPass {
+class ExampleBrightnessPass final : public lightmorph::vulkan::FilterPass {
 public:
     explicit ExampleBrightnessPass(const ExampleBrightnessFilter &model)
         : model_(model) {
@@ -105,14 +105,14 @@ public:
         --living_;
     }
 
-    std::optional<ipr::rendering::FilterOutput> apply(
-        const ipr::rendering::FilterInputs &inputs,
-        ipr::vulkan::FilterContext &context
+    std::optional<lightmorph::rendering::FilterOutput> apply(
+        const lightmorph::rendering::FilterInputs &inputs,
+        lightmorph::vulkan::FilterContext &context
     ) override {
         if (!inputs.result || !inputs.result->surface) {
             return std::nullopt;
         }
-        ipr::ColorMatrix matrix;
+        lightmorph::ColorMatrix matrix;
         const float bias = static_cast<float>(model_.amount());
         matrix.m15 = bias;
         matrix.m25 = bias;
@@ -120,9 +120,9 @@ public:
         if (!matrix.isFinite()) {
             return std::nullopt;
         }
-        ipr::rendering::FilterChainNode node;
+        lightmorph::rendering::FilterChainNode node;
         node.colorMatrix = matrix;
-        return ipr::vulkan::drawColorMatrixNode(node, *inputs.result, context);
+        return lightmorph::vulkan::drawColorMatrixNode(node, *inputs.result, context);
     }
 
     static size_t livingCount() {
@@ -134,7 +134,7 @@ private:
     inline static std::atomic<size_t> living_{0};
 };
 
-std::unique_ptr<ipr::vulkan::FilterPass> createExampleBrightnessPass(const ipr::Filter &filter) {
+std::unique_ptr<lightmorph::vulkan::FilterPass> createExampleBrightnessPass(const lightmorph::Filter &filter) {
     return std::make_unique<ExampleBrightnessPass>(
         static_cast<const ExampleBrightnessFilter &>(filter)
     );
@@ -143,17 +143,17 @@ std::unique_ptr<ipr::vulkan::FilterPass> createExampleBrightnessPass(const ipr::
 void registerExampleFilter() {
     static std::once_flag registration;
     std::call_once(registration, [] {
-        ipr::vulkan::registerFilterPassFactory({
-            ipr::vulkan::matchesFilter<ExampleBrightnessFilter>,
+        lightmorph::vulkan::registerFilterPassFactory({
+            lightmorph::vulkan::matchesFilter<ExampleBrightnessFilter>,
             createExampleBrightnessPass,
             true,
         });
     });
 }
 
-class GradientImageSource final : public ipr::ImageSource {
+class GradientImageSource final : public lightmorph::ImageSource {
 public:
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {64, 64};
     }
 
@@ -164,7 +164,7 @@ public:
     bool rasterize(
         size_t width,
         size_t height,
-        ipr::Size,
+        lightmorph::Size,
         std::vector<uint8_t> &pixels
     ) const override {
         if (width != 64 || height != 64) {
@@ -184,20 +184,20 @@ public:
     }
 };
 
-class TestImageSource final : public ipr::ImageSource {
+class TestImageSource final : public lightmorph::ImageSource {
 public:
     explicit TestImageSource(int variant, bool fails = false)
         : variant_(variant),
           fails_(fails) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {8, 4};
     }
 
     bool rasterize(
         size_t width,
         size_t height,
-        ipr::Size,
+        lightmorph::Size,
         std::vector<uint8_t> &pixels
     ) const override {
         ++rasterizations_;
@@ -234,13 +234,13 @@ private:
     mutable std::atomic<size_t> rasterizations_{0};
 };
 
-class BatchImageSource final : public ipr::ImageSource {
+class BatchImageSource final : public lightmorph::ImageSource {
 public:
     BatchImageSource(size_t index, int variant)
         : index_(index),
           variant_(variant) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {4, 4};
     }
 
@@ -251,7 +251,7 @@ public:
     bool rasterize(
         size_t width,
         size_t height,
-        ipr::Size,
+        lightmorph::Size,
         std::vector<uint8_t> &pixels
     ) const override {
         if (width != 4 || height != 4) {
@@ -275,12 +275,12 @@ private:
     int variant_ = 0;
 };
 
-class ExternalImageSource final : public ipr::ImageSource {
+class ExternalImageSource final : public lightmorph::ImageSource {
 public:
     explicit ExternalImageSource(int variant)
         : variant_(variant) {}
 
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {16, 16};
     }
 
@@ -291,7 +291,7 @@ public:
     bool rasterize(
         size_t width,
         size_t height,
-        ipr::Size contentSize,
+        lightmorph::Size contentSize,
         std::vector<uint8_t> &pixels
     ) const override {
         if (width != 16 || height != 16 || contentSize != pixelSize()) {
@@ -314,20 +314,20 @@ private:
     int variant_ = 0;
 };
 
-std::shared_ptr<ipr::Layer> rectangle(ipr::Rect frame, ipr::Color color) {
-    auto layer = std::make_shared<ipr::Layer>();
+std::shared_ptr<lightmorph::Layer> rectangle(lightmorph::Rect frame, lightmorph::Color color) {
+    auto layer = std::make_shared<lightmorph::Layer>();
     layer->setFrame(frame);
     layer->setBackgroundColor(color);
     return layer;
 }
 
-std::shared_ptr<ipr::SDFElementLayer> sdfRoundedRect(
-    ipr::Rect frame,
+std::shared_ptr<lightmorph::SDFElementLayer> sdfRoundedRect(
+    lightmorph::Rect frame,
     double radius,
-    ipr::CornerCurve curve = ipr::CornerCurve::Continuous,
-    ipr::SDFElementOperation operation = ipr::SDFElementOperation::Union
+    lightmorph::CornerCurve curve = lightmorph::CornerCurve::Continuous,
+    lightmorph::SDFElementOperation operation = lightmorph::SDFElementOperation::Union
 ) {
-    auto element = std::make_shared<ipr::SDFElementLayer>();
+    auto element = std::make_shared<lightmorph::SDFElementLayer>();
     element->setFrame(frame);
     element->setCornerRadius(radius);
     element->setCornerCurve(curve);
@@ -336,56 +336,56 @@ std::shared_ptr<ipr::SDFElementLayer> sdfRoundedRect(
 }
 
 struct Example {
-    Example(std::shared_ptr<ipr::vulkan::Device> device, int scenario)
+    Example(std::shared_ptr<lightmorph::vulkan::Device> device, int scenario)
         : device_(std::move(device)),
-          windowOutput_(std::make_shared<ipr::vulkan::WindowOutput>(*device_)),
+          windowOutput_(std::make_shared<lightmorph::vulkan::WindowOutput>(*device_)),
           renderer_(device_),
           scenario_(scenario) {}
 
-    std::shared_ptr<ipr::vulkan::Device> device_;
-    std::shared_ptr<ipr::vulkan::WindowOutput> windowOutput_;
-    ipr::vulkan::LayerRenderer renderer_;
+    std::shared_ptr<lightmorph::vulkan::Device> device_;
+    std::shared_ptr<lightmorph::vulkan::WindowOutput> windowOutput_;
+    lightmorph::vulkan::LayerRenderer renderer_;
     int scenario_ = 0;
     int variant_ = -1;
     bool verifiedExternalImage_ = false;
 
-    std::shared_ptr<ipr::Layer> root_;
-    std::shared_ptr<ipr::Layer> moving_;
-    std::shared_ptr<ipr::Layer> marker_;
-    std::shared_ptr<ipr::Layer> cornerMaskContainer_;
-    std::shared_ptr<ipr::BackdropLayer> backdrop_;
-    std::shared_ptr<ipr::BlurFilter> backdropBlur_;
-    std::shared_ptr<ipr::Layer> shadowLayer_;
-    std::shared_ptr<ipr::SDFLayer> unionField_;
-    std::shared_ptr<ipr::SDFElementLayer> unionLobe_;
-    std::shared_ptr<ipr::SDFLayer> glassShape_;
-    std::shared_ptr<ipr::GlassBackgroundFilter> glassBackground_;
-    std::shared_ptr<ipr::GlassForegroundFilter> glassForeground_;
-    std::shared_ptr<ipr::BlurFilter> blur_;
-    std::shared_ptr<ipr::VariableBlurFilter> variableBlur_;
-    std::shared_ptr<ipr::Layer> fillMask_;
-    std::shared_ptr<ipr::DisplacementMapFilter> displacement_;
-    std::shared_ptr<ipr::Layer> displacementMapLayer_;
-    std::shared_ptr<ipr::ColorMatrixFilter> matrix_;
-    std::shared_ptr<ipr::Layer> externalGroup_;
+    std::shared_ptr<lightmorph::Layer> root_;
+    std::shared_ptr<lightmorph::Layer> moving_;
+    std::shared_ptr<lightmorph::Layer> marker_;
+    std::shared_ptr<lightmorph::Layer> cornerMaskContainer_;
+    std::shared_ptr<lightmorph::BackdropLayer> backdrop_;
+    std::shared_ptr<lightmorph::BlurFilter> backdropBlur_;
+    std::shared_ptr<lightmorph::Layer> shadowLayer_;
+    std::shared_ptr<lightmorph::SDFLayer> unionField_;
+    std::shared_ptr<lightmorph::SDFElementLayer> unionLobe_;
+    std::shared_ptr<lightmorph::SDFLayer> glassShape_;
+    std::shared_ptr<lightmorph::GlassBackgroundFilter> glassBackground_;
+    std::shared_ptr<lightmorph::GlassForegroundFilter> glassForeground_;
+    std::shared_ptr<lightmorph::BlurFilter> blur_;
+    std::shared_ptr<lightmorph::VariableBlurFilter> variableBlur_;
+    std::shared_ptr<lightmorph::Layer> fillMask_;
+    std::shared_ptr<lightmorph::DisplacementMapFilter> displacement_;
+    std::shared_ptr<lightmorph::Layer> displacementMapLayer_;
+    std::shared_ptr<lightmorph::ColorMatrixFilter> matrix_;
+    std::shared_ptr<lightmorph::Layer> externalGroup_;
     std::shared_ptr<ExampleBrightnessFilter> externalBrightness_;
-    std::shared_ptr<ipr::Layer> projectedCard_;
-    std::shared_ptr<ipr::Layer> portalSource_;
-    std::shared_ptr<ipr::PortalLayer> portal_;
-    std::shared_ptr<ipr::LayerOutput> layerOutput_;
-    std::shared_ptr<ipr::Layer> layerOutputConsumer_;
-    std::array<std::shared_ptr<ipr::ShapeLayer>, 6> shapes_;
-    std::array<std::shared_ptr<ipr::Layer>, 8> images_;
-    std::shared_ptr<ipr::ImageContent> imageContent_;
-    std::array<std::shared_ptr<ipr::Layer>, 4> bitmaps_;
-    std::shared_ptr<ipr::Layer> filteredImage_;
-    std::shared_ptr<ipr::Layer> roundedImage_;
-    std::shared_ptr<ipr::Layer> galleryExternalImageLayer_;
+    std::shared_ptr<lightmorph::Layer> projectedCard_;
+    std::shared_ptr<lightmorph::Layer> portalSource_;
+    std::shared_ptr<lightmorph::PortalLayer> portal_;
+    std::shared_ptr<lightmorph::LayerOutput> layerOutput_;
+    std::shared_ptr<lightmorph::Layer> layerOutputConsumer_;
+    std::array<std::shared_ptr<lightmorph::ShapeLayer>, 6> shapes_;
+    std::array<std::shared_ptr<lightmorph::Layer>, 8> images_;
+    std::shared_ptr<lightmorph::ImageContent> imageContent_;
+    std::array<std::shared_ptr<lightmorph::Layer>, 4> bitmaps_;
+    std::shared_ptr<lightmorph::Layer> filteredImage_;
+    std::shared_ptr<lightmorph::Layer> roundedImage_;
+    std::shared_ptr<lightmorph::Layer> galleryExternalImageLayer_;
 
-    std::array<std::shared_ptr<ipr::Layer>, 48> batchingLayers_;
-    std::array<std::shared_ptr<ipr::Layer>, 5> orientationLayers_;
-    std::shared_ptr<ipr::example::ExternalImageContent> externalImageContent_;
-    std::array<std::shared_ptr<ipr::Layer>, 7> externalImageLayers_;
+    std::array<std::shared_ptr<lightmorph::Layer>, 48> batchingLayers_;
+    std::array<std::shared_ptr<lightmorph::Layer>, 5> orientationLayers_;
+    std::shared_ptr<lightmorph::example::ExternalImageContent> externalImageContent_;
+    std::array<std::shared_ptr<lightmorph::Layer>, 7> externalImageLayers_;
 };
 
 Example *exampleFromHandle(jlong handle) {
@@ -393,7 +393,7 @@ Example *exampleFromHandle(jlong handle) {
 }
 
 void updateSolidBatches(Example &example, int variant) {
-    using namespace ipr;
+    using namespace lightmorph;
     const std::array<double, 6> positions{20, 180, 35, 195, 70, variant ? 110.25 : 100.25};
     const std::array<double, 6> offsets{0, 0, 8, 8, 16, 24};
     const float alpha = 128.0f / 255.0f;
@@ -421,7 +421,7 @@ void updateSolidBatches(Example &example, int variant) {
 void configureSolidBatches(Example &example) {
     example.root_ = rectangle({0, 0, 360, 900}, {16.0f / 255.0f, 24.0f / 255.0f, 40.0f / 255.0f, 1});
     for (auto &layer : example.batchingLayers_) {
-        layer = std::make_shared<ipr::Layer>();
+        layer = std::make_shared<lightmorph::Layer>();
         example.root_->addSublayer(layer);
     }
     updateSolidBatches(example, 0);
@@ -430,7 +430,7 @@ void configureSolidBatches(Example &example) {
 }
 
 void updateTextureBatches(Example &example, int variant) {
-    using namespace ipr;
+    using namespace lightmorph;
     const std::array<std::shared_ptr<ImageContent>, 2> images{
         std::make_shared<ImageContent>(std::make_shared<BatchImageSource>(0, variant)),
         std::make_shared<ImageContent>(std::make_shared<BatchImageSource>(1, variant)),
@@ -458,7 +458,7 @@ void updateTextureBatches(Example &example, int variant) {
 void configureTextureBatches(Example &example) {
     example.root_ = rectangle({0, 0, 360, 900}, {16.0f / 255.0f, 24.0f / 255.0f, 40.0f / 255.0f, 1});
     for (auto &layer : example.batchingLayers_) {
-        layer = std::make_shared<ipr::Layer>();
+        layer = std::make_shared<lightmorph::Layer>();
         layer->setClipToBounds(true);
         example.root_->addSublayer(layer);
     }
@@ -469,7 +469,7 @@ void configureTextureBatches(Example &example) {
 
 void configureOrientation(Example &example) {
     example.root_ = rectangle({0, 0, 360, 800}, {16.0f / 255.0f, 24.0f / 255.0f, 40.0f / 255.0f, 1});
-    const std::array<ipr::Color, 5> colors{{
+    const std::array<lightmorph::Color, 5> colors{{
         {1, 0, 0, 1},
         {0, 1, 0, 1},
         {0, 0, 1, 1},
@@ -481,24 +481,24 @@ void configureOrientation(Example &example) {
         example.root_->addSublayer(example.orientationLayers_[index]);
     }
     example.orientationLayers_[0]->setCornerRadius(12);
-    example.orientationLayers_[0]->setCornerCurve(ipr::CornerCurve::Circular);
+    example.orientationLayers_[0]->setCornerCurve(lightmorph::CornerCurve::Circular);
     example.orientationLayers_[0]->setClipToBounds(true);
     example.orientationLayers_[1]->setContent(
-        std::make_shared<ipr::ImageContent>(std::make_shared<BatchImageSource>(1, 0))
+        std::make_shared<lightmorph::ImageContent>(std::make_shared<BatchImageSource>(1, 0))
     );
-    example.orientationLayers_[1]->setMinificationFilter(ipr::ContentFilter::Nearest);
-    example.orientationLayers_[1]->setMagnificationFilter(ipr::ContentFilter::Nearest);
-    auto blur = std::make_shared<ipr::BlurFilter>();
+    example.orientationLayers_[1]->setMinificationFilter(lightmorph::ContentFilter::Nearest);
+    example.orientationLayers_[1]->setMagnificationFilter(lightmorph::ContentFilter::Nearest);
+    auto blur = std::make_shared<lightmorph::BlurFilter>();
     blur->setRadius(2);
     example.orientationLayers_[2]->setFilters({blur});
     example.orientationLayers_.back()->setCornerRadius(8);
-    example.orientationLayers_.back()->setCornerCurve(ipr::CornerCurve::Circular);
+    example.orientationLayers_.back()->setCornerCurve(lightmorph::CornerCurve::Circular);
     example.orientationLayers_.back()->setClipToBounds(true);
     example.renderer_.setLayer(example.root_);
 }
 
 void applyExternalImageContent(Example &example, int variant) {
-    example.externalImageContent_ = std::make_shared<ipr::example::ExternalImageContent>(
+    example.externalImageContent_ = std::make_shared<lightmorph::example::ExternalImageContent>(
         std::make_shared<ExternalImageSource>(variant)
     );
     for (const auto &layer : example.externalImageLayers_) {
@@ -507,9 +507,9 @@ void applyExternalImageContent(Example &example, int variant) {
 }
 
 void configureExternalImageContent(Example &example) {
-    ipr::example::registerExternalImageContentFactory();
+    lightmorph::example::registerExternalImageContentFactory();
     example.root_ = rectangle({0, 0, 360, 800}, {16.0f / 255.0f, 24.0f / 255.0f, 40.0f / 255.0f, 1});
-    const std::array<ipr::Rect, 7> frames{{
+    const std::array<lightmorph::Rect, 7> frames{{
         {24, 40, 64, 64},
         {112, 40, 64, 64},
         {200, 40, 4, 4},
@@ -521,10 +521,10 @@ void configureExternalImageContent(Example &example) {
     for (size_t index = 0; index < frames.size(); ++index) {
         auto layer = rectangle(frames[index], {0, 0, 0, 0});
         const bool nearest = index < 2 || index == 4 || index == 5;
-        layer->setMagnificationFilter(nearest ? ipr::ContentFilter::Nearest : ipr::ContentFilter::Linear);
-        layer->setMinificationFilter(nearest ? ipr::ContentFilter::Nearest : ipr::ContentFilter::Trilinear);
+        layer->setMagnificationFilter(nearest ? lightmorph::ContentFilter::Nearest : lightmorph::ContentFilter::Linear);
+        layer->setMinificationFilter(nearest ? lightmorph::ContentFilter::Nearest : lightmorph::ContentFilter::Trilinear);
         if (index >= 5) {
-            layer->setTransform(ipr::Transform3D::rotation(0.35, 0, 0, 1));
+            layer->setTransform(lightmorph::Transform3D::rotation(0.35, 0, 0, 1));
         }
         example.externalImageLayers_[index] = layer;
         example.root_->addSublayer(layer);
@@ -532,7 +532,7 @@ void configureExternalImageContent(Example &example) {
     example.externalImageLayers_[1]->setOpacity(0.5);
     example.externalImageLayers_[4]->setOpacity(0.75);
     example.externalImageLayers_[4]->setCornerRadius(12);
-    example.externalImageLayers_[4]->setCornerCurve(ipr::CornerCurve::Circular);
+    example.externalImageLayers_[4]->setCornerCurve(lightmorph::CornerCurve::Circular);
     example.externalImageLayers_[4]->setClipToBounds(true);
     applyExternalImageContent(example, 0);
     example.variant_ = 0;
@@ -547,37 +547,37 @@ bool verifyExternalImageOwnership(Example &example) {
         if (!copy) {
             return false;
         }
-        const ipr::LayerContent &copyRef = *copy;
-        if (typeid(copyRef) != typeid(ipr::example::ExternalImageContent) ||
+        const lightmorph::LayerContent &copyRef = *copy;
+        if (typeid(copyRef) != typeid(lightmorph::example::ExternalImageContent) ||
             copy->renderID() != example.externalImageContent_->renderID()) {
             return false;
         }
     }
     example.externalImageContent_->didChange();
-    if (!renderer.renderIfNeeded() || ipr::example::externalImageRasterizerCount() != 1) {
+    if (!renderer.renderIfNeeded() || lightmorph::example::externalImageRasterizerCount() != 1) {
         return false;
     }
-    const std::weak_ptr<ipr::LayerContent> previous = example.externalImageContent_;
+    const std::weak_ptr<lightmorph::LayerContent> previous = example.externalImageContent_;
     applyExternalImageContent(example, example.variant_);
     if (!renderer.renderIfNeeded() ||
         !previous.expired() ||
-        ipr::example::externalImageRasterizerCount() != 1) {
+        lightmorph::example::externalImageRasterizerCount() != 1) {
         return false;
     }
     for (const auto &layer : example.externalImageLayers_) {
         layer->setContent(nullptr);
     }
     example.externalImageContent_.reset();
-    if (!renderer.renderIfNeeded() || ipr::example::externalImageRasterizerCount() != 0) {
+    if (!renderer.renderIfNeeded() || lightmorph::example::externalImageRasterizerCount() != 0) {
         return false;
     }
     applyExternalImageContent(example, example.variant_);
     if (!renderer.renderIfNeeded() ||
-        ipr::example::externalImageRasterizerCount() != 1 ||
+        lightmorph::example::externalImageRasterizerCount() != 1 ||
         renderer.validationIssueCount() != validation) {
         return false;
     }
-    IPR_TRACE(
+    LIGHTMORPH_TRACE(
         kLogCategory,
         "External image registry contracts passed: subtype, revision, shared execution, weak ownership, removal and restoration"
     );
@@ -585,7 +585,7 @@ bool verifyExternalImageOwnership(Example &example) {
 }
 
 void updateGalleryVariant(Example &example, int variant) {
-    using namespace ipr;
+    using namespace lightmorph;
     example.moving_->setPosition(variant == 0 ? Point{104, 104} : Point{124, 104});
     example.moving_->setBackgroundColor(
         variant == 0
@@ -620,7 +620,7 @@ void updateGalleryVariant(Example &example, int variant) {
 }
 
 void configureGallery(Example &example) {
-    using namespace ipr;
+    using namespace lightmorph;
     registerExampleFilter();
     example::registerExternalImageContentFactory();
 
@@ -1061,7 +1061,7 @@ void configureGallery(Example &example) {
     example.renderer_.setLayer(example.root_);
 }
 
-bool auditClean(const ipr::vulkan::LayerRenderer &renderer) {
+bool auditClean(const lightmorph::vulkan::LayerRenderer &renderer) {
     const auto &encoder = renderer.frameEncoder();
     const auto &metrics = renderer.frameMetrics();
     return encoder.undeclaredAccessCount() == 0 &&
@@ -1071,30 +1071,30 @@ bool auditClean(const ipr::vulkan::LayerRenderer &renderer) {
         encoder.invalidBlitStepCount() == 0 &&
         encoder.invalidDrawStepCount() == 0 &&
         encoder.failedOperationCount() == 0 &&
-        metrics.reasons[static_cast<size_t>(ipr::RenderPassReason::unattributed)].passes == 0 &&
+        metrics.reasons[static_cast<size_t>(lightmorph::RenderPassReason::unattributed)].passes == 0 &&
         renderer.validationIssueCount() == 0;
 }
 
 } // namespace
 
-extern "C" JNIEXPORT jlong JNICALL Java_me_ktiays_ipr_example_MainActivity_createRenderer(
+extern "C" JNIEXPORT jlong JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_createRenderer(
     JNIEnv *,
     jclass,
     jboolean validation,
     jint scenario,
     jboolean capture
 ) {
-    ipr::android::installDiagnosticSink();
-    ipr::vulkan::Device::Options options;
+    lightmorph::android::installDiagnosticSink();
+    lightmorph::vulkan::Device::Options options;
     options.enablesValidation = static_cast<bool>(validation);
     options.enablesSurfaceExtensions = true;
-    auto device = ipr::vulkan::Device::create(options);
+    auto device = lightmorph::vulkan::Device::create(options);
     if (!device) {
-        IPR_REPORT_ERROR(kLogCategory, "Failed to create Vulkan device");
+        LIGHTMORPH_REPORT_ERROR(kLogCategory, "Failed to create Vulkan device");
         return 0;
     }
     auto result = std::make_unique<Example>(std::move(device), scenario);
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     result->renderer_.setCapturesFrames(static_cast<bool>(capture));
     #else
     (void)capture;
@@ -1113,7 +1113,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_me_ktiays_ipr_example_MainActivity_creat
     return reinterpret_cast<jlong>(result.release());
 }
 
-extern "C" JNIEXPORT void JNICALL Java_me_ktiays_ipr_example_MainActivity_destroyRenderer(
+extern "C" JNIEXPORT void JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_destroyRenderer(
     JNIEnv *,
     jclass,
     jlong handle
@@ -1121,7 +1121,7 @@ extern "C" JNIEXPORT void JNICALL Java_me_ktiays_ipr_example_MainActivity_destro
     delete exampleFromHandle(handle);
 }
 
-extern "C" JNIEXPORT jlong JNICALL Java_me_ktiays_ipr_example_MainActivity_acquireSurface(
+extern "C" JNIEXPORT jlong JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_acquireSurface(
     JNIEnv *environment,
     jclass,
     jobject surface
@@ -1132,7 +1132,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_me_ktiays_ipr_example_MainActivity_acqui
     return reinterpret_cast<jlong>(ANativeWindow_fromSurface(environment, surface));
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_attachSurface(
+extern "C" JNIEXPORT jboolean JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_attachSurface(
     JNIEnv *,
     jclass,
     jlong handle,
@@ -1155,7 +1155,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_at
     return attached;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_me_ktiays_ipr_example_MainActivity_detachSurface(
+extern "C" JNIEXPORT void JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_detachSurface(
     JNIEnv *,
     jclass,
     jlong handle
@@ -1168,7 +1168,7 @@ extern "C" JNIEXPORT void JNICALL Java_me_ktiays_ipr_example_MainActivity_detach
     }
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_resizeSurface(
+extern "C" JNIEXPORT jboolean JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_resizeSurface(
     JNIEnv *,
     jclass,
     jlong handle
@@ -1182,12 +1182,12 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
     return refreshed;
 }
 
-extern "C" JNIEXPORT jbyteArray JNICALL Java_me_ktiays_ipr_example_MainActivity_readFrame(
+extern "C" JNIEXPORT jbyteArray JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_readFrame(
     JNIEnv *environment,
     jclass,
     jlong handle
 ) {
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     auto *value = exampleFromHandle(handle);
     if (!value) {
         return nullptr;
@@ -1226,7 +1226,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_me_ktiays_ipr_example_MainActivity_
     #endif
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_render(
+extern "C" JNIEXPORT jboolean JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_render(
     JNIEnv *,
     jclass,
     jlong handle,
@@ -1255,7 +1255,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
         if (rendered) {
             if (!value->verifiedExternalImage_) {
                 if (!verifyExternalImageOwnership(*value)) {
-                    IPR_REPORT_ERROR(kLogCategory, "External image registry ownership contracts failed");
+                    LIGHTMORPH_REPORT_ERROR(kLogCategory, "External image registry ownership contracts failed");
                     return false;
                 }
                 value->verifiedExternalImage_ = true;
@@ -1263,15 +1263,15 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
             const auto &metrics = renderer.frameMetrics();
             if (metrics.compositePasses != 1 ||
                 metrics.projectionPasses != 2 ||
-                metrics.reasons[static_cast<size_t>(ipr::RenderPassReason::unattributed)].passes != 0 ||
+                metrics.reasons[static_cast<size_t>(lightmorph::RenderPassReason::unattributed)].passes != 0 ||
                 metrics.imageTextureBytes == 0) {
-                IPR_REPORT_ERROR(
+                LIGHTMORPH_REPORT_ERROR(
                     kLogCategory,
                     "External image content must composite its shared texture with attributed projection passes"
                 );
                 return false;
             }
-            IPR_TRACE(
+            LIGHTMORPH_TRACE(
                 kLogCategory,
                 "External image content variant ",
                 variant,
@@ -1286,7 +1286,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
 
     if (value->scenario_ == 24) {
         const auto logical = value->root_->bounds().size;
-        const std::array<ipr::Rect, 5> regions{{
+        const std::array<lightmorph::Rect, 5> regions{{
             {0.04, 0.07, 0.17, 0.13},
             {0.71, 0.04, 0.23, 0.19},
             {0.03, 0.76, 0.13, 0.18},
@@ -1295,7 +1295,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
         }};
         for (size_t index = 0; index < regions.size(); ++index) {
             const auto &region = regions[index];
-            const ipr::Size itemExtent{
+            const lightmorph::Size itemExtent{
                 region.size.width * logical.width,
                 region.size.height * logical.height,
             };
@@ -1306,20 +1306,20 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
             });
         }
         value->orientationLayers_.back()->setBackgroundColor(
-            variant == 0 ? ipr::Color{1, 0, 1, 1} : ipr::Color{0, 1, 1, 1}
+            variant == 0 ? lightmorph::Color{1, 0, 1, 1} : lightmorph::Color{0, 1, 1, 1}
         );
         const double angle = variant == 0 ? 0.5235987755982988 : -0.5235987755982988;
-        value->orientationLayers_.back()->setTransform(ipr::Transform3D::rotation(angle, 0, 0, 1));
+        value->orientationLayers_.back()->setTransform(lightmorph::Transform3D::rotation(angle, 0, 0, 1));
         value->variant_ = variant;
         const bool rendered = renderer.renderIfNeeded();
         if (rendered) {
             const auto &metrics = renderer.frameMetrics();
             if (metrics.compositePasses == 0 ||
-                metrics.reasons[static_cast<size_t>(ipr::RenderPassReason::unattributed)].passes != 0) {
-                IPR_REPORT_ERROR(kLogCategory, "Orientation fixture produced unattributed passes");
+                metrics.reasons[static_cast<size_t>(lightmorph::RenderPassReason::unattributed)].passes != 0) {
+                LIGHTMORPH_REPORT_ERROR(kLogCategory, "Orientation fixture produced unattributed passes");
                 return false;
             }
-            IPR_TRACE(
+            LIGHTMORPH_TRACE(
                 kLogCategory,
                 "Orientation variant ",
                 variant,
@@ -1353,13 +1353,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
                 !exactSolidCount ||
                 metrics.compositeDrawCalls == 0 ||
                 metrics.compositeDrawCalls >= metrics.compositeInstances) {
-                IPR_REPORT_ERROR(
+                LIGHTMORPH_REPORT_ERROR(
                     kLogCategory,
                     "Composite instances must preserve coverage and reduce draws in one presentation pass"
                 );
                 return false;
             }
-            IPR_TRACE(
+            LIGHTMORPH_TRACE(
                 kLogCategory,
                 value->scenario_ == 18 ? "Texture batches variant " : "Solid batches variant ",
                 variant,
@@ -1382,14 +1382,14 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
     const bool rendered = renderer.renderIfNeeded();
     if (rendered) {
         const auto &metrics = renderer.frameMetrics();
-        if (metrics.reasons[static_cast<size_t>(ipr::RenderPassReason::unattributed)].passes != 0 ||
+        if (metrics.reasons[static_cast<size_t>(lightmorph::RenderPassReason::unattributed)].passes != 0 ||
             renderer.validationIssueCount() != 0) {
-            IPR_REPORT_ERROR(kLogCategory, "Gallery frame produced unattributed passes or validation issues");
+            LIGHTMORPH_REPORT_ERROR(kLogCategory, "Gallery frame produced unattributed passes or validation issues");
             return false;
         }
         const uint64_t finalPasses =
-            metrics.reasons[static_cast<size_t>(ipr::RenderPassReason::final)].passes;
-        IPR_TRACE(
+            metrics.reasons[static_cast<size_t>(lightmorph::RenderPassReason::final)].passes;
+        LIGHTMORPH_TRACE(
             kLogCategory,
             "Presented variant ",
             variant,
@@ -1404,7 +1404,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_re
     return rendered;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_verifyRenderer(
+extern "C" JNIEXPORT jboolean JNICALL Java_io_github_niiihuel_lightmorph_example_MainActivity_verifyRenderer(
     JNIEnv *,
     jclass,
     jlong handle,
@@ -1425,7 +1425,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_ve
     };
 
     if (step == 0) {
-        IPR_TRACE(kLogCategory, "Android contracts started");
+        LIGHTMORPH_TRACE(kLogCategory, "Android contracts started");
         check(!renderer.renderIfNeeded() && !renderer.needsRedraw(), __LINE__);
         renderer.frameEncoder().setAuditsDeclarations(true);
         renderer.frameEncoder().setValidatesUsages(true);
@@ -1437,7 +1437,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_ve
         check(renderer.frameMetrics().backdropCaptures >= 1, __LINE__);
         check(renderer.frameMetrics().sdfFieldSurfaces >= 1, __LINE__);
     } else if (step == 1) {
-        const ipr::Point original = value->marker_->position();
+        const lightmorph::Point original = value->marker_->position();
         value->marker_->setPosition({original.x + 8.0, original.y});
         check(renderer.needsRedraw() && renderer.renderIfNeeded(), __LINE__);
         check(!renderer.frameMetrics().fullDamage && renderer.frameMetrics().damagePixels > 0, __LINE__);
@@ -1453,7 +1453,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_ve
         auto temporary = rectangle({16, 16, 24, 24}, {0.8f, 0.3f, 0.2f, 1});
         auto customFilter = std::make_shared<ExampleBrightnessFilter>();
         customFilter->setAmount(0.15);
-        std::weak_ptr<ipr::Filter> weakFilter = customFilter;
+        std::weak_ptr<lightmorph::Filter> weakFilter = customFilter;
         temporary->setFilters({customFilter});
         value->root_->addSublayer(temporary);
         check(renderer.renderIfNeeded(), __LINE__);
@@ -1467,8 +1467,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_ve
 
         size_t unregisteredErrors = 0;
         {
-            ipr::ScopedDiagnosticSink sink([&](const ipr::Diagnostic &diagnostic) {
-                if (diagnostic.level == ipr::DiagnosticLevel::Error) {
+            lightmorph::ScopedDiagnosticSink sink([&](const lightmorph::Diagnostic &diagnostic) {
+                if (diagnostic.level == lightmorph::DiagnosticLevel::Error) {
                     ++unregisteredErrors;
                 }
             });
@@ -1482,29 +1482,29 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_ve
         }
         check(auditClean(renderer), __LINE__);
     } else if (step == 3) {
-        const size_t before = ipr::example::externalImageRasterizerCount();
-        auto externalContent = std::make_shared<ipr::example::ExternalImageContent>(
+        const size_t before = lightmorph::example::externalImageRasterizerCount();
+        auto externalContent = std::make_shared<lightmorph::example::ExternalImageContent>(
             std::make_shared<ExternalImageSource>(1)
         );
-        std::weak_ptr<ipr::LayerContent> weakContent = externalContent;
+        std::weak_ptr<lightmorph::LayerContent> weakContent = externalContent;
         auto holder = rectangle({8, 8, 16, 16}, {0, 0, 0, 0});
         holder->setContent(externalContent);
         value->root_->addSublayer(holder);
         check(renderer.renderIfNeeded(), __LINE__);
-        check(ipr::example::externalImageRasterizerCount() == before + 1, __LINE__);
+        check(lightmorph::example::externalImageRasterizerCount() == before + 1, __LINE__);
         holder->setContent(nullptr);
         holder->removeFromSuperlayer();
         holder.reset();
         externalContent.reset();
         check(renderer.renderIfNeeded(), __LINE__);
         check(weakContent.expired(), __LINE__);
-        check(ipr::example::externalImageRasterizerCount() == before, __LINE__);
+        check(lightmorph::example::externalImageRasterizerCount() == before, __LINE__);
         check(auditClean(renderer), __LINE__);
     } else if (step == 4) {
         size_t filterErrors = 0;
         {
-            ipr::ScopedDiagnosticSink sink([&](const ipr::Diagnostic &diagnostic) {
-                if (diagnostic.level == ipr::DiagnosticLevel::Error) {
+            lightmorph::ScopedDiagnosticSink sink([&](const lightmorph::Diagnostic &diagnostic) {
+                if (diagnostic.level == lightmorph::DiagnosticLevel::Error) {
                     ++filterErrors;
                 }
             });
@@ -1526,12 +1526,12 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_ve
         const auto originalSampling = shape->minificationFilter();
         shape->setFillColor({1, 0, 0, 0.6f});
         check(renderer.renderIfNeeded(), __LINE__);
-        shape->setMinificationFilter(ipr::ContentFilter::Trilinear);
+        shape->setMinificationFilter(lightmorph::ContentFilter::Trilinear);
         check(renderer.renderIfNeeded(), __LINE__);
-        auto shared = std::make_shared<ipr::Layer>();
+        auto shared = std::make_shared<lightmorph::Layer>();
         shared->setFrame({0, 0, 12, 12});
         shared->setContent(shape->content());
-        shared->setMinificationFilter(ipr::ContentFilter::Trilinear);
+        shared->setMinificationFilter(lightmorph::ContentFilter::Trilinear);
         value->root_->addSublayer(shared);
         check(renderer.renderIfNeeded(), __LINE__);
         shared->removeFromSuperlayer();
@@ -1551,8 +1551,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_ve
 
         size_t portalErrors = 0;
         {
-            ipr::ScopedDiagnosticSink sink([&](const ipr::Diagnostic &diagnostic) {
-                if (diagnostic.level == ipr::DiagnosticLevel::Error) {
+            lightmorph::ScopedDiagnosticSink sink([&](const lightmorph::Diagnostic &diagnostic) {
+                if (diagnostic.level == lightmorph::DiagnosticLevel::Error) {
                     ++portalErrors;
                 }
             });
@@ -1589,20 +1589,20 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_MainActivity_ve
     }
 
     if (passed && step == 9) {
-        IPR_TRACE(
+        LIGHTMORPH_TRACE(
             kLogCategory,
             "Android contracts passed: audits, damage, external registries, filters, shapes, images, portals, shadows, transient purge and swapchain retirement"
         );
     } else if (!passed) {
         for (const int line : failedLines) {
-            IPR_TRACE(kLogCategory, "Contract failed at line ", line);
+            LIGHTMORPH_TRACE(kLogCategory, "Contract failed at line ", line);
         }
-        IPR_REPORT_ERROR(kLogCategory, "Android contract checks failed");
+        LIGHTMORPH_REPORT_ERROR(kLogCategory, "Android contract checks failed");
     }
     return passed;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_BitmapFixtures_setBitmap(
+extern "C" JNIEXPORT jboolean JNICALL Java_io_github_niiihuel_lightmorph_example_BitmapFixtures_setBitmap(
     JNIEnv *environment,
     jclass,
     jlong handle,
@@ -1613,8 +1613,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_BitmapFixtures_
     if (!value || slot < 0 || static_cast<size_t>(slot) >= value->bitmaps_.size()) {
         return false;
     }
-    ipr::DiagnosticGate gate;
-    auto source = ipr::android::copyBitmapImageSource(environment, bitmap, gate);
+    lightmorph::DiagnosticGate gate;
+    auto source = lightmorph::android::copyBitmapImageSource(environment, bitmap, gate);
     if (!source) {
         return false;
     }
@@ -1629,13 +1629,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_BitmapFixtures_
         );
         ok &= !source->rasterizesOnOwningThread();
         if (slot < 2) {
-            ok &= size == ipr::Size{8, 4} && !source->isOpaque();
+            ok &= size == lightmorph::Size{8, 4} && !source->isOpaque();
             ok &= source->rasterizeRegion({0, 2, 1, 1}, pixels);
             ok &= pixels == std::vector<uint8_t>{112, 32, 16, 128};
             ok &= source->rasterizeRegion({4, 2, 1, 1}, pixels);
             ok &= pixels == std::vector<uint8_t>{0, 0, 0, 0};
         } else if (slot == 3) {
-            ok &= size == ipr::Size{3, 2} && !source->isOpaque();
+            ok &= size == lightmorph::Size{3, 2} && !source->isOpaque();
             ok &= source->rasterizeRegion({0, 0, 3, 2}, pixels);
             ok &= pixels == std::vector<uint8_t>{
                 0, 0, 0, 0,
@@ -1646,7 +1646,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_BitmapFixtures_
                 0, 0, 0, 0,
             };
         } else {
-            ok &= size == ipr::Size{3, 2} && source->isOpaque();
+            ok &= size == lightmorph::Size{3, 2} && source->isOpaque();
             ok &= source->rasterizeRegion({0, 1, 1, 1}, pixels);
             ok &= pixels == std::vector<uint8_t>{255, 0, 0, 255};
         }
@@ -1654,7 +1654,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_BitmapFixtures_
         ok &= !source->rasterizeRegion({0.5, 0, 1, 1}, pixels);
         ok &= !source->rasterizeRegion({size.width, 0, 1, 1}, pixels);
         ok &= !source->rasterizeRegion({0, 0, 0, 1}, pixels);
-        ipr::ImageContent content(source);
+        lightmorph::ImageContent content(source);
         ok &= content.copyPixels(
             static_cast<size_t>(size.width) + 1,
             static_cast<size_t>(size.height) + 1,
@@ -1671,32 +1671,32 @@ extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_BitmapFixtures_
         return ok;
     }).get();
     if (!verified) {
-        IPR_REPORT_ERROR(kLogCategory, "Bitmap pixel, region or threading contracts failed");
+        LIGHTMORPH_REPORT_ERROR(kLogCategory, "Bitmap pixel, region or threading contracts failed");
         return false;
     }
-    auto content = std::make_shared<ipr::ImageContent>(std::move(source));
+    auto content = std::make_shared<lightmorph::ImageContent>(std::move(source));
     value->bitmaps_[slot]->setContent(content);
     if (slot == 0) {
         value->filteredImage_->setContent(content);
         value->roundedImage_->setContent(content);
     }
-    IPR_TRACE(kLogCategory, "Bitmap source contracts passed for slot ", slot);
+    LIGHTMORPH_TRACE(kLogCategory, "Bitmap source contracts passed for slot ", slot);
     return true;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_me_ktiays_ipr_example_BitmapFixtures_verifyRejectedBitmap(
+extern "C" JNIEXPORT jboolean JNICALL Java_io_github_niiihuel_lightmorph_example_BitmapFixtures_verifyRejectedBitmap(
     JNIEnv *environment,
     jclass,
     jobject bitmap
 ) {
     size_t errors = 0;
-    ipr::ScopedDiagnosticSink capture([&](const ipr::Diagnostic &diagnostic) {
-        if (diagnostic.level == ipr::DiagnosticLevel::Error) {
+    lightmorph::ScopedDiagnosticSink capture([&](const lightmorph::Diagnostic &diagnostic) {
+        if (diagnostic.level == lightmorph::DiagnosticLevel::Error) {
             ++errors;
         }
     });
-    ipr::DiagnosticGate gate;
-    const auto first = ipr::android::copyBitmapImageSource(environment, bitmap, gate);
-    const auto second = ipr::android::copyBitmapImageSource(environment, bitmap, gate);
+    lightmorph::DiagnosticGate gate;
+    const auto first = lightmorph::android::copyBitmapImageSource(environment, bitmap, gate);
+    const auto second = lightmorph::android::copyBitmapImageSource(environment, bitmap, gate);
     return !first && !second && errors == 1 && !environment->ExceptionCheck();
 }

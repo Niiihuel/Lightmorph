@@ -5,7 +5,7 @@
 
 #include "Vulkan/DeviceMemory.h"
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 VkResult allocateDeviceMemory(
     VkDevice device,
@@ -48,4 +48,4 @@ VkResult allocateDeviceMemory(
     return result;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

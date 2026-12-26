@@ -6,7 +6,7 @@ Copyright (c) 2026 ktiays. All rights reserved.
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>IPR WebGL 2 Tests</title>
+    <title>Lightmorph WebGL 2 Tests</title>
     <style>
         body {
             margin: 24px;
@@ -28,16 +28,16 @@ Copyright (c) 2026 ktiays. All rights reserved.
 </head>
 <body>
     <canvas id="canvas" width="128" height="128"></canvas>
-    <pre id="results">Running IPR WebGL 2 tests…</pre>
+    <pre id="results">Running Lightmorph WebGL 2 tests…</pre>
     <script>
         function renderTestDOM() {
-            const state = window['iprTestResults'];
+            const state = window['lightmorphTestResults'];
             const header = state.done
                 ? ('FINAL_SUMMARY: ' + state.passed + '/' + state.total + ' passed, ' + state.failures + ' failed (' + state.adapter + ')')
                 : ('RUNNING (' + state.passed + '/' + state.total + ' passed, ' + state.failures + ' failed) — current: ' + (state.current || 'starting'));
             document.getElementById('results').textContent = header + '\n\n' + state.log.join('\n');
         }
-        window['iprTestResults'] = {
+        window['lightmorphTestResults'] = {
             done: false,
             current: '',
             total: 0,
@@ -46,19 +46,19 @@ Copyright (c) 2026 ktiays. All rights reserved.
             failedCases: [],
             log: [],
         };
-        window['iprBeginTest'] = function(suite, name) {
-            const state = window['iprTestResults'];
+        window['lightmorphBeginTest'] = function(suite, name) {
+            const state = window['lightmorphTestResults'];
             state.current = suite + '.' + name;
             renderTestDOM();
         };
-        window['iprLogDiagnostic'] = function(text) {
-            const state = window['iprTestResults'];
+        window['lightmorphLogDiagnostic'] = function(text) {
+            const state = window['lightmorphTestResults'];
             state.log.push('[DIAG] ' + text);
-            console.error('IPR_DIAG: ' + text);
+            console.error('LIGHTMORPH_DIAG: ' + text);
             renderTestDOM();
         };
-        window['iprRecordTestResult'] = function(suite, name, passed, message) {
-            const state = window['iprTestResults'];
+        window['lightmorphRecordTestResult'] = function(suite, name, passed, message) {
+            const state = window['lightmorphTestResults'];
             state.total += 1;
             const fullName = suite + '.' + name;
             if (passed) {
@@ -72,22 +72,22 @@ Copyright (c) 2026 ktiays. All rights reserved.
             }
             renderTestDOM();
         };
-        window['iprFinishTests'] = function(adapter) {
-            const state = window['iprTestResults'];
+        window['lightmorphFinishTests'] = function(adapter) {
+            const state = window['lightmorphTestResults'];
             state.adapter = adapter;
             state.current = 'done';
             state.done = true;
             renderTestDOM();
             const summary = state.passed + '/' + state.total + ' passed, ' + state.failures + ' failed (' + adapter + ')';
-            console.log('IPR_WEBGL_TESTS ' + summary);
+            console.log('LIGHTMORPH_WEBGL_TESTS ' + summary);
         };
         window.addEventListener('error', (event) => {
-            const state = window['iprTestResults'];
+            const state = window['lightmorphTestResults'];
             state.log.push('[UNCAUGHT_ERROR] ' + (event.message || String(event.error || event)));
             renderTestDOM();
         });
         window.addEventListener('unhandledrejection', (event) => {
-            const state = window['iprTestResults'];
+            const state = window['lightmorphTestResults'];
             state.log.push('[UNHANDLED_REJECTION] ' + String(event.reason));
             renderTestDOM();
         });
@@ -95,7 +95,7 @@ Copyright (c) 2026 ktiays. All rights reserved.
             canvas: document.getElementById('canvas'),
             print: (text) => console.log(text),
             printErr: (text) => {
-                const state = window['iprTestResults'];
+                const state = window['lightmorphTestResults'];
                 state.log.push('[STDERR] ' + text);
                 console.error(text);
                 renderTestDOM();

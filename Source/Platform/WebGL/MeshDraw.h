@@ -13,7 +13,7 @@
 #include <array>
 #include <cstdint>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// The parameters of `Shaders/MeshDraw.glsl` (Metal's `shader::MeshUniforms`) in `std140`.
 struct MeshParameters {
@@ -61,4 +61,4 @@ private:
     GLuint vertexArray_ = 0;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

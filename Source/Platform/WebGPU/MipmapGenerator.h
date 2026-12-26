@@ -11,7 +11,7 @@
 #include "WebGPU/Texture.h"
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Generates a texture's mipmap levels from level 0, as `BlitStepKind::generateMipmaps` and
 /// `encodeMipmapChain` ask. WebGPU has no
@@ -46,4 +46,4 @@ private:
     BindGroupCache bindGroups_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

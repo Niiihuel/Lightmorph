@@ -18,7 +18,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// What a blur, a variable blur or a glass executes in: the frame's encoder and uploads, the frame's pool
 /// for its levels, chains and outputs, and the renderer's surface table.
@@ -106,4 +106,4 @@ bool encodeBlurBatchStage(
     std::string &failure
 );
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

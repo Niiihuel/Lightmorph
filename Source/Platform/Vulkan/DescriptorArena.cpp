@@ -7,7 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include <array>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -43,7 +43,7 @@ VkDescriptorPool DescriptorArena::createPool() {
 
     VkDescriptorPool pool = VK_NULL_HANDLE;
     if (vkCreateDescriptorPool(device_.device(), &poolInfo, nullptr, &pool) != VK_SUCCESS) {
-        IPR_REPORT_ERROR(kCategory, "vkCreateDescriptorPool failed");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateDescriptorPool failed");
         return VK_NULL_HANDLE;
     }
     return pool;
@@ -87,7 +87,7 @@ VkDescriptorSet DescriptorArena::allocate(
         activePools_.push_back(created);
         descriptorSet = tryAllocateFrom(created);
         if (descriptorSet == VK_NULL_HANDLE) {
-            IPR_REPORT_ERROR(kCategory, "vkAllocateDescriptorSets failed on fresh pool");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "vkAllocateDescriptorSets failed on fresh pool");
             return VK_NULL_HANDLE;
         }
     }
@@ -186,4 +186,4 @@ void DescriptorArena::purge() {
     }
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

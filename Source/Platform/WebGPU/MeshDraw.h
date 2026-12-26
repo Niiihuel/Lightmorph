@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The parameters of `Shaders/MeshDraw.wgsl` (Metal's `shader::MeshUniforms`), in WGSL's storage layout.
 struct MeshParameters {
@@ -65,4 +65,4 @@ private:
     std::unordered_map<uint32_t, RenderPipelineHandle> pipelines_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

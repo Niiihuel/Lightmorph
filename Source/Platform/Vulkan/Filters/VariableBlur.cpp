@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 using rendering::SurfaceRef;
 
@@ -746,4 +746,4 @@ SurfaceRef VariableBlurPipelines::draw(
     return output;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

@@ -14,7 +14,7 @@
 #include <string>
 #include <utility>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -35,7 +35,7 @@ void checkFactoryRegistration(bool frozenInput, const char *registry) {
     if (frozenInput || liveRenderThreads.load() == 0) {
         return;
     }
-    IPR_REPORT_MISUSE(
+    LIGHTMORPH_REPORT_MISUSE(
         "RenderThread",
         "a ",
         registry,
@@ -217,7 +217,7 @@ uint64_t RenderThread::renderedFrames() const {
 }
 
 void RenderThread::run(std::shared_ptr<State> state, id<MTLDevice> device, std::function<void(LayerRenderer &)> configure) {
-    pthread_setname_np("IPR Render");
+    pthread_setname_np("Lightmorph Render");
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
     setRequiresFrozenInput(true);
     std::unique_ptr<LayerRenderer> renderer;
@@ -286,9 +286,9 @@ void RenderThread::run(std::shared_ptr<State> state, id<MTLDevice> device, std::
                 try {
                     rendered = renderer->renderIfNeeded();
                 } catch (const std::exception &error) {
-                    IPR_REPORT_ERROR("RenderThread", "frame failed: ", error.what());
+                    LIGHTMORPH_REPORT_ERROR("RenderThread", "frame failed: ", error.what());
                 } catch (...) {
-                    IPR_REPORT_ERROR("RenderThread", "frame failed");
+                    LIGHTMORPH_REPORT_ERROR("RenderThread", "frame failed");
                 }
                 if (rendered) {
                     ++state->renderedFrames;
@@ -329,4 +329,4 @@ void RenderThread::run(std::shared_ptr<State> state, id<MTLDevice> device, std::
     state->condition.notify_all();
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

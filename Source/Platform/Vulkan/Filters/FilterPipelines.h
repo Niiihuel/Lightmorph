@@ -19,7 +19,7 @@
 #include <span>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Storage-buffer layout describing a pass's sampled input region (`Shaders/Filter.frag`, `VariableBlur`).
 struct InputRegionData {
@@ -150,4 +150,4 @@ private:
     std::unordered_map<uint64_t, VkPipeline> vibrantCompositePipelines_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

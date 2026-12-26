@@ -9,7 +9,7 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr::testing;
+using namespace lightmorph::testing;
 
 namespace {
 
@@ -141,7 +141,7 @@ void flickerMeasuresErrorChangesBetweenFrames() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"rawEqualityIsBitExact", rawEqualityIsBitExact},
         {"rawEqualityReadsRowPadding", rawEqualityReadsRowPadding},
         {"halfFloatTargetsDecode", halfFloatTargetsDecode},

@@ -4,10 +4,10 @@
 //
 
 // An SDF effect drawn in the destination's composite pass (CompositeSDFEffect.wgsl), one program per effect
-// kind (`IPR_SDF_EFFECT_KIND`). Assembled after Composite.glsl, SDFElement.glsl and SDFEffect.glsl. The field
+// kind (`LIGHTMORPH_SDF_EFFECT_KIND`). Assembled after Composite.glsl, SDFElement.glsl and SDFEffect.glsl. The field
 // is `sourceTexture`, read nearest.
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 // Metal's `inputSize`: the effect's input in pixels.
 layout(std140) uniform SDFInputSize {
@@ -21,7 +21,7 @@ void main() {
     vec2 pixel = mix(vAtlasRect.xy, vAtlasRect.zw, t) * sdfInputSize;
     // Metal's `compositeCoverage`: the clips' and edges' coverage times the opacity.
     float coverage = vOpacity * compositeCoverage(t);
-    vec4 color = IPR_SDF_EFFECT_COLOR(effectTexel(effect.field, sourceTexture, pixel));
+    vec4 color = LIGHTMORPH_SDF_EFFECT_COLOR(effectTexel(effect.field, sourceTexture, pixel));
     // The effect's colour times the draw colour's tint (one unless a fold tints the layer's node colour) and the
     // coverage.
     fragColor = color * (vec4(vTint.rgb, 1.0) * coverage);

@@ -16,10 +16,10 @@
 #include <cstdlib>
 #include <memory>
 
-using namespace ipr;
-using namespace ipr::webgpu;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgpu;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -131,7 +131,7 @@ void testPipelinesCompileForEveryVariant() {
     for (uint32_t kind = 0; kind < 6; ++kind) {
         CHECK(filters.hasPipeline(static_cast<FilterPipelines::Kind>(kind), WGPUTextureFormat_BGRA8Unorm));
     }
-    CHECK(iprtest::waitForSubmittedWork(fixture.device));
+    CHECK(lightmorphtest::waitForSubmittedWork(fixture.device));
     requireNoDeviceErrors(errors);
 }
 
@@ -148,7 +148,7 @@ void testSolidFillsBlendSourceOver() {
         }
     ));
     fixture.drawRun(target);
-    const auto contents = iprtest::readTexture(fixture.device, *texture(target));
+    const auto contents = lightmorphtest::readTexture(fixture.device, *texture(target));
     CHECK(contents.has_value());
     CHECK(near(contents->texel(8, 8), {0, 0, 255, 255}));
     CHECK(near(contents->texel(40, 40), {128, 0, 0, 128}));
@@ -170,7 +170,7 @@ void testGroupSurfaceDrawsInTheDestinationSpace() {
             // Destination rectangle (24..56, 40..56) of a 128 x 128 destination, drawn into a 64 x 64 scissor.
             fixture.batches.push_back(solidBatch(rendering::CompositeVariant::Plain, {solidEntry(Rect(24, 40, 32, 16), {1, 0, 0, 1}, 1)}));
             fixture.drawRun(target, {128, 128}, origin, 64, 64);
-            const auto contents = iprtest::readTexture(fixture.device, *texture(target));
+            const auto contents = lightmorphtest::readTexture(fixture.device, *texture(target));
             CHECK(contents.has_value());
             const uint32_t left = static_cast<uint32_t>(24 - origin.x);
             const uint32_t top = static_cast<uint32_t>(40 - origin.y);
@@ -192,7 +192,7 @@ void testGroupSurfaceDrawsInTheDestinationSpace() {
     const rendering::SurfaceRef target = emptyScissor.acquire(64, 64);
     emptyScissor.batches.push_back(solidBatch(rendering::CompositeVariant::Plain, {solidEntry(Rect(0, 0, 64, 64), {1, 0, 0, 1}, 1)}));
     emptyScissor.drawRun(target, {128, 128}, {16, 32}, 0, 64);
-    const auto cleared = iprtest::readTexture(emptyScissor.device, *texture(target));
+    const auto cleared = lightmorphtest::readTexture(emptyScissor.device, *texture(target));
     CHECK(cleared.has_value());
     CHECK(near(cleared->texel(8, 8), {0, 0, 0, 0}));
     requireNoDeviceErrors(errors);
@@ -257,7 +257,7 @@ void testGroupSurfacePlacesShadowMesh() {
     fixture.batches.push_back(makeShadowMeshBatch(Rect(24, 40, 32, 32)));
     fixture.batches.push_back(makeShadowMeshBatch(Rect(96, 104, 32, 32)));
     fixture.drawRun(target, {128, 128}, {16, 32});
-    const auto contents = iprtest::readTexture(fixture.device, *texture(target));
+    const auto contents = lightmorphtest::readTexture(fixture.device, *texture(target));
     CHECK(contents.has_value());
     // Layer (24..56, 40..72) is punched out at surface texel (24, 24); the +8px X shadow halo at
     // destination (59, 56) lands on surface texel (43, 24).
@@ -283,7 +283,7 @@ void testCircularClipRoundsCorners() {
     // The instance evaluates the clip (Core's batcher sets the mask; `compositeVariant`).
     fixture.batches.back().items.front().instance.clips = 1;
     fixture.drawRun(target);
-    const auto contents = iprtest::readTexture(fixture.device, *texture(target));
+    const auto contents = lightmorphtest::readTexture(fixture.device, *texture(target));
     CHECK(contents.has_value());
     // The quad's corner texels lie outside the 8-point corner arcs; its center and edge midpoints do not.
     CHECK(near(contents->texel(16, 16), {0, 0, 0, 0}));
@@ -320,7 +320,7 @@ void testTexturedBatchSamplesItsSurface() {
     fixture.batches.push_back(batch);
     fixture.drawRun(target);
     // The run declares the surface it samples.
-    const auto contents = iprtest::readTexture(fixture.device, *texture(target));
+    const auto contents = lightmorphtest::readTexture(fixture.device, *texture(target));
     CHECK(contents.has_value());
     CHECK(near(contents->texel(10, 30), {0, 255, 0, 255}));
     CHECK(near(contents->texel(50, 30), {0, 0, 0, 0}));
@@ -330,7 +330,7 @@ void testTexturedBatchSamplesItsSurface() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"PipelinesCompileForEveryVariant", testPipelinesCompileForEveryVariant},
         {"SolidFillsBlendSourceOver", testSolidFillsBlendSourceOver},
         {"CircularClipRoundsCorners", testCircularClipRoundsCorners},

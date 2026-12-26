@@ -10,7 +10,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace ipr::bridge {
+namespace lightmorph::bridge {
 
 namespace {
 
@@ -20,22 +20,22 @@ os_log_t logForCategory(const char *category) {
     const std::lock_guard<std::mutex> lock(mutex);
     auto &log = logs[category];
     if (!log) {
-        log = os_log_create("me.ktiays.IPR", category);
+        log = os_log_create("io.github.niiihuel.Lightmorph", category);
     }
     return log;
 }
 
-void reportToSystemLog(const ipr::Diagnostic &diagnostic) {
+void reportToSystemLog(const lightmorph::Diagnostic &diagnostic) {
     os_log_t log = logForCategory(diagnostic.category);
     const std::string text(diagnostic.message);
     switch (diagnostic.level) {
-        case ipr::DiagnosticLevel::Error:
+        case lightmorph::DiagnosticLevel::Error:
             os_log_error(log, "%{public}s", text.c_str());
             break;
-        case ipr::DiagnosticLevel::Misuse:
+        case lightmorph::DiagnosticLevel::Misuse:
             os_log_fault(log, "%{public}s", text.c_str());
             break;
-        case ipr::DiagnosticLevel::Trace:
+        case lightmorph::DiagnosticLevel::Trace:
             os_log_debug(log, "%{public}s", text.c_str());
             break;
     }
@@ -45,10 +45,10 @@ void reportToSystemLog(const ipr::Diagnostic &diagnostic) {
 
 void installSystemLogSink() {
     static const bool installed = [] {
-        ipr::setDiagnosticSink(reportToSystemLog);
+        lightmorph::setDiagnosticSink(reportToSystemLog);
         return true;
     }();
     (void)installed;
 }
 
-} // namespace ipr::bridge
+} // namespace lightmorph::bridge

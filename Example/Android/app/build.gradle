@@ -4,11 +4,11 @@ plugins {
     id 'com.android.application'
 }
 android {
-    namespace 'me.ktiays.ipr.example'
+    namespace 'io.github.niiihuel.lightmorph.example'
     compileSdk 36
     ndkVersion '29.0.14206865'
     defaultConfig {
-        applicationId 'me.ktiays.ipr.example'
+        applicationId 'io.github.niiihuel.lightmorph.example'
         minSdk 26
         targetSdk 36
         versionCode 1
@@ -23,8 +23,8 @@ android {
         }
     }
     // Validation libraries are opt-in, local and debug-only; never ship them in release APKs.
-    if (project.hasProperty('iprValidationLayers')) {
-        sourceSets.debug.jniLibs.srcDirs += [project.property('iprValidationLayers')]
+    if (project.hasProperty('lightmorphValidationLayers')) {
+        sourceSets.debug.jniLibs.srcDirs += [project.property('lightmorphValidationLayers')]
     }
     externalNativeBuild {
         cmake {

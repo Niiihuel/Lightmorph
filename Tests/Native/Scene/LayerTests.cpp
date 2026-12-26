@@ -18,7 +18,7 @@
 #include <stdexcept>
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 int main() {
     try {
@@ -26,11 +26,11 @@ int main() {
             // Layer mask ownership: the mask's superlayer
             // is the masked layer, but it is not a sublayer; a layer that is a sublayer or another layer's mask is
             // taken from there; removing it from its superlayer clears the mask.
-            auto layer = std::make_shared<ipr::Layer>();
-            auto other = std::make_shared<ipr::Layer>();
-            auto mask = std::make_shared<ipr::Layer>();
-            std::vector<ipr::LayerChange> changes;
-            layer->setChangeHandler([&](ipr::LayerChange change) {
+            auto layer = std::make_shared<lightmorph::Layer>();
+            auto other = std::make_shared<lightmorph::Layer>();
+            auto mask = std::make_shared<lightmorph::Layer>();
+            std::vector<lightmorph::LayerChange> changes;
+            layer->setChangeHandler([&](lightmorph::LayerChange change) {
                 changes.push_back(change);
             });
             const auto revision = layer->rasterRevision();
@@ -38,7 +38,7 @@ int main() {
             require(layer->mask() == mask && mask->superlayer() == layer.get(), "the mask's superlayer is the masked layer");
             require(mask->maskedLayer() == layer.get() && layer->sublayers().empty(), "the mask is not a sublayer");
             require(!layer->setMask(mask), "the same mask changes nothing");
-            require(!changes.empty() && changes.front() == ipr::LayerChange::Hierarchy, "a new mask is a hierarchy change");
+            require(!changes.empty() && changes.front() == lightmorph::LayerChange::Hierarchy, "a new mask is a hierarchy change");
             require(layer->rasterRevision() > revision, "a new mask invalidates the layer's raster");
             const auto maskRevision = layer->rasterRevision();
             mask->setOpacity(0.5);
@@ -52,7 +52,7 @@ int main() {
             mask->removeFromSuperlayer();
             require(!layer->mask() && !mask->superlayer(), "removing a mask from its superlayer clears the mask");
             layer->setMask(mask);
-            auto replacement = std::make_shared<ipr::Layer>();
+            auto replacement = std::make_shared<lightmorph::Layer>();
             layer->setMask(replacement);
             require(!mask->superlayer() && layer->mask() == replacement, "a replaced mask is detached");
             layer->setMask(nullptr);
@@ -64,7 +64,7 @@ int main() {
                 threw = true;
             }
             require(threw, "a layer cannot mask itself");
-            auto child = std::make_shared<ipr::Layer>();
+            auto child = std::make_shared<lightmorph::Layer>();
             layer->addSublayer(child);
             threw = false;
             try {
@@ -83,7 +83,7 @@ int main() {
             require(threw, "a background layer belongs to its layer");
             require(!layer->invertsMask() && layer->setInvertsMask(true) && layer->invertsMask(), "invertsMask defaults to false");
             {
-                auto owner = std::make_shared<ipr::Layer>();
+                auto owner = std::make_shared<lightmorph::Layer>();
                 owner->setMask(mask);
             }
             require(!mask->superlayer(), "a destroyed layer leaves its mask without a superlayer");
@@ -94,39 +94,39 @@ int main() {
         {
             // Layer background color: a layer-owned shape over the bounds, matching the corner
             // radii and curve, made for the first visible color and never a sublayer.
-            auto layer = std::make_shared<ipr::Layer>();
+            auto layer = std::make_shared<lightmorph::Layer>();
             layer->setBounds({10, 20, 40, 30});
             layer->setCornerRadius(6);
             layer->setBackgroundColor({0, 0, 0, 0});
             require(!layer->backgroundLayer(), "a clear background makes no shape");
             const auto revision = layer->rasterRevision();
             layer->setBackgroundColor({1, 0, 0, 1});
-            const auto background = std::dynamic_pointer_cast<ipr::ShapeLayer>(layer->backgroundLayer());
+            const auto background = std::dynamic_pointer_cast<lightmorph::ShapeLayer>(layer->backgroundLayer());
             require(background && layer->sublayers().empty(), "the background is a shape, not a sublayer");
             require(background->superlayer() == layer.get(), "the background reports its layer");
             require(layer->rasterRevision() > revision, "a background invalidates the layer's raster");
-            require(background->fillColor() == ipr::Color{1, 0, 0, 1}, "background fill");
+            require(background->fillColor() == lightmorph::Color{1, 0, 0, 1}, "background fill");
             require(background->uniformFillColor().has_value(), "the background is a uniform fill");
             require(
-                background->bounds() == ipr::Rect(0, 0, 40, 30) &&
-                    background->position() == ipr::Point{30, 35},
+                background->bounds() == lightmorph::Rect(0, 0, 40, 30) &&
+                    background->position() == lightmorph::Point{30, 35},
                 "the background covers the bounds at their origin"
             );
             require(
                 background->cornerRadius() == 6 && background->clipToBounds(),
                 "the background takes the corners"
             );
-            layer->setCornerCurve(ipr::CornerCurve::Circular);
+            layer->setCornerCurve(lightmorph::CornerCurve::Circular);
             layer->setBounds({0, 0, 50, 10});
             require(
-                background->cornerCurve() == ipr::CornerCurve::Circular, "the background follows the curve"
+                background->cornerCurve() == lightmorph::CornerCurve::Circular, "the background follows the curve"
             );
-            require(background->bounds() == ipr::Rect(0, 0, 50, 10), "the background follows the bounds");
+            require(background->bounds() == lightmorph::Rect(0, 0, 50, 10), "the background follows the bounds");
             size_t visited = 0;
             bool backgroundFirst = false;
-            auto sublayer = std::make_shared<ipr::Layer>();
+            auto sublayer = std::make_shared<lightmorph::Layer>();
             layer->addSublayer(sublayer);
-            layer->forEachRenderedSublayer([&](const std::shared_ptr<ipr::Layer> &child) {
+            layer->forEachRenderedSublayer([&](const std::shared_ptr<lightmorph::Layer> &child) {
                 backgroundFirst |= visited == 0 && child == background;
                 ++visited;
             });
@@ -145,7 +145,7 @@ int main() {
                 layer->backgroundLayer() == background && background->fillColor().alpha == 0,
                 "a clear color keeps the shape without a visible fill"
             );
-            std::weak_ptr<ipr::Layer> weakLayer = layer;
+            std::weak_ptr<lightmorph::Layer> weakLayer = layer;
             layer.reset();
             require(
                 weakLayer.expired() && background->superlayer() == nullptr,
@@ -155,28 +155,28 @@ int main() {
         {
             // A shape that fills its bounds with one color has a small solid raster; anything
             // else keeps a raster at the layer's pixel size.
-            auto shape = std::make_shared<ipr::ShapeLayer>();
-            shape->initializeIntrinsicContent(std::make_shared<ipr::ShapeContent>(shape));
-            ipr::ShapeContent &content = static_cast<ipr::ShapeContent &>(*ipr::contentForLayer(shape));
+            auto shape = std::make_shared<lightmorph::ShapeLayer>();
+            shape->initializeIntrinsicContent(std::make_shared<lightmorph::ShapeContent>(shape));
+            lightmorph::ShapeContent &content = static_cast<lightmorph::ShapeContent &>(*lightmorph::contentForLayer(shape));
             shape->setBounds({0, 0, 400, 3000});
             shape->setFillColor({0.2, 0.4, 0.6, 1});
-            shape->setPath(ipr::Path::rectangle({0, 0, 400, 3000}).data());
+            shape->setPath(lightmorph::Path::rectangle({0, 0, 400, 3000}).data());
             require(shape->uniformFillColor().has_value(), "a rectangle over the bounds is a uniform fill");
             const auto solid = content.contentSize(3);
             require(
-                solid.width == ipr::uniformFillRasterSize && solid.height == ipr::uniformFillRasterSize,
+                solid.width == lightmorph::uniformFillRasterSize && solid.height == lightmorph::uniformFillRasterSize,
                 "a uniform fill takes a small raster"
             );
             shape->setBounds({0, 0, 400, 2000});
             require(shape->uniformFillColor().has_value(), "a rectangle beyond the bounds still covers them");
             shape->setBounds({0, 0, 400, 3000});
-            shape->setPath(ipr::Path::rectangle({0, 0, 400, 2999}).data());
+            shape->setPath(lightmorph::Path::rectangle({0, 0, 400, 2999}).data());
             require(!shape->uniformFillColor(), "a rectangle short of the bounds leaves part uncovered");
             require(content.contentSize(3).width == 1200, "a partial fill rasterizes at the layer size");
-            shape->setPath(ipr::Path::ellipse({0, 0, 400, 3000}).data());
+            shape->setPath(lightmorph::Path::ellipse({0, 0, 400, 3000}).data());
             require(!shape->uniformFillColor(), "an ellipse is not uniform");
-            shape->setPath(ipr::Path::rectangle({0, 0, 400, 3000}).data());
-            shape->setStroke(ipr::path::StrokeStyle{});
+            shape->setPath(lightmorph::Path::rectangle({0, 0, 400, 3000}).data());
+            shape->setStroke(lightmorph::path::StrokeStyle{});
             require(!shape->uniformFillColor(), "a stroked rectangle is not uniform");
             shape->setStroke(std::nullopt);
             shape->setFillColor({0, 0, 0, 0});
@@ -184,13 +184,13 @@ int main() {
             require(content.contentSize(3).width < 0, "a clear fill takes no raster");
         }
         {
-            ipr::Layer rounded;
-            require(rounded.cornerCurve() == ipr::CornerCurve::Continuous, "continuous corners by default");
+            lightmorph::Layer rounded;
+            require(rounded.cornerCurve() == lightmorph::CornerCurve::Continuous, "continuous corners by default");
             require(rounded.cornerRadius() == 0, "zero radius by default");
             require(rounded.setCornerRadius(24), "radius invalidates composition");
             const auto revision = rounded.rasterRevision();
             require(!rounded.setCornerRadius(24), "unchanged radius does not invalidate");
-            require(rounded.setCornerCurve(ipr::CornerCurve::Circular), "curve change invalidates");
+            require(rounded.setCornerCurve(lightmorph::CornerCurve::Circular), "curve change invalidates");
             require(rounded.rasterRevision() > revision, "curve updates raster revision");
             bool invalid = false;
             try {
@@ -199,7 +199,7 @@ int main() {
                 invalid = true;
             }
             require(invalid && rounded.cornerRadius() == 24, "invalid radius leaves the model unchanged");
-            const ipr::CornerRadii mixed{0, 12, 28, 44};
+            const lightmorph::CornerRadii mixed{0, 12, 28, 44};
             require(rounded.setCornerRadii(mixed), "independent radii invalidate composition");
             require(std::isnan(rounded.cornerRadius()), "mixed radii have no scalar radius");
             require(rounded.hasRoundedCorners(), "zero first corner does not hide other corners");
@@ -229,7 +229,7 @@ int main() {
             }
             rounded.setCornerRadius(9);
             require(
-                rounded.cornerRadii() == ipr::CornerRadii{9, 9, 9, 9}, "scalar setter overwrites every corner"
+                rounded.cornerRadii() == lightmorph::CornerRadii{9, 9, 9, 9}, "scalar setter overwrites every corner"
             );
             require(rounded.cornerRadius() == 9, "uniform radii restore the scalar getter");
             require(!rounded.hasExplicitCornerRadii(), "scalar setter selects uniform radius state");
@@ -247,43 +247,43 @@ int main() {
             copy->copyRenderState(rounded);
             require(!copy->hasExplicitCornerRadii(), "render copy preserves uniform radius state");
         }
-        ipr::Layer layer;
+        lightmorph::Layer layer;
         unsigned changes = 0;
-        ipr::LayerChange lastChange = ipr::LayerChange::Layout;
-        layer.setChangeHandler([&](ipr::LayerChange change) {
+        lightmorph::LayerChange lastChange = lightmorph::LayerChange::Layout;
+        layer.setChangeHandler([&](lightmorph::LayerChange change) {
             ++changes;
             lastChange = change;
         });
-        require(layer.bounds() == ipr::Rect(), "zero initial bounds");
-        require(layer.anchorPoint() == ipr::Point{0.5, 0.5}, "centered initial anchor");
+        require(layer.bounds() == lightmorph::Rect(), "zero initial bounds");
+        require(layer.anchorPoint() == lightmorph::Point{0.5, 0.5}, "centered initial anchor");
         require(layer.opacity() == 1 && !layer.clipToBounds(), "initial composition properties");
-        require(layer.transform() == ipr::Transform3D{}, "identity initial transform");
+        require(layer.transform() == lightmorph::Transform3D{}, "identity initial transform");
         layer.setBounds({10, -20, 200, 100});
         layer.setPosition({70, 90});
         layer.setAnchorPoint({0.25, 0.75});
-        require(layer.anchor() == ipr::Point{60, 55}, "anchor includes bounds origin");
-        require(layer.layoutOrigin() == ipr::Point{10, 35}, "layout subtracts bounds origin");
+        require(layer.anchor() == lightmorph::Point{60, 55}, "anchor includes bounds origin");
+        require(layer.layoutOrigin() == lightmorph::Point{10, 35}, "layout subtracts bounds origin");
         require(!layer.setPosition({70, 90}), "unchanged position does not request work");
-        layer.setContentGravity(ipr::ContentGravity::ResizeAspect);
+        layer.setContentGravity(lightmorph::ContentGravity::ResizeAspect);
         require(
-            layer.contentBounds({100, 100}, 2) == ipr::Rect(60, -20, 100, 100),
+            layer.contentBounds({100, 100}, 2) == lightmorph::Rect(60, -20, 100, 100),
             "aspect fit and scrolled bounds"
         );
-        layer.setContentGravity(ipr::ContentGravity::ResizeAspectFill);
+        layer.setContentGravity(lightmorph::ContentGravity::ResizeAspectFill);
         require(
-            layer.contentBounds({100, 100}, 2) == ipr::Rect(10, -70, 200, 200),
+            layer.contentBounds({100, 100}, 2) == lightmorph::Rect(10, -70, 200, 200),
             "aspect fill preserves overflow"
         );
-        layer.setContentGravity(ipr::ContentGravity::BottomRight);
+        layer.setContentGravity(lightmorph::ContentGravity::BottomRight);
         require(
-            layer.contentBounds({100, 100}, 2) == ipr::Rect(160, 30, 50, 50),
+            layer.contentBounds({100, 100}, 2) == lightmorph::Rect(160, 30, 50, 50),
             "intrinsic pixel size is converted to points"
         );
         {
-            ipr::Layer image;
+            lightmorph::Layer image;
             image.setBounds({0, 0, 338, 120});
-            require(image.contentTransform() == ipr::AffineTransform{}, "identity initial content transform");
-            const ipr::AffineTransform fill{
+            require(image.contentTransform() == lightmorph::AffineTransform{}, "identity initial content transform");
+            const lightmorph::AffineTransform fill{
                 0.79585798816568065, 0, 0, 0.83888888888888913, 34.666666666666664, 9.6666666666666661
             };
             require(
@@ -298,10 +298,10 @@ int main() {
                 "the contents transform maps the rectangle the gravity placed"
             );
             // The gravity places 100 x 100 points in the middle of the bounds first.
-            image.setContentGravity(ipr::ContentGravity::Center);
+            image.setContentGravity(lightmorph::ContentGravity::Center);
             require(
                 image.contentBounds({300, 300}, 3) ==
-                    ipr::Rect(fill.a * 119 + fill.tx, fill.d * 10 + fill.ty, fill.a * 100, fill.d * 100),
+                    lightmorph::Rect(fill.a * 119 + fill.tx, fill.d * 10 + fill.ty, fill.a * 100, fill.d * 100),
                 "gravity runs before the content transform"
             );
             require(
@@ -311,7 +311,7 @@ int main() {
             );
         }
         {
-            ipr::Layer flipped;
+            lightmorph::Layer flipped;
             flipped.setBounds({10, -20, 200, 100});
             flipped.setPosition({70, 90});
             flipped.setAnchorPoint({0.25, 0.75});
@@ -321,23 +321,23 @@ int main() {
                 "an unflipped layer's geometry transform is its transform"
             );
             unsigned flips = 0;
-            flipped.setChangeHandler([&](ipr::LayerChange change) {
-                flips += change == ipr::LayerChange::Composition;
+            flipped.setChangeHandler([&](lightmorph::LayerChange change) {
+                flips += change == lightmorph::LayerChange::Composition;
             });
             require(
                 flipped.setFlipsHorizontalAxis(true) && !flipped.setFlipsHorizontalAxis(true) && flips == 1,
                 "the flip requests composition invalidation once"
             );
-            const auto place = [&](const ipr::Transform3D &t, ipr::Point p) {
+            const auto place = [&](const lightmorph::Transform3D &t, lightmorph::Point p) {
                 const auto a = flipped.anchor();
                 const double x = p.x - a.x;
                 const double y = p.y - a.y;
-                return ipr::Point{
+                return lightmorph::Point{
                     x * t.m11 + y * t.m21 + t.m41 + flipped.position().x,
                     x * t.m12 + y * t.m22 + t.m42 + flipped.position().y
                 };
             };
-            for (const auto p : {ipr::Point{10, -20}, ipr::Point{47, 13}, ipr::Point{210, 80}}) {
+            for (const auto p : {lightmorph::Point{10, -20}, lightmorph::Point{47, 13}, lightmorph::Point{210, 80}}) {
                 const auto actual = place(flipped.geometryTransform(), p);
                 const auto expected = place(flipped.transform(), {2 * 10 + 200 - p.x, p.y});
                 require(
@@ -357,7 +357,7 @@ int main() {
         for (size_t index = 0; index < 16; ++index) {
             auto entries = layer.transform().values();
             entries[index] = std::numeric_limits<double>::quiet_NaN();
-            const auto transform = ipr::Transform3D::fromValues(entries);
+            const auto transform = lightmorph::Transform3D::fromValues(entries);
             rejected = false;
             try {
                 layer.setTransform(transform);
@@ -365,7 +365,7 @@ int main() {
                 rejected = true;
             }
             require(
-                rejected && layer.transform() == ipr::Transform3D{},
+                rejected && layer.transform() == lightmorph::Transform3D{},
                 "every transform component is validated before mutation"
             );
         }
@@ -373,18 +373,18 @@ int main() {
         require(!layer.setOpacity(1) && changes == previousChanges, "unchanged setters do not notify");
         layer.setOpacity(0.5);
         require(
-            changes == previousChanges + 1 && lastChange == ipr::LayerChange::Composition,
+            changes == previousChanges + 1 && lastChange == lightmorph::LayerChange::Composition,
             "opacity requests composition invalidation"
         );
         layer.setBounds({0, 0, 20, 30});
         require(
-            changes == previousChanges + 2 && lastChange == ipr::LayerChange::Layout,
+            changes == previousChanges + 2 && lastChange == lightmorph::LayerChange::Layout,
             "bounds request layout invalidation"
         );
-        auto root = std::make_shared<ipr::Layer>();
-        auto left = std::make_shared<ipr::Layer>();
-        auto right = std::make_shared<ipr::Layer>();
-        auto child = std::make_shared<ipr::Layer>();
+        auto root = std::make_shared<lightmorph::Layer>();
+        auto left = std::make_shared<lightmorph::Layer>();
+        auto right = std::make_shared<lightmorph::Layer>();
+        auto child = std::make_shared<lightmorph::Layer>();
         root->addSublayer(left);
         root->addSublayer(right);
         left->addSublayer(child);
@@ -432,7 +432,7 @@ int main() {
             rejected && root->superlayer() == nullptr && child->superlayer() == right.get(),
             "cycle rejection leaves hierarchy intact"
         );
-        std::weak_ptr<ipr::Layer> released = child;
+        std::weak_ptr<lightmorph::Layer> released = child;
         child.reset();
         require(!released.expired(), "parent owns child strongly");
         auto detached = released.lock();
@@ -448,12 +448,12 @@ int main() {
             left->superlayer() == nullptr && right->superlayer() == nullptr,
             "parent destruction clears surviving children's parent pointers"
         );
-        auto fieldParent = std::make_shared<ipr::Layer>();
-        auto field = std::make_shared<ipr::SDFLayer>();
+        auto fieldParent = std::make_shared<lightmorph::Layer>();
+        auto field = std::make_shared<lightmorph::SDFLayer>();
         fieldParent->addSublayer(field);
         require(
             field->smoothness() == 0 && field->gaussianRadius() == 0 && field->effectOffset() == 0 &&
-                std::holds_alternative<ipr::SDFVisualizationEffect>(field->effect()),
+                std::holds_alternative<lightmorph::SDFVisualizationEffect>(field->effect()),
             "field defaults"
         );
         auto fieldRevision = fieldParent->rasterRevision();
@@ -461,24 +461,24 @@ int main() {
         require(
             fieldParent->rasterRevision() == fieldRevision, "unchanged field preserves ancestor revision"
         );
-        field->setEffect(ipr::SDFOutputEffect{});
+        field->setEffect(lightmorph::SDFOutputEffect{});
         field->setSmoothness(7);
         require(
             fieldParent->rasterRevision() > fieldRevision,
             "field changes invalidate ancestors without a bridge"
         );
         field.reset();
-        auto retainedField = std::dynamic_pointer_cast<ipr::SDFLayer>(fieldParent->sublayers().front());
+        auto retainedField = std::dynamic_pointer_cast<lightmorph::SDFLayer>(fieldParent->sublayers().front());
         require(
             retainedField && retainedField->smoothness() == 7 &&
-                std::holds_alternative<ipr::SDFOutputEffect>(retainedField->effect()),
+                std::holds_alternative<lightmorph::SDFOutputEffect>(retainedField->effect()),
             "C++ tree retains field identity and parameters"
         );
-        auto element = std::make_shared<ipr::SDFElementLayer>();
+        auto element = std::make_shared<lightmorph::SDFElementLayer>();
         element->setFrame({2, 4, 10, 6});
         retainedField->addSublayer(element);
         require(
-            element->operation() == ipr::SDFElementOperation::Union && element->gradientOvalization() == 0,
+            element->operation() == lightmorph::SDFElementOperation::Union && element->gradientOvalization() == 0,
             "element defaults"
         );
         const auto elementRevision = fieldParent->rasterRevision();
@@ -490,13 +490,13 @@ int main() {
         const auto shapeRevision = fieldParent->rasterRevision();
         require(!element->setCornerRadius(3), "the same corner radius does not invalidate");
         require(
-            !element->setOperation(ipr::SDFElementOperation::Union), "the same operation does not invalidate"
+            !element->setOperation(lightmorph::SDFElementOperation::Union), "the same operation does not invalidate"
         );
         require(
             fieldParent->rasterRevision() == shapeRevision,
             "unchanged elements preserve the ancestor revision"
         );
-        element->setOperation(ipr::SDFElementOperation::Subtraction);
+        element->setOperation(lightmorph::SDFElementOperation::Subtraction);
         require(
             fieldParent->rasterRevision() > shapeRevision,
             "an element's operation change invalidates the C++ tree"
@@ -505,27 +505,27 @@ int main() {
             // A portal forwards its source's changes with the changed layer and kind preserved, and
             // still invalidates its own raster chain, even when the source is outside the tree.
             struct Received {
-                ipr::Layer *layer;
-                ipr::LayerChange change;
+                lightmorph::Layer *layer;
+                lightmorph::LayerChange change;
             };
 
             std::vector<Received> received;
-            auto root = std::make_shared<ipr::Layer>();
-            root->addRenderingObserver(&received, [&received](ipr::Layer &changed, ipr::LayerChange change) {
+            auto root = std::make_shared<lightmorph::Layer>();
+            root->addRenderingObserver(&received, [&received](lightmorph::Layer &changed, lightmorph::LayerChange change) {
                 received.push_back({&changed, change});
             });
-            auto group = std::make_shared<ipr::Layer>();
+            auto group = std::make_shared<lightmorph::Layer>();
             root->addSublayer(group);
-            auto portal = std::make_shared<ipr::PortalLayer>();
+            auto portal = std::make_shared<lightmorph::PortalLayer>();
             group->addSublayer(portal);
-            auto source = std::make_shared<ipr::Layer>();
-            auto content = std::make_shared<ipr::LayerContent>();
+            auto source = std::make_shared<lightmorph::Layer>();
+            auto content = std::make_shared<lightmorph::LayerContent>();
             source->setContent(content);
             received.clear();
             portal->setSourceLayer(source);
             bool attachment = false;
             for (const auto &entry : received) {
-                attachment |= entry.layer == portal.get() && entry.change == ipr::LayerChange::Attachment;
+                attachment |= entry.layer == portal.get() && entry.change == lightmorph::LayerChange::Attachment;
             }
             require(attachment, "replacing a portal source reports an attachment on the portal");
             received.clear();
@@ -535,7 +535,7 @@ int main() {
             content->didChange();
             bool forwarded = false;
             for (const auto &entry : received) {
-                forwarded |= entry.layer == source.get() && entry.change == ipr::LayerChange::Content;
+                forwarded |= entry.layer == source.get() && entry.change == lightmorph::LayerChange::Content;
             }
             require(forwarded, "the root observer receives the external source's content change");
             require(received.size() == 1, "a source change reaches the root observer exactly once");
@@ -550,24 +550,24 @@ int main() {
             portal->setPosition({3, 4});
             bool spurious = false;
             for (const auto &entry : received) {
-                spurious |= entry.layer == source.get() || entry.change == ipr::LayerChange::Attachment;
+                spurious |= entry.layer == source.get() || entry.change == lightmorph::LayerChange::Attachment;
             }
             require(!spurious, "portal geometry changes neither touch the source nor report an attachment");
             // The source's destructor forwards `Hierarchy`; observers must be able to run without
             // taking ownership of the dying layer.
             received.clear();
             bool ownable = true;
-            root->addRenderingObserver(&ownable, [&ownable](ipr::Layer &changed, ipr::LayerChange change) {
-                if (change == ipr::LayerChange::Hierarchy) {
+            root->addRenderingObserver(&ownable, [&ownable](lightmorph::Layer &changed, lightmorph::LayerChange change) {
+                if (change == lightmorph::LayerChange::Hierarchy) {
                     ownable = changed.weak_from_this().lock() != nullptr;
                 }
             });
-            std::weak_ptr<ipr::Layer> weakSource = source;
+            std::weak_ptr<lightmorph::Layer> weakSource = source;
             source.reset();
             require(weakSource.expired(), "the portal does not retain its source");
             bool destruction = false;
             for (const auto &entry : received) {
-                destruction |= entry.change == ipr::LayerChange::Hierarchy;
+                destruction |= entry.change == lightmorph::LayerChange::Hierarchy;
             }
             require(
                 destruction && !ownable, "source destruction reaches the root observer without ownership"
@@ -577,12 +577,12 @@ int main() {
             root->removeRenderingObserver(&ownable);
         }
         {
-            const ipr::Transform3D identity;
+            const lightmorph::Transform3D identity;
             require(
-                identity == ipr::Transform3D::identity && identity.isIdentity() && identity.isAffine() && identity.isFinite(),
+                identity == lightmorph::Transform3D::identity && identity.isIdentity() && identity.isAffine() && identity.isFinite(),
                 "default Transform3D is the finite affine identity"
             );
-            const ipr::Transform3D numbered{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+            const lightmorph::Transform3D numbered{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
             require(
                 numbered.m11 == 1 && numbered.m12 == 2 && numbered.m13 == 3 && numbered.m14 == 4 &&
                     numbered.m21 == 5 && numbered.m22 == 6 && numbered.m23 == 7 && numbered.m24 == 8 &&
@@ -591,38 +591,38 @@ int main() {
                 "aggregate initialization populates m11 through m44 in row-major order"
             );
             require(
-                ipr::Transform3D::fromValues(numbered.values()) == numbered,
+                lightmorph::Transform3D::fromValues(numbered.values()) == numbered,
                 "values and fromValues round-trip component order"
             );
 
-            const ipr::AffineTransform affine{1.25, -0.5, 0.75, 2.0, 14.0, -9.0};
-            const auto lifted = ipr::Transform3D::affine(affine);
+            const lightmorph::AffineTransform affine{1.25, -0.5, 0.75, 2.0, 14.0, -9.0};
+            const auto lifted = lightmorph::Transform3D::affine(affine);
             require(
                 lifted.isAffine() && lifted.affineTransform() == affine,
                 "2D affine transforms round-trip through Transform3D"
             );
             for (size_t index = 0; index < 16; ++index) {
-                auto entries = ipr::Transform3D::identity.values();
+                auto entries = lightmorph::Transform3D::identity.values();
                 entries[index] += 1.0;
                 const bool affineEntry = index == 0 || index == 1 || index == 4 || index == 5 || index == 12 || index == 13;
                 require(
-                    ipr::Transform3D::fromValues(entries).isAffine() == affineEntry,
+                    lightmorph::Transform3D::fromValues(entries).isAffine() == affineEntry,
                     "isAffine accepts only the six 2D affine entries"
                 );
             }
 
             require(
-                ipr::Transform3D::rotation(0.8, 0, 0, 0) == ipr::Transform3D::identity,
+                lightmorph::Transform3D::rotation(0.8, 0, 0, 0) == lightmorph::Transform3D::identity,
                 "zero-length rotation axis yields identity"
             );
-            ipr::Transform3D perspective;
+            lightmorph::Transform3D perspective;
             perspective.m34 = -1.0 / 240.0;
             require(perspective.rotated(0.8, 0, 0, 0) == perspective, "rotating about zero axis preserves receiver");
 
             const auto combined = perspective.translated(12, -7, 3).scaled(1.5, 0.75, 2.0).rotated(0.6, 1, -2, 3);
             const auto inverse = combined.inverted();
             const auto product = combined.concatenated(inverse).values();
-            const auto expectedIdentity = ipr::Transform3D::identity.values();
+            const auto expectedIdentity = lightmorph::Transform3D::identity.values();
             for (size_t index = 0; index < 16; ++index) {
                 require(
                     std::abs(product[index] - expectedIdentity[index]) < 1e-11,
@@ -630,7 +630,7 @@ int main() {
                 );
             }
 
-            const auto singular = ipr::Transform3D::scale(1, 0, 1);
+            const auto singular = lightmorph::Transform3D::scale(1, 0, 1);
             require(singular.inverted() == singular, "singular transform inversion returns original transform");
 
             #if defined(__APPLE__)
@@ -640,7 +640,7 @@ int main() {
                 simd_make_double4(9, 10, 11, 12),
                 simd_make_double4(13, 14, 15, 16)
             );
-            const ipr::Transform3D fromDouble(doubleMatrix);
+            const lightmorph::Transform3D fromDouble(doubleMatrix);
             require(fromDouble == numbered, "simd_double4x4 columns map to Transform3D rows");
             require(simd_equal(fromDouble.double4x4(), doubleMatrix), "double4x4 round-trips Transform3D");
 
@@ -650,7 +650,7 @@ int main() {
                 simd_make_float4(9, 10, 11, 12),
                 simd_make_float4(13, 14, 15, 16)
             );
-            const ipr::Transform3D fromFloat(floatMatrix);
+            const lightmorph::Transform3D fromFloat(floatMatrix);
             require(fromFloat == numbered, "simd_float4x4 columns map to Transform3D rows");
             require(simd_equal(fromFloat.float4x4(), floatMatrix), "float4x4 round-trips exact Transform3D components");
             #endif

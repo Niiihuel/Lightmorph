@@ -7,7 +7,7 @@
 #include "Scene/Filter.h"
 #include "Scene/ColorMatrix.h"
 
-namespace ipr {
+namespace lightmorph {
 
 class VibrantColorMatrixFilter : public Filter {
 public:
@@ -42,4 +42,4 @@ private:
     bool backdropAware_ = false;
 };
 
-} // namespace ipr
+} // namespace lightmorph

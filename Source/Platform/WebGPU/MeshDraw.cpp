@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -45,7 +45,7 @@ bool withPipelineDescriptor(
     fragment.targetCount = 1;
     fragment.targets = &target;
     WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    descriptor.label = stringView("IPR mesh");
+    descriptor.label = stringView("Lightmorph mesh");
     descriptor.layout = layout;
     descriptor.vertex.module = shader;
     descriptor.vertex.entryPoint = stringView("meshDrawVertex");
@@ -65,7 +65,7 @@ MeshPipelines::MeshPipelines(WGPUDevice device) : device_(device) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR mesh");
+    shaderDescriptor.label = stringView("Lightmorph mesh");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     WGPUBindGroupLayoutEntry entries[4] = {
@@ -224,4 +224,4 @@ bool MeshPipelines::record(
     return true;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

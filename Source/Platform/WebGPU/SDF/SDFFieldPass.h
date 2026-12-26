@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// One effect operation's draw: its fragment's index (glass displacement, key-fill highlight, diffuse key-fill
 /// highlight, visualization) and its uniforms in WGSL's storage layout, the field read first.
@@ -82,4 +82,4 @@ private:
     BindGroupCache bindGroups_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

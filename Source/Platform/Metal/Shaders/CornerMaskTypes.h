@@ -7,7 +7,7 @@
 
 #include "ShaderTypes.h"
 
-namespace ipr {
+namespace lightmorph {
 namespace shader {
 
 struct CornerMaskVertex {
@@ -24,4 +24,4 @@ struct CornerMaskParameters {
 };
 
 } // namespace shader
-} // namespace ipr
+} // namespace lightmorph

@@ -10,7 +10,7 @@
 
 #include <atomic>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -174,4 +174,4 @@ void FrameSubmissionQueue::waitForOutstandingFrames() {
     }
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

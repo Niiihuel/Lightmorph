@@ -8,7 +8,7 @@
 #include <emscripten/html5_webgl.h>
 #include <algorithm>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -60,7 +60,7 @@ std::unique_ptr<Device> Device::create(const char *selector, ContextOptions opti
     attributes.enableExtensionsByDefault = false;
     const EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context = emscripten_webgl_create_context(selector, &attributes);
     if (context <= 0) {
-        IPR_REPORT_ERROR(kCategory, "could not create a WebGL 2 context on ", selector, " (", static_cast<int>(context),
+        LIGHTMORPH_REPORT_ERROR(kCategory, "could not create a WebGL 2 context on ", selector, " (", static_cast<int>(context),
             "); the browser has no WebGL 2");
         return nullptr;
     }
@@ -134,12 +134,12 @@ void Device::readCapabilities() {
         description_ += " (" + vendor + ", " + string(GL_VERSION) + ")";
     }
     if (!capabilities_.renderableFloat16()) {
-        IPR_REPORT_ERROR(kCategory, "the context cannot render into float16 textures (no EXT_color_buffer_float or ",
+        LIGHTMORPH_REPORT_ERROR(kCategory, "the context cannot render into float16 textures (no EXT_color_buffer_float or ",
             "EXT_color_buffer_half_float); distance fields, glass and high-precision contents fail");
     }
     // Every texture unit the shaders bind must exist.
     if (capabilities_.maxCombinedTextureImageUnits < kTextureUnitCount) {
-        IPR_REPORT_ERROR(kCategory, "the context has ", capabilities_.maxCombinedTextureImageUnits, " texture units; IPR binds up to ",
+        LIGHTMORPH_REPORT_ERROR(kCategory, "the context has ", capabilities_.maxCombinedTextureImageUnits, " texture units; Lightmorph binds up to ",
             kTextureUnitCount);
     }
     // Uploads and readbacks are tightly packed rows (an R8 mask's rows are any width).
@@ -188,4 +188,4 @@ void Device::processEvents() {
     }
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

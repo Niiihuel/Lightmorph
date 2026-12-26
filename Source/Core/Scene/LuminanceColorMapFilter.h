@@ -11,7 +11,7 @@
 #include <memory>
 #include <optional>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Maps the input's Rec. 709 luminance through a 1D `colorMap` texture, adds `addColor` (or
 /// `addWhite` grayscale), mixes into the input by `amount`, and overlays the result over itself
@@ -66,4 +66,4 @@ private:
     std::optional<Color> addColor_;
 };
 
-} // namespace ipr
+} // namespace lightmorph

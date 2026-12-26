@@ -9,7 +9,7 @@
 #include <array>
 #include <cstring>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 bool encodeBackdropComposition(
     NSString *fragment,
@@ -92,7 +92,7 @@ bool encodeBackdropComposition(
     return true;
 }
 
-void encodeFullScreenPass(const FullScreenPass &pass, id<MTLBuffer> quad, id<MTLCommandBuffer> commandBuffer, ipr::FrameMetrics *metrics) {
+void encodeFullScreenPass(const FullScreenPass &pass, id<MTLBuffer> quad, id<MTLCommandBuffer> commandBuffer, lightmorph::FrameMetrics *metrics) {
     MTLRenderPassDescriptor *descriptor = makeRenderPassDescriptor(metrics);
     descriptor.colorAttachments[0].texture = pass.target;
     descriptor.colorAttachments[0].loadAction = pass.loadsTarget ? MTLLoadActionLoad : MTLLoadActionDontCare;
@@ -223,4 +223,4 @@ id<MTLTexture> encodeColorFilterPass(RenderContext &context, std::vector<id<MTLT
     return output;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

@@ -18,7 +18,7 @@
 
 #include "clipper2/clipper.h"
 
-namespace iprtest {
+namespace lightmorphtest {
 
 using Clipper2Lib::Path64;
 using Clipper2Lib::Paths64;
@@ -56,9 +56,9 @@ std::vector<std::pair<double, double>> exactEdgeIntersections(const Paths64 &inp
 /// vertices examined.
 double maxRoundingDisplacement(const Paths64 &inputs, const Paths64 &outputs, size_t &count);
 
-}  // namespace iprtest
+}  // namespace lightmorphtest
 
-namespace iprtest {
+namespace lightmorphtest {
 
 /// Maximum over output vertices of the distance to the nearest input edge (the exact union
 /// boundary is a subset of the input edges), in integer units.
@@ -68,4 +68,4 @@ double maxDistanceToInputEdges(const Paths64 &inputs, const Paths64 &outputs);
 /// point to the nearest of the four endpoints: the "depth" of the crossing.
 double crossingDepth(const Paths64 &paths, size_t pathA, size_t vertexA, size_t pathB, size_t vertexB);
 
-}  // namespace iprtest
+}  // namespace lightmorphtest

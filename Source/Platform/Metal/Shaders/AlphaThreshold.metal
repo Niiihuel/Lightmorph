@@ -8,7 +8,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 // The fraction of a pixel edge whose linearly interpolated alpha exceeds the threshold, given the
 // alpha at the edge's two ends. Equal ends make the edge wholly above or below; an end equal to

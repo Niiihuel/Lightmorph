@@ -7,7 +7,7 @@
 
 #include "Scene/ImageContent.h"
 
-namespace ipr::example {
+namespace lightmorph::example {
 
 /// An application-defined subtype must use a registered executor, even when its base is built in.
 class ExternalImageContent final : public ImageContent {
@@ -26,4 +26,4 @@ public:
 void registerExternalImageContentFactory();
 size_t externalImageRasterizerCount();
 
-} // namespace ipr::example
+} // namespace lightmorph::example

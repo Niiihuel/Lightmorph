@@ -6,7 +6,7 @@
 #include "Metal/Contents/ShapeContent.h"
 #include "Metal/Contents/AtlasUpdateBatch.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 CGSize ShapeContent::preparedSize(double scale) {
     const auto layer = content_.layer();
     if (layer && layer->pathData() && (layer->fills() || layer->stroke())) {
@@ -14,7 +14,7 @@ CGSize ShapeContent::preparedSize(double scale) {
     }
     const auto size = content_.contentSize(scale);
     if (size.width <= 0 || size.height <= 0) {
-        content_.setPreparationState(ipr::RenderState::Empty);
+        content_.setPreparationState(lightmorph::RenderState::Empty);
     }
     return CGSizeMake(size.width, size.height);
 }
@@ -22,7 +22,7 @@ CGSize ShapeContent::preparedSize(double scale) {
 void ShapeContent::invalidate() {
     segments_.clear();
     gate_.reset();
-    content_.setPreparationState(ipr::RenderState::Empty);
+    content_.setPreparationState(lightmorph::RenderState::Empty);
 }
 
 void ShapeContent::updateGeometry(const ShapeLayer &layer) {
@@ -38,8 +38,8 @@ PathCacheStatistics ShapeContent::pathCacheStatistics() const {
 }
 
 void ShapeContent::reportDiagnostic(const std::string &diagnostic) {
-    gate_.report(ipr::DiagnosticLevel::Error, "ShapeContent",
-        ipr::diagnostics::message(static_cast<const void *>(content_.layer().get()), ": ", diagnostic));
+    gate_.report(lightmorph::DiagnosticLevel::Error, "ShapeContent",
+        lightmorph::diagnostics::message(static_cast<const void *>(content_.layer().get()), ": ", diagnostic));
 }
 
 
@@ -56,7 +56,7 @@ bool ShapeContent::rasterizeUniformFill(Color color, const StagingTarget &target
         return false;
     }
     target.dispatches->push_back(std::move(fill));
-    content_.setPreparationState(ipr::RenderState::Ready);
+    content_.setPreparationState(lightmorph::RenderState::Ready);
     gate_.reset();
     return true;
 }
@@ -69,7 +69,7 @@ std::optional<Color> ShapeContent::prepareSolidFill() {
     updateGeometry(*layer);
     const auto color = layer->uniformFillColor();
     if (color) {
-        content_.setPreparationState(ipr::RenderState::Ready);
+        content_.setPreparationState(lightmorph::RenderState::Ready);
         gate_.reset();
     }
     return color;
@@ -80,17 +80,17 @@ std::optional<RasterInputs> ShapeContent::rasterInputs() const {
     if (!layer) {
         return std::nullopt;
     }
-    return RasterInputs{content_.revision(), layer->changeCounts()[static_cast<size_t>(ipr::LayerChange::Content)], layer->bounds()};
+    return RasterInputs{content_.revision(), layer->changeCounts()[static_cast<size_t>(lightmorph::LayerChange::Content)], layer->bounds()};
 }
 
-bool ShapeContent::rasterize(const StagingTarget &target, const std::optional<ipr::Rect> &region, RenderContext &context) {
+bool ShapeContent::rasterize(const StagingTarget &target, const std::optional<lightmorph::Rect> &region, RenderContext &context) {
     if (region && (region->size.width != target.width || region->size.height != target.height)) {
         return false;
     }
-    return rasterizePixels(target, region ? region->origin : ipr::Point{0, 0}, context);
+    return rasterizePixels(target, region ? region->origin : lightmorph::Point{0, 0}, context);
 }
 
-bool ShapeContent::rasterizePixels(const StagingTarget &target, ipr::Point origin, RenderContext &context) {
+bool ShapeContent::rasterizePixels(const StagingTarget &target, lightmorph::Point origin, RenderContext &context) {
     auto layer = content_.layer();
     if (!layer || !layer->pathData()) {
         return false;
@@ -102,7 +102,7 @@ bool ShapeContent::rasterizePixels(const StagingTarget &target, ipr::Point origi
     updateGeometry(*layer);
     std::shared_ptr<const path::PathTopology> topology = layer->topology(renderScale);
     if (!topology->ok) {
-        content_.setPreparationState(ipr::RenderState::Failed);
+        content_.setPreparationState(lightmorph::RenderState::Failed);
         reportDiagnostic(topology->diagnostic);
         return false;
     }
@@ -114,7 +114,7 @@ bool ShapeContent::rasterizePixels(const StagingTarget &target, ipr::Point origi
     const Point boundsOrigin = layer->bounds().origin;
     auto entry = segments_.entryForTopology(topology, { boundsOrigin.x * renderScale, boundsOrigin.y * renderScale }, false);
     if (entry->diagnostic) {
-        content_.setPreparationState(ipr::RenderState::Failed);
+        content_.setPreparationState(lightmorph::RenderState::Failed);
         reportDiagnostic(*entry->diagnostic);
         return false;
     }
@@ -124,7 +124,7 @@ bool ShapeContent::rasterizePixels(const StagingTarget &target, ipr::Point origi
         return false;
     }
     if (!kernel_ || kernel_->device() != device) {
-        kernel_ = std::make_unique<ipr::metal::PathFieldKernel>(context.shaderResources);
+        kernel_ = std::make_unique<lightmorph::metal::PathFieldKernel>(context.shaderResources);
     }
     // An empty region still initialises every texel (the kernel writes zero coverage).
     const size_t count = entry->segments.segments.size();
@@ -132,11 +132,11 @@ bool ShapeContent::rasterizePixels(const StagingTarget &target, ipr::Point origi
     if (!segmentBuffer) {
         return false;
     }
-    ipr::shader::PathFieldParams params = {};
+    lightmorph::shader::PathFieldParams params = {};
     params.width = static_cast<uint32_t>(width);
     params.height = static_cast<uint32_t>(height);
     params.segmentCount = static_cast<uint32_t>(count);
-    params.mode = ipr::shader::PathFieldModeCoverage;
+    params.mode = lightmorph::shader::PathFieldModeCoverage;
     params.originX = static_cast<float>(origin.x);
     params.originY = static_cast<float>(origin.y);
     params.outputOriginX = target.originX;
@@ -148,9 +148,9 @@ bool ShapeContent::rasterizePixels(const StagingTarget &target, ipr::Point origi
         return false;
     }
     target.dispatches->push_back(std::move(dispatch));
-    content_.setPreparationState(ipr::RenderState::Ready);
+    content_.setPreparationState(lightmorph::RenderState::Ready);
     gate_.reset();
     return true;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

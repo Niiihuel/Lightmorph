@@ -25,11 +25,11 @@
 #include <stdexcept>
 #include <string>
 
-using namespace ipr;
-using namespace ipr::rendering;
+using namespace lightmorph;
+using namespace lightmorph::rendering;
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 namespace {
 

@@ -9,7 +9,7 @@
 #include <array>
 #include <cstring>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -349,4 +349,4 @@ void BackdropLumaPipelines::discardPending(std::vector<PendingBackdropLumaMeasur
     pending.clear();
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

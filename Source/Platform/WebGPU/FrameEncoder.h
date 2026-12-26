@@ -16,7 +16,7 @@
 #include <span>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// What a draw body encodes into: the pass's output and the extent of it the pass is valid for.
 struct DrawTarget {
@@ -153,7 +153,7 @@ private:
     rendering::FrameRecorder frame_;
     std::vector<OperationBody> bodies_;
     CommandEncoderHandle commandEncoder_;
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     bool validatesUsages_ = true;
     #else
     bool validatesUsages_ = false;
@@ -168,4 +168,4 @@ private:
 /// The creation usages a texture needs for a transition to `usage`: none for `none` and `present`.
 WGPUTextureUsage requiredTextureUsage(rendering::ResourceUsage usage);
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

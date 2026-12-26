@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 // IEEE 754 binary16 conversions in portable C++. Core rounds colors and glass uniforms through
 // half precision to match GPU half-float shaders. `_Float16` is a compiler extension some targets
@@ -70,4 +70,4 @@ inline float halfValue(uint16_t bits) {
     return value;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

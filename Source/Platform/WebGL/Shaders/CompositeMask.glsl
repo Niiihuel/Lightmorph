@@ -13,7 +13,7 @@ layout(std140) uniform LayerMaskParameters {
     uint inverts;
 } layerMask;
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 uniform sampler2D maskTexture;
 

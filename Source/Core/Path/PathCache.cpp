@@ -11,7 +11,7 @@
 #include <tuple>
 #include <unordered_map>
 
-namespace ipr::path {
+namespace lightmorph::path {
 namespace {
 
 auto requestKey(const TopologyRequest &r) {
@@ -129,4 +129,4 @@ size_t PathTopologyCache::entryCount() const {
     return entries_.size();
 }
 
-} // namespace ipr::path
+} // namespace lightmorph::path

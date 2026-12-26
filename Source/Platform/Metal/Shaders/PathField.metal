@@ -17,7 +17,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 // MARK: - Segment helpers
 
@@ -136,10 +136,10 @@ static inline float pairArea(PathSegment e, PathSegment f, float2 pixelOrigin) {
     ys[4] = (mf != 0.0) ? clamp(-cf / mf, yLo, yHi) : yLo;
     ys[5] = (mf != 0.0) ? clamp((1.0 - cf) / mf, yLo, yHi) : yLo;
     // Sorting network on the five interior values (indices 1..5).
-    #define IPR_SWAP(i, j) { float lo = min(ys[i], ys[j]); float hi = max(ys[i], ys[j]); ys[i] = lo; ys[j] = hi; }
-    IPR_SWAP(1, 2); IPR_SWAP(4, 5); IPR_SWAP(3, 5); IPR_SWAP(3, 4); IPR_SWAP(1, 4);
-    IPR_SWAP(1, 3); IPR_SWAP(2, 5); IPR_SWAP(2, 4); IPR_SWAP(2, 3);
-    #undef IPR_SWAP
+    #define LIGHTMORPH_SWAP(i, j) { float lo = min(ys[i], ys[j]); float hi = max(ys[i], ys[j]); ys[i] = lo; ys[j] = hi; }
+    LIGHTMORPH_SWAP(1, 2); LIGHTMORPH_SWAP(4, 5); LIGHTMORPH_SWAP(3, 5); LIGHTMORPH_SWAP(3, 4); LIGHTMORPH_SWAP(1, 4);
+    LIGHTMORPH_SWAP(1, 3); LIGHTMORPH_SWAP(2, 5); LIGHTMORPH_SWAP(2, 4); LIGHTMORPH_SWAP(2, 3);
+    #undef LIGHTMORPH_SWAP
     float result = 0.0;
     for (int k = 0; k < 6; ++k) {
         float ya = ys[k];

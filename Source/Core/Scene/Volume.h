@@ -7,7 +7,7 @@
 
 #include <array>
 
-namespace ipr {
+namespace lightmorph {
 
 struct Volume {
     std::array<double, 3> minimum{};
@@ -20,4 +20,4 @@ struct Volume {
     bool operator==(const Volume &) const = default;
 };
 
-} // namespace ipr
+} // namespace lightmorph

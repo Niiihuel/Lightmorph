@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 namespace {
 // An interpolated image and the two images it mixes, so a later interpolation can take part as its
 // destination.
@@ -119,4 +119,4 @@ std::shared_ptr<LayerContent> interpolateContents(
     result->setScale(b->scale());
     return result;
 }
-} // namespace ipr
+} // namespace lightmorph

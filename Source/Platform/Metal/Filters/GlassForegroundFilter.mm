@@ -8,10 +8,10 @@
 #include "Metal/Filters/GlassDraw.h"
 #include <array>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
-ipr::rendering::SurfaceRef drawGlassForegroundSurface(
-    const ipr::rendering::GlassForegroundFilterDraw &draw,
+lightmorph::rendering::SurfaceRef drawGlassForegroundSurface(
+    const lightmorph::rendering::GlassForegroundFilterDraw &draw,
     RenderContext &context,
     std::string &failure
 ) {
@@ -21,10 +21,10 @@ ipr::rendering::SurfaceRef drawGlassForegroundSurface(
     if (!resources || !commandBuffer || !quadBuffer || !draw.input || !draw.input->surface) {
         return nullptr;
     }
-    id<MTLTexture> sourceTexture = ipr::metal::texture(draw.input->surface);
+    id<MTLTexture> sourceTexture = lightmorph::metal::texture(draw.input->surface);
     id<MTLTexture> shapeTexture = nil;
     if (!draw.sdf) {
-        shapeTexture = draw.shape ? ipr::metal::texture(draw.shape->surface) : nil;
+        shapeTexture = draw.shape ? lightmorph::metal::texture(draw.shape->surface) : nil;
         if (!shapeTexture) {
             return nullptr;
         }
@@ -61,7 +61,7 @@ ipr::rendering::SurfaceRef drawGlassForegroundSurface(
         std::array<id<MTLTexture>, 2> textures;
         id<MTLSamplerState> sourceSampler;
         id<MTLSamplerState> shapeSampler;
-        ipr::rendering::GlassForegroundParams params;
+        lightmorph::rendering::GlassForegroundParams params;
         shader::GlassDrawUniforms draw;
     };
     auto bindings = std::make_shared<Bindings>();
@@ -99,11 +99,11 @@ ipr::rendering::SurfaceRef drawGlassForegroundSurface(
 std::optional<FilterOutput> GlassForegroundFilter::apply(const FilterInputs &inputs, RenderContext &context) {
     // A glass foreground is Core's (`drawGlassForeground`), executed here when the pass is applied directly.
     DirectFilterExecution execution(context);
-    auto output = ipr::rendering::drawGlassForeground(filter_, inputs, execution, gate_);
+    auto output = lightmorph::rendering::drawGlassForeground(filter_, inputs, execution, gate_);
     if (!output && !execution.failure.empty()) {
-        gate_.report(ipr::DiagnosticLevel::Error, "GlassForegroundFilter", execution.failure);
+        gate_.report(lightmorph::DiagnosticLevel::Error, "GlassForegroundFilter", execution.failure);
     }
     return output;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

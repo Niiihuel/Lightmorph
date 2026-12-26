@@ -10,11 +10,11 @@
 #include <cstdint>
 #include <span>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// A gradient layer's colour map (`rendering::GradientColorMap`) as a sampled 256 x 1 RGBA16Float texture:
 /// the one upload of 2 KiB a new map costs. Nil when it cannot be allocated.
-id<MTLTexture> createGradientColorMapTexture(id<MTLDevice> device, const ipr::rendering::GradientColorMap &map);
+id<MTLTexture> createGradientColorMapTexture(id<MTLDevice> device, const lightmorph::rendering::GradientColorMap &map);
 
 /// A pointwise filter's colour map as a sampled `width` x `height` BGRA8Unorm texture from premultiplied
 /// BGRA8 texels (`bytesPerRow = width * 4`). Nil when it cannot be allocated.
@@ -24,4 +24,4 @@ id<MTLTexture> createColorMapTexture(id<MTLDevice> device, uint32_t width, uint3
 /// Nil when it cannot be allocated.
 id<MTLTexture> createGradientNoiseTexture(id<MTLDevice> device);
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

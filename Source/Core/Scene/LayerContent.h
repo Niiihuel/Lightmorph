@@ -8,7 +8,7 @@
 #include "Rendering/RenderState.h"
 #include <algorithm>
 
-namespace ipr {
+namespace lightmorph {
 inline constexpr Size emptyContentSize = {-1, -1};
 /// The raster edge, in pixels, of content that is one color over its bounds (ShapeLayer::uniformFillColor).
 inline constexpr double uniformFillRasterSize = 4;
@@ -79,4 +79,4 @@ private:
     RenderState preparationState_ = RenderState::Ready;
 };
 std::shared_ptr<LayerContent> contentForLayer(const std::shared_ptr<Layer> &layer);
-} // namespace ipr
+} // namespace lightmorph

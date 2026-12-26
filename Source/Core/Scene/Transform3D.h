@@ -13,12 +13,12 @@
 #endif
 
 #if defined(__has_attribute) && __has_attribute(swift_name)
-#define IPR_TRANSFORM3D_SWIFT_NAME(_name) __attribute__((swift_name(#_name)))
+#define LIGHTMORPH_TRANSFORM3D_SWIFT_NAME(_name) __attribute__((swift_name(#_name)))
 #else
-#define IPR_TRANSFORM3D_SWIFT_NAME(_name)
+#define LIGHTMORPH_TRANSFORM3D_SWIFT_NAME(_name)
 #endif
 
-namespace ipr {
+namespace lightmorph {
 
 /// A 2D affine transform: a point `(x, y)` maps to `(a * x + c * y + tx, b * x + d * y + ty)`.
 struct AffineTransform {
@@ -70,7 +70,7 @@ struct Transform3D {
         double m42,
         double m43,
         double m44
-    ) IPR_TRANSFORM3D_SWIFT_NAME(init(m11:m12:m13:m14:m21:m22:m23:m24:m31:m32:m33:m34:m41:m42:m43:m44:)) :
+    ) LIGHTMORPH_TRANSFORM3D_SWIFT_NAME(init(m11:m12:m13:m14:m21:m22:m23:m24:m31:m32:m33:m34:m41:m42:m43:m44:)) :
         m11(m11), m12(m12), m13(m13), m14(m14),
         m21(m21), m22(m22), m23(m23), m24(m24),
         m31(m31), m32(m32), m33(m33), m34(m34),
@@ -78,14 +78,14 @@ struct Transform3D {
 
     #if defined(__APPLE__)
     /// Constructs a transform from a column-major `simd_float4x4` matrix.
-    explicit Transform3D(simd_float4x4 matrix) IPR_TRANSFORM3D_SWIFT_NAME(init(_:)) :
+    explicit Transform3D(simd_float4x4 matrix) LIGHTMORPH_TRANSFORM3D_SWIFT_NAME(init(_:)) :
         m11(matrix.columns[0].x), m12(matrix.columns[0].y), m13(matrix.columns[0].z), m14(matrix.columns[0].w),
         m21(matrix.columns[1].x), m22(matrix.columns[1].y), m23(matrix.columns[1].z), m24(matrix.columns[1].w),
         m31(matrix.columns[2].x), m32(matrix.columns[2].y), m33(matrix.columns[2].z), m34(matrix.columns[2].w),
         m41(matrix.columns[3].x), m42(matrix.columns[3].y), m43(matrix.columns[3].z), m44(matrix.columns[3].w) {}
 
     /// Constructs a transform from a column-major `simd_double4x4` matrix.
-    explicit Transform3D(simd_double4x4 matrix) IPR_TRANSFORM3D_SWIFT_NAME(init(_:)) :
+    explicit Transform3D(simd_double4x4 matrix) LIGHTMORPH_TRANSFORM3D_SWIFT_NAME(init(_:)) :
         m11(matrix.columns[0].x), m12(matrix.columns[0].y), m13(matrix.columns[0].z), m14(matrix.columns[0].w),
         m21(matrix.columns[1].x), m22(matrix.columns[1].y), m23(matrix.columns[1].z), m24(matrix.columns[1].w),
         m31(matrix.columns[2].x), m32(matrix.columns[2].y), m33(matrix.columns[2].z), m34(matrix.columns[2].w),
@@ -183,6 +183,6 @@ struct Transform3D {
 
 Transform3D concat(const Transform3D &first, const Transform3D &second);
 
-} // namespace ipr
+} // namespace lightmorph
 
-#undef IPR_TRANSFORM3D_SWIFT_NAME
+#undef LIGHTMORPH_TRANSFORM3D_SWIFT_NAME

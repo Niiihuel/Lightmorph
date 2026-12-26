@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 bool EncodedContent::encode(
     const rendering::EncodedContentDraw &draw,
@@ -62,4 +62,4 @@ bool EncodedContent::encode(
     return true;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -56,7 +56,7 @@ def main():
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(report, indent=2) + "\n")
 
-    remote = "/data/local/tmp/ipr-native-tests"
+    remote = "/data/local/tmp/lightmorph-native-tests"
     save()
     try:
         shell(["mkdir", "-p", remote], check=True, timeout=15)

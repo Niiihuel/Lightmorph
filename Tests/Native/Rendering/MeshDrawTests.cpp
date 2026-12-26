@@ -16,8 +16,8 @@
 #include <random>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::rendering;
+using namespace lightmorph;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -303,12 +303,12 @@ void meshesRouteTheirLayerAsAGroup() {
     const auto &node = composition.nodes[2];
     CHECK(node.meshed && node.projected && !node.mapped && node.route == RenderRoute::Offscreen);
     CHECK(!node.deferredProjection);
-    CHECK(offscreenReason(meshed, node) == ipr::RenderPassReason::mesh);
+    CHECK(offscreenReason(meshed, node) == lightmorph::RenderPassReason::mesh);
     CHECK(!composition.nodes[1].mapped && composition.nodes[1].projected);
 
     meshed.hasFilters = true;
     const auto filtered = buildSceneComposition({root, container, meshed}, {});
-    CHECK(offscreenReason(meshed, filtered.nodes[2]) == ipr::RenderPassReason::filter);
+    CHECK(offscreenReason(meshed, filtered.nodes[2]) == lightmorph::RenderPassReason::filter);
 }
 
 /// The snapshot marks a layer with a valid mesh, and its superlayer's extent holds the mesh's frame.
@@ -491,7 +491,7 @@ void snapshotsRouteLoneBackdropMeshes() {
         root.addSublayer(container);
         container->addSublayer(backdrop.shared_from_this());
     }));
-    // IPR builds the backdrop's own draw only: a sublayer sends it to the group path.
+    // Lightmorph builds the backdrop's own draw only: a sublayer sends it to the group path.
     CHECK(grouped([](Layer &, BackdropLayer &backdrop) {
         auto sublayer = std::make_shared<Layer>();
         sublayer->setFrame({0, 0, 4, 4});
@@ -508,7 +508,7 @@ void snapshotsRouteLoneBackdropMeshes() {
         CHECK(!node.drawsBackdropMesh && !node.meshed && node.hasMask);
         CHECK(composition.route == RenderRoute::Backdrop && !composition.meshed);
     }
-    // A translucent one is drawn through its mesh before the mask: IPR takes the group path.
+    // A translucent one is drawn through its mesh before the mask: Lightmorph takes the group path.
     CHECK(grouped([&](Layer &, BackdropLayer &backdrop) {
         mask(backdrop);
         backdrop.setOpacity(0.5);
@@ -518,7 +518,7 @@ void snapshotsRouteLoneBackdropMeshes() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"faceQuadsPreserveProjectiveHomography", faceQuadsPreserveProjectiveHomography},
         {"pointsMapByMatrix", pointsMapByMatrix},
         {"geometryTakesTheFlatOrTheDepthPath", geometryTakesTheFlatOrTheDepthPath},

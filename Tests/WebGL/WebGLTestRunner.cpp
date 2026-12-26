@@ -16,26 +16,26 @@
 #include <exception>
 #include <string>
 
-namespace iprtest {
+namespace lightmorphtest {
 
-std::shared_ptr<ipr::webgl::Device> sharedDevicePtr() {
-    static std::shared_ptr<ipr::webgl::Device> instance = []() {
+std::shared_ptr<lightmorph::webgl::Device> sharedDevicePtr() {
+    static std::shared_ptr<lightmorph::webgl::Device> instance = []() {
         emscripten_set_canvas_element_size("#canvas", 128, 128);
-        auto created = ipr::webgl::Device::create("#canvas");
+        auto created = lightmorph::webgl::Device::create("#canvas");
         require(created != nullptr, "could not create a WebGL 2 device on #canvas");
-        return std::shared_ptr<ipr::webgl::Device>(std::move(created));
+        return std::shared_ptr<lightmorph::webgl::Device>(std::move(created));
     }();
     instance->makeCurrent();
     return instance;
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest
 
 namespace {
 
 void beginTest(const char *suite, const char *name) {
     EM_ASM(
-        { window['iprBeginTest'](UTF8ToString($0), UTF8ToString($1)); },
+        { window['lightmorphBeginTest'](UTF8ToString($0), UTF8ToString($1)); },
         suite,
         name
     );
@@ -43,7 +43,7 @@ void beginTest(const char *suite, const char *name) {
 
 void recordResult(const char *suite, const char *name, bool passed, const char *message) {
     EM_ASM(
-        { window['iprRecordTestResult'](UTF8ToString($0), UTF8ToString($1), $2 !== 0, UTF8ToString($3)); },
+        { window['lightmorphRecordTestResult'](UTF8ToString($0), UTF8ToString($1), $2 !== 0, UTF8ToString($3)); },
         suite,
         name,
         passed ? 1 : 0,
@@ -51,13 +51,13 @@ void recordResult(const char *suite, const char *name, bool passed, const char *
     );
 }
 
-class SolidColorMap final : public ipr::ImageSource {
+class SolidColorMap final : public lightmorph::ImageSource {
 public:
-    ipr::Size pixelSize() const override {
+    lightmorph::Size pixelSize() const override {
         return {256, 1};
     }
 
-    bool rasterize(size_t width, size_t height, ipr::Size, std::vector<uint8_t> &pixels) const override {
+    bool rasterize(size_t width, size_t height, lightmorph::Size, std::vector<uint8_t> &pixels) const override {
         pixels.assign(width * height * 4, 180);
         for (size_t i = 3; i < pixels.size(); i += 4) {
             pixels[i] = 255;
@@ -67,10 +67,10 @@ public:
 };
 
 struct AsyncLumaProbe {
-    std::shared_ptr<ipr::webgl::Device> device;
-    std::shared_ptr<ipr::webgl::TextureOutput> output;
-    std::unique_ptr<ipr::webgl::LayerRenderer> renderer;
-    std::shared_ptr<ipr::BackdropLayer> backdrop;
+    std::shared_ptr<lightmorph::webgl::Device> device;
+    std::shared_ptr<lightmorph::webgl::TextureOutput> output;
+    std::unique_ptr<lightmorph::webgl::LayerRenderer> renderer;
+    std::shared_ptr<lightmorph::BackdropLayer> backdrop;
     uint64_t baselineErrors = 0;
     float measuredLuma = -2.0f;
     bool lumaRequired = false;
@@ -115,37 +115,37 @@ bool pollAsyncLuma(double, void *) {
     }
     const std::string adapter = gLumaProbe.device->adapterDescription();
     gLumaProbe = {};
-    EM_ASM({ window['iprFinishTests'](UTF8ToString($0)); }, adapter.c_str());
+    EM_ASM({ window['lightmorphFinishTests'](UTF8ToString($0)); }, adapter.c_str());
     return false;
 }
 
 void startAsyncLumaTest() {
-    auto device = iprtest::sharedDevicePtr();
+    auto device = lightmorphtest::sharedDevicePtr();
     gLumaProbe.device = device;
     gLumaProbe.baselineErrors = device->errorCount();
-    gLumaProbe.output = std::make_shared<ipr::webgl::TextureOutput>(*device, 64, 64);
-    gLumaProbe.renderer = std::make_unique<ipr::webgl::LayerRenderer>(device);
+    gLumaProbe.output = std::make_shared<lightmorph::webgl::TextureOutput>(*device, 64, 64);
+    gLumaProbe.renderer = std::make_unique<lightmorph::webgl::LayerRenderer>(device);
     gLumaProbe.renderer->setRenderScale(1);
-    gLumaProbe.renderer->prepareAsync(ipr::webgl::TextureFormat::RGBA8, [](bool ok) {
+    gLumaProbe.renderer->prepareAsync(lightmorph::webgl::TextureFormat::RGBA8, [](bool ok) {
         gLumaProbe.prepareFinished = true;
         gLumaProbe.prepareSucceeded = ok;
     });
 
     gLumaProbe.lumaRequired = device->capabilities().renderableFloat32();
     if (gLumaProbe.lumaRequired) {
-        auto root = std::make_shared<ipr::Layer>();
-        root->setFrame(ipr::Rect(0, 0, 64, 64));
+        auto root = std::make_shared<lightmorph::Layer>();
+        root->setFrame(lightmorph::Rect(0, 0, 64, 64));
         // Pure green background: Rec. 709 luminance is 0.7152.
         root->setBackgroundColor({0.0f, 1.0f, 0.0f, 1.0f});
 
-        gLumaProbe.backdrop = std::make_shared<ipr::BackdropLayer>();
-        gLumaProbe.backdrop->setFrame(ipr::Rect(8, 8, 48, 48));
+        gLumaProbe.backdrop = std::make_shared<lightmorph::BackdropLayer>();
+        gLumaProbe.backdrop->setFrame(lightmorph::Rect(8, 8, 48, 48));
         gLumaProbe.backdrop->setTracksLuma(true);
         gLumaProbe.backdrop->setLumaChangedHandler([](double luma) {
             gLumaProbe.measuredLuma = static_cast<float>(luma);
             gLumaProbe.callbackInvoked = true;
         });
-        auto colorMap = std::make_shared<ipr::LuminanceColorMapFilter>();
+        auto colorMap = std::make_shared<lightmorph::LuminanceColorMapFilter>();
         colorMap->setColorMap(std::make_shared<SolidColorMap>());
         colorMap->setAmount(1.0);
         gLumaProbe.backdrop->setFilters({colorMap});
@@ -155,7 +155,7 @@ void startAsyncLumaTest() {
         gLumaProbe.renderer->setOutput(gLumaProbe.output);
         if (!gLumaProbe.renderer->renderIfNeeded()) {
             recordResult("AsyncLuma", "BackdropLumaFenceReadback", false, "renderIfNeeded returned false");
-            EM_ASM({ window['iprFinishTests'](UTF8ToString($0)); }, device->adapterDescription().c_str());
+            EM_ASM({ window['lightmorphFinishTests'](UTF8ToString($0)); }, device->adapterDescription().c_str());
             return;
         }
     }
@@ -165,23 +165,23 @@ void startAsyncLumaTest() {
 } // namespace
 
 int main() {
-    ipr::setDiagnosticSink([](const ipr::Diagnostic &diagnostic) {
-        if (diagnostic.level == ipr::DiagnosticLevel::Trace) {
+    lightmorph::setDiagnosticSink([](const lightmorph::Diagnostic &diagnostic) {
+        if (diagnostic.level == lightmorph::DiagnosticLevel::Trace) {
             return;
         }
-        const std::string line = std::string(diagnostic.category ? diagnostic.category : "IPR") + ": " + std::string(diagnostic.message);
-        EM_ASM({ window['iprLogDiagnostic'](UTF8ToString($0)); }, line.c_str());
+        const std::string line = std::string(diagnostic.category ? diagnostic.category : "Lightmorph") + ": " + std::string(diagnostic.message);
+        EM_ASM({ window['lightmorphLogDiagnostic'](UTF8ToString($0)); }, line.c_str());
     });
 
-    std::vector<iprtest::NamedSuiteCase> cases;
-    iprtest::registerDeviceAndStateCacheTests(cases);
-    iprtest::registerTextureAndPoolTests(cases);
-    iprtest::registerFrameEncoderTests(cases);
-    iprtest::registerDeclarationAuditTests(cases);
-    iprtest::registerRendererTests(cases);
-    iprtest::registerEncodedContentTests(cases);
+    std::vector<lightmorphtest::NamedSuiteCase> cases;
+    lightmorphtest::registerDeviceAndStateCacheTests(cases);
+    lightmorphtest::registerTextureAndPoolTests(cases);
+    lightmorphtest::registerFrameEncoderTests(cases);
+    lightmorphtest::registerDeclarationAuditTests(cases);
+    lightmorphtest::registerRendererTests(cases);
+    lightmorphtest::registerEncodedContentTests(cases);
 
-    for (const iprtest::NamedSuiteCase &test : cases) {
+    for (const lightmorphtest::NamedSuiteCase &test : cases) {
         beginTest(test.suite, test.name);
         try {
             test.run();

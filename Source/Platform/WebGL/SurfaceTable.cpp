@@ -6,7 +6,7 @@
 #include "WebGL/SurfaceTable.h"
 #include <algorithm>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 rendering::SurfaceRef SurfaceTable::add(
     const std::shared_ptr<Texture> &texture,
@@ -91,4 +91,4 @@ void SurfaceTable::pruneIfLarge() {
     pruneThreshold_ = std::max<size_t>(1024, byTexture_.size() * 2);
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

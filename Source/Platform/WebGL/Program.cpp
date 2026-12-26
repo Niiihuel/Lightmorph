@@ -7,7 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include "WebGL/StateCache.h"
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -53,7 +53,7 @@ std::string programLog(GLuint program) {
 
 std::string shaderSource(bool fragment, std::initializer_list<std::string_view> defines, std::initializer_list<const char *> parts) {
     std::string source = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
-    source += fragment ? "#define IPR_FRAGMENT 1\n" : "#define IPR_VERTEX 1\n";
+    source += fragment ? "#define LIGHTMORPH_FRAGMENT 1\n" : "#define LIGHTMORPH_VERTEX 1\n";
     for (const std::string_view define : defines) {
         source += "#define ";
         source += define;
@@ -74,7 +74,7 @@ std::shared_ptr<Program> Program::create(const ProgramDescription &description) 
     program->program_ = glCreateProgram();
     if (!program->vertex_ || !program->fragment_ || !program->program_) {
         program->finished_ = true;
-        IPR_REPORT_ERROR(kCategory, "could not create the shaders of ", description.label);
+        LIGHTMORPH_REPORT_ERROR(kCategory, "could not create the shaders of ", description.label);
         return program;
     }
     glAttachShader(program->program_, program->vertex_);
@@ -115,7 +115,7 @@ bool Program::ready() {
     GLint linked = GL_FALSE;
     glGetProgramiv(program_, GL_LINK_STATUS, &linked);
     if (linked != GL_TRUE) {
-        IPR_REPORT_ERROR(kCategory, "the program ", description_.label, " did not link: ", programLog(program_), " vertex: ",
+        LIGHTMORPH_REPORT_ERROR(kCategory, "the program ", description_.label, " did not link: ", programLog(program_), " vertex: ",
             shaderLog(vertex_), " fragment: ", shaderLog(fragment_));
         return false;
     }
@@ -215,4 +215,4 @@ void ProgramPreparation::finish(Completion completion) {
     });
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the source layout rules of the IPR repository.
+"""Checks the source layout rules of the Lightmorph repository.
 
 Run from the repository root: `python3 Scripts/check-layout.py`. Exits non-zero and lists every
 violation of:
@@ -11,7 +11,7 @@ violation of:
 - `Source/Platform/Metal` includes nothing under `Bridge/` or `include/`;
 - no file under `Source/Platform/Metal` carries the basename of a Metal framework header (the
   `Source/Platform` search path would shadow `<Metal/...>`);
-- `#import` is used only for Objective-C headers (framework headers, `IPR*.h`, `NSBundle+*.h`);
+- `#import` is used only for Objective-C headers (framework headers, `Lightmorph*.h`, `NSBundle+*.h`);
 - every first-party file starts with the Xcode header block.
 """
 import re
@@ -49,7 +49,7 @@ def metal_framework_basenames():
 
 def objc_header(name):
     base = name.rsplit("/", 1)[-1]
-    return base.startswith("IPR") or base.startswith("NSBundle+")
+    return base.startswith("Lightmorph") or base.startswith("NSBundle+")
 
 
 def main():
@@ -87,7 +87,7 @@ def main():
                 continue
             if directive == "import" and not objc_header(name):
                 problems.append(f"{where}: #import of the C++ header {name!r}; use #include")
-            if directive == "include" and objc_header(name) and path.suffix in {".m", ".mm"} and name.rsplit("/", 1)[-1] != "IPRAPIAttributes.h":
+            if directive == "include" and objc_header(name) and path.suffix in {".m", ".mm"} and name.rsplit("/", 1)[-1] != "LightmorphAPIAttributes.h":
                 problems.append(f"{where}: #include of the Objective-C header {name!r}; use #import")
     for problem in problems:
         print(problem)

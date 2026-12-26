@@ -8,11 +8,11 @@
 #include "Rendering/Projection.h"
 #include <optional>
 
-namespace ipr {
+namespace lightmorph {
 class SDFLayer;
 }
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// The largest `inputMargin` among a layer's filters, in points (0 without one or when not finite).
 double chainInputMargin(const Layer &layer);
@@ -97,4 +97,4 @@ class LayerGeometry {
     std::optional<Rect> filterInputBox_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

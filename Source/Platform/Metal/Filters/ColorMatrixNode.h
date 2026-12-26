@@ -10,9 +10,9 @@
 #include "Rendering/FilterChain.h"
 #include <optional>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
-std::optional<FilterOutput> emitColorMatrixNode(const ipr::rendering::FilterChainNode &node, const RenderContent &input,
+std::optional<FilterOutput> emitColorMatrixNode(const lightmorph::rendering::FilterChainNode &node, const RenderContent &input,
     RenderContext &context, bool inPlace);
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

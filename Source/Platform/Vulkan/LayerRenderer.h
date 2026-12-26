@@ -37,7 +37,7 @@
 #include <string>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 class FrameExecution;
 class TraversalExecution;
@@ -48,7 +48,7 @@ class ContentExecution;
 class ShadowExecution;
 
 /// Executes frames built by `rendering::FrameBuilder` against Vulkan.
-class LayerRenderer final : public ipr::LayerRenderer {
+class LayerRenderer final : public lightmorph::LayerRenderer {
 public:
     explicit LayerRenderer(std::shared_ptr<Device> device);
     ~LayerRenderer() override;
@@ -101,7 +101,7 @@ public:
     double lastSubmitMS() const { return lastSubmitMS_; }
     double lastPresentMS() const { return lastPresentMS_; }
 
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     void setCapturesFrames(bool captures) { capturesFrames_ = captures; }
     bool capturesFrames() const { return capturesFrames_; }
     const std::vector<uint8_t> &capturedFrameRGBA8() const { return capturedFrameRGBA8_; }
@@ -217,7 +217,7 @@ private:
     double lastPresentMS_ = 0.0;
     FrameMetrics lastFrameMetrics_{};
 
-    #if defined(IPR_DEBUG)
+    #if defined(LIGHTMORPH_DEBUG)
     bool capturesFrames_ = false;
     std::vector<uint8_t> capturedFrameRGBA8_;
     uint32_t capturedFrameWidth_ = 0;
@@ -225,4 +225,4 @@ private:
     #endif
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

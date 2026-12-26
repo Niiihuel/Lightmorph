@@ -17,7 +17,7 @@
 #include <memory>
 #include <vector>
 
-namespace iprtest {
+namespace lightmorphtest {
 
 struct NamedSuiteCase {
     const char *suite = nullptr;
@@ -25,21 +25,21 @@ struct NamedSuiteCase {
     void (*run)() = nullptr;
 };
 
-std::shared_ptr<ipr::webgl::Device> sharedDevicePtr();
+std::shared_ptr<lightmorph::webgl::Device> sharedDevicePtr();
 
-inline ipr::webgl::Device &sharedDevice() {
+inline lightmorph::webgl::Device &sharedDevice() {
     return *sharedDevicePtr();
 }
 
 inline void requireNoDeviceErrors(uint64_t baseline = 0) {
-    ipr::webgl::Device &device = sharedDevice();
+    lightmorph::webgl::Device &device = sharedDevice();
     device.makeCurrent();
     CHECK(device.checkErrors("at the end of a test case"));
     CHECK_EQUAL(device.errorCount(), baseline);
 }
 
 inline bool nearRGBA(
-    const ipr::webgl::TextureContents &contents,
+    const lightmorph::webgl::TextureContents &contents,
     uint32_t x,
     uint32_t y,
     std::array<int, 4> expected,
@@ -74,10 +74,10 @@ inline bool nearRGBA(
 
 class QuietDiagnostics {
 public:
-    QuietDiagnostics() : sink_([](const ipr::Diagnostic &) {}) {}
+    QuietDiagnostics() : sink_([](const lightmorph::Diagnostic &) {}) {}
 
 private:
-    ipr::ScopedDiagnosticSink sink_;
+    lightmorph::ScopedDiagnosticSink sink_;
 };
 
 void registerDeviceAndStateCacheTests(std::vector<NamedSuiteCase> &cases);
@@ -87,4 +87,4 @@ void registerDeclarationAuditTests(std::vector<NamedSuiteCase> &cases);
 void registerRendererTests(std::vector<NamedSuiteCase> &cases);
 void registerEncodedContentTests(std::vector<NamedSuiteCase> &cases);
 
-} // namespace iprtest
+} // namespace lightmorphtest

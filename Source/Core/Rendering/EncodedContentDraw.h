@@ -12,7 +12,7 @@
 #include <memory>
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 
 /// The render task of one encoded content: what the backend's draw operation writes and what its encoder
@@ -33,4 +33,4 @@ struct EncodedContentDraw {
 
 std::optional<ColorMatrix> encodedContentColorMatrix(const EncodedContent &content);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -11,7 +11,7 @@
 #include "Rendering/VariableBlurRender.h"
 #include <optional>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Executes the blur chain `chain` of `region`: a pooled mipmapped texture in the
 /// destination's format, its first level copied with mirrored edges (or, without a base level, its level 1
@@ -25,4 +25,4 @@ std::optional<BackdropChain> prepareBlurMipmap(
     RenderContext &context
 );
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

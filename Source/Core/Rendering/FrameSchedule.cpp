@@ -6,7 +6,7 @@
 #include "Rendering/FrameSchedule.h"
 #include "Rendering/FrameDescription.h"
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 void FrameScheduler::reset() {
     // `clear` keeps every array's capacity, so a frame that schedules as much as the last allocates
@@ -240,4 +240,4 @@ void FrameScheduler::finish() {
     }
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

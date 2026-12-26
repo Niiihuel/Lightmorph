@@ -22,7 +22,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 struct SubcontentRegion {
     simd_float2 frameMinPx;
@@ -45,10 +45,10 @@ struct SubcontentRegion {
     shader::InputRegion inputRegion() const { return {atlasRect, sampleRect, frameMinPx, frameMaxPx}; }
 };
 
-using ipr::rendering::CaptureTarget;
-using ipr::rendering::DeferredGroup;
-using ipr::rendering::PixelEdges;
-using ipr::rendering::RenderContent;
+using lightmorph::rendering::CaptureTarget;
+using lightmorph::rendering::DeferredGroup;
+using lightmorph::rendering::PixelEdges;
+using lightmorph::rendering::RenderContent;
 
 /// The texture of an entry's or a capture's surface; nil for none.
 inline id<MTLTexture> texture(const RenderContent &content) {
@@ -64,7 +64,7 @@ SubcontentRegion contentRegion(const RenderContent &content, double renderScale)
 
 /// How a pass reads an entry as a field: Core's `rendering::sdfFieldRead` in the shader's layout.
 shader::SDFFieldInput fieldInput(const RenderContent &content, double renderScale);
-shader::SDFFieldInput fieldInput(const ipr::rendering::SDFFieldRead &read);
+shader::SDFFieldInput fieldInput(const lightmorph::rendering::SDFFieldRead &read);
 
 /// An entry's edge coverage as the composite instance carries it.
 inline simd_float4 edgeCoverage(const RenderContent &content) {
@@ -85,7 +85,7 @@ inline PixelEdges pixelEdges(simd_int4 edges) {
 }
 
 /// One clip's shader data, its scale divided by `divisor` (target pixels per local unit).
-inline shader::RoundedClipData roundedClipData(const ipr::rendering::RoundedClip &clip, simd_double2 divisor) {
+inline shader::RoundedClipData roundedClipData(const lightmorph::rendering::RoundedClip &clip, simd_double2 divisor) {
     shader::RoundedClipData data = {
         simd_make_float4((float)clip.center.x, (float)clip.center.y, clip.halfSize.width, clip.halfSize.height),
         simd_make_float4(clip.radii.topLeft, clip.radii.bottomLeft, clip.radii.bottomRight, clip.radii.topRight),
@@ -104,8 +104,8 @@ inline shader::RoundedClipData roundedClipData(const ipr::rendering::RoundedClip
     return data;
 }
 
-/// The composited clips of a context in shader form (`ipr::RenderContext::compositeClips`).
-inline std::vector<shader::RoundedClipData> compositeClipData(const ipr::RenderContext &context) {
+/// The composited clips of a context in shader form (`lightmorph::RenderContext::compositeClips`).
+inline std::vector<shader::RoundedClipData> compositeClipData(const lightmorph::RenderContext &context) {
     std::vector<shader::RoundedClipData> data;
     data.reserve(context.compositeClips.size());
     for (const auto &clip : context.compositeClips) {
@@ -114,4 +114,4 @@ inline std::vector<shader::RoundedClipData> compositeClipData(const ipr::RenderC
     return data;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

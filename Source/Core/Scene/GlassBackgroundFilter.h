@@ -11,7 +11,7 @@
 #include "Scene/GlassVisualization.h"
 #include "Scene/KeyFillHighlightConfiguration.h"
 
-namespace ipr {
+namespace lightmorph {
 class GlassBackgroundFilter : public Filter {
 public:
     GlassBackgroundFilter();
@@ -24,7 +24,7 @@ public:
     bool allowsDeferredReordering() const override { return true; }
     std::vector<std::shared_ptr<Layer>> sourceLayers() const override { return shape_ ? std::vector<std::shared_ptr<Layer>>{shape_} : std::vector<std::shared_ptr<Layer>>{}; }
     /// Reads only its capture, its shape source and its parameters; verified deterministic by
-    /// `IPRBackdropCacheTests` under texture poisoning.
+    /// `LightmorphBackdropCacheTests` under texture poisoning.
     bool allowsRasterCaching() const override { return true; }
     std::shared_ptr<SDFLayer> shape() const { return shape_; }
     bool setShape(std::shared_ptr<SDFLayer> value);
@@ -73,15 +73,15 @@ public:
     /// The capture's margin beyond the region the glass draws: the same reach.
     double inputMargin() const override { return regionOfInterestOutset(); }
 
-    ipr::GlassVisualization visualization() const { return visualization_; }
+    lightmorph::GlassVisualization visualization() const { return visualization_; }
     /// Debug visualization mode (not part of normal glass compositing).
-    bool setVisualization(ipr::GlassVisualization value);
+    bool setVisualization(lightmorph::GlassVisualization value);
     bool carriesAxisScale() const override { return true; }
 private:
     std::shared_ptr<SDFLayer> shape_ = nullptr;
     GlassBackgroundInputs inputs_;
     /// The structured highlight while its amount is zero, which the inputs hold as no highlight.
     GlassHighlightResponse dormantHighlight_;
-    ipr::GlassVisualization visualization_ = ipr::GlassVisualization::None;
+    lightmorph::GlassVisualization visualization_ = lightmorph::GlassVisualization::None;
 };
-} // namespace ipr
+} // namespace lightmorph

@@ -10,7 +10,7 @@
 #include "Rendering/LayerGeometry.h"
 #include <algorithm>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 double rasterRegenerationCost(const RasterRect &raster, size_t layers) {
     return static_cast<double>(raster.pixelWidth) * raster.pixelHeight * static_cast<double>(std::max<size_t>(layers, 1));
@@ -156,4 +156,4 @@ void FrameBuilder::rememberRaster(
     );
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

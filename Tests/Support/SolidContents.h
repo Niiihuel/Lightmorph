@@ -12,63 +12,63 @@
 #include <unordered_map>
 #include <vector>
 
-namespace iprtest {
+namespace lightmorphtest {
 
 /// A content backend for frame tests: a layer named "content" has a content, prepared at its bounds'
 /// size and drawn from a red solid fill; no other layer has one. Execution does nothing. With `calls`
 /// set, each content source lookup (`preparationState`) appends "content <node>" (node from `nodeOf`)
 /// and each atlas update appends "beginAtlasUpdate" and "endAtlasUpdate".
-class SolidContents final : public ipr::rendering::ContentBackend {
+class SolidContents final : public lightmorph::rendering::ContentBackend {
 public:
     std::vector<std::string> *calls = nullptr;
-    std::function<size_t(const ipr::Layer *)> nodeOf;
+    std::function<size_t(const lightmorph::Layer *)> nodeOf;
 
-    ipr::rendering::ContentHandle contentForLayer(const std::shared_ptr<ipr::Layer> &layer) override {
+    lightmorph::rendering::ContentHandle contentForLayer(const std::shared_ptr<lightmorph::Layer> &layer) override {
         if (!layer || layer->name() != std::optional<std::string>("content")) {
             return nullptr;
         }
         auto &handle = handles_[layer.get()];
         if (!handle) {
-            handle = std::make_shared<const ipr::Layer *>(layer.get());
+            handle = std::make_shared<const lightmorph::Layer *>(layer.get());
         }
         return handle;
     }
-    ipr::Size preparedSize(const ipr::rendering::ContentHandle &content, double scale) override {
+    lightmorph::Size preparedSize(const lightmorph::rendering::ContentHandle &content, double scale) override {
         const auto &bounds = layer(content)->bounds();
         return {bounds.size.width * scale, bounds.size.height * scale};
     }
-    ipr::Size preparedRasterSize(const ipr::rendering::ContentHandle &content, double scale) override {
+    lightmorph::Size preparedRasterSize(const lightmorph::rendering::ContentHandle &content, double scale) override {
         return preparedSize(content, scale);
     }
-    std::optional<ipr::Color> prepareSolidFill(const ipr::rendering::ContentHandle &) override {
-        return ipr::Color{1, 0, 0, 1};
+    std::optional<lightmorph::Color> prepareSolidFill(const lightmorph::rendering::ContentHandle &) override {
+        return lightmorph::Color{1, 0, 0, 1};
     }
-    bool isImageContent(const ipr::rendering::ContentHandle &) override { return false; }
-    bool requiresHighPrecisionTexture(const ipr::rendering::ContentHandle &) override { return false; }
-    bool rendersRegions(const ipr::rendering::ContentHandle &) override { return false; }
-    ipr::RenderState preparationState(const ipr::rendering::ContentHandle &content) override {
+    bool isImageContent(const lightmorph::rendering::ContentHandle &) override { return false; }
+    bool requiresHighPrecisionTexture(const lightmorph::rendering::ContentHandle &) override { return false; }
+    bool rendersRegions(const lightmorph::rendering::ContentHandle &) override { return false; }
+    lightmorph::RenderState preparationState(const lightmorph::rendering::ContentHandle &content) override {
         if (calls && nodeOf) {
             calls->push_back("content " + std::to_string(nodeOf(layer(content))));
         }
-        return ipr::RenderState::Ready;
+        return lightmorph::RenderState::Ready;
     }
-    bool rendersOpaque(const ipr::rendering::ContentHandle &) override { return false; }
-    ipr::rendering::SurfaceRef standaloneSurface(const ipr::rendering::ContentHandle &, ipr::Size, const ipr::RenderContext &) override {
+    bool rendersOpaque(const lightmorph::rendering::ContentHandle &) override { return false; }
+    lightmorph::rendering::SurfaceRef standaloneSurface(const lightmorph::rendering::ContentHandle &, lightmorph::Size, const lightmorph::RenderContext &) override {
         return nullptr;
     }
-    ipr::rendering::SurfaceRef acquireContentSurface(size_t, size_t, ipr::PixelFormat) override { return nullptr; }
-    bool drawEncodedContent(const ipr::rendering::ContentHandle &, const ipr::rendering::EncodedContentDraw &) override {
+    lightmorph::rendering::SurfaceRef acquireContentSurface(size_t, size_t, lightmorph::PixelFormat) override { return nullptr; }
+    bool drawEncodedContent(const lightmorph::rendering::ContentHandle &, const lightmorph::rendering::EncodedContentDraw &) override {
         return false;
     }
-    ipr::rendering::SurfaceRef allocateContentSurface(ipr::rendering::AtlasKind, size_t, size_t) override { return nullptr; }
-    void clearRects(const ipr::rendering::SurfaceRef &, const std::vector<ipr::Rect> &) override {}
-    void copyContentSurface(const ipr::rendering::SurfaceRef &, const ipr::rendering::SurfaceRef &) override {}
+    lightmorph::rendering::SurfaceRef allocateContentSurface(lightmorph::rendering::AtlasKind, size_t, size_t) override { return nullptr; }
+    void clearRects(const lightmorph::rendering::SurfaceRef &, const std::vector<lightmorph::Rect> &) override {}
+    void copyContentSurface(const lightmorph::rendering::SurfaceRef &, const lightmorph::rendering::SurfaceRef &) override {}
     bool moveWindowPixels(
-        const ipr::rendering::SurfaceRef &,
-        const ipr::rendering::SurfaceRef &,
-        const ipr::Rect &,
-        const ipr::Rect &,
-        const ipr::Rect &
+        const lightmorph::rendering::SurfaceRef &,
+        const lightmorph::rendering::SurfaceRef &,
+        const lightmorph::Rect &,
+        const lightmorph::Rect &,
+        const lightmorph::Rect &
     ) override {
         return false;
     }
@@ -83,28 +83,28 @@ public:
         }
     }
     void rasterize(
-        const ipr::rendering::ContentHandle &,
-        const ipr::rendering::SurfaceRef &,
-        const ipr::Rect &,
-        const std::optional<ipr::Rect> &,
+        const lightmorph::rendering::ContentHandle &,
+        const lightmorph::rendering::SurfaceRef &,
+        const lightmorph::Rect &,
+        const std::optional<lightmorph::Rect> &,
         std::function<void(bool)> completion
     ) override {
         completion(false);
     }
-    void retireSurface(const ipr::rendering::SurfaceRef &) override {}
+    void retireSurface(const lightmorph::rendering::SurfaceRef &) override {}
     void traceAtlasRefresh(
-        const ipr::rendering::ContentHandle &,
-        const ipr::rendering::AtlasSlot &,
-        const ipr::rendering::AtlasSlotRequest &,
+        const lightmorph::rendering::ContentHandle &,
+        const lightmorph::rendering::AtlasSlot &,
+        const lightmorph::rendering::AtlasSlotRequest &,
         bool,
         bool
     ) override {}
 
 private:
-    static const ipr::Layer *layer(const ipr::rendering::ContentHandle &content) {
-        return *static_cast<const ipr::Layer *const *>(content.get());
+    static const lightmorph::Layer *layer(const lightmorph::rendering::ContentHandle &content) {
+        return *static_cast<const lightmorph::Layer *const *>(content.get());
     }
-    std::unordered_map<const ipr::Layer *, ipr::rendering::ContentHandle> handles_;
+    std::unordered_map<const lightmorph::Layer *, lightmorph::rendering::ContentHandle> handles_;
 };
 
-} // namespace iprtest
+} // namespace lightmorphtest

@@ -7,7 +7,7 @@
 #include "Rendering/Shadow/ShadowDraw.h"
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -20,7 +20,7 @@ SurfaceRef makeSurface(SurfaceRegistry &registry, std::shared_ptr<void> object) 
     return registry.add(description, std::move(object));
 }
 
-std::shared_ptr<RenderContent> entry(SurfaceRef surface, ipr::Rect frame) {
+std::shared_ptr<RenderContent> entry(SurfaceRef surface, lightmorph::Rect frame) {
     auto content = std::make_shared<RenderContent>();
     content->surface = std::move(surface);
     content->frame = frame;
@@ -113,7 +113,7 @@ void takeRunMovesBatchesAndCounts() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"batchesShareTheBackendObject", batchesShareTheBackendObject},
         {"solidFillsAndOpacity", solidFillsAndOpacity},
         {"shadowMeshesKeepTheirEntry", shadowMeshesKeepTheirEntry},

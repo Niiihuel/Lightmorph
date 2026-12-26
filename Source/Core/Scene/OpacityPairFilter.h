@@ -6,7 +6,7 @@
 #pragma once
 #include "Scene/Filter.h"
 
-namespace ipr {
+namespace lightmorph {
 
 /// Compensates the lower copy of a source-over pair. For premultiplied input C
 /// with alpha a, the output is C * (1 - amount) / (1 - amount * a). The upper
@@ -45,4 +45,4 @@ class OpacityPairFilter : public Filter {
     double amount_ = 0;
 };
 
-} // namespace ipr
+} // namespace lightmorph

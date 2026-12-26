@@ -11,7 +11,7 @@
 #include <optional>
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 using rendering::SurfaceRef;
 
@@ -27,7 +27,7 @@ constexpr uint32_t kForegroundBinding = 1;
 ProgramCache::Builder glassBuilder(uint32_t kind) {
     return [kind]() {
         const bool background = kind == 0 || kind == 1;
-        const std::string kindDefine = "IPR_GLASS_KIND " + std::to_string(kind);
+        const std::string kindDefine = "LIGHTMORPH_GLASS_KIND " + std::to_string(kind);
         ProgramDescription description;
         description.label = "glass " + std::to_string(kind);
         description.vertex = shaderSource(
@@ -283,4 +283,4 @@ SurfaceRef GlassPrograms::drawForeground(
     return output;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

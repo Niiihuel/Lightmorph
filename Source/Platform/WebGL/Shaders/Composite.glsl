@@ -6,14 +6,14 @@
 // The composite draw (`rendering::CompositeRun`, Composite.wgsl) with its arithmetic and order. Assembled
 // after Common.glsl, RoundedClipCoverage.glsl and Sampling.glsl. The vertex stage reads one instance
 // (`webgl::CompositeInstanceData`) from instance-stepped attributes; the fragment stage defines the
-// coverage the extended composites share, and the base composite's `main` when `IPR_COMPOSITE_MAIN` is
-// defined. `IPR_VARIANT` and `IPR_SOLID` are WGSL's `variant` and `solid` overrides.
+// coverage the extended composites share, and the base composite's `main` when `LIGHTMORPH_COMPOSITE_MAIN` is
+// defined. `LIGHTMORPH_VARIANT` and `LIGHTMORPH_SOLID` are WGSL's `variant` and `solid` overrides.
 
-#ifndef IPR_VARIANT
-    #define IPR_VARIANT 4u
+#ifndef LIGHTMORPH_VARIANT
+    #define LIGHTMORPH_VARIANT 4u
 #endif
-#ifndef IPR_SOLID
-    #define IPR_SOLID 0
+#ifndef LIGHTMORPH_SOLID
+    #define LIGHTMORPH_SOLID 0
 #endif
 
 // rendering::CompositeVariant.
@@ -23,7 +23,7 @@ const uint kCompositeCircularClip = 2u;
 const uint kCompositeContinuousClip = 3u;
 const uint kCompositeGeneral = 4u;
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 
 // One instance; all rects are (minX, minY, maxX, maxY).
 layout(location = 0) in vec4 inAtlasRect;
@@ -61,20 +61,20 @@ void passInstance() {
     vClipCount = inClipCount;
 }
 
-#ifndef IPR_CUSTOM_VERTEX
+#ifndef LIGHTMORPH_CUSTOM_VERTEX
 // A four-vertex triangle strip over the unit square; the corner selects the piece's edges, so pieces of a
 // split quad that meet compute the same coordinate for their shared edge.
 void main() {
     vec2 corner = stripCorner(gl_VertexID);
     vec2 t = vec2((corner.x > 0.5) ? inPieceRect.z : inPieceRect.x, (corner.y > 0.5) ? inPieceRect.w : inPieceRect.y);
-    gl_Position = iprPosition(vec4(mix(inPositionRect.xy, inPositionRect.zw, t), 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(mix(inPositionRect.xy, inPositionRect.zw, t), 0.0, 1.0));
     passInstance();
 }
 #endif
 
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 flat in vec4 vAtlasRect;
 flat in vec4 vSampleRect;
@@ -111,17 +111,17 @@ vec4 drawColor() {
 float compositeCoverageOf(vec2 t, vec2 localSize, vec4 edgeCoverage, uint clipOffset, uint clipCount) {
     vec2 local = t * localSize;
     float coverage = 1.0;
-    if (IPR_VARIANT == kCompositeCircularClip) {
+    if (LIGHTMORPH_VARIANT == kCompositeCircularClip) {
         coverage = roundedClipTerm(local, loadClip(clipOffset), false);
-    } else if (IPR_VARIANT == kCompositeContinuousClip) {
+    } else if (LIGHTMORPH_VARIANT == kCompositeContinuousClip) {
         coverage = roundedClipTerm(local, loadClip(clipOffset), true);
-    } else if (IPR_VARIANT == kCompositeGeneral) {
+    } else if (LIGHTMORPH_VARIANT == kCompositeGeneral) {
         vec2 footprint = fwidth(local);
         coverage = roundedClipCoverage(local, clipOffset, clipCount);
         if (any(greaterThanEqual(edgeCoverage, vec4(0.0)))) {
             coverage *= edgeAntialiasingCoverage(local, localSize, edgeCoverage, footprint);
         }
-    } else if (IPR_VARIANT == kCompositeEdgeAntialiased) {
+    } else if (LIGHTMORPH_VARIANT == kCompositeEdgeAntialiased) {
         coverage = edgeAntialiasingCoverage(local, localSize, edgeCoverage, fwidth(local));
     }
     return coverage;
@@ -137,18 +137,18 @@ vec2 compositePosition() {
     return (gl_FragCoord.xy - vPixelMap.xy) * vPixelMap.zw;
 }
 
-#ifdef IPR_COMPOSITE_MAIN
+#ifdef LIGHTMORPH_COMPOSITE_MAIN
 void main() {
     vec2 t = compositePosition();
     vec4 color;
-    #if IPR_SOLID
+    #if LIGHTMORPH_SOLID
         color = vAtlasRect;
     #else
         vec2 size = vec2(textureSize(sourceTexture, 0));
         vec2 uv = clampUVToSampleRect(mix(vAtlasRect.xy, vAtlasRect.zw, t), vSampleRect, size);
         color = texture(sourceTexture, uv);
     #endif
-    if (IPR_VARIANT == kCompositePlain) {
+    if (LIGHTMORPH_VARIANT == kCompositePlain) {
         fragColor = color * drawColor();
         return;
     }

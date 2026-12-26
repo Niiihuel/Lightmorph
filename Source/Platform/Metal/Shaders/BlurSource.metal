@@ -11,7 +11,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 // Texel `p` of the source: the input at the target pixel `targetOrigin + p - anchor`'s centre, through the
 // input's region; transparent at or beyond `targetSize` and outside the input.

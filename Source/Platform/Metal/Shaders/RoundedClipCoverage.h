@@ -11,7 +11,7 @@
 #include "SDFMath.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 static inline bool pointInsideMaskRegion(float2 q, float4 region) {
     return all(q >= region.xy) && all(q < region.zw);

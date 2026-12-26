@@ -20,7 +20,7 @@
 #include <memory>
 #include <span>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 using rendering::CompositeVariant;
 
@@ -1969,4 +1969,4 @@ PreparedCompositeRun prepareCompositeRun(
     return prepared;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

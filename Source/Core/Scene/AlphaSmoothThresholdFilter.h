@@ -7,7 +7,7 @@
 #include "Scene/Filter.h"
 #include "Scene/Color.h"
 
-namespace ipr {
+namespace lightmorph {
 
 /// Paints `color` scaled by a smooth function of each texel's alpha: the alpha's position in
 /// [start, end], reshaped by `amount` (Schlick's gain). See the Objective-C header for the transfer function.
@@ -37,4 +37,4 @@ private:
     Color color_ = {0, 0, 0, 1};
 };
 
-} // namespace ipr
+} // namespace lightmorph

@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Where a renderer's frames go.
 class RenderOutput {
@@ -76,4 +76,4 @@ private:
     DiagnosticGate gate_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

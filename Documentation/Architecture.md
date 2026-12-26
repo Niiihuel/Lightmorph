@@ -1,17 +1,17 @@
 # Architecture
 
-IPR (*In-Process Rendering*) separates rendering policy from GPU execution so the same scene semantics, pass scheduling, and resource policies run across Metal, Vulkan, WebGPU, and WebGL 2.
+Lightmorph (*In-Process Rendering*) separates rendering policy from GPU execution so the same scene semantics, pass scheduling, and resource policies run across Metal, Vulkan, WebGPU, and WebGL 2.
 
 ## Module Boundaries
 
-- **`IPRCore` (`Source/Core`)**: Portable C++20 engine with no OS or graphics API dependencies. Owns the retained layer tree (`Layer`, `ShapeLayer`, `GradientLayer`, `BackdropLayer`, `PortalLayer`, `LayerOutput`, `SDFLayer`, `SDFElementLayer`), vector paths and boolean operations (`Path`), filter/content models, incremental scene snapshots (`SceneSnapshot`), damage tracking, content-atlas allocation (`ContentAtlases`), raster/SDF/shadow caching, and backend-neutral frame construction (`FrameBuilder`, `FrameRecorder`, `FrameSchedule`).
-- **`IPRPlatform` (`Source/Platform/Metal`, `Bridge`, `include`)**: Metal backend and Objective-C API for iOS and macOS.
-- **`IPR` (`Source/IPR`)**: Swift module re-exporting `IPRPlatform` with `HostView` (`UIView` / `NSView`) and triple-buffered `IOSurface` presentation (`SurfaceOutput`).
-- **`IPRVulkan` / `IPRAndroid` (`Source/Platform/Vulkan`, `Source/Platform/Android`)**: Vulkan 1.0 backend (`IPRVulkanResources` + executor) and Android swapchain, pre-rotation, and bitmap integration.
-- **`IPRWebGPU` (`Source/Platform/WebGPU`)**: WebGPU backend targeting `webgpu.h` (Emscripten `emdawnwebgpu` in browsers and Dawn natively).
-- **`IPRWebGL` (`Source/Platform/WebGL`)**: WebGL 2.0 (`#version 300 es`) browser backend via Emscripten.
+- **`LightmorphCore` (`Source/Core`)**: Portable C++20 engine with no OS or graphics API dependencies. Owns the retained layer tree (`Layer`, `ShapeLayer`, `GradientLayer`, `BackdropLayer`, `PortalLayer`, `LayerOutput`, `SDFLayer`, `SDFElementLayer`), vector paths and boolean operations (`Path`), filter/content models, incremental scene snapshots (`SceneSnapshot`), damage tracking, content-atlas allocation (`ContentAtlases`), raster/SDF/shadow caching, and backend-neutral frame construction (`FrameBuilder`, `FrameRecorder`, `FrameSchedule`).
+- **`LightmorphPlatform` (`Source/Platform/Metal`, `Bridge`, `include`)**: Metal backend and Objective-C API for iOS and macOS.
+- **`Lightmorph` (`Source/Lightmorph`)**: Swift module re-exporting `LightmorphPlatform` with `HostView` (`UIView` / `NSView`) and triple-buffered `IOSurface` presentation (`SurfaceOutput`).
+- **`LightmorphVulkan` / `LightmorphAndroid` (`Source/Platform/Vulkan`, `Source/Platform/Android`)**: Vulkan 1.0 backend (`LightmorphVulkanResources` + executor) and Android swapchain, pre-rotation, and bitmap integration.
+- **`LightmorphWebGPU` (`Source/Platform/WebGPU`)**: WebGPU backend targeting `webgpu.h` (Emscripten `emdawnwebgpu` in browsers and Dawn natively).
+- **`LightmorphWebGL` (`Source/Platform/WebGL`)**: WebGL 2.0 (`#version 300 es`) browser backend via Emscripten.
 
-IPR does not implement an implicit animation engine or presentation tree. Each frame renders the exact committed values on every layer; higher-level frameworks (such as UiUi) drive animation and commit per-frame values.
+Lightmorph does not implement an implicit animation engine or presentation tree. Each frame renders the exact committed values on every layer; higher-level frameworks (such as Morphglass) drive animation and commit per-frame values.
 
 ## Scene Commit and Threading
 
@@ -24,7 +24,7 @@ Custom contents or filters that cannot produce an immutable snapshot stay confin
 
 ## Frame Construction and Scheduling
 
-Each frame moves through four stages owned by `IPRCore`:
+Each frame moves through four stages owned by `LightmorphCore`:
 
 1. **Incremental scene preparation (`SceneSnapshot`)**: Updates only modified subtrees, resolves weak-source property matching (`match(_:from:)`), portal replays, layer-output dependencies, backdrop group membership, occlusion culling, and subtree raster-cache eligibility.
 2. **Resource preparation (`FrameBuilder`, `ContentAtlases`, caches)**: Admits small, stable contents (such as rasterized `ShapeLayer` paths) into shared MaxRects-packed atlases; routes large or standalone textures separately; maintains bounded transient texture pools and LRU raster/SDF/shadow caches under `ResourceBudget`.

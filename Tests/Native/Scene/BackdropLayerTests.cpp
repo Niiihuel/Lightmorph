@@ -12,21 +12,21 @@
 
 int main() {
     try {
-        using iprtest::require;
-        ipr::BackdropLayer layer;
+        using lightmorphtest::require;
+        lightmorph::BackdropLayer layer;
         layer.setBounds({0, 0, 100, 60});
         require(
             layer.enabled() && !layer.groupName() && layer.scale() == 1 && layer.marginWidth() == 0 &&
-                layer.zoom() == 0 && layer.updateRate() == 0 && layer.backdropRect() == ipr::Rect() &&
-                !layer.tracksLuma() && layer.lumaUpdateRate() == 0.25 && layer.lumaSubrect() == ipr::Rect() &&
+                layer.zoom() == 0 && layer.updateRate() == 0 && layer.backdropRect() == lightmorph::Rect() &&
+                !layer.tracksLuma() && layer.lumaUpdateRate() == 0.25 && layer.lumaSubrect() == lightmorph::Rect() &&
                 !layer.hasLumaChangedHandler() &&
-                layer.groupNamespace() == ipr::BackdropGroupNamespace::owningContext,
+                layer.groupNamespace() == lightmorph::BackdropGroupNamespace::owningContext,
             "backdrop layer defaults match expected initial values"
         );
-        require(layer.flags() == ipr::backdropLayerEnabled, "an enabled layer's flag word is enabled alone");
+        require(layer.flags() == lightmorph::backdropLayerEnabled, "an enabled layer's flag word is enabled alone");
         require(
-            layer.getBackdropBounds() == ipr::Rect(0, 0, 100, 60) &&
-                layer.getBounds() == ipr::Rect(0, 0, 100, 60),
+            layer.getBackdropBounds() == lightmorph::Rect(0, 0, 100, 60) &&
+                layer.getBounds() == lightmorph::Rect(0, 0, 100, 60),
             "a zero backdrop rect leaves the bounds"
         );
         require(
@@ -35,21 +35,21 @@ int main() {
         );
 
         layer.setMarginWidth(10);
-        require(layer.getBackdropBounds() == ipr::Rect(-10, -10, 120, 80), "the margin outsets the bounds");
+        require(layer.getBackdropBounds() == lightmorph::Rect(-10, -10, 120, 80), "the margin outsets the bounds");
         layer.setBackdropRect({20, 10, 30, 20});
         require(
-            layer.getBackdropBounds() == ipr::Rect(10, 0, 50, 40),
+            layer.getBackdropBounds() == lightmorph::Rect(10, 0, 50, 40),
             "a backdrop rect with area replaces the bounds"
         );
         layer.setBackdropRect({20, 10, 30, 0});
         require(
-            layer.getBackdropBounds() == ipr::Rect(-10, -10, 120, 80),
+            layer.getBackdropBounds() == lightmorph::Rect(-10, -10, 120, 80),
             "a backdrop rect without area leaves the bounds"
         );
         layer.setBackdropRect({});
         layer.setMarginWidth(-40);
         require(
-            layer.getBackdropBounds() == ipr::Rect(40, 40, 0, 0),
+            layer.getBackdropBounds() == lightmorph::Rect(40, 40, 0, 0),
             "a negative margin that empties a side collapses the size to zero"
         );
         layer.setMarginWidth(0.1);
@@ -80,7 +80,7 @@ int main() {
         layer.setBackdropRect({30, 20, -10, -8});
         layer.setDisableFilterCache(true);
         layer.setReducesCaptureBitDepth(true);
-        auto copy = std::static_pointer_cast<ipr::BackdropLayer>(layer.makeRenderCopy());
+        auto copy = std::static_pointer_cast<lightmorph::BackdropLayer>(layer.makeRenderCopy());
         copy->copyRenderState(layer);
         require(
             copy->groupName() == std::optional<std::string>("glass") && copy->scale() == 0.25 &&
@@ -88,12 +88,12 @@ int main() {
             "the render copy carries the group, scale and rate"
         );
         require(
-            copy->backdropRect() == ipr::Rect(20, 12, 10, 8),
+            copy->backdropRect() == lightmorph::Rect(20, 12, 10, 8),
             "the render copy's backdrop rect is standardized"
         );
         require(
-            copy->flags() == (ipr::backdropLayerEnabled | ipr::backdropLayerDisableFilterCache |
-                              ipr::backdropLayerReducesCaptureBitDepth),
+            copy->flags() == (lightmorph::backdropLayerEnabled | lightmorph::backdropLayerDisableFilterCache |
+                              lightmorph::backdropLayerReducesCaptureBitDepth),
             "the render copy carries the flag word"
         );
         layer.setAllowsInPlaceFiltering(true);
@@ -105,7 +105,7 @@ int main() {
         double observedLuma = -1.0;
         int callbackCount = 0;
         {
-            auto tracked = std::make_shared<ipr::BackdropLayer>();
+            auto tracked = std::make_shared<lightmorph::BackdropLayer>();
             tracked->setTracksLuma(true);
             tracked->setLumaUpdateRate(0.125);
             tracked->setLumaSubrect({40, 30, -12, -6});
@@ -115,27 +115,27 @@ int main() {
             });
             require(tracked->tracksLuma() && tracked->hasLumaChangedHandler(), "luma tracking and handler are active");
 
-            std::shared_ptr<ipr::BackdropLayer> survivingRenderCopy;
+            std::shared_ptr<lightmorph::BackdropLayer> survivingRenderCopy;
             {
-                auto transientCopy = std::static_pointer_cast<ipr::BackdropLayer>(tracked->makeRenderCopy());
+                auto transientCopy = std::static_pointer_cast<lightmorph::BackdropLayer>(tracked->makeRenderCopy());
                 transientCopy->copyRenderState(*tracked);
                 require(
                     transientCopy->tracksLuma() && transientCopy->lumaUpdateRate() == 0.125 &&
-                        transientCopy->lumaSubrect() == ipr::Rect(28, 24, 12, 6) &&
+                        transientCopy->lumaSubrect() == lightmorph::Rect(28, 24, 12, 6) &&
                         transientCopy->hasLumaChangedHandler(),
                     "the render copy carries tracksLuma, rate, standardized lumaSubrect and observer"
                 );
                 transientCopy->notifyLumaChanged(0.75);
                 require(callbackCount == 1 && observedLuma == 0.75, "render copy delivers luma to model handler");
 
-                survivingRenderCopy = std::static_pointer_cast<ipr::BackdropLayer>(tracked->makeRenderCopy());
+                survivingRenderCopy = std::static_pointer_cast<lightmorph::BackdropLayer>(tracked->makeRenderCopy());
                 survivingRenderCopy->copyRenderState(*tracked);
             }
             // The color of what is measured, with a handler of its own.
-            std::optional<ipr::Color> observedColor;
+            std::optional<lightmorph::Color> observedColor;
             tracked->setLumaChangedHandler(nullptr);
             require(!tracked->hasMeasureHandler(), "nothing is measured for nobody");
-            tracked->setColorMeasuredHandler([&](ipr::Color color) { observedColor = color; });
+            tracked->setColorMeasuredHandler([&](lightmorph::Color color) { observedColor = color; });
             require(
                 tracked->hasMeasureHandler() && !tracked->hasLumaChangedHandler(), "a color handler is enough to measure"
             );

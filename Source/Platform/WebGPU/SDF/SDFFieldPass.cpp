@@ -14,7 +14,7 @@
 #include <type_traits>
 #include <variant>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 using rendering::SurfaceRef;
 
@@ -173,7 +173,7 @@ SDFFieldPipelines::SDFFieldPipelines(WGPUDevice device) : device_(device) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor shaderDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     shaderDescriptor.nextInChain = &source.chain;
-    shaderDescriptor.label = stringView("IPR SDF");
+    shaderDescriptor.label = stringView("Lightmorph SDF");
     shader_ = ShaderModuleHandle(wgpuDeviceCreateShaderModule(device_, &shaderDescriptor));
 
     // The field is read nearest at its own pixels.
@@ -573,4 +573,4 @@ SurfaceRef SDFFieldPipelines::drawEffect(
     return output;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

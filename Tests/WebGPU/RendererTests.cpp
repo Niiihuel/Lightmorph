@@ -40,10 +40,10 @@
 #include <numbers>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgpu;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgpu;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -74,8 +74,8 @@ struct Fixture {
     /// Renders a frame and reads the output back.
     TextureContents render() {
         CHECK(renderer.renderIfNeeded());
-        auto contents = iprtest::readTexture(*device, *output->texture());
-        iprtest::require(contents.has_value(), "the output could not be read back");
+        auto contents = lightmorphtest::readTexture(*device, *output->texture());
+        lightmorphtest::require(contents.has_value(), "the output could not be read back");
         return std::move(*contents);
     }
 };
@@ -1879,7 +1879,7 @@ void testPrepareAsyncCompilesAllPipelines() {
         preparedSucceeded = ok;
         preparedDone = true;
     });
-    iprtest::processEventsUntil([&] { rawDevice.processEvents(); }, [&] { return preparedDone; });
+    lightmorphtest::processEventsUntil([&] { rawDevice.processEvents(); }, [&] { return preparedDone; });
     CHECK(!abandonedCompleted);
     CHECK(preparedSucceeded);
     requireNoDeviceErrors(errors);
@@ -1890,7 +1890,7 @@ void testPrepareAsyncCompilesAllPipelines() {
         rgbaSucceeded = ok;
         rgbaDone = true;
     });
-    iprtest::processEventsUntil([&] { rawDevice.processEvents(); }, [&] { return rgbaDone; });
+    lightmorphtest::processEventsUntil([&] { rawDevice.processEvents(); }, [&] { return rgbaDone; });
     CHECK(rgbaSucceeded);
 
     fixture.root->setBackgroundColor({0, 0, 1, 1});
@@ -2454,7 +2454,7 @@ void testRetainedSDFFieldRecyclesAcrossVersionUpdates() {
 }
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"FrostedGlassMarginStaysCleanAcrossScroll",
          testFrostedGlassMarginStaysCleanAcrossScroll},
         {"RetainedGlassHighlightKeepsMarginClean", testRetainedGlassHighlightKeepsMarginClean},

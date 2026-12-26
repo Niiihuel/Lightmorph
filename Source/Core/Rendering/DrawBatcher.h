@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Batches a draw list into instanced draws while preserving painter's order.
 ///
@@ -130,4 +130,4 @@ private:
     std::deque<Batch> batches_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

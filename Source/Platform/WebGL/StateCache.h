@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// Collects root `Texture *` pointers read or written by a pass when declaration auditing is enabled.
 struct AuditRecord {
@@ -117,4 +117,4 @@ private:
     AuditRecord *audit_ = nullptr;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

@@ -8,9 +8,9 @@
 #include <cstdio>
 #include <string>
 
-using namespace ipr;
-using namespace ipr::webgpu;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgpu;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -101,7 +101,7 @@ void testBlendableFormatsAndSingleChannelReadback() {
     descriptor.height = 4;
     descriptor.format = WGPUTextureFormat_R8Unorm;
     descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst | WGPUTextureUsage_CopySrc;
-    descriptor.label = "IPR R8Unorm test";
+    descriptor.label = "Lightmorph R8Unorm test";
     auto mask = Texture::create(device.device(), descriptor);
     CHECK(mask != nullptr);
     CHECK_EQUAL(mask->allocatedBytes(), 16u);
@@ -116,13 +116,13 @@ void testBlendableFormatsAndSingleChannelReadback() {
     layout.rowsPerImage = 4;
     const WGPUExtent3D extent = {4, 4, 1};
     wgpuQueueWriteTexture(device.queue(), &destination, written, sizeof(written), &layout, &extent);
-    const auto readback = iprtest::readTexture(device, *mask);
+    const auto readback = lightmorphtest::readTexture(device, *mask);
     CHECK(readback.has_value());
     CHECK_EQUAL(readback->bytes.size(), 16u);
     for (size_t index = 0; index < 16; ++index) {
         CHECK_EQUAL(readback->bytes[index], written[index]);
     }
-    iprtest::requireNoDeviceErrors(errors);
+    lightmorphtest::requireNoDeviceErrors(errors);
 }
 
 void testValidationErrorsBecomeDiagnostics() {
@@ -142,7 +142,7 @@ void testValidationErrorsBecomeDiagnostics() {
         descriptor.format = WGPUTextureFormat_BGRA8Unorm;
         descriptor.mipLevelCount = 9;
         TextureHandle texture(wgpuDeviceCreateTexture(device.device(), &descriptor));
-        CHECK(iprtest::waitForSubmittedWork(device));
+        CHECK(lightmorphtest::waitForSubmittedWork(device));
     }
     CHECK_EQUAL(device.errorCount(), before + 1);
     CHECK(reported.find("validation") != std::string::npos);
@@ -151,7 +151,7 @@ void testValidationErrorsBecomeDiagnostics() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"DeviceReportsCapabilities", testDeviceReportsCapabilities},
         {"FormatsFollowCapabilities", testFormatsFollowCapabilities},
         {"DestinationFormatsGiveWebGPUIntermediates", testDestinationFormatsGiveWebGPUIntermediates},

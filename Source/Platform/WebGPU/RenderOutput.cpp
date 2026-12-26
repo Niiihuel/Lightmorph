@@ -6,7 +6,7 @@
 #include "WebGPU/RenderOutput.h"
 #include "WebGPU/PixelFormat.h"
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -30,7 +30,7 @@ TextureOutput::TextureOutput(Device &device, uint32_t width, uint32_t height, WG
     descriptor.height = height;
     descriptor.format = format;
     descriptor.usage = kDrawableUsage;
-    descriptor.label = "IPR texture output";
+    descriptor.label = "Lightmorph texture output";
     texture_ = Texture::create(device.device(), descriptor);
 }
 
@@ -63,7 +63,7 @@ bool SurfaceOutput::configure(uint32_t width, uint32_t height, SurfaceOutputOpti
     }
     WGPUSurfaceCapabilities capabilities = WGPU_SURFACE_CAPABILITIES_INIT;
     if (wgpuSurfaceGetCapabilities(surface_, device_.adapter(), &capabilities) != WGPUStatus_Success) {
-        IPR_REPORT_ERROR(kCategory, "could not read the surface's capabilities");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "could not read the surface's capabilities");
         return false;
     }
     // The first format is the surface's preferred one. Core's intermediates follow the destination's
@@ -99,7 +99,7 @@ bool SurfaceOutput::configure(uint32_t width, uint32_t height, SurfaceOutputOpti
     const int firstFormat = formatCount ? static_cast<int>(capabilities.formats[0]) : 0;
     wgpuSurfaceCapabilitiesFreeMembers(capabilities);
     if (format_ == WGPUTextureFormat_Undefined || (usage & WGPUTextureUsage_RenderAttachment) == 0) {
-        IPR_REPORT_ERROR(kCategory, "the surface offers no format or usage the renderer can draw into (", formatCount,
+        LIGHTMORPH_REPORT_ERROR(kCategory, "the surface offers no format or usage the renderer can draw into (", formatCount,
             " formats, the first ", firstFormat, "; usages ", static_cast<uint64_t>(offered), ")");
         return false;
     }
@@ -161,4 +161,4 @@ void SurfaceOutput::present() {
     #endif
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

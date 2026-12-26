@@ -6,7 +6,7 @@
 #include "Vulkan/MappedBuffer.h"
 #include "Vulkan/DeviceMemory.h"
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 MappedBuffer::~MappedBuffer() {
     if (contents_) {
@@ -52,4 +52,4 @@ VkResult MappedBuffer::create(VkPhysicalDevice physicalDevice, VkDeviceSize size
     return result;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

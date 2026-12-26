@@ -9,8 +9,8 @@
 #include <cmath>
 #include <vector>
 
-using namespace ipr::rendering;
-using ipr::Rect;
+using namespace lightmorph::rendering;
+using lightmorph::Rect;
 
 namespace {
 
@@ -715,8 +715,8 @@ void fieldBlurUsesExpectedPassSequence() {
 }
 
 void levelFormatsFollowTheRequest() {
-    using ipr::DestinationPrecision;
-    using ipr::PixelFormat;
+    using lightmorph::DestinationPrecision;
+    using lightmorph::PixelFormat;
     BlurParameters layer;
     CHECK(blurLevelPixelFormat(layer, DestinationPrecision::Unorm8) == PixelFormat::BGRA8Unorm);
     CHECK(blurLevelPixelFormat(layer, DestinationPrecision::Float16) == PixelFormat::BGRA8Unorm);
@@ -739,19 +739,19 @@ void levelFormatsFollowTheRequest() {
 }
 
 void intermediateFormatsFollowTheAlphaRequest() {
-    using ipr::DestinationPrecision;
-    using ipr::PixelFormat;
-    CHECK(ipr::intermediatePixelFormat(DestinationPrecision::Unorm8) == PixelFormat::BGRA8Unorm);
-    CHECK(ipr::intermediatePixelFormat(DestinationPrecision::Unorm10) == PixelFormat::RGBA16Unorm);
-    CHECK(ipr::intermediatePixelFormat(DestinationPrecision::Unorm16) == PixelFormat::RGBA16Unorm);
-    CHECK(ipr::intermediatePixelFormat(DestinationPrecision::Float16) == PixelFormat::RGBA16Float);
-    CHECK(ipr::intermediatePixelFormat(DestinationPrecision::ExtendedRange) == PixelFormat::RGBA16Float);
+    using lightmorph::DestinationPrecision;
+    using lightmorph::PixelFormat;
+    CHECK(lightmorph::intermediatePixelFormat(DestinationPrecision::Unorm8) == PixelFormat::BGRA8Unorm);
+    CHECK(lightmorph::intermediatePixelFormat(DestinationPrecision::Unorm10) == PixelFormat::RGBA16Unorm);
+    CHECK(lightmorph::intermediatePixelFormat(DestinationPrecision::Unorm16) == PixelFormat::RGBA16Unorm);
+    CHECK(lightmorph::intermediatePixelFormat(DestinationPrecision::Float16) == PixelFormat::RGBA16Float);
+    CHECK(lightmorph::intermediatePixelFormat(DestinationPrecision::ExtendedRange) == PixelFormat::RGBA16Float);
 }
 
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"nothingIsDrawnForEmptyInputs", nothingIsDrawnForEmptyInputs},
         {"workBoundsGrowByTheGaussianReach", workBoundsGrowByTheGaussianReach},
         {"smallVariancesTakeTheSinglePass", smallVariancesTakeTheSinglePass},

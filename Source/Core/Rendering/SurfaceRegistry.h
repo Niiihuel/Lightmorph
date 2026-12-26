@@ -12,7 +12,7 @@
 #include <mutex>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 inline constexpr size_t kTextureAllocationGrid = 64;
 
@@ -141,4 +141,4 @@ private:
     std::shared_ptr<Surface::State> state_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -11,7 +11,7 @@
 #include <cstring>
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -36,7 +36,7 @@ static_assert(sizeof(BackdropCopyUniforms) == 96, "std140's layout of BackdropCo
 ProgramCache::Builder copyBuilder(rendering::BackdropDownsampleMode mode) {
     const uint32_t value = static_cast<uint32_t>(mode);
     return [value]() {
-        const std::string define = "IPR_BACKDROP_DOWNSAMPLE_MODE " + std::to_string(value);
+        const std::string define = "LIGHTMORPH_BACKDROP_DOWNSAMPLE_MODE " + std::to_string(value);
         ProgramDescription description;
         description.label = "backdrop copy " + std::to_string(value);
         description.vertex = shaderSource(false, {define}, {kCommonShader, kBackdropCopyShader});
@@ -153,4 +153,4 @@ bool BackdropCopyPrograms::record(FrameEncoder &encoder, UploadArena &uploads, c
     return true;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

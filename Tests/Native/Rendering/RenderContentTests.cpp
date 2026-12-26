@@ -6,7 +6,7 @@
 #include "Rendering/RenderContent.h"
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -40,13 +40,13 @@ void captureIdentityAndTexelOrigin() {
     CaptureTarget capture;
     capture.surface = makeSurface(registry, native);
     CHECK(capture.destination() == native.get());
-    CHECK(capture.texelOrigin() == (ipr::Point{0, 0}));
+    CHECK(capture.texelOrigin() == (lightmorph::Point{0, 0}));
     int destination = 0;
     capture.destinationObject = &destination;
     capture.groupSurface = true;
     capture.surfaceRect = {12, 34, 100, 200};
     CHECK(capture.destination() == &destination);
-    CHECK(capture.texelOrigin() == (ipr::Point{12, 34}));
+    CHECK(capture.texelOrigin() == (lightmorph::Point{12, 34}));
 }
 
 // A group's margin in target points takes the larger mapping scale.
@@ -63,7 +63,7 @@ void groupTargetMarginTakesTheLargerScale() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"opaqueSurfaceFollowsTheSurface", opaqueSurfaceFollowsTheSurface},
         {"captureIdentityAndTexelOrigin", captureIdentityAndTexelOrigin},
         {"groupTargetMarginTakesTheLargerScale", groupTargetMarginTakesTheLargerScale},

@@ -6,7 +6,7 @@
 #include "Vulkan/TexturePool.h"
 #include "Vulkan/PixelFormat.h"
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 using rendering::TexturePoolKey;
 
@@ -64,7 +64,7 @@ std::shared_ptr<Image> TexturePool::acquireTexture(
     const VkFormat format = imageFormat(descriptor.pixelFormat, device_.capabilities());
     if (format == VK_FORMAT_UNDEFINED) {
         if (unsupported_.shouldReport(static_cast<uint64_t>(descriptor.pixelFormat), kUnsupportedFormat)) {
-            IPR_REPORT_ERROR("Vulkan", "the device has no image format for Core format ", static_cast<int>(descriptor.pixelFormat));
+            LIGHTMORPH_REPORT_ERROR("Vulkan", "the device has no image format for Core format ", static_cast<int>(descriptor.pixelFormat));
         }
         return nullptr;
     }
@@ -81,13 +81,13 @@ std::shared_ptr<Image> TexturePool::acquireTexture(
     const VkImageUsageFlags native = creationUsage(format, usage, device_.capabilities());
     if (native == 0) {
         if (unsupported_.shouldReport(static_cast<uint64_t>(format), kUnsupportedStorage)) {
-            IPR_REPORT_ERROR("Vulkan", "the device does not support requested usage on VkFormat ", static_cast<int>(format));
+            LIGHTMORPH_REPORT_ERROR("Vulkan", "the device does not support requested usage on VkFormat ", static_cast<int>(format));
         }
         return nullptr;
     }
     const uint32_t maxDimension = device_.capabilities().maxTextureDimension2D;
     if (width > maxDimension || height > maxDimension) {
-        IPR_REPORT_ERROR("Vulkan", "a ", width, " x ", height, " image exceeds the device's limit of ", maxDimension);
+        LIGHTMORPH_REPORT_ERROR("Vulkan", "a ", width, " x ", height, " image exceeds the device's limit of ", maxDimension);
         return nullptr;
     }
     return textures_.acquire(
@@ -145,4 +145,4 @@ void TexturePool::setByteBudget(uint64_t bytes) {
     textures_.setByteBudget(bytes);
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

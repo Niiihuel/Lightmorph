@@ -14,12 +14,12 @@
 #include <string>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
-/// What an encoder is handed for one encoded content's render task (`ipr::EncodedContent`).
+/// What an encoder is handed for one encoded content's render task (`lightmorph::EncodedContent`).
 struct ContentEncoderArguments {
     /// The task's render pass: one colour attachment of `pixelFormat`, cleared to transparent black and
-    /// stored, sample count one, no depth or stencil. IPR's own passes also carry an auxiliary attachment
+    /// stored, sample count one, no depth or stencil. Lightmorph's own passes also carry an auxiliary attachment
     /// at index 1 (`Metal/AuxiliaryAttachment.h`); this pass does not, so the encoder's pipelines declare
     /// color attachment 0 alone in `pixelFormat`. The viewport and the scissor rectangle cover the
     /// content's `width` × `height` pixels at the attachment's origin; the attachment itself may be larger
@@ -58,4 +58,4 @@ void unregisterContentEncoder(id<MTLDevice> device, const std::string &identifie
 /// The encoder registered for `identifier` on `device`, or null.
 std::shared_ptr<const ContentEncoder> contentEncoder(id<MTLDevice> device, const std::string &identifier);
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

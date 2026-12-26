@@ -4,12 +4,12 @@
 //
 
 // A rounded-clip container's corner mask on the packed route (CornerMask.wgsl): the save of the corner regions
-// and the two-draw restore. Assembled after Common.glsl and AnalyticImage.glsl. `IPR_CORNER_SAVE`,
-// `IPR_CORNER_MULTIPLY` or `IPR_CORNER_ADD` selects the program.
+// and the two-draw restore. Assembled after Common.glsl and AnalyticImage.glsl. `LIGHTMORPH_CORNER_SAVE`,
+// `LIGHTMORPH_CORNER_MULTIPLY` or `LIGHTMORPH_CORNER_ADD` selects the program.
 
-#ifdef IPR_CORNER_SAVE
+#ifdef LIGHTMORPH_CORNER_SAVE
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 // One instanced quad per saved corner region in the atlas: its clip-space bounds in the saved atlas and its
 // texel offset from the destination (WGSL's `SavedRegion`, read as instance attributes).
 layout(location = 0) in vec4 inClipRect;
@@ -19,12 +19,12 @@ flat out ivec2 vOffset;
 
 void main() {
     vec2 corner = stripCorner(gl_VertexID);
-    gl_Position = iprPosition(vec4(mix(inClipRect.xy, inClipRect.zw, corner), 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(mix(inClipRect.xy, inClipRect.zw, corner), 0.0, 1.0));
     vOffset = inOffset;
 }
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 uniform sampler2D destination;
 flat in ivec2 vOffset;
 layout(location = 0) out vec4 fragColor;
@@ -48,7 +48,7 @@ layout(std140) uniform CornerMaskParameters {
     uint clampsCoordinates;
 } parameters;
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 // `rendering::CornerMaskVertex`.
 layout(location = 0) in vec2 inPosition;
 layout(location = 1) in vec2 inCoordinate;
@@ -59,13 +59,13 @@ out vec2 vSavedCoordinate;
 
 // Transforms destination pixel coordinates to clip space.
 void main() {
-    gl_Position = iprPosition(vec4(inPosition * parameters.projection.xy + parameters.projection.zw, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(inPosition * parameters.projection.xy + parameters.projection.zw, 0.0, 1.0));
     vCoordinate = inCoordinate;
     vSavedCoordinate = inSavedCoordinate;
 }
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 uniform sampler2D saved;
 in vec2 vCoordinate;
 in vec2 vSavedCoordinate;
@@ -85,7 +85,7 @@ vec4 savedTexel(vec2 coordinate) {
 }
 
 void main() {
-    #ifdef IPR_CORNER_MULTIPLY
+    #ifdef LIGHTMORPH_CORNER_MULTIPLY
         // First draw: the destination times the corner image's coverage, which the blend takes as the source
         // alpha.
         fragColor = vec4(cornerImageCoverage(vCoordinate));

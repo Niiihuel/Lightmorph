@@ -7,16 +7,16 @@
 #include "Metal/AuxiliaryAttachment.h"
 #import <objc/message.h>
 #import <TargetConditionals.h>
-#import "Metal/NSBundle+IPRModule.h"
+#import "Metal/NSBundle+LightmorphModule.h"
 #include "Metal/Shaders/ShaderTypes.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 ShaderResources::ShaderResources(id<MTLDevice> device) : device_(device) {
     NSError *error = nil;
-    library_ = [device newDefaultLibraryWithBundle:[NSBundle ipr_moduleBundle] error:&error];
+    library_ = [device newDefaultLibraryWithBundle:[NSBundle lightmorph_moduleBundle] error:&error];
     if (!library_) {
-        IPR_REPORT_ERROR("ShaderResources", "failed to load the Metal library: ", description(error));
+        LIGHTMORPH_REPORT_ERROR("ShaderResources", "failed to load the Metal library: ", description(error));
         return;
     }
     MTLSamplerDescriptor *samplerDescriptor = [[MTLSamplerDescriptor alloc] init];
@@ -39,7 +39,7 @@ ShaderResources::ShaderResources(id<MTLDevice> device) : device_(device) {
         contentSamplers_[index] = [device newSamplerStateWithDescriptor:samplerDescriptor];
     }
     // NDC y = -1 (bottom) maps to v = 1 (bottom row): texture space is y-down.
-    const ipr::shader::FullScreenVertex vertices[4] = {
+    const lightmorph::shader::FullScreenVertex vertices[4] = {
         {{-1.0f, -1.0f}, {0.0f, 1.0f}},
         {{ 1.0f, -1.0f}, {1.0f, 1.0f}},
         {{-1.0f,  1.0f}, {0.0f, 0.0f}},
@@ -72,7 +72,7 @@ ShaderResources::ShaderResources(id<MTLDevice> device) : device_(device) {
           luminanceColorMapFragment,
           chromaticAberrationFragment}) {
         // The intermediate formats of an 8-bit destination and of an unknown or 16-bit one
-        // (`ipr::intermediatePixelFormat`); an extended-range destination's RGBA16Float pipelines
+        // (`lightmorph::intermediatePixelFormat`); an extended-range destination's RGBA16Float pipelines
         // are made on first use.
         for (const auto format : {MTLPixelFormatBGRA8Unorm, MTLPixelFormatRGBA16Unorm}) {
             fullScreenPipeline(fragment, format);
@@ -114,7 +114,7 @@ id<MTLFunction> ShaderResources::function(NSString *name) {
     }
     id<MTLFunction> function = [library_ newFunctionWithName:name];
     if (!function) {
-        IPR_REPORT_ERROR("ShaderResources", "missing shader function ", key);
+        LIGHTMORPH_REPORT_ERROR("ShaderResources", "missing shader function ", key);
     }
     functions_[key] = function;
     return function;
@@ -158,7 +158,7 @@ id<MTLRenderPipelineState> ShaderResources::fullScreenPipeline(NSString *fragmen
     NSError *error = nil;
     pipeline = [device_ newRenderPipelineStateWithDescriptor:descriptor error:&error];
     if (!pipeline) {
-        IPR_REPORT_ERROR("ShaderResources", "pipeline ", key, " failed: ", description(error));
+        LIGHTMORPH_REPORT_ERROR("ShaderResources", "pipeline ", key, " failed: ", description(error));
     }
     return pipeline;
 }
@@ -179,7 +179,7 @@ id<MTLRenderPipelineState> ShaderResources::renderPipeline(const std::string &ke
     NSError *error = nil;
     pipeline = [device_ newRenderPipelineStateWithDescriptor:descriptor error:&error];
     if (!pipeline) {
-        IPR_REPORT_ERROR("ShaderResources", "pipeline ", key, " failed: ", description(error));
+        LIGHTMORPH_REPORT_ERROR("ShaderResources", "pipeline ", key, " failed: ", description(error));
     }
     return pipeline;
 }
@@ -227,7 +227,7 @@ id<MTLComputePipelineState> ShaderResources::computePipeline(
     NSError *error = nil;
     id<MTLFunction> kernel = [library_ newFunctionWithName:name constantValues:values error:&error];
     if (!kernel) {
-        IPR_REPORT_ERROR("ShaderResources", "function ", key, " failed: ", description(error));
+        LIGHTMORPH_REPORT_ERROR("ShaderResources", "function ", key, " failed: ", description(error));
         return nil;
     }
     MTLComputePipelineDescriptor *descriptor = [[MTLComputePipelineDescriptor alloc] init];
@@ -240,7 +240,7 @@ id<MTLComputePipelineState> ShaderResources::computePipeline(
                                                    reflection:nil
                                                         error:&error];
     if (!pipeline) {
-        IPR_REPORT_ERROR("ShaderResources", "compute pipeline ", key, " failed: ", description(error));
+        LIGHTMORPH_REPORT_ERROR("ShaderResources", "compute pipeline ", key, " failed: ", description(error));
     }
     return pipeline;
 }
@@ -259,9 +259,9 @@ id<MTLComputePipelineState> ShaderResources::computePipeline(NSString *name) {
     NSError *error = nil;
     pipeline = [device_ newComputePipelineStateWithFunction:kernel error:&error];
     if (!pipeline) {
-        IPR_REPORT_ERROR("ShaderResources", "compute pipeline ", key, " failed: ", description(error));
+        LIGHTMORPH_REPORT_ERROR("ShaderResources", "compute pipeline ", key, " failed: ", description(error));
     }
     return pipeline;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

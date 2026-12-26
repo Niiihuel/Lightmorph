@@ -12,7 +12,7 @@
 #include <mutex>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The native object a WebGPU surface stands for (`rendering::Surface::backendObject`): one texture,
 /// with the views passes need. Its address is the surface's resource identity, so every surface
@@ -92,4 +92,4 @@ inline std::shared_ptr<Texture> sharedTexture(const rendering::SurfaceRef &surfa
 /// The number of levels of a full mipmap chain for a `width` × `height` texture.
 uint32_t mipLevelCount(uint32_t width, uint32_t height);
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

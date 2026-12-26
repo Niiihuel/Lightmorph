@@ -6,7 +6,7 @@
 #include "Vulkan/Texture.h"
 #include <algorithm>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 Texture::~Texture() {
     needsUpload_ = false;
@@ -123,4 +123,4 @@ VkResult Texture::createDescriptors(VkDescriptorSetLayout layout, const std::arr
 }
 
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

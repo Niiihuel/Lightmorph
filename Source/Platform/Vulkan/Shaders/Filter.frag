@@ -6,8 +6,8 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
-#ifndef IPR_FILTER_KIND
-#define IPR_FILTER_KIND 0
+#ifndef LIGHTMORPH_FILTER_KIND
+#define LIGHTMORPH_FILTER_KIND 0
 #endif
 
 #include "Common.glsl"
@@ -51,7 +51,7 @@ vec4 applyLuminanceCurve(vec4 c, vec4 coefficients, float amount) {
     return vec4(rgb * c.a, c.a);
 }
 
-#if IPR_FILTER_KIND == 0
+#if LIGHTMORPH_FILTER_KIND == 0
 
 layout(std430, set = 0, binding = 2) readonly buffer ColorMatrixBuffer {
     InputRegion inputRegion;
@@ -68,7 +68,7 @@ void main() {
     outColor = colorOperation(color, colorMatrix.columns, colorMatrix.operation) * colorMatrix.color;
 }
 
-#elif IPR_FILTER_KIND == 1
+#elif LIGHTMORPH_FILTER_KIND == 1
 
 layout(std430, set = 0, binding = 2) readonly buffer OpacityPairBuffer {
     InputRegion inputRegion;
@@ -86,7 +86,7 @@ void main() {
     outColor = color * ((1.0 - opacityPair.amount) / (1.0 - opacityPair.amount * color.a));
 }
 
-#elif IPR_FILTER_KIND == 2
+#elif LIGHTMORPH_FILTER_KIND == 2
 
 layout(std430, set = 0, binding = 2) readonly buffer AlphaThresholdBuffer {
     InputRegion inputRegion;
@@ -175,7 +175,7 @@ void main() {
     outColor = alphaThreshold.color * thresholdCoverage(alpha[0], alpha[1], alpha[2], alpha[3], alphaThreshold.amount);
 }
 
-#elif IPR_FILTER_KIND == 3
+#elif LIGHTMORPH_FILTER_KIND == 3
 
 layout(std430, set = 0, binding = 2) readonly buffer AlphaSmoothThresholdBuffer {
     InputRegion inputRegion;
@@ -210,7 +210,7 @@ void main() {
     outColor = smoothThreshold.color * smoothThresholdGain(t, smoothThreshold.amount);
 }
 
-#elif IPR_FILTER_KIND == 4
+#elif LIGHTMORPH_FILTER_KIND == 4
 
 layout(std430, set = 0, binding = 2) readonly buffer DisplacementBuffer {
     InputRegion inputRegion;
@@ -252,7 +252,7 @@ void main() {
     outColor = textureLod(inputTexture, uv, 0.0) * saturate(vector.b);
 }
 
-#elif IPR_FILTER_KIND == 5
+#elif LIGHTMORPH_FILTER_KIND == 5
 
 layout(std430, set = 0, binding = 2) readonly buffer VibrantBuffer {
     InputRegion inputRegion;
@@ -312,7 +312,7 @@ void main() {
     outColor = r.a > 1.0 ? vec4(r.rgb + (1.0 - r.a) * source.rgb, 1.0) : r;
 }
 
-#elif IPR_FILTER_KIND == 6
+#elif LIGHTMORPH_FILTER_KIND == 6
 
 layout(std430, set = 0, binding = 2) readonly buffer LuminanceCurveMapBuffer {
     InputRegion inputRegion;
@@ -331,7 +331,7 @@ void main() {
     );
 }
 
-#elif IPR_FILTER_KIND == 7
+#elif LIGHTMORPH_FILTER_KIND == 7
 
 layout(std430, set = 0, binding = 2) readonly buffer ChromaticAberrationBuffer {
     InputRegion inputRegion;
@@ -387,7 +387,7 @@ void main() {
     outColor = vec4(alpha * accumulated.rgb, alpha);
 }
 
-#elif IPR_FILTER_KIND == 8
+#elif LIGHTMORPH_FILTER_KIND == 8
 
 layout(std430, set = 0, binding = 2) readonly buffer LuminanceColorMapBuffer {
     InputRegion inputRegion;

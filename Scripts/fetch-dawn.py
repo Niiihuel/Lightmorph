@@ -3,7 +3,7 @@
 
 Run from the repository root: `python3 Scripts/fetch-dawn.py`. The native package is verified against
 its pinned SHA-256 and unpacked into `External/Dawn` (ignored by git); configure CMake with
-`-DIPR_WEBGPU=ON`, which finds it there. A different directory can be given as the only argument and
+`-DLIGHTMORPH_WEBGPU=ON`, which finds it there. A different directory can be given as the only argument and
 passed to CMake as `-DDawn_DIR=<directory>/lib/cmake/Dawn`.
 
 The browser build uses the same release's Emscripten port (`emdawnwebgpu`), so both targets compile
@@ -37,7 +37,7 @@ PACKAGES = {
 # The release's Emscripten port package and its SHA-256.
 BROWSER_PORT = ("emdawnwebgpu_pkg-v20261106.204713.zip", "aea659c70ac6ab280e2d164b849e6e32671cb0c71a76424654f5d63d0681312d")
 ROOT = Path(__file__).resolve().parent.parent
-STAMP = ".ipr-dawn-release"
+STAMP = ".lightmorph-dawn-release"
 
 
 def download(url, path, digest):

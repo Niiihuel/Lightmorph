@@ -21,7 +21,7 @@
 struct ANativeWindow;
 #endif
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 enum class OutputStatus {
     Ready,
@@ -221,4 +221,4 @@ private:
     DiagnosticGate gate_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

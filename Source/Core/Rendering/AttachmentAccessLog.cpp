@@ -6,7 +6,7 @@
 #include "Rendering/AttachmentAccessLog.h"
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 const char *attachmentReadName(AttachmentRead read) {
     switch (read) {
@@ -153,4 +153,4 @@ void AttachmentAccessLog::clear() {
     encoding_ = false;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

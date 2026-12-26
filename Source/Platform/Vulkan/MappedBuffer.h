@@ -7,7 +7,7 @@
 
 #include <vulkan/vulkan.h>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Dedicated host-visible, coherent storage. CPU access and destruction require the owner
 /// to finish conflicting GPU work first. No submission or waiting occurs here.
@@ -30,4 +30,4 @@ private:
     VkDeviceSize size_ = 0;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

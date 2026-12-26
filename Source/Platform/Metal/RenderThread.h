@@ -16,7 +16,7 @@
 #include <thread>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Renders on a thread of its own from the commits the owning thread posts. The owning thread keeps the model, lays it out and
 /// builds commits; the render thread alone owns the renderer, its render tree, the scene
@@ -113,4 +113,4 @@ private:
     uint64_t mergedCommits_ = 0;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

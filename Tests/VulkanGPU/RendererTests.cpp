@@ -45,11 +45,11 @@
 #include <string>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::vulkan;
-using iprtest::ReadbackContents;
-using iprtest::requireNoValidationIssues;
-using iprtest::sharedDevicePtr;
+using namespace lightmorph;
+using namespace lightmorph::vulkan;
+using lightmorphtest::ReadbackContents;
+using lightmorphtest::requireNoValidationIssues;
+using lightmorphtest::sharedDevicePtr;
 
 namespace {
 
@@ -85,8 +85,8 @@ struct Fixture {
         CHECK_EQUAL(encoder.uncoveredAccessCount(), 0u);
         CHECK_EQUAL(encoder.usageDefectCount(), 0u);
         CHECK_EQUAL(encoder.usageConflictCount(), 0u);
-        auto contents = iprtest::readImageLevel(*device, *output->image());
-        iprtest::require(contents.has_value(), "the output could not be read back");
+        auto contents = lightmorphtest::readImageLevel(*device, *output->image());
+        lightmorphtest::require(contents.has_value(), "the output could not be read back");
         return std::move(*contents);
     }
 };
@@ -462,7 +462,7 @@ void testInterpolatedImageIsDrawn() {
     const uint64_t baseline = fixture.device->validationIssueCount();
     const auto image = std::make_shared<ImageContent>(std::make_shared<QuadrantImage>(32));
     auto layer = Fixture::layer(Rect(16, 16, 32, 32));
-    layer->setContent(ipr::interpolateContents(
+    layer->setContent(lightmorph::interpolateContents(
         image, std::make_shared<ImageContent>(std::make_shared<QuadrantImage>(32)), 0.5
     ));
     CHECK(layer->content() != image);
@@ -2060,7 +2060,7 @@ void testGlassMarginsStayCleanAcrossScroll() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"EmptyRootClearsTheOutput", testEmptyRootClearsTheOutput},
         {"SolidLayersCompositeInOrder", testSolidLayersCompositeInOrder},
         {"RoundedBackgroundIsClipped", testRoundedBackgroundIsClipped},

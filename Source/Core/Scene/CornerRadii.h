@@ -9,7 +9,7 @@
 #include <cmath>
 #include <limits>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Physical corner order: top-left, bottom-left, bottom-right, top-right.
 struct CornerRadii {
@@ -40,4 +40,4 @@ struct CornerRadii {
     }
 };
 
-} // namespace ipr
+} // namespace lightmorph

@@ -6,7 +6,7 @@
 #pragma once
 #include <cstdint>
 
-namespace ipr {
+namespace lightmorph {
 
 /// What a texture region holds.
 enum class RenderContentKind : uint8_t {
@@ -32,4 +32,4 @@ static inline ContentEncoding fieldEncoding(bool empty = false) {
     return {RenderContentKind::Field, empty};
 }
 
-} // namespace ipr
+} // namespace lightmorph

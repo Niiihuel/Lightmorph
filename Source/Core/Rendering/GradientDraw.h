@@ -14,7 +14,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 
 inline constexpr uint32_t kGradientColorMapWidth = 256;
@@ -75,4 +75,4 @@ struct GradientDraw {
 /// The fill of `layer` over bounds of `boundsSize`, without its map.
 GradientDraw gradientDraw(const GradientLayer &layer, Size boundsSize);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

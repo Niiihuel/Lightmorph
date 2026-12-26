@@ -18,7 +18,7 @@
 #include <optional>
 #include <span>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Parameters of `Shaders/PathField.comp` (`std430` layout).
 struct PathFieldParameters {
@@ -71,4 +71,4 @@ private:
     std::array<VkPipeline, 4> pipelines_{};
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

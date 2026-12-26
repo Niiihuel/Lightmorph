@@ -20,7 +20,7 @@
 #include <typeinfo>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -48,7 +48,7 @@ class UnsupportedContent final : public ContentRasterizer {
 public:
     explicit UnsupportedContent(LayerContent &content)
         : content_(content) {
-        IPR_REPORT_ERROR(
+        LIGHTMORPH_REPORT_ERROR(
             "Vulkan", "content has no Vulkan implementation; content not drawn: ", typeid(content).name()
         );
         content_.setPreparationState(RenderState::Failed);
@@ -62,11 +62,11 @@ private:
     LayerContent &content_;
 };
 
-/// Shape content (`ipr::ShapeContent`, `Metal/Contents/ShapeContent.mm`): solid bounds fills draw
+/// Shape content (`lightmorph::ShapeContent`, `Metal/Contents/ShapeContent.mm`): solid bounds fills draw
 /// directly from their color, while general fills and strokes evaluate through `PathFieldRasterizer`.
 class ShapeContent final : public ContentRasterizer {
 public:
-    explicit ShapeContent(ipr::ShapeContent &content)
+    explicit ShapeContent(lightmorph::ShapeContent &content)
         : content_(content) {}
 
     LayerContent &model() const override {
@@ -151,18 +151,18 @@ private:
         );
     }
 
-    ipr::ShapeContent &content_;
+    lightmorph::ShapeContent &content_;
     path::PathSegmentCache<> segments_;
     uint64_t geometryRevision_ = 0;
     DiagnosticGate gate_;
 };
 
-/// Image content (`ipr::ImageContent`, `Metal/Contents/ImageContent.mm`): host premultiplied BGRA8
+/// Image content (`lightmorph::ImageContent`, `Metal/Contents/ImageContent.mm`): host premultiplied BGRA8
 /// rasters into atlas slots, and standalone mipmapped 8-bit textures for trilinear minification at or
 /// below half native resolution.
 class ImageContent final : public ContentRasterizer {
 public:
-    explicit ImageContent(ipr::ImageContent &content)
+    explicit ImageContent(lightmorph::ImageContent &content)
         : content_(content) {}
 
     LayerContent &model() const override {
@@ -332,7 +332,7 @@ private:
         return true;
     }
 
-    ipr::ImageContent &content_;
+    lightmorph::ImageContent &content_;
     uint64_t revision_ = std::numeric_limits<uint64_t>::max();
     bool opaque_ = false;
     std::shared_ptr<Image> mipmappedImage_;
@@ -340,12 +340,12 @@ private:
 };
 
 template <typename Model>
-bool matchesExactContent(const ipr::LayerContent &content) {
+bool matchesExactContent(const lightmorph::LayerContent &content) {
     return typeid(content) == typeid(Model);
 }
 
 template <typename Model, typename Rasterizer>
-std::shared_ptr<ContentRasterizer> createBuiltInRasterizer(const std::shared_ptr<ipr::LayerContent> &content) {
+std::shared_ptr<ContentRasterizer> createBuiltInRasterizer(const std::shared_ptr<lightmorph::LayerContent> &content) {
     return std::make_shared<Rasterizer>(static_cast<Model &>(*content));
 }
 
@@ -353,25 +353,25 @@ std::shared_ptr<ContentRasterizer> createBuiltInRasterizer(const std::shared_ptr
 /// fall through to registered factories.
 const ContentRasterizerFactory kBuiltInFactories[] = {
     {
-        matchesContent<ipr::LayerOutputContent>,
-        [](const std::shared_ptr<ipr::LayerContent> &) -> std::shared_ptr<ContentRasterizer> {
+        matchesContent<lightmorph::LayerOutputContent>,
+        [](const std::shared_ptr<lightmorph::LayerContent> &) -> std::shared_ptr<ContentRasterizer> {
             return nullptr;
         },
         true,
     },
     {
-        matchesExactContent<ipr::ImageContent>,
-        createBuiltInRasterizer<ipr::ImageContent, ImageContent>,
+        matchesExactContent<lightmorph::ImageContent>,
+        createBuiltInRasterizer<lightmorph::ImageContent, ImageContent>,
         true,
     },
     {
-        matchesExactContent<ipr::ShapeContent>,
-        createBuiltInRasterizer<ipr::ShapeContent, ShapeContent>,
+        matchesExactContent<lightmorph::ShapeContent>,
+        createBuiltInRasterizer<lightmorph::ShapeContent, ShapeContent>,
         true,
     },
     {
-        matchesExactContent<ipr::EncodedContent>,
-        createBuiltInRasterizer<ipr::EncodedContent, EncodedContent>,
+        matchesExactContent<lightmorph::EncodedContent>,
+        createBuiltInRasterizer<lightmorph::EncodedContent, EncodedContent>,
         true,
     },
 };
@@ -388,7 +388,7 @@ RegisteredFactories &registeredFactories() {
 
 } // namespace
 
-std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<ipr::LayerContent> &content) {
+std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<lightmorph::LayerContent> &content) {
     if (!content) {
         return nullptr;
     }
@@ -409,8 +409,8 @@ std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<ip
         }
     }
     // Core's own images, such as the one a transition interpolates between two.
-    if (matchesContent<ipr::ImageContent>(*content)) {
-        return createBuiltInRasterizer<ipr::ImageContent, ImageContent>(content);
+    if (matchesContent<lightmorph::ImageContent>(*content)) {
+        return createBuiltInRasterizer<lightmorph::ImageContent, ImageContent>(content);
     }
     return std::make_shared<UnsupportedContent>(*content);
 }
@@ -436,4 +436,4 @@ bool registeredContentRasterizerFactoriesAcceptFrozenInput() {
     );
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

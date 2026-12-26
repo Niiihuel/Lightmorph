@@ -6,29 +6,29 @@
 # non-Debug builds strip comments and redundant whitespace while preserving preprocessor lines.
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set(ipr_webgl_shader_embedder "${PROJECT_SOURCE_DIR}/Scripts/embed-shaders.py")
-set(ipr_webgl_shader_inputs "")
-set(ipr_webgl_shader_pairs "")
+set(lightmorph_webgl_shader_embedder "${PROJECT_SOURCE_DIR}/Scripts/embed-shaders.py")
+set(lightmorph_webgl_shader_inputs "")
+set(lightmorph_webgl_shader_pairs "")
 foreach(shader Common RoundedClipCoverage Sampling AnalyticImage ColorOperation Composite ShadowComposite CompositeColorMatrix CompositeGradient CompositeMask SDFElement SDFEffect CompositeSDFEffect SDFField Projection MeshDraw CornerMask Filters Blur BackdropCopy BackdropLuma VariableBlur Glass Mipmap)
     set(path "${CMAKE_CURRENT_SOURCE_DIR}/Shaders/${shader}.glsl")
-    list(APPEND ipr_webgl_shader_inputs "${path}")
-    list(APPEND ipr_webgl_shader_pairs "k${shader}Shader=${path}")
+    list(APPEND lightmorph_webgl_shader_inputs "${path}")
+    list(APPEND lightmorph_webgl_shader_pairs "k${shader}Shader=${path}")
 endforeach()
-set(ipr_webgl_shader_sources "${CMAKE_CURRENT_BINARY_DIR}/ShaderSources.cpp")
-add_custom_command(OUTPUT "${ipr_webgl_shader_sources}"
-    COMMAND "${Python3_EXECUTABLE}" "${ipr_webgl_shader_embedder}"
+set(lightmorph_webgl_shader_sources "${CMAKE_CURRENT_BINARY_DIR}/ShaderSources.cpp")
+add_custom_command(OUTPUT "${lightmorph_webgl_shader_sources}"
+    COMMAND "${Python3_EXECUTABLE}" "${lightmorph_webgl_shader_embedder}"
         --header "WebGL/ShaderSources.h"
-        --namespace "ipr::webgl"
-        --output "${ipr_webgl_shader_sources}"
+        --namespace "lightmorph::webgl"
+        --output "${lightmorph_webgl_shader_sources}"
         $<$<NOT:$<CONFIG:Debug>>:--strip>
-        ${ipr_webgl_shader_pairs}
-    DEPENDS "${ipr_webgl_shader_embedder}" ${ipr_webgl_shader_inputs}
+        ${lightmorph_webgl_shader_pairs}
+    DEPENDS "${lightmorph_webgl_shader_embedder}" ${lightmorph_webgl_shader_inputs}
     COMMAND_EXPAND_LISTS
     VERBATIM
 )
 
-add_library(IPRWebGL STATIC
-    "${ipr_webgl_shader_sources}"
+add_library(LightmorphWebGL STATIC
+    "${lightmorph_webgl_shader_sources}"
     Device.cpp
     StateCache.cpp
     Program.cpp
@@ -60,10 +60,10 @@ add_library(IPRWebGL STATIC
     Contents/EncodedContent.cpp
 )
 # Platform headers are spelled from `Source/Platform`: "WebGL/Device.h".
-target_include_directories(IPRWebGL PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
-target_link_libraries(IPRWebGL PUBLIC IPRCore)
-target_link_options(IPRWebGL PUBLIC -sUSE_WEBGL2=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2)
-set_target_properties(IPRWebGL PROPERTIES
+target_include_directories(LightmorphWebGL PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(LightmorphWebGL PUBLIC LightmorphCore)
+target_link_options(LightmorphWebGL PUBLIC -sUSE_WEBGL2=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2)
+set_target_properties(LightmorphWebGL PROPERTIES
     CXX_EXTENSIONS OFF
     POSITION_INDEPENDENT_CODE OFF
 )

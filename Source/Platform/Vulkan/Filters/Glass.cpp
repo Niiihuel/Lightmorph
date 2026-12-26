@@ -10,7 +10,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 using rendering::SurfaceRef;
 
@@ -412,4 +412,4 @@ SurfaceRef GlassPipelines::drawForeground(
     return output;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

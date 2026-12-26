@@ -10,7 +10,7 @@
 #include <cmath>
 #include <limits>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 std::optional<MaskCorners> MaskCorners::begin(const MaskCornersInput &input) {
     const auto &transform = input.transform;
@@ -223,4 +223,4 @@ bool MaskCorners::empty() const {
     return std::all_of(corners.begin(), corners.end(), [](const auto &corner) { return corner.skipped; });
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

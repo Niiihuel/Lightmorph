@@ -9,7 +9,7 @@
 #include "Rendering/Shadow/ShadowPart.h"
 #include <array>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 enum class ShadowGeometryKind { Path, RectangleLookup, RoundedAnalytic };
 
@@ -72,4 +72,4 @@ ShadowGeometry shadowGeometry(
     bool preparePunchout = false
 );
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

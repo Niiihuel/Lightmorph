@@ -11,7 +11,7 @@
 #include <cstring>
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 static_assert(sizeof(rendering::CornerMaskVertex) == 24, "the corner mask's vertex layout");
 
@@ -31,7 +31,7 @@ static_assert(sizeof(SavedRegionData) == 32, "the layout of the saved regions' i
 
 ProgramCache::Builder cornerBuilder(uint32_t kind) {
     return [kind]() {
-        const char *variant = kind == 0 ? "IPR_CORNER_SAVE" : (kind == 1 ? "IPR_CORNER_MULTIPLY" : "IPR_CORNER_ADD");
+        const char *variant = kind == 0 ? "LIGHTMORPH_CORNER_SAVE" : (kind == 1 ? "LIGHTMORPH_CORNER_MULTIPLY" : "LIGHTMORPH_CORNER_ADD");
         ProgramDescription description;
         description.label = std::string("corner mask ") + variant;
         description.vertex = shaderSource(false, {variant}, {kCommonShader, kAnalyticImageShader, kCornerMaskShader});
@@ -222,4 +222,4 @@ bool CornerMaskPrograms::recordRestore(
     return true;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

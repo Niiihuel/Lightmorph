@@ -16,7 +16,7 @@
 #include <vulkan/vulkan_android.h>
 #endif
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -191,7 +191,7 @@ void WindowOutput::detachWindow() {
     needsSwapchainRecreation_ = false;
     status_ = OutputStatus::Ready;
     if (hadSurface) {
-        IPR_TRACE("VulkanSwapchain", "Surface detached");
+        LIGHTMORPH_TRACE("VulkanSwapchain", "Surface detached");
     }
 }
 
@@ -499,9 +499,9 @@ bool WindowOutput::recreateSwapchain() {
     if (!loggedFenceMode_) {
         loggedFenceMode_ = true;
         if (usePresentFences) {
-            IPR_TRACE("VulkanSwapchain", "Presentation fences enabled");
+            LIGHTMORPH_TRACE("VulkanSwapchain", "Presentation fences enabled");
         } else {
-            IPR_TRACE("VulkanSwapchain", "Presentation fences unavailable; retiring swapchains after successor reacquisition");
+            LIGHTMORPH_TRACE("VulkanSwapchain", "Presentation fences unavailable; retiring swapchains after successor reacquisition");
         }
     }
     if (usePresentFences) {
@@ -987,4 +987,4 @@ bool WindowOutput::encodePreRotation(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

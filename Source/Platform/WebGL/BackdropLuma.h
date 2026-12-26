@@ -14,7 +14,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// The surfaces a measurement reduces through, acquired from and released to the frame's pool.
 struct BackdropLumaSurfaces {
@@ -72,4 +72,4 @@ private:
     bool reportedMissingFloat_ = false;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

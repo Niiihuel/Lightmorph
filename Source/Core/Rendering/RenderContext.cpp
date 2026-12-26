@@ -10,7 +10,7 @@
 #include "Rendering/RenderContentGeometry.h"
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 
 void RenderContext::clipToLayer(const Layer &layer, bool rasterizesRoundedBounds) {
     if (defersInputClip(layer)) {
@@ -97,4 +97,4 @@ std::array<int32_t, 2> RenderContext::targetPixelGridAnchor() const {
     return {(int32_t)std::round(x * renderScale), (int32_t)std::round(y * renderScale)};
 }
 
-} // namespace ipr
+} // namespace lightmorph

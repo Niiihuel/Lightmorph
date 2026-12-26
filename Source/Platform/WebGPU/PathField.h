@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <span>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The parameters of `Shaders/PathField.wgsl` (Metal's `shader::PathFieldParams`, with the output
 /// written as rows of a buffer).
@@ -72,4 +72,4 @@ private:
     std::array<Handle<WGPUComputePipeline, wgpuComputePipelineRelease, wgpuComputePipelineAddRef>, 3> pipelines_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -9,7 +9,7 @@
 #include <typeinfo>
 #include <unordered_set>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -659,4 +659,4 @@ std::vector<PreparationReport> RenderTree::takePreparationReports() {
     return reports;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

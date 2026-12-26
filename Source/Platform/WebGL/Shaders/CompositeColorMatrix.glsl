@@ -12,7 +12,7 @@ layout(std140) uniform ColorMatrixDrawParameters {
     uint operation;
 } colorMatrix;
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 void main() {
     vec2 t = compositePosition();
     vec2 size = vec2(textureSize(sourceTexture, 0));

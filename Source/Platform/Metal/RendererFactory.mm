@@ -5,7 +5,7 @@
 
 #include "Metal/LayerRenderer.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 std::unique_ptr<LayerRenderer> LayerRenderer::create() {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -15,4 +15,4 @@ std::unique_ptr<LayerRenderer> LayerRenderer::create() {
     return std::make_unique<LayerRenderer>(device);
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

@@ -9,7 +9,7 @@
 #include <memory>
 #include <unordered_map>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// What one filter application reads: the chain's current value and the entries of the source layers
 /// its filter names, placed in the chain's space.
@@ -42,9 +42,9 @@ struct FilterInputs {
 /// through) and its encoding.
 struct FilterOutput {
     SurfaceRef surface;
-    ipr::ContentEncoding encoding = ipr::colorEncoding();
+    lightmorph::ContentEncoding encoding = lightmorph::colorEncoding();
     /// The producer wrote transparent black outside the logical drawable, including allocation padding.
     bool hasClearPadding = false;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

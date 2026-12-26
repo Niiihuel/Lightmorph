@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 
 namespace {
 
@@ -94,4 +94,4 @@ bool ChromaticAberrationFilter::setExtendsEdges(bool value) {
     return assign(extendsEdges_, value);
 }
 
-} // namespace ipr
+} // namespace lightmorph

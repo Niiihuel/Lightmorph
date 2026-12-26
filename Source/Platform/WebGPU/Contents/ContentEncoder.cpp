@@ -8,7 +8,7 @@
 #include <mutex>
 #include <utility>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -51,4 +51,4 @@ std::shared_ptr<const ContentEncoder> contentEncoder(WGPUDevice device, const st
     return found != registry.encoders.end() ? found->second : nullptr;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

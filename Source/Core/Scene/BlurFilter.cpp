@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 namespace {
 Rect expandedBounds(Rect bounds, double reach) {
     if (std::isinf(bounds.origin.x) || std::isinf(bounds.origin.y)) {
@@ -38,4 +38,4 @@ double BlurFilter::regionOfInterestOutset() const {
 Rect BlurFilter::outputBounds(Rect inputBounds) const {
     return expandedBounds(inputBounds, regionOfInterestOutset());
 }
-} // namespace ipr
+} // namespace lightmorph

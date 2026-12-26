@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 namespace {
 
 float clampUnit(double value) {
@@ -66,4 +66,4 @@ double glassForegroundOutset(const GlassForegroundInputs &in) {
     return std::max(std::abs(in.refractionAmount), std::abs(in.aberrationAmount));
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

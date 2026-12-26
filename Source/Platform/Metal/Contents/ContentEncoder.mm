@@ -8,7 +8,7 @@
 #include <mutex>
 #include <utility>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -63,4 +63,4 @@ std::shared_ptr<const ContentEncoder> contentEncoder(id<MTLDevice> device, const
     return found != registry.encoders.end() ? found->second : nullptr;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

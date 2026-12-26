@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Instance-stepped vertex attributes read by `Shaders/Composite.vert`.
 struct CompositeInstanceData {
@@ -225,4 +225,4 @@ PreparedCompositeRun prepareCompositeRun(
     uint32_t storageOffsetAlignment
 );
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

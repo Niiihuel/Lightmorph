@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The render form of a backdrop capture's copy (`Shaders/BackdropCopy.wgsl`; Metal's
 /// `LayerRenderer::encodeBackdropCopy`). WebGPU has no image blocks, so Core never asks for the compute
@@ -45,4 +45,4 @@ private:
     BindGroupCache bindGroups_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -11,44 +11,44 @@
 #include <cstdint>
 #include <vector>
 
-namespace ipr::rendering::shadow {
+namespace lightmorph::rendering::shadow {
 
-using Point = ipr::path::Vec2;
-using Cubic = ipr::path::Cubic;
+using Point = lightmorph::path::Vec2;
+using Cubic = lightmorph::path::Cubic;
 
 /// Clean-room analytical scanline rasterizer using adaptive De Casteljau curve flattening
 /// and exact trapezoidal signed-area pixel coverage accumulation (non-zero winding rule).
 class ScanConverter {
 public:
-    void addPath(const ipr::Path &path) {
+    void addPath(const lightmorph::Path &path) {
         Point current{};
         Point start{};
         bool hasOpenSubpath = false;
-        path.enumerateElements([&](ipr::path::Verb verb, const Point *points, size_t) {
+        path.enumerateElements([&](lightmorph::path::Verb verb, const Point *points, size_t) {
             switch (verb) {
-                case ipr::path::Verb::Move:
+                case lightmorph::path::Verb::Move:
                     if (hasOpenSubpath) {
                         addSegment(current, start);
                     }
                     current = start = points[0];
                     hasOpenSubpath = true;
                     break;
-                case ipr::path::Verb::Line:
+                case lightmorph::path::Verb::Line:
                     addSegment(current, points[0]);
                     current = points[0];
                     break;
-                case ipr::path::Verb::Quad: {
+                case lightmorph::path::Verb::Quad: {
                     const Point c1 = current + (points[0] - current) * (2.0 / 3.0);
                     const Point c2 = points[1] + (points[0] - points[1]) * (2.0 / 3.0);
                     flattenCubic({{current, c1, c2, points[1]}}, 0);
                     current = points[1];
                     break;
                 }
-                case ipr::path::Verb::Cubic:
+                case lightmorph::path::Verb::Cubic:
                     flattenCubic({{current, points[0], points[1], points[2]}}, 0);
                     current = points[2];
                     break;
-                case ipr::path::Verb::Close:
+                case lightmorph::path::Verb::Close:
                     if (hasOpenSubpath) {
                         addSegment(current, start);
                         current = start;
@@ -194,4 +194,4 @@ private:
     }
 };
 
-} // namespace ipr::rendering::shadow
+} // namespace lightmorph::rendering::shadow

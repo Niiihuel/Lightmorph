@@ -1,20 +1,20 @@
 # Vulkan native resource checks
 
-These standalone tests link the same `IPRVulkanResources` static library as the Android executor,
+These standalone tests link the same `LightmorphVulkanResources` static library as the Android executor,
 without building Core or scene traversal. The concrete resource target is declared in
 `Source/Platform/Vulkan/Resources.cmake`. Run commands from the repository root.
 
 ## Host contracts
 
-Set `IPR_NDK` to an installed Android NDK. Only its Vulkan headers are copied into the host build;
+Set `LIGHTMORPH_NDK` to an installed Android NDK. Only its Vulkan headers are copied into the host build;
 Android C library headers are not placed on the host include path. Vulkan-Headers/include can also
-be supplied directly through `IPR_VULKAN_HEADERS`.
+be supplied directly through `LIGHTMORPH_VULKAN_HEADERS`.
 
 ```sh
-IPR_NDK="$ANDROID_HOME/ndk/29.0.14206865"
+LIGHTMORPH_NDK="$ANDROID_HOME/ndk/29.0.14206865"
 cmake -S Tests/Vulkan -B .build/vulkan-resources-debug \
   -DCMAKE_BUILD_TYPE=Debug \
-  -DIPR_VULKAN_HEADERS="$IPR_NDK/toolchains/llvm/prebuilt/darwin-x86_64/sysroot/usr/include"
+  -DLIGHTMORPH_VULKAN_HEADERS="$LIGHTMORPH_NDK/toolchains/llvm/prebuilt/darwin-x86_64/sysroot/usr/include"
 cmake --build .build/vulkan-resources-debug -j 2
 ctest --test-dir .build/vulkan-resources-debug --output-on-failure
 ```
@@ -63,7 +63,7 @@ substitute the NDK toolchain's host directory for `darwin-x86_64`.
 
 ```sh
 cmake -S Tests/Vulkan -B .build/android-resource-tests/cmake \
-  -DCMAKE_TOOLCHAIN_FILE="$IPR_NDK/build/cmake/android.toolchain.cmake" \
+  -DCMAKE_TOOLCHAIN_FILE="$LIGHTMORPH_NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
   -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Debug
 cmake --build .build/android-resource-tests/cmake -j 2

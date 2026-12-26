@@ -12,13 +12,13 @@
 #include <cmath>
 #include <cstdlib>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
 bool damageDrawingEnabled() {
     static const bool enabled = [] {
-        const char *value = std::getenv("IPR_FULL_REDRAW");
+        const char *value = std::getenv("LIGHTMORPH_FULL_REDRAW");
         return !(value && value[0] == '1');
     }();
     return enabled;
@@ -514,4 +514,4 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     return result;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

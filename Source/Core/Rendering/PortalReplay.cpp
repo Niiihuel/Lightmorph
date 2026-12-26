@@ -10,7 +10,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -198,4 +198,4 @@ Point replayLayoutOrigin(const Layer &source, const ReplayPlacement &placement) 
     };
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

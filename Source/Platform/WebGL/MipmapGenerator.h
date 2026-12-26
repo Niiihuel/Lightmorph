@@ -9,7 +9,7 @@
 #include "WebGL/StateCache.h"
 #include "WebGL/Texture.h"
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// Generates a texture's mipmaps (`BlitStepKind::generateMipmaps`) as `webgpu::MipmapGenerator` does: one pass
 /// per level reading the level above with `texelFetch` (`Shaders/Mipmap.glsl`), so odd edges clamp identically
@@ -33,4 +33,4 @@ private:
     ProgramCache programs_;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

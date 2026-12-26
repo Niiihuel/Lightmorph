@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// A set of objects by address, for one that is emptied and filled again in every frame: it keeps its storage,
 /// where a `std::unordered_set` allocates each element. It does not keep its objects alive.
@@ -63,4 +63,4 @@ private:
     size_t count_ = 0;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

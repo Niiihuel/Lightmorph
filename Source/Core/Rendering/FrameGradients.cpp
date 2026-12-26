@@ -8,7 +8,7 @@
 #include <cmath>
 
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 void FrameBuilder::appendGradientContents(
     size_t node,
@@ -139,4 +139,4 @@ std::vector<SurfaceRef> FrameBuilder::gradientSurfaces() const {
     return surfaces;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

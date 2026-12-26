@@ -10,7 +10,7 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// The Metal side of Core's surface identities: registers textures with the renderer's
 /// `rendering::SurfaceRegistry` and resolves a surface back to its texture. A surface keeps its texture
@@ -56,4 +56,4 @@ inline id<MTLTexture> texture(const rendering::SurfaceRef &surface) {
     return surface ? (__bridge id<MTLTexture>)surface->backendObject() : nil;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

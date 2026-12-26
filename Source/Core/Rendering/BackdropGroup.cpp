@@ -6,7 +6,7 @@
 #include "Rendering/BackdropGroup.h"
 #include <algorithm>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -200,4 +200,4 @@ std::vector<std::shared_ptr<BackdropGroup>> BackdropLists::groups() const {
     return result;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -18,7 +18,7 @@
 #include <cmath>
 #include <limits>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -597,4 +597,4 @@ std::optional<BackdropComputeDispatch> backdropComputeDispatch(
     return dispatch;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

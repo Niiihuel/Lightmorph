@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Storage-buffer layout of `Shaders/MeshDraw.vert` and `Shaders/MeshDraw.frag` (`shader::MeshUniforms`).
 struct MeshParameters {
@@ -72,4 +72,4 @@ private:
     std::unordered_map<uint32_t, VkPipeline> pipelines_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

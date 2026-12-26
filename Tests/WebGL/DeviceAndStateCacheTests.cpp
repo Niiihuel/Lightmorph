@@ -16,10 +16,10 @@
 #include <cstring>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgl;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgl;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -170,7 +170,7 @@ void testPathFieldRasterizerProducesExactCoverageInRGBA8AndFloat16() {
 
 } // namespace
 
-namespace iprtest {
+namespace lightmorphtest {
 
 void registerDeviceAndStateCacheTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"DeviceAndStateCache", "DeviceCapabilitiesAndContextLimits", testDeviceCapabilitiesAndContextLimits});
@@ -179,4 +179,4 @@ void registerDeviceAndStateCacheTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"DeviceAndStateCache", "PathFieldRasterizerProducesExactCoverageInRGBA8AndFloat16", testPathFieldRasterizerProducesExactCoverageInRGBA8AndFloat16});
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest

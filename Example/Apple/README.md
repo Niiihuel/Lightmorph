@@ -1,30 +1,30 @@
-# IPR Engine Test Lab
+# Lightmorph Engine Test Lab
 
-A native macOS AppKit client of the local IPR package. Interactive pages exercise rendering features, public extension protocols, failure recovery, and resource behavior. The **Built-in Filters** section exposes individual filter controls beside live previews. The **Glass** page provides adjustable optical experiments. Engine code is not modified by this example.
+A native macOS AppKit client of the local Lightmorph package. Interactive pages exercise rendering features, public extension protocols, failure recovery, and resource behavior. The **Built-in Filters** section exposes individual filter controls beside live previews. The **Glass** page provides adjustable optical experiments. Engine code is not modified by this example.
 
 ## Run
 
-Open [IPRExample.xcodeproj](IPRExample/IPRExample.xcodeproj), select the shared **IPRExample** scheme, and run on **My Mac**. The package reference is `../../..`, relative to the Xcode project directory, so moving the complete repository preserves it. A Metal-capable Mac is required. The existing app deployment target remains macOS 14.9.
+Open [LightmorphExample.xcodeproj](LightmorphExample/LightmorphExample.xcodeproj), select the shared **LightmorphExample** scheme, and run on **My Mac**. The package reference is `../../..`, relative to the Xcode project directory, so moving the complete repository preserves it. A Metal-capable Mac is required. The existing app deployment target remains macOS 14.9.
 
 From the repository root:
 
 ```sh
-xcodebuild -project Example/Apple/IPRExample/IPRExample.xcodeproj \
-  -scheme IPRExample -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath /tmp/IPRExample-build CODE_SIGNING_ALLOWED=NO build
-open /tmp/IPRExample-build/Build/Products/Debug/IPRExample.app
+xcodebuild -project Example/Apple/LightmorphExample/LightmorphExample.xcodeproj \
+  -scheme LightmorphExample -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath /tmp/LightmorphExample-build CODE_SIGNING_ALLOWED=NO build
+open /tmp/LightmorphExample-build/Build/Products/Debug/LightmorphExample.app
 ```
 
 This builds Debug and opens the application. On an Intel Mac, use `arch=x86_64`. Build products are kept outside the checkout.
 
 ### Local package troubleshooting
 
-If Xcode reports `Missing package product 'IPR'`, inspect the Issue navigator for an earlier package error. `Couldn't load IPR because it is already opened from another project or workspace` means another open Xcode workspace owns the same local checkout. Close that workspace, then close and reopen Example before building. Resolving package versions alone may retain the stale workspace state. The `../../..` reference and package product do not need to change for this error.
+If Xcode reports `Missing package product 'Lightmorph'`, inspect the Issue navigator for an earlier package error. `Couldn't load Lightmorph because it is already opened from another project or workspace` means another open Xcode workspace owns the same local checkout. Close that workspace, then close and reopen Example before building. Resolving package versions alone may retain the stale workspace state. The `../../..` reference and package product do not need to change for this error.
 
 To start on a particular page, optionally with one of its presets selected (zero-based, in the preset menu's order):
 
 ```sh
-open -n /tmp/IPRExample-build/Build/Products/Debug/IPRExample.app --args --page glassFilter --preset 3
+open -n /tmp/LightmorphExample-build/Build/Products/Debug/LightmorphExample.app --args --page glassFilter --preset 3
 ```
 
 ## Signed distance fields and continuous corners
@@ -49,7 +49,7 @@ Picking uses example-owned element regions and the public layer geometry, includ
 
 Render scale is selectable independently of image scale. **Auto scale** follows the host display, including backing-scale changes, in both standard and diagnostic hosts. Explicit options are 1×, 1.25×, 1.5×, and 2×. Inspector parameters rebuild scenes for reproducibility; action buttons on the invalidation page mutate the same objects so its counters remain meaningful. Scenario labels identify the last selected preset; changing parameters customizes it.
 
-All scene imagery is generated in code: checkerboards, gradients, premultiplied translucent artwork, a grid for refraction, and labeled orientation quadrants. Native controls and explanatory text surround an IPR-rendered canvas. There are no downloaded assets or third-party dependencies.
+All scene imagery is generated in code: checkerboards, gradients, premultiplied translucent artwork, a grid for refraction, and labeled orientation quadrants. Native controls and explanatory text surround a Lightmorph-rendered canvas. There are no downloaded assets or third-party dependencies.
 
 ## Pages and reproducible scenarios
 
@@ -84,29 +84,29 @@ Links below point at the engine contracts rather than private implementation. Mu
 
 | Public surface | Example coverage |
 |---|---|
-| [`Layer`](../../Source/Platform/include/IPRLayer.h): content, frame, bounds, position, hierarchy, clipping, opacity, gravity, filters, invalidation | Composition, images, transforms, filters, invalidation. The registry owns scene identities; layer references make mutations deterministic. |
-| [`LayerContentGravity`](../../Source/Platform/include/IPRLayer.h): bottom, bottom-left/right, center, left/right, resize, aspect-fit/fill, top, top-left/right | Images: all 12 inspector choices, also exercised at fractional scale in tests. |
-| [`LayerImageContent`](../../Source/Platform/include/IPRLayerImageContent.h): image scale, native raster size, shared content, minification with the layer's content filters | Images and output; shared fixtures, the content filter choice and minification presets. |
-| [`Layer`](../../Source/Platform/include/IPRLayer.h): CATransform3D, out-of-range normalized anchors, projected frame, subtree flattening | Transforms: three rotation axes, translation, scale, reflection, shear, perspective, anchor sliders, nested rotations and root canvas. |
-| [`BackdropLayer`](../../Source/Platform/include/IPRBackdropLayer.h) | Backdrop capture, glass, output fallback, shadow no-op and unsupported-placement choices. |
-| [`GlassBackgroundFilter`](../../Source/Platform/include/IPRGlassBackgroundFilter.h): shape, innerRefraction, outerRefraction, blur, face, bleed, gradientOvalization, visualization | The Glass filter page exposes every field of the five configuration structs, ovalization and the three visualizations. The Glass lab page adds an independent exterior shadow and blur profiles; captures near target edges exercise input margins. |
+| [`Layer`](../../Source/Platform/include/LightmorphLayer.h): content, frame, bounds, position, hierarchy, clipping, opacity, gravity, filters, invalidation | Composition, images, transforms, filters, invalidation. The registry owns scene identities; layer references make mutations deterministic. |
+| [`LayerContentGravity`](../../Source/Platform/include/LightmorphLayer.h): bottom, bottom-left/right, center, left/right, resize, aspect-fit/fill, top, top-left/right | Images: all 12 inspector choices, also exercised at fractional scale in tests. |
+| [`LayerImageContent`](../../Source/Platform/include/LightmorphLayerImageContent.h): image scale, native raster size, shared content, minification with the layer's content filters | Images and output; shared fixtures, the content filter choice and minification presets. |
+| [`Layer`](../../Source/Platform/include/LightmorphLayer.h): CATransform3D, out-of-range normalized anchors, projected frame, subtree flattening | Transforms: three rotation axes, translation, scale, reflection, shear, perspective, anchor sliders, nested rotations and root canvas. |
+| [`BackdropLayer`](../../Source/Platform/include/LightmorphBackdropLayer.h) | Backdrop capture, glass, output fallback, shadow no-op and unsupported-placement choices. |
+| [`GlassBackgroundFilter`](../../Source/Platform/include/LightmorphGlassBackgroundFilter.h): shape, innerRefraction, outerRefraction, blur, face, bleed, gradientOvalization, visualization | The Glass filter page exposes every field of the five configuration structs, ovalization and the three visualizations. The Glass lab page adds an independent exterior shadow and blur profiles; captures near target edges exercise input margins. |
 | Image shadow: a layer shadow's color, offset, radius and opacity without a path | Blurs the layer's rendered alpha as a drop shadow. |
-| [`BlurFilter`](../../Source/Platform/include/IPRBlurFilter.h): radius, input margin, output growth | The Blur filter page exposes the radius on both input kinds. Blur covers the backdrop capture margin, target-edge extension, own-raster halo and clipping, pass-through at zero radius. |
-| [`VariableBlurFilter`](../../Source/Platform/include/IPRVariableBlurFilter.h): radius, mask, normalizesEdges, fade, input margin | The Variable blur filter page binds gradient and shape masks as children of a backdrop panel or a layer raster, with an adjustable gradient span, and exposes edge normalization and the fade. |
-| [`ColorMatrixFilter`](../../Source/Platform/include/IPRColorMatrixFilter.h), [`ColorMatrix`](../../Source/Platform/include/IPRColorMatrix.h) | The Color matrix filter page composes any 4 × 5 matrix from base matrices and saturation, hue, contrast, brightness and alpha terms, prints the rows, and shows the whole-raster effect of the constant alpha term on a group with a transparent margin. |
-| [`VibrantColorMatrixFilter`](../../Source/Platform/include/IPRVibrantColorMatrixFilter.h): colorMatrix, clampLimit, preservesHue, backdropAware | The Vibrant color matrix filter page draws a backdrop-aware matrix over a coverage sublayer of an ordinary panel (or over a whole backdrop panel), composes the matrix like the color matrix page and exposes the limit and hue preservation. |
-| [`MultiplyColorFilter`](../../Source/Platform/include/IPRMultiplyColorFilter.h): color | The Multiply color filter page exposes the RGBA factor on the color add page's subjects. |
-| [`ColorAddFilter`](../../Source/Platform/include/IPRColorAddFilter.h): color | The Color add filter page exposes the RGBA color beside an unfiltered reference on three subjects, including a group with a transparent margin. |
-| [`ColorBrightnessFilter`](../../Source/Platform/include/IPRColorBrightnessFilter.h): amount | The Color brightness filter page exposes negative, zero, unit and saturating amounts on the same subjects. |
-| [`AlphaSmoothThresholdFilter`](../../Source/Platform/include/IPRAlphaSmoothThresholdFilter.h): start, end, amount, color | The Alpha smooth threshold filter page ramps a blurred or translucent subject's alpha through every gain, including reversed and empty ranges. |
-| [`AlphaThresholdFilter`](../../Source/Platform/include/IPRAlphaThresholdFilter.h): amount, color | The Alpha threshold filter page thresholds a raster's own alpha or a blurred one, so the amount erodes or dilates the painted shape, on an image, a disc, translucent artwork and a heart path. |
-| [`Filter`, `FilterInputs`, `FilterOutput`](../../Source/Platform/include/IPRFilter.h): ordered passes, result/source regions, sourceLayers, failure and notifications | `TintFilter` is a source-consuming Metal compute filter. Filter chains and invalidation exercise real callbacks. It honors frame, UV and sample bounds, initializes the valid output extent, and produces premultiplied color. |
-| [`LayerContent`](../../Source/Platform/include/IPRLayerContent.h): logical/raster size, atlas writes, high-precision hint, standalone texture, failure and notifications | `ProceduralContent` provides a complete working color-content implementation in Extensions. |
-| [`LayerRenderContent`](../../Source/Platform/include/IPRLayerRenderContent.h): frame, atlasRect, sampleRect | Tint shader region mapping. This metadata is observed in the render callback; pooled textures are not kept for later CPU reads. |
-| [`RenderContext`](../../Source/Platform/include/IPRRenderContext.h), [`TextureDescriptor`](../../Source/Platform/include/IPRTextureDescriptor.h): device, commands, logical/drawable sizes and texture acquisition | Custom content uses the current command buffer and fully initialized staging buffers. Tint uses drawable-size temporary output. Built-in filters exercise temporary textures and the full-screen quad. |
-| [`LayerRenderer`](../../Source/Platform/include/IPRLayerRenderer.h): root/output attachment, scale, storage override, redraw, synchronous flush | DiagnosticHost, output, invalidation, precision and stress. |
-| [`RenderOutput`](../../Source/Platform/include/IPRRenderOutput.h), [`SurfaceOutput`](../../Source/IPR/SurfaceOutput.swift), [`HostView`](../../Source/IPR/HostView.swift) | Standard pages use HostView. Output compares HostView/SurfaceOutput with a CPU-readable custom target; diagnostic pages expose actual frames and pixels. |
-| [`TexturePool`](../../Source/Platform/include/IPRTexturePool.h): acquire, release, endFrame, purge, debug counts/memory | Stress page's explicitly separate example-owned pool. Debug statistics are compiled out of Release. |
+| [`BlurFilter`](../../Source/Platform/include/LightmorphBlurFilter.h): radius, input margin, output growth | The Blur filter page exposes the radius on both input kinds. Blur covers the backdrop capture margin, target-edge extension, own-raster halo and clipping, pass-through at zero radius. |
+| [`VariableBlurFilter`](../../Source/Platform/include/LightmorphVariableBlurFilter.h): radius, mask, normalizesEdges, fade, input margin | The Variable blur filter page binds gradient and shape masks as children of a backdrop panel or a layer raster, with an adjustable gradient span, and exposes edge normalization and the fade. |
+| [`ColorMatrixFilter`](../../Source/Platform/include/LightmorphColorMatrixFilter.h), [`ColorMatrix`](../../Source/Platform/include/LightmorphColorMatrix.h) | The Color matrix filter page composes any 4 × 5 matrix from base matrices and saturation, hue, contrast, brightness and alpha terms, prints the rows, and shows the whole-raster effect of the constant alpha term on a group with a transparent margin. |
+| [`VibrantColorMatrixFilter`](../../Source/Platform/include/LightmorphVibrantColorMatrixFilter.h): colorMatrix, clampLimit, preservesHue, backdropAware | The Vibrant color matrix filter page draws a backdrop-aware matrix over a coverage sublayer of an ordinary panel (or over a whole backdrop panel), composes the matrix like the color matrix page and exposes the limit and hue preservation. |
+| [`MultiplyColorFilter`](../../Source/Platform/include/LightmorphMultiplyColorFilter.h): color | The Multiply color filter page exposes the RGBA factor on the color add page's subjects. |
+| [`ColorAddFilter`](../../Source/Platform/include/LightmorphColorAddFilter.h): color | The Color add filter page exposes the RGBA color beside an unfiltered reference on three subjects, including a group with a transparent margin. |
+| [`ColorBrightnessFilter`](../../Source/Platform/include/LightmorphColorBrightnessFilter.h): amount | The Color brightness filter page exposes negative, zero, unit and saturating amounts on the same subjects. |
+| [`AlphaSmoothThresholdFilter`](../../Source/Platform/include/LightmorphAlphaSmoothThresholdFilter.h): start, end, amount, color | The Alpha smooth threshold filter page ramps a blurred or translucent subject's alpha through every gain, including reversed and empty ranges. |
+| [`AlphaThresholdFilter`](../../Source/Platform/include/LightmorphAlphaThresholdFilter.h): amount, color | The Alpha threshold filter page thresholds a raster's own alpha or a blurred one, so the amount erodes or dilates the painted shape, on an image, a disc, translucent artwork and a heart path. |
+| [`Filter`, `FilterInputs`, `FilterOutput`](../../Source/Platform/include/LightmorphFilter.h): ordered passes, result/source regions, sourceLayers, failure and notifications | `TintFilter` is a source-consuming Metal compute filter. Filter chains and invalidation exercise real callbacks. It honors frame, UV and sample bounds, initializes the valid output extent, and produces premultiplied color. |
+| [`LayerContent`](../../Source/Platform/include/LightmorphLayerContent.h): logical/raster size, atlas writes, high-precision hint, standalone texture, failure and notifications | `ProceduralContent` provides a complete working color-content implementation in Extensions. |
+| [`LayerRenderContent`](../../Source/Platform/include/LightmorphLayerRenderContent.h): frame, atlasRect, sampleRect | Tint shader region mapping. This metadata is observed in the render callback; pooled textures are not kept for later CPU reads. |
+| [`RenderContext`](../../Source/Platform/include/LightmorphRenderContext.h), [`TextureDescriptor`](../../Source/Platform/include/LightmorphTextureDescriptor.h): device, commands, logical/drawable sizes and texture acquisition | Custom content uses the current command buffer and fully initialized staging buffers. Tint uses drawable-size temporary output. Built-in filters exercise temporary textures and the full-screen quad. |
+| [`LayerRenderer`](../../Source/Platform/include/LightmorphLayerRenderer.h): root/output attachment, scale, storage override, redraw, synchronous flush | DiagnosticHost, output, invalidation, precision and stress. |
+| [`RenderOutput`](../../Source/Platform/include/LightmorphRenderOutput.h), [`SurfaceOutput`](../../Source/Lightmorph/SurfaceOutput.swift), [`HostView`](../../Source/Lightmorph/HostView.swift) | Standard pages use HostView. Output compares HostView/SurfaceOutput with a CPU-readable custom target; diagnostic pages expose actual frames and pixels. |
+| [`TexturePool`](../../Source/Platform/include/LightmorphTexturePool.h): acquire, release, endFrame, purge, debug counts/memory | Stress page's explicitly separate example-owned pool. Debug statistics are compiled out of Release. |
 
 Layer names and enum/type metadata are support interfaces, not separate rendering pages. The app makes no calls to engine-private headers.
 
@@ -122,13 +122,13 @@ Layer names and enum/type metadata are support interfaces, not separate renderin
 From the repository root:
 
 ```sh
-xcodebuild -project Example/Apple/IPRExample/IPRExample.xcodeproj \
-  -scheme IPRExample -destination 'platform=macOS' \
-  -derivedDataPath /tmp/IPRExample-build CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Example/Apple/LightmorphExample/LightmorphExample.xcodeproj \
+  -scheme LightmorphExample -destination 'platform=macOS' \
+  -derivedDataPath /tmp/LightmorphExample-build CODE_SIGNING_ALLOWED=NO build
 
-xcodebuild -project Example/Apple/IPRExample/IPRExample.xcodeproj \
-  -scheme IPRExample -configuration Release -destination 'platform=macOS' \
-  -derivedDataPath /tmp/IPRExample-release CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Example/Apple/LightmorphExample/LightmorphExample.xcodeproj \
+  -scheme LightmorphExample -configuration Release -destination 'platform=macOS' \
+  -derivedDataPath /tmp/LightmorphExample-release CODE_SIGNING_ALLOWED=NO build
 
 MTL_DEBUG_LAYER=1 swift test
 ```
@@ -140,7 +140,7 @@ Visual QA should also cover all pages, slider changes, presets and Reset, narrow
 ## Limits and interpreting diagnostics
 
 - Root frame cannot be assigned while a transform is active. DiagnosticHost resizes root bounds directly; the misuse is covered in an isolated exception test.
-- `IPR.HostView` requires a Metal device. The application checks availability before constructing a host; tests require a Metal-capable machine.
+- `Lightmorph.HostView` requires a Metal device. The application checks availability before constructing a host; tests require a Metal-capable machine.
 - CPU wall time includes synchronous engine rendering, GPU completion wait, CPU readback and example presentation preparation. It is not pure GPU time or FPS. No private renderer metrics are presented.
 - Pool memory/counts describe the example-owned pool only. They do not expose internal renderer memory usage.
 - See [Architecture](../../Documentation/Architecture.md) and [Backends](../../Documentation/Backends.md) for engine details.

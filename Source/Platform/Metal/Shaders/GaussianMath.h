@@ -7,7 +7,7 @@
 
 #include <metal_stdlib>
 
-namespace ipr {
+namespace lightmorph {
 namespace shader {
 using namespace metal;
 
@@ -38,4 +38,4 @@ static inline half gaussianShadowFalloffHalf(float z) {
 }
 
 } // namespace shader
-} // namespace ipr
+} // namespace lightmorph

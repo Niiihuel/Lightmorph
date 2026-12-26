@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// `GlassBackgroundParams` (`Shaders/Glass.glsl`) in `std140`: identical 16-byte-aligned layout as Core.
 using GlassBackgroundData = rendering::GlassBackgroundParams;
@@ -68,4 +68,4 @@ inline GlassDrawData glassDrawData(const rendering::GlassDrawGeometry &geometry)
 using GlassForegroundData = rendering::GlassForegroundParams;
 static_assert(sizeof(GlassForegroundData) == 5 * 16, "std140 layout of GlassForegroundParams");
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

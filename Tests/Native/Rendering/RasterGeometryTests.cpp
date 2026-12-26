@@ -10,7 +10,7 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -88,7 +88,7 @@ void phaseSurvivesWholePixelMoves() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"matchesPreviousPixelAlignment", matchesPreviousPixelAlignment},
         {"phaseSurvivesWholePixelMoves", phaseSurvivesWholePixelMoves},
     });

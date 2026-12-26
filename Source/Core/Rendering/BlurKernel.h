@@ -8,7 +8,7 @@
 #include <array>
 #include <cstdint>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Maximum paired bilinear offsets (7 pairs of x, y) and weights (up to 8 floats) for separable passes.
 inline constexpr int kSeparableBlurOffsetCount = 14;
@@ -50,4 +50,4 @@ uint32_t blurDownsampleAlignment(double variance, bool lowQuality);
 /// clamped to the [-2, 2] normalized CDF support.
 double gaussianExpansionFactor(double amount);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

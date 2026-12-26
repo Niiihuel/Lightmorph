@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// What the context can do, read from its extensions and limits when the device is created
 ///. Optional extensions the browser offers are
@@ -49,7 +49,7 @@ struct DeviceCapabilities {
     bool supportsCornerMaskAttachment() const { return false; }
 };
 
-/// How the host asks for its context (`emscripten_webgl_create_context`'s attributes). IPR draws into
+/// How the host asks for its context (`emscripten_webgl_create_context`'s attributes). Lightmorph draws into
 /// a frame target of its own and copies it to the canvas once per frame, so the drawing buffer needs no
 /// depth, stencil, antialiasing or preservation.
 struct ContextOptions {
@@ -113,4 +113,4 @@ private:
     DiagnosticGate errorGate_;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

@@ -13,7 +13,7 @@
 #include <array>
 #include <cstdint>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// The parameters of `Shaders/Projection.glsl` (Metal's `shader::ProjectionUniforms`) in `std140`, the layout of
 /// `webgpu::ProjectionParameters` with the source's first clip in the frame's clip table in its padding.
@@ -62,4 +62,4 @@ private:
     ProgramCache programs_;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

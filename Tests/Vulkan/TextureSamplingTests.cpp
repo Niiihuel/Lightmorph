@@ -75,7 +75,7 @@ namespace {
 void partialCreationOwnsOnlySuccessfulHandles() {
     for (unsigned failure = 0; failure <= 7; ++failure) {
         reset(failure);
-        auto sampling = std::make_unique<ipr::vulkan::TextureSampling>(kDevice);
+        auto sampling = std::make_unique<lightmorph::vulkan::TextureSampling>(kDevice);
         const auto expected = failure == 0 ? VK_ERROR_OUT_OF_HOST_MEMORY :
             failure < 7 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : VK_SUCCESS;
         CHECK_EQUAL(sampling->create(), expected);
@@ -98,7 +98,7 @@ void partialCreationOwnsOnlySuccessfulHandles() {
 
 void samplingCombinationsPreserveBaseLevelMinification() {
     reset(7);
-    ipr::vulkan::TextureSampling sampling(kDevice);
+    lightmorph::vulkan::TextureSampling sampling(kDevice);
     CHECK_EQUAL(sampling.create(), VK_SUCCESS);
     constexpr std::array<VkFilter, 6> kMin{VK_FILTER_LINEAR, VK_FILTER_LINEAR, VK_FILTER_NEAREST, VK_FILTER_NEAREST, VK_FILTER_LINEAR, VK_FILTER_LINEAR};
     constexpr std::array<VkFilter, 6> kMag{VK_FILTER_LINEAR, VK_FILTER_NEAREST, VK_FILTER_LINEAR, VK_FILTER_NEAREST, VK_FILTER_LINEAR, VK_FILTER_NEAREST};
@@ -121,7 +121,7 @@ void samplingCombinationsPreserveBaseLevelMinification() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"Partial sampler initialization preserves ownership", partialCreationOwnsOnlySuccessfulHandles},
         {"Sampling combinations preserve minification and mip selection", samplingCombinationsPreserveBaseLevelMinification},
     });

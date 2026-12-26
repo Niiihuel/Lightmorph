@@ -16,7 +16,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 namespace rendering {
 struct RasterRect;
 }
@@ -81,4 +81,4 @@ struct RenderContext {
     double compositeClipScale = 1;
 };
 
-} // namespace ipr
+} // namespace lightmorph

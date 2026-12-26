@@ -7,7 +7,7 @@
 #include "WebGPU/PixelFormat.h"
 #include <algorithm>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 rendering::SurfaceRef SurfaceTable::add(
     const std::shared_ptr<Texture> &texture,
@@ -98,4 +98,4 @@ void SurfaceTable::pruneIfLarge() {
     pruneThreshold_ = std::max<size_t>(1024, byTexture_.size() * 2);
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -10,15 +10,15 @@
 #include "Rendering/EncodedContentDraw.h"
 #include "Scene/EncodedContent.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
-/// The Metal execution of an encoded content (`ipr::EncodedContent`): records the content's render task
+/// The Metal execution of an encoded content (`lightmorph::EncodedContent`): records the content's render task
 /// (`rendering::EncodedContentDraw`) as one render pass whose draw is the client encoder registered for the
 /// content on the renderer's device (`ContentEncoder`). The content is never rasterized into an atlas.
 class EncodedContent final : public ContentRasterizer {
 public:
-    explicit EncodedContent(ipr::EncodedContent &content) : content_(content) {}
-    ipr::LayerContent &model() const override { return content_; }
+    explicit EncodedContent(lightmorph::EncodedContent &content) : content_(content) {}
+    lightmorph::LayerContent &model() const override { return content_; }
     bool render(id<MTLTexture>, CGRect, RenderContext &) override { return false; }
     /// Records the task into the frame `context` encodes: the pass clears `draw.target`, sets the viewport
     /// and scissor to the content's pixels, then runs the encoder. False, with nothing recorded and the
@@ -26,8 +26,8 @@ public:
     bool encode(const rendering::EncodedContentDraw &draw, RenderContext &context);
 
 private:
-    ipr::EncodedContent &content_;
+    lightmorph::EncodedContent &content_;
     DiagnosticGate encoderGate_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

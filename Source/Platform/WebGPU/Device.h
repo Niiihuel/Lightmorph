@@ -13,7 +13,7 @@
 #include <memory>
 #include <string>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// What the device can do, read from the adapter's features and limits when the device is created
 ///. Optional features the adapter has
@@ -45,7 +45,7 @@ struct DeviceCapabilities {
 };
 
 /// The WebGPU instance, adapter, device and queue a renderer executes on. Every uncaptured error
-/// becomes a diagnostic (`IPR_REPORT_ERROR`) and is counted; tests fail on any. A device lost for any
+/// becomes a diagnostic (`LIGHTMORPH_REPORT_ERROR`) and is counted; tests fail on any. A device lost for any
 /// reason but its own destruction is reported once.
 ///
 /// Nothing here blocks. The browser is the backend's main target, and a browser's WebGPU completes
@@ -127,4 +127,4 @@ private:
 /// A string from a `webgpu.h` string view.
 std::string string(WGPUStringView view);
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

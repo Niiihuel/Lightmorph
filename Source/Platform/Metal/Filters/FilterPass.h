@@ -8,9 +8,9 @@
 #include "Metal/Filters/FilterInputs.h"
 #include <optional>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
-/// The execution of one `ipr::Filter`: its GPU passes and their resources. Parameters stay on the
+/// The execution of one `lightmorph::Filter`: its GPU passes and their resources. Parameters stay on the
 /// model, which the caller keeps alive while the pass runs.
 class FilterPass {
 public:
@@ -18,6 +18,6 @@ public:
     virtual std::optional<FilterOutput> apply(const FilterInputs &inputs, RenderContext &context) = 0;
 };
 
-CGRect outputBounds(const ipr::Filter &filter, CGRect bounds);
+CGRect outputBounds(const lightmorph::Filter &filter, CGRect bounds);
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

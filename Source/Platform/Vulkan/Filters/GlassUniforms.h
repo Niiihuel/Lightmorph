@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 using GlassBackgroundData = rendering::GlassBackgroundParams;
 static_assert(sizeof(GlassBackgroundData) == 32 * 16, "std430 layout of GlassBackgroundParams");
@@ -65,4 +65,4 @@ inline GlassDrawData glassDrawData(const rendering::GlassDrawGeometry &geometry)
 using GlassForegroundData = rendering::GlassForegroundParams;
 static_assert(sizeof(GlassForegroundData) == 5 * 16, "std430 layout of GlassForegroundParams");
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

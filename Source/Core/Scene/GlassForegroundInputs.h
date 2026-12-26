@@ -5,7 +5,7 @@
 
 #pragma once
 
-namespace ipr {
+namespace lightmorph {
 
 struct GlassForegroundInputs {
     // Refraction.
@@ -27,4 +27,4 @@ struct GlassForegroundInputs {
     bool operator==(const GlassForegroundInputs &) const = default;
 };
 
-} // namespace ipr
+} // namespace lightmorph

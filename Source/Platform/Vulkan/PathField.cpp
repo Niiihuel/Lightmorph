@@ -10,7 +10,7 @@
 #include <numeric>
 #include <type_traits>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 static_assert(std::is_trivially_copyable_v<path::PathSegment>);
 static_assert(sizeof(path::PathSegment) == 24, "std430 layout of PathSegment");
@@ -213,4 +213,4 @@ std::optional<StagingUploads::StagedCopy> PathFieldRasterizer::record(
     return copy;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

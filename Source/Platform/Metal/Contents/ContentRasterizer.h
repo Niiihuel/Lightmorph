@@ -12,7 +12,7 @@
 #include "Rendering/RenderState.h"
 #include "Metal/PixelFormat.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 inline constexpr CGSize emptyContentSize = {-1, -1};
 
@@ -22,7 +22,7 @@ inline constexpr CGSize emptyContentSize = {-1, -1};
 struct RasterInputs {
     uint64_t contentRevision = 0;
     uint64_t layerContentChanges = 0;
-    ipr::Rect layerBounds;
+    lightmorph::Rect layerBounds;
 
     bool operator==(const RasterInputs &) const = default;
 };
@@ -52,7 +52,7 @@ struct StagingTarget {
     std::vector<ComputeTaskDraw> *dispatches = nullptr;
 };
 
-/// The execution of one `ipr::LayerContent`: rasterization into atlas slots or standalone
+/// The execution of one `lightmorph::LayerContent`: rasterization into atlas slots or standalone
 /// textures, and the prepared state that takes. The model owns size, invalidation and the outcome
 /// of the last preparation. A rasterizer references its model without owning it: the renderer
 /// keeps one per live model and drops it once the model expires, so nothing but the model's
@@ -72,7 +72,7 @@ public:
     virtual void discardUnrenderedTextures() {}
 
     virtual ~ContentRasterizer() = default;
-    virtual ipr::LayerContent &model() const = 0;
+    virtual lightmorph::LayerContent &model() const = 0;
     virtual CGSize preparedSize(double scale) {
         const auto size = model().contentSize(scale);
         return CGSizeMake(size.width, size.height);
@@ -93,17 +93,17 @@ public:
     virtual bool rendersRegions() const { return false; }
     /// Renders the pixels of `region` (whole pixels of the raster `render` produces, inside its
     /// extent) into `atlasRect`, which has the region's size.
-    virtual bool renderRegion(id<MTLTexture> texture, CGRect atlasRect, ipr::Rect region, RenderContext &context);
+    virtual bool renderRegion(id<MTLTexture> texture, CGRect atlasRect, lightmorph::Rect region, RenderContext &context);
     /// How the raster reaches its slot; `none` unless the content writes a staging region.
     virtual RasterStaging rasterStaging() const { return RasterStaging::none; }
     /// Writes the raster, or with `region` its pixels of `region` (whole pixels of the raster,
     /// inside its extent, of the target's size), into `target`: compute staging appends the
     /// dispatches, upload staging writes the texels now. Returns whether the raster is written; a
     /// content that fails appends nothing.
-    virtual bool rasterize(const StagingTarget &target, const std::optional<ipr::Rect> &region, RenderContext &context) {
+    virtual bool rasterize(const StagingTarget &target, const std::optional<lightmorph::Rect> &region, RenderContext &context) {
         return false;
     }
-    virtual ipr::ContentEncoding encoding(double scale, id<MTLDevice> device) { return ipr::colorEncoding(); }
+    virtual lightmorph::ContentEncoding encoding(double scale, id<MTLDevice> device) { return lightmorph::colorEncoding(); }
     virtual id<MTLTexture> standaloneTexture(CGSize targetPixelSize, RenderContext &context) { return nil; }
     virtual bool isImageContent() const { return model().isImageContent(); }
     /// Whether every texel of the last rasterization in the atlas or a dedicated texture has alpha 1,
@@ -113,7 +113,7 @@ public:
     /// Bytes of textures the rasterizer keeps between frames itself, outside the atlases.
     virtual uint64_t retainedTextureBytes() const { return 0; }
     virtual bool requiresHighPrecisionTexture() const { return model().requiresHighPrecisionTexture(); }
-    ipr::RenderState preparationState() const { return model().preparationState(); }
+    lightmorph::RenderState preparationState() const { return model().preparationState(); }
     /// The inputs the raster is produced from, when the rasterizer reads nothing else; nothing when
     /// it may (an application's drawing callback).
     virtual std::optional<RasterInputs> rasterInputs() const { return std::nullopt; }
@@ -129,4 +129,4 @@ private:
     std::optional<RasterInputs> rasterizedInputs_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

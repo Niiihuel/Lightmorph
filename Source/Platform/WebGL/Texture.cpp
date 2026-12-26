@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <atomic>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -72,7 +72,7 @@ std::shared_ptr<Texture> Texture::create(const Descriptor &descriptor) {
     std::shared_ptr<Texture> result(new Texture());
     glGenTextures(1, &result->texture_);
     if (!result->texture_) {
-        IPR_REPORT_ERROR("WebGL", "could not create a ", descriptor.width, " x ", descriptor.height, " texture");
+        LIGHTMORPH_REPORT_ERROR("WebGL", "could not create a ", descriptor.width, " x ", descriptor.height, " texture");
         return nullptr;
     }
     bindForUpload(result->texture_);
@@ -208,10 +208,10 @@ GLuint Texture::framebuffer(uint32_t level) {
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
         }
         glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, base->texture_, static_cast<GLint>(level));
-        #if defined(IPR_DEBUG)
+        #if defined(LIGHTMORPH_DEBUG)
         const GLenum status = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
         if (status != GL_FRAMEBUFFER_COMPLETE) {
-            IPR_REPORT_ERROR("WebGL", "a ", width_, " x ", height_, " texture of format ", static_cast<int>(format_), " at level ", level,
+            LIGHTMORPH_REPORT_ERROR("WebGL", "a ", width_, " x ", height_, " texture of format ", static_cast<int>(format_), " at level ", level,
                 " is not a complete framebuffer (", static_cast<unsigned>(status), ")");
         }
         #endif
@@ -264,4 +264,4 @@ void Texture::recordWrite() const {
     }
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

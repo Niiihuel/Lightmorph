@@ -14,7 +14,7 @@
 #include "Path/PathStroke.h"
 
 
-namespace ipr::path {
+namespace lightmorph::path {
 
 /// CPU materialization format. The Metal upload adapter verifies its layout against the shader
 /// representation; geometry preparation itself does not include platform or shader headers.
@@ -107,4 +107,4 @@ struct PathSegmentBuffer {
 /// tagged `FieldSet::Fill` / `FieldSet::Stroke`.
 PathSegmentBuffer materializeSegments(const PathTopology &topology, Vec2 originPixels, bool sdg);
 
-}  // namespace ipr::path
+}  // namespace lightmorph::path

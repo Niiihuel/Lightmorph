@@ -10,7 +10,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::testing {
+namespace lightmorph::testing {
 
 /// Pixel formats of render targets and their readbacks, channels in stored order.
 enum class ImageFormat { rgba8Unorm, bgra8Unorm, rgba16Unorm, rgba16Float, rgba32Float };
@@ -99,4 +99,4 @@ SequenceComparison compareSequence(
     const ImageView *backdrop = nullptr
 );
 
-} // namespace ipr::testing
+} // namespace lightmorph::testing

@@ -8,7 +8,7 @@
 #include <numbers>
 #include <algorithm>
 
-namespace ipr {
+namespace lightmorph {
 using namespace path;
 static bool validateGeometry(const Path &path, double tolerance, PathError *error) {
     if (!(tolerance > 0) || !std::isfinite(tolerance)) {
@@ -223,4 +223,4 @@ std::optional<Path> Path::strokedOutline(const StrokeStyle *style, double tolera
 }
 
 
-} // namespace ipr
+} // namespace lightmorph

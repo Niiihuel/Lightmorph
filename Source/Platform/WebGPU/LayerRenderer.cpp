@@ -16,9 +16,9 @@
 #include <chrono>
 #include <cmath>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -47,7 +47,7 @@ public:
     ~DrawListExecution() override {
         if (open_) {
             // Core ends every pass it opens; one left open is still completed so the frame encodes.
-            IPR_REPORT_MISUSE(kCategory, "a draw list left its pass open");
+            LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw list left its pass open");
             endPass();
         }
     }
@@ -211,7 +211,7 @@ public:
         const Texture *target = texture(target_);
         openPassIfNeeded(LoadAction::load);
         if (!target) {
-            IPR_REPORT_ERROR(kCategory, "a corner mask could not be restored");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a corner mask could not be restored");
             return;
         }
         CornerMaskDraw placed = draw;
@@ -238,7 +238,7 @@ public:
                 saved,
                 target->format()
             )) {
-            IPR_REPORT_ERROR(kCategory, "a corner mask could not be restored");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a corner mask could not be restored");
             return;
         }
         ++renderer_.cornerMaskRestores_;
@@ -523,7 +523,7 @@ public:
                 renderer_.device_->capabilities().minStorageBufferOffsetAlignment,
                 copy
             )) {
-            IPR_REPORT_ERROR(kCategory, "a backdrop capture could not be copied");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a backdrop capture could not be copied");
             return false;
         }
         return true;
@@ -697,7 +697,7 @@ public:
             descriptor.format = source->format();
             descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc |
                 WGPUTextureUsage_CopyDst;
-            descriptor.label = "IPR layer output";
+            descriptor.label = "Lightmorph layer output";
             auto created = Texture::create(renderer_.device_->device(), descriptor);
             if (!created) {
                 return nullptr;
@@ -810,7 +810,7 @@ public:
                 descriptor.height = height;
                 descriptor.format = WGPUTextureFormat_BGRA8Unorm;
                 descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
-                descriptor.label = "IPR filter colour map";
+                descriptor.label = "Lightmorph filter colour map";
                 auto texture = Texture::create(renderer_.device_->device(), descriptor);
                 if (!texture) {
                     return nullptr;
@@ -964,7 +964,7 @@ public:
                 target,
                 draw
             )) {
-            IPR_REPORT_ERROR(kCategory, "a projection could not be drawn");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a projection could not be drawn");
         }
     }
 
@@ -981,7 +981,7 @@ public:
                 target,
                 draw
             )) {
-            IPR_REPORT_ERROR(kCategory, "a mesh could not be drawn");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "a mesh could not be drawn");
         }
     }
 
@@ -1097,7 +1097,7 @@ public:
         descriptor.height = static_cast<uint32_t>(height);
         descriptor.format = native;
         descriptor.usage = creationUsage(native, TextureUsage::ShaderRead, renderer_.device_->capabilities());
-        descriptor.label = "IPR content atlas";
+        descriptor.label = "Lightmorph content atlas";
         return renderer_.surfaces_.surface(Texture::create(renderer_.device_->device(), descriptor));
     }
 
@@ -1324,7 +1324,7 @@ public:
         descriptor.height = uint32_t(height);
         descriptor.format = WGPUTextureFormat_R8Unorm;
         descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
-        descriptor.label = "IPR shadow mask";
+        descriptor.label = "Lightmorph shadow mask";
         auto texture = Texture::create(renderer_.device_->device(), descriptor);
         if (!texture) {
             return nullptr;
@@ -1350,10 +1350,10 @@ public:
         descriptor.format = WGPUTextureFormat_R8Unorm;
         descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
         descriptor.mipLevelCount = kShadowGaussianLevelCount;
-        descriptor.label = "IPR shadow Gaussian lookup";
+        descriptor.label = "Lightmorph shadow Gaussian lookup";
         auto texture = Texture::create(renderer_.device_->device(), descriptor);
         if (!texture) {
-            IPR_REPORT_ERROR(kCategory, "could not create the shadow Gaussian lookup texture");
+            LIGHTMORPH_REPORT_ERROR(kCategory, "could not create the shadow Gaussian lookup texture");
             return nullptr;
         }
         const auto &levels = shadowGaussianLevels();
@@ -1427,7 +1427,7 @@ public:
         descriptor.height = 1;
         descriptor.format = WGPUTextureFormat_RGBA16Float;
         descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
-        descriptor.label = "IPR gradient colour map";
+        descriptor.label = "Lightmorph gradient colour map";
         auto texture = Texture::create(renderer_.device_->device(), descriptor);
         if (!texture) {
             return nullptr;
@@ -1493,7 +1493,7 @@ public:
             descriptor.format = drawable->format();
             descriptor.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopySrc |
                 WGPUTextureUsage_CopyDst;
-            descriptor.label = "IPR frame target";
+            descriptor.label = "Lightmorph frame target";
             renderer_.frameTargetTexture_ = Texture::create(renderer_.device_->device(), descriptor);
             renderer_.frameTarget_ = renderer_.surfaces_.surface(renderer_.frameTargetTexture_);
             ++renderer_.frameTargetGeneration_;
@@ -1580,7 +1580,7 @@ private:
 // MARK: - Renderer
 
 LayerRenderer::LayerRenderer(std::shared_ptr<Device> device)
-    : ipr::LayerRenderer(ThreadingMode::Synchronous),
+    : lightmorph::LayerRenderer(ThreadingMode::Synchronous),
       device_(std::move(device)),
       pool_(device_->device(), device_->capabilities()),
       encoder_(*device_, surfaces_),
@@ -1734,7 +1734,7 @@ std::shared_ptr<ContentRasterizer> LayerRenderer::rasterizerForContent(const std
 }
 
 std::shared_ptr<ContentRasterizer> LayerRenderer::rasterizerForLayer(const std::shared_ptr<Layer> &layer) {
-    return rasterizerForContent(ipr::contentForLayer(layer));
+    return rasterizerForContent(lightmorph::contentForLayer(layer));
 }
 
 void LayerRenderer::drawContents(const DrawListRequest &request, const RenderContext &layout) {
@@ -1790,7 +1790,7 @@ SurfaceRef LayerRenderer::errorSurface() {
         descriptor.height = 8;
         descriptor.format = WGPUTextureFormat_RGBA8Unorm;
         descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
-        descriptor.label = "IPR error";
+        descriptor.label = "Lightmorph error";
         auto object = Texture::create(device_->device(), descriptor);
         if (!object) {
             return nullptr;
@@ -1826,7 +1826,7 @@ SurfaceRef LayerRenderer::transparentSurface() {
         descriptor.height = 1;
         descriptor.format = format;
         descriptor.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
-        descriptor.label = "IPR transparent";
+        descriptor.label = "Lightmorph transparent";
         auto object = Texture::create(device_->device(), descriptor);
         if (!object) {
             return nullptr;
@@ -1847,7 +1847,7 @@ SurfaceRef LayerRenderer::zeroTile(WGPUTextureFormat format) {
         descriptor.height = 256;
         descriptor.format = format;
         descriptor.usage = WGPUTextureUsage_CopySrc;
-        descriptor.label = "IPR zero tile";
+        descriptor.label = "Lightmorph zero tile";
         tile = surfaces_.surface(Texture::create(device_->device(), descriptor));
     }
     return tile;
@@ -1919,13 +1919,13 @@ BlurContext LayerRenderer::blurContext() {
 
 void LayerRenderer::reportEffectFailure(const char *effect, const std::string &failure) {
     if (effectFailures_.insert(std::string(effect) + ": " + failure).second) {
-        IPR_REPORT_ERROR(kCategory, effect, " could not be drawn: ", failure);
+        LIGHTMORPH_REPORT_ERROR(kCategory, effect, " could not be drawn: ", failure);
     }
 }
 
 void LayerRenderer::reportUnsupported(const char *feature) {
     if (unsupportedFeatures_.insert(feature).second) {
-        IPR_REPORT_ERROR(kCategory, feature, " not supported on WebGPU yet; drawn as a failure");
+        LIGHTMORPH_REPORT_ERROR(kCategory, feature, " not supported on WebGPU yet; drawn as a failure");
     }
 }
 
@@ -2128,4 +2128,4 @@ void LayerRenderer::finishFrame() {
     drawable_.reset();
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

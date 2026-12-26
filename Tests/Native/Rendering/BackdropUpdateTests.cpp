@@ -18,24 +18,24 @@
 
 namespace {
 
-using namespace ipr::rendering;
-using iprtest::require;
+using namespace lightmorph::rendering;
+using lightmorphtest::require;
 
 class TestBuffer : public BackdropBuffer {};
 
 const PixelBounds updateBounds{0, 0, 400, 300};
 
-std::shared_ptr<ipr::BackdropLayer>
-member(ipr::Rect bounds, std::vector<std::shared_ptr<ipr::Filter>> filters = {}) {
-    auto layer = std::make_shared<ipr::BackdropLayer>();
+std::shared_ptr<lightmorph::BackdropLayer>
+member(lightmorph::Rect bounds, std::vector<std::shared_ptr<lightmorph::Filter>> filters = {}) {
+    auto layer = std::make_shared<lightmorph::BackdropLayer>();
     layer->setBounds(bounds);
     layer->setGroupName("group");
     layer->setFilters(std::move(filters));
     return layer;
 }
 
-std::shared_ptr<ipr::BlurFilter> blur(double radius) {
-    auto filter = std::make_shared<ipr::BlurFilter>();
+std::shared_ptr<lightmorph::BlurFilter> blur(double radius) {
+    auto filter = std::make_shared<lightmorph::BlurFilter>();
     filter->setRadius(radius);
     return filter;
 }
@@ -43,11 +43,11 @@ std::shared_ptr<ipr::BlurFilter> blur(double radius) {
 /// Prepares `layers` in order, each placed at its offset in the update's pixels.
 struct Members {
     BackdropLists lists;
-    std::vector<std::shared_ptr<ipr::BackdropLayer>> layers;
-    std::vector<ipr::Point> offsets;
+    std::vector<std::shared_ptr<lightmorph::BackdropLayer>> layers;
+    std::vector<lightmorph::Point> offsets;
     std::vector<std::shared_ptr<BackdropState>> states;
 
-    void add(const std::shared_ptr<ipr::BackdropLayer> &layer, ipr::Point offset = {}) {
+    void add(const std::shared_ptr<lightmorph::BackdropLayer> &layer, lightmorph::Point offset = {}) {
         layers.push_back(layer);
         offsets.push_back(offset);
     }
@@ -81,8 +81,8 @@ struct Members {
     }
 };
 
-std::shared_ptr<ipr::ChromaticAberrationFilter> aberration(double red, double blue, bool extendsEdges) {
-    auto filter = std::make_shared<ipr::ChromaticAberrationFilter>();
+std::shared_ptr<lightmorph::ChromaticAberrationFilter> aberration(double red, double blue, bool extendsEdges) {
+    auto filter = std::make_shared<lightmorph::ChromaticAberrationFilter>();
     filter->setRedOffset({red, 0});
     filter->setBlueOffset({blue, 0});
     filter->setExtendsEdges(extendsEdges);
@@ -97,11 +97,11 @@ void testMergedFilters() {
         members.add(member({0, 0, 40, 30}, {aberration(-2, 2, false), blur(10)}));
         members.prepare(1).finish();
         require(members.group().mergedFilters.size() == 2, "aberrations of equal offsets merge");
-        require(ipr::rendering::filtersMerge(*aberration(-2, 2, true), *aberration(-2, 2, false)), "the edge mode is not compared");
-        require(!ipr::rendering::filtersMerge(*aberration(-2, 2, true), *aberration(-2, 3, true)), "a blue offset differs");
+        require(lightmorph::rendering::filtersMerge(*aberration(-2, 2, true), *aberration(-2, 2, false)), "the edge mode is not compared");
+        require(!lightmorph::rendering::filtersMerge(*aberration(-2, 2, true), *aberration(-2, 3, true)), "a blue offset differs");
         auto green = aberration(-2, 2, true);
         green->setGreenOffset({0, 1});
-        require(!ipr::rendering::filtersMerge(*aberration(-2, 2, true), *green), "a green offset differs");
+        require(!lightmorph::rendering::filtersMerge(*aberration(-2, 2, true), *green), "a green offset differs");
     }
     {
         Members members;
@@ -126,15 +126,15 @@ void testMergedFilters() {
     }
     {
         Members members;
-        auto matrix = std::make_shared<ipr::ColorMatrixFilter>();
+        auto matrix = std::make_shared<lightmorph::ColorMatrixFilter>();
         members.add(member({0, 0, 40, 30}, {blur(10), matrix}));
-        members.add(member({0, 0, 40, 30}, {blur(10), std::make_shared<ipr::GlassBackgroundFilter>()}));
+        members.add(member({0, 0, 40, 30}, {blur(10), std::make_shared<lightmorph::GlassBackgroundFilter>()}));
         members.prepare(1).finish();
         require(members.group().mergedFilters.size() == 1, "the prefix ends at the first difference");
     }
     {
         Members members;
-        members.add(member({0, 0, 40, 30}, {std::make_shared<ipr::GlassBackgroundFilter>()}));
+        members.add(member({0, 0, 40, 30}, {std::make_shared<lightmorph::GlassBackgroundFilter>()}));
         members.prepare(1).finish();
         require(members.group().mergedFilters.empty(), "the glass never merges, even with itself");
     }
@@ -148,18 +148,18 @@ void testMergedFilters() {
         require(members.group().mergedFilters.empty(), "disableFilterCache drops the merged filters");
     }
     {
-        class StubMap final : public ipr::ImageSource {
+        class StubMap final : public lightmorph::ImageSource {
         public:
-            ipr::Size pixelSize() const override { return {4, 1}; }
-            bool rasterize(size_t w, size_t h, ipr::Size, std::vector<uint8_t> &out) const override {
+            lightmorph::Size pixelSize() const override { return {4, 1}; }
+            bool rasterize(size_t w, size_t h, lightmorph::Size, std::vector<uint8_t> &out) const override {
                 out.assign(w * h * 4, 0);
                 return true;
             }
         };
         auto mapA = std::make_shared<StubMap>();
         auto mapB = std::make_shared<StubMap>();
-        auto makeColorMap = [](std::shared_ptr<const ipr::ImageSource> map, double amount, double overlay, double addWhite) {
-            auto filter = std::make_shared<ipr::LuminanceColorMapFilter>();
+        auto makeColorMap = [](std::shared_ptr<const lightmorph::ImageSource> map, double amount, double overlay, double addWhite) {
+            auto filter = std::make_shared<lightmorph::LuminanceColorMapFilter>();
             filter->setColorMap(std::move(map));
             filter->setAmount(amount);
             filter->setOverlayOpacity(overlay);
@@ -172,13 +172,13 @@ void testMergedFilters() {
         members.prepare(1).finish();
         require(members.group().mergedFilters.size() == 2, "equal luminanceColorMap filters merge");
         require(!members.group().items[0].inPlace, "luminanceColorMap never filters in place");
-        require(!ipr::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *makeColorMap(mapB, 0.31, 0.4, 0.37)), "distinct colorMaps do not merge");
-        require(!ipr::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *makeColorMap(mapA, 0.5, 0.4, 0.37)), "different amounts do not merge");
-        require(!ipr::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *makeColorMap(mapA, 0.31, 0.2, 0.37)), "different overlayOpacities do not merge");
-        require(!ipr::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *makeColorMap(mapA, 0.31, 0.4, 0.2)), "different addWhites do not merge");
+        require(!lightmorph::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *makeColorMap(mapB, 0.31, 0.4, 0.37)), "distinct colorMaps do not merge");
+        require(!lightmorph::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *makeColorMap(mapA, 0.5, 0.4, 0.37)), "different amounts do not merge");
+        require(!lightmorph::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *makeColorMap(mapA, 0.31, 0.2, 0.37)), "different overlayOpacities do not merge");
+        require(!lightmorph::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *makeColorMap(mapA, 0.31, 0.4, 0.2)), "different addWhites do not merge");
         auto withColor = makeColorMap(mapA, 0.31, 0.4, 0.37);
-        withColor->setAddColor(ipr::Color{1, 0, 0, 1});
-        require(!ipr::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *withColor), "addColor difference prevents merge");
+        withColor->setAddColor(lightmorph::Color{1, 0, 0, 1});
+        require(!lightmorph::rendering::filtersMerge(*makeColorMap(mapA, 0.31, 0.4, 0.37), *withColor), "addColor difference prevents merge");
     }
     {
         Members members;
@@ -201,7 +201,7 @@ void testOrderMasterAndGroupRect() {
     require(group.items.size() == 3, "each member has an item");
     require(group.items.back().state == members.states[2].get(), "the master is the last member prepared");
     require(
-        group.groupRect == ipr::Rect(0, 0, 60, 40),
+        group.groupRect == lightmorph::Rect(0, 0, 60, 40),
         "the group rect is the master's rect united with the others' mapped into its layer"
     );
     require(group.items[0].contained && group.items[1].contained, "members inside the master are contained");

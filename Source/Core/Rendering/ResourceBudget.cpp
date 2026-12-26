@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 const char *resourceCategoryName(ResourceCategory category) {
     switch (category) {
@@ -190,11 +190,11 @@ void ResourceBudget::evictAll() {
 }
 
 uint64_t defaultResourceBudgetBytes(uint64_t physicalMemory) {
-    if (const char *override = std::getenv("IPR_RESOURCE_BUDGET_MB")) {
+    if (const char *override = std::getenv("LIGHTMORPH_RESOURCE_BUDGET_MB")) {
         return static_cast<uint64_t>(std::max(0.0, std::atof(override)) * 1e6);
     }
     constexpr uint64_t megabyte = 1024 * 1024;
     return std::clamp<uint64_t>(physicalMemory / 16, 256 * megabyte, 1024 * megabyte);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

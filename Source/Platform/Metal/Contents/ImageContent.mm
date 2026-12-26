@@ -7,7 +7,7 @@
 #include <cmath>
 #include <algorithm>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 CGSize ImageContent::pixelSize() const {
     const auto source = content_.source();
     const auto size = source ? source->pixelSize() : Size{};
@@ -36,7 +36,7 @@ bool ImageContent::makeNativeBitmap(size_t width, size_t height, std::vector<uin
     return true;
 }
 
-bool ImageContent::rasterize(const StagingTarget &target, const std::optional<ipr::Rect> &region, RenderContext &context) {
+bool ImageContent::rasterize(const StagingTarget &target, const std::optional<lightmorph::Rect> &region, RenderContext &context) {
     const size_t width = target.width;
     const size_t height = target.height;
     if (region) {
@@ -121,9 +121,9 @@ id<MTLTexture> ImageContent::standaloneTexture(CGSize targetPixelSize, RenderCon
 
     // Mipmaps are generated on this image's own texture only, never across a packed atlas.
     const auto surface = context.surface(mipTexture);
-    std::vector<ipr::rendering::BlitStep> steps;
-    steps.push_back(ipr::rendering::BlitStep::copy(context.surface(staging), 0, 0, (uint32_t)width, (uint32_t)height, surface, 0, 0));
-    steps.push_back(ipr::rendering::BlitStep::generateMipmaps(surface));
+    std::vector<lightmorph::rendering::BlitStep> steps;
+    steps.push_back(lightmorph::rendering::BlitStep::copy(context.surface(staging), 0, 0, (uint32_t)width, (uint32_t)height, surface, 0, 0));
+    steps.push_back(lightmorph::rendering::BlitStep::generateMipmaps(surface));
     encodeBlitSteps(context.currentCommandBuffer, context.frameMetrics.get(), std::move(steps));
     countMipmapGeneration(context.frameMetrics.get(), mipTexture);
 
@@ -149,4 +149,4 @@ uint64_t ImageContent::retainedTextureBytes() const {
     return bytes;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

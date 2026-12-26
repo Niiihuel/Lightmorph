@@ -60,12 +60,12 @@
 #include <optional>
 #include <sstream>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 // Backdrop result cache helpers (see the section below).
 namespace {
 
-/// One line of an opt-in trace switch, formatted as `printf` does (`ipr::writeTraceLine`).
+/// One line of an opt-in trace switch, formatted as `printf` does (`lightmorph::writeTraceLine`).
 template <typename... Arguments>
 void traceLine(const char *format, Arguments... arguments) {
     const int length = std::snprintf(nullptr, 0, format, arguments...);
@@ -78,14 +78,14 @@ void traceLine(const char *format, Arguments... arguments) {
     if (!line.empty() && line.back() == '\n') {
         line.pop_back();
     }
-    ipr::writeTraceLine(line);
+    lightmorph::writeTraceLine(line);
 }
 
 /// A capture region in `capture`'s texels (minX, minY, maxX, maxY): Core's `fullCaptureRegion`.
 std::optional<simd_float4> captureRegionPx(
-    const ipr::metal::DeferredGroup &group, const ipr::metal::CaptureTarget &capture, double renderScale
+    const lightmorph::metal::DeferredGroup &group, const lightmorph::metal::CaptureTarget &capture, double renderScale
 ) {
-    const auto region = ipr::rendering::fullCaptureRegion(group, capture, renderScale);
+    const auto region = lightmorph::rendering::fullCaptureRegion(group, capture, renderScale);
     if (!region) {
         return std::nullopt;
     }
@@ -112,45 +112,45 @@ NSUInteger bytesPerPixel(MTLPixelFormat format) {
 
 } // namespace
 
-LayerRenderer::LayerRenderer(id<MTLDevice> device, ipr::ThreadingMode mode)
-    : ipr::LayerRenderer(mode), device_(device), maxTextureDimension_(maximumTextureDimension(device)) {
+LayerRenderer::LayerRenderer(id<MTLDevice> device, lightmorph::ThreadingMode mode)
+    : lightmorph::LayerRenderer(mode), device_(device), maxTextureDimension_(maximumTextureDimension(device)) {
     frameBuilder_.setMaximumTextureDimension(static_cast<double>(maxTextureDimension_));
     frameBuilder_.setRendererIdentity(outputIdentity());
     rasterCacheEnabled_ = true;
     frameBuilder_.setRasterCaching(rasterCacheEnabled_);
     texturePool_ = std::make_shared<TexturePool>(device);
     submissions_ = std::make_shared<FrameSubmissionQueue>();
-    recordFrameMetrics_ = getenv("IPR_RENDER_METRICS") != nullptr;
-    poisonsReleasedTextures_ = getenv("IPR_POISON_RELEASED") != nullptr;
+    recordFrameMetrics_ = getenv("LIGHTMORPH_RENDER_METRICS") != nullptr;
+    poisonsReleasedTextures_ = getenv("LIGHTMORPH_POISON_RELEASED") != nullptr;
     const auto envDisabled = [](const char *name) {
         const char *value = getenv(name);
         return value && strcmp(value, "0") == 0;
     };
-    frameBuilder_.setSDFCacheEnabled(!envDisabled("IPR_SDF_CACHE"));
-    frameBuilder_.setSDFInterframeCacheEnabled(!envDisabled("IPR_SDF_INTERFRAME_CACHE"));
-    compositeVariantsEnabled_ = !envDisabled("IPR_COMPOSITE_VARIANTS");
-    frameBuilder_.setSolidFillsEnabled(!envDisabled("IPR_SOLID_FILLS"));
-    traceGroups_ = getenv("IPR_GROUP_TRACE") != nullptr;
-    recordsPasses_ = getenv("IPR_PASS_LOG") != nullptr;
-    if (getenv("IPR_PASS_LABELS") != nullptr) {
+    frameBuilder_.setSDFCacheEnabled(!envDisabled("LIGHTMORPH_SDF_CACHE"));
+    frameBuilder_.setSDFInterframeCacheEnabled(!envDisabled("LIGHTMORPH_SDF_INTERFRAME_CACHE"));
+    compositeVariantsEnabled_ = !envDisabled("LIGHTMORPH_COMPOSITE_VARIANTS");
+    frameBuilder_.setSolidFillsEnabled(!envDisabled("LIGHTMORPH_SOLID_FILLS"));
+    traceGroups_ = getenv("LIGHTMORPH_GROUP_TRACE") != nullptr;
+    recordsPasses_ = getenv("LIGHTMORPH_PASS_LOG") != nullptr;
+    if (getenv("LIGHTMORPH_PASS_LABELS") != nullptr) {
         setLabelsEncoders(true);
     }
-    if (const char *budget = getenv("IPR_POOL_BUDGET_MB")) {
+    if (const char *budget = getenv("LIGHTMORPH_POOL_BUDGET_MB")) {
         // Measurement override; 0 keeps the automatic budget.
         texturePoolBudgetOverride_ = static_cast<uint64_t>(std::max(0.0, atof(budget)) * 1e6);
     }
-    resourceBudget_.setTotalBytes(ipr::rendering::defaultResourceBudgetBytes(NSProcessInfo.processInfo.physicalMemory));
-    frameBuilder_.rasterCache().attachBudget(&resourceBudget_, ipr::rendering::ResourceCategory::Raster);
+    resourceBudget_.setTotalBytes(lightmorph::rendering::defaultResourceBudgetBytes(NSProcessInfo.processInfo.physicalMemory));
+    frameBuilder_.rasterCache().attachBudget(&resourceBudget_, lightmorph::rendering::ResourceCategory::Raster);
     taskRecorder_.setSurfaceTable(surfaces_.get());
     // The builder attributes recorded passes and tracks the frame target for scheduling.
     frameBuilder_.setFrameRecorder(&taskRecorder_.frameRecorder());
-    frameBuilder_.sdfSurfaceCache().setReleaseCallback([this](const ipr::rendering::SurfaceRef &surface) {
-        if (!surface || surface->description().lifetime != ipr::rendering::SurfaceLifetime::persistent) {
+    frameBuilder_.sdfSurfaceCache().setReleaseCallback([this](const lightmorph::rendering::SurfaceRef &surface) {
+        if (!surface || surface->description().lifetime != lightmorph::rendering::SurfaceLifetime::persistent) {
             return;
         }
-        id<MTLTexture> tex = ipr::metal::texture(surface);
+        id<MTLTexture> tex = lightmorph::metal::texture(surface);
         if (tex && texturePool_->returnTextureFromPersistentUse(tex)) {
-            surfaces_->setLifetime(tex, ipr::rendering::SurfaceLifetime::frame);
+            surfaces_->setLifetime(tex, lightmorph::rendering::SurfaceLifetime::frame);
         }
     });
     taskRecorder_.setAuditsDeclarations(attachmentVerificationRequested());
@@ -158,9 +158,9 @@ LayerRenderer::LayerRenderer(id<MTLDevice> device, ipr::ThreadingMode mode)
 }
 
 void LayerRenderer::updateReportedResourceBytes() {
-    using ipr::rendering::ResourceCategory;
+    using lightmorph::rendering::ResourceCategory;
     uint64_t atlasBytes = 0;
-    for (int kind = 0; kind < ipr::rendering::kAtlasKindCount; ++kind) {
+    for (int kind = 0; kind < lightmorph::rendering::kAtlasKindCount; ++kind) {
         const auto &atlas = frameBuilder_.contentAtlases().atlases()[kind];
         atlasBytes += atlas.surface ? texture(atlas.surface).allocatedSize : 0;
         for (const auto &entry : atlas.dedicated) {
@@ -189,13 +189,13 @@ LayerRenderer::~LayerRenderer() {
     submissions_->setCompletionHandler({});
     frameMetricsHandler_ = nullptr;
 }
-std::shared_ptr<ContentRasterizer> LayerRenderer::rasterizerForContent(const std::shared_ptr<ipr::LayerContent> &content) {
+std::shared_ptr<ContentRasterizer> LayerRenderer::rasterizerForContent(const std::shared_ptr<lightmorph::LayerContent> &content) {
     if (!content) {
         return nullptr;
     }
     auto [entry, inserted] = contentRasterizers_.try_emplace(content);
     if (inserted) {
-        entry->second = ipr::metal::rasterizerForContent(content);
+        entry->second = lightmorph::metal::rasterizerForContent(content);
     }
     return entry->second;
 }
@@ -205,7 +205,7 @@ std::shared_ptr<RenderContent> LayerRenderer::materializeSolidFill(const std::sh
     if (!content || !content->solidColor) {
         return content;
     }
-    const auto size = static_cast<NSUInteger>(ipr::uniformFillRasterSize);
+    const auto size = static_cast<NSUInteger>(lightmorph::uniformFillRasterSize);
     id<MTLTexture> texture = context.acquireTemporaryTexture(size, size, context.intermediatePixelFormat(),
         MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget);
     if (!texture) {
@@ -233,10 +233,10 @@ std::shared_ptr<ContentRasterizer> LayerRenderer::rasterizerForLayer(const Layer
     if (dynamic_cast<const SDFLayer *>(layer.get())) {
         return nullptr;
     }
-    if (layer && std::dynamic_pointer_cast<ipr::LayerOutputContent>(layer->content())) {
+    if (layer && std::dynamic_pointer_cast<lightmorph::LayerOutputContent>(layer->content())) {
         return nullptr;
     }
-    return layer ? rasterizerForContent(ipr::contentForLayer(layer)) : nullptr;
+    return layer ? rasterizerForContent(lightmorph::contentForLayer(layer)) : nullptr;
 }
 
 void LayerRenderer::setOutput(std::shared_ptr<RenderOutput> output) {
@@ -246,7 +246,7 @@ void LayerRenderer::setOutput(std::shared_ptr<RenderOutput> output) {
 
 void LayerRenderer::invalidateContents(const LayerRef &layer, bool keepsCurrentRasters) {
     std::vector<LayerRef> pending{layer};
-    std::unordered_set<const ipr::Layer *> visited;
+    std::unordered_set<const lightmorph::Layer *> visited;
     while (!pending.empty()) {
         auto current = pending.back();
         pending.pop_back();
@@ -261,8 +261,8 @@ void LayerRenderer::invalidateContents(const LayerRef &layer, bool keepsCurrentR
             // its ancestors' are invalidated here; `renderAtlasItems` no longer clears the cache.
             current->invalidateRaster();
         }
-        current->forEachRenderedSublayer([&](const std::shared_ptr<ipr::Layer> &child) { pending.push_back(child); });
-        if (auto portal = std::dynamic_pointer_cast<ipr::PortalLayer>(current)) {
+        current->forEachRenderedSublayer([&](const std::shared_ptr<lightmorph::Layer> &child) { pending.push_back(child); });
+        if (auto portal = std::dynamic_pointer_cast<lightmorph::PortalLayer>(current)) {
             pending.push_back(portal->sourceLayer());
         }
     }
@@ -294,7 +294,7 @@ void LayerRenderer::configureMetal() {
     [errorTexture_ replaceRegion:MTLRegionMake2D(0, 0, 8, 8) mipmapLevel:0 withBytes:pixels bytesPerRow:32];
 
 
-    ipr::shader::VertexIn quadVertices[4];
+    lightmorph::shader::VertexIn quadVertices[4];
     quadVertices[0].position = simd_make_float2(0.0f, 0.0f);
     quadVertices[1].position = simd_make_float2(0.0f, 1.0f);
     quadVertices[2].position = simd_make_float2(1.0f, 0.0f);
@@ -315,13 +315,13 @@ void LayerRenderer::configureMetal() {
         #endif
         // Every variant of source-over composition is created up front, so no frame compiles one;
         // the other modes are rare and create their specialized variants on first use.
-        for (size_t variant = 0; variant < ipr::rendering::kCompositeVariantCount; ++variant) {
+        for (size_t variant = 0; variant < lightmorph::rendering::kCompositeVariantCount; ++variant) {
             for (const bool solid : {false, true}) {
-                pipelineStateForPixelFormat(format, CompositingMode::SourceOver, static_cast<ipr::rendering::CompositeVariant>(variant), solid);
+                pipelineStateForPixelFormat(format, CompositingMode::SourceOver, static_cast<lightmorph::rendering::CompositeVariant>(variant), solid);
             }
         }
         pipelineStateForPixelFormat(format, CompositingMode::DestinationOut);
-        pipelineStateForPixelFormat(format, CompositingMode::DestinationOut, ipr::rendering::CompositeVariant::General, true);
+        pipelineStateForPixelFormat(format, CompositingMode::DestinationOut, lightmorph::rendering::CompositeVariant::General, true);
         opaquePipelineForPixelFormat(format, false);
         opaquePipelineForPixelFormat(format, true);
         shaderResources_->fullScreenPipeline(shaderFunction::projectColorFragment, format);
@@ -330,8 +330,8 @@ void LayerRenderer::configureMetal() {
 }
 
 /// The fragment entry point of a composite variant (Shaders.metal).
-static NSString *compositeFragmentFunction(ipr::rendering::CompositeVariant variant, bool solid) {
-    using ipr::rendering::CompositeVariant;
+static NSString *compositeFragmentFunction(lightmorph::rendering::CompositeVariant variant, bool solid) {
+    using lightmorph::rendering::CompositeVariant;
     switch (variant) {
         case CompositeVariant::Plain:
             return solid ? shaderFunction::solidFillPlainFragment : shaderFunction::compositePlainFragment;
@@ -398,7 +398,7 @@ static MTLRenderPipelineDescriptor *compositePipelineDescriptor(id<MTLFunction> 
     vertexDescriptor.attributes[1].format = MTLVertexFormatFloat2;
     vertexDescriptor.attributes[1].offset = sizeof(simd_float2);
     vertexDescriptor.attributes[1].bufferIndex = 0;
-    vertexDescriptor.layouts[0].stride = sizeof(ipr::shader::VertexIn);
+    vertexDescriptor.layouts[0].stride = sizeof(lightmorph::shader::VertexIn);
     vertexDescriptor.layouts[0].stepFunction = MTLVertexStepFunctionPerVertex;
 
     pipelineDescriptor.vertexDescriptor = vertexDescriptor;
@@ -415,8 +415,8 @@ static MTLRenderPipelineDescriptor *compositePipelineDescriptor(id<MTLFunction> 
 }
 
 id<MTLRenderPipelineState> LayerRenderer::pipelineStateForPixelFormat(MTLPixelFormat pixelFormat, CompositingMode mode,
-    ipr::rendering::CompositeVariant variant, bool solid) {
-    const size_t slot = static_cast<size_t>(mode) * ipr::rendering::kCompositeVariantCount * 2 +
+    lightmorph::rendering::CompositeVariant variant, bool solid) {
+    const size_t slot = static_cast<size_t>(mode) * lightmorph::rendering::kCompositeVariantCount * 2 +
         static_cast<size_t>(variant) * 2 + (solid ? 1 : 0);
     CompositePipelineEntry *formatEntry = nullptr;
     for (auto &entry : compositePipelines_) {
@@ -439,7 +439,7 @@ id<MTLRenderPipelineState> LayerRenderer::pipelineStateForPixelFormat(MTLPixelFo
         formatEntry->pipelines[slot] = cached;
         return cached;
     }
-    MTLRenderPipelineDescriptor *pipelineDescriptor = compositePipelineDescriptor(shaderResources_->function(ipr::metal::shaderFunction::compositeVertex),
+    MTLRenderPipelineDescriptor *pipelineDescriptor = compositePipelineDescriptor(shaderResources_->function(lightmorph::metal::shaderFunction::compositeVertex),
         shaderResources_->function(fragmentName), pixelFormat, mode);
     pipelineDescriptor.label = mode == CompositingMode::SourceOver
         ? fragmentName
@@ -466,12 +466,12 @@ id<MTLRenderPipelineState> LayerRenderer::opaquePipelineForPixelFormat(MTLPixelF
     if (formatEntry->opaquePipelines[slot]) {
         return formatEntry->opaquePipelines[slot];
     }
-    NSString *fragmentName = compositeFragmentFunction(ipr::rendering::CompositeVariant::Plain, solid);
+    NSString *fragmentName = compositeFragmentFunction(lightmorph::rendering::CompositeVariant::Plain, solid);
     const std::string key = "composite/" + std::to_string(pixelFormat) + "/opaque/" + fragmentName.UTF8String;
     id<MTLRenderPipelineState> built = shaderResources_->cachedRenderPipeline(key);
     if (!built) {
         MTLRenderPipelineDescriptor *pipelineDescriptor = compositePipelineDescriptor(
-            shaderResources_->function(ipr::metal::shaderFunction::compositeVertex), shaderResources_->function(fragmentName),
+            shaderResources_->function(lightmorph::metal::shaderFunction::compositeVertex), shaderResources_->function(fragmentName),
             pixelFormat, CompositingMode::SourceOver, false);
         pipelineDescriptor.label = [fragmentName stringByAppendingString:@".opaque"];
         built = shaderResources_->renderPipeline(key, pipelineDescriptor);
@@ -482,15 +482,15 @@ id<MTLRenderPipelineState> LayerRenderer::opaquePipelineForPixelFormat(MTLPixelF
 
 // MARK: - Redraw requests
 
-void LayerRenderer::layerDidChange(ipr::Layer &changed, ipr::LayerChange change) {
+void LayerRenderer::layerDidChange(lightmorph::Layer &changed, lightmorph::LayerChange change) {
     // `changed` may be a portal source outside the root tree, forwarded by the portal, and it may
     // be running its destructor (`Hierarchy`): ownership is only taken when the lock succeeds.
     scene_.noteChange(changed, change);
     frameBuilder_.invalidatePreparedFilters(changed, change);
-    if (change == ipr::LayerChange::Content && changed.content()) {
+    if (change == lightmorph::LayerChange::Content && changed.content()) {
         frameBuilder_.contentAtlases().noteDirty(rasterizerForContent(changed.content()));
     }
-    if (change == ipr::LayerChange::Attachment) {
+    if (change == lightmorph::LayerChange::Attachment) {
         // A subtree joined a tree, or a portal replaced its source: a content it reaches may hold
         // no raster here, or one made before it changed while it was outside this renderer's tree,
         // where its changes were not observed. One whose raster here was made from its current
@@ -530,7 +530,7 @@ void LayerRenderer::setSDFCacheEnabled(bool enabled) {
     frameBuilder_.sdfSurfaceCache().clear();
 }
 
-void LayerRenderer::setFrameMetricsHandler(std::function<void(const ipr::FrameMetrics &)> handler) {
+void LayerRenderer::setFrameMetricsHandler(std::function<void(const lightmorph::FrameMetrics &)> handler) {
     frameMetricsHandler_ = std::move(handler);
 }
 
@@ -538,20 +538,20 @@ void LayerRenderer::setRecordsFrameMetrics(BOOL enabled) {
     recordFrameMetrics_ = enabled;
 }
 
-ipr::FrameMetrics LayerRenderer::lastFrameMetrics() {
+lightmorph::FrameMetrics LayerRenderer::lastFrameMetrics() {
     return lastMetrics_;
 }
 
-void LayerRenderer::verifyAttachmentAccesses(ipr::FrameMetrics *metrics) {
+void LayerRenderer::verifyAttachmentAccesses(lightmorph::FrameMetrics *metrics) {
     const auto violations = attachmentLog_.violations();
     const auto unread = attachmentLog_.unreadWrites();
     attachmentViolations_ += violations.size();
     for (const auto &violation : violations) {
-        attachmentVerifyGate_.report(ipr::DiagnosticLevel::Error, "Renderer",
+        attachmentVerifyGate_.report(lightmorph::DiagnosticLevel::Error, "Renderer",
             "attachment verification: encoder " + std::to_string(violation.writeEncoder) + " left its attachment " +
-            (violation.store == ipr::rendering::AttachmentStore::memoryless ? "memoryless" : "discarded") +
+            (violation.store == lightmorph::rendering::AttachmentStore::memoryless ? "memoryless" : "discarded") +
             " and encoder " + std::to_string(violation.readEncoder) + " reads it (" +
-            ipr::rendering::attachmentReadName(violation.read) + ")");
+            lightmorph::rendering::attachmentReadName(violation.read) + ")");
     }
     if (metrics) {
         metrics->attachmentViolations = violations.size();
@@ -574,12 +574,12 @@ bool LayerRenderer::renderFrame() {
 
     std::shared_ptr<RenderContext> renderContext = std::make_shared<RenderContext>();
     if (recordFrameMetrics_) {
-        renderContext->frameMetrics = std::make_shared<ipr::FrameMetrics>();
+        renderContext->frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
         renderContext->frameMetrics->recordsPasses = recordsPasses_;
     }
     if (!waitsForCompletion_ && !canSubmitFrame()) {
         // The redraw stays pending; the next display tick or frame completion retries.
-        reportUnsubmittedFrame(*renderContext, ipr::FrameStatus::skipped, frameStart);
+        reportUnsubmittedFrame(*renderContext, lightmorph::FrameStatus::skipped, frameStart);
         return false;
     }
     texturePool_->setFrameMetrics(renderContext->frameMetrics);
@@ -599,14 +599,14 @@ bool LayerRenderer::renderFrame() {
     renderContext->shaderResources = shaderResources_;
     // Root: the target is the root layer's bounds, top-left aligned. Partial last row/column of the
     // surface (from rounding up) stays outside the root clip.
-    renderContext->mapping = ipr::rendering::ContextMapping::translation({-rootBounds.origin.x, -rootBounds.origin.y});
+    renderContext->mapping = lightmorph::rendering::ContextMapping::translation({-rootBounds.origin.x, -rootBounds.origin.y});
     renderContext->targetSize = {rootBounds.size.width, rootBounds.size.height};
     renderContext->drawablePixelSize = {
-        ipr::rendering::pixelCeil((double)rootBounds.size.width * (double)renderScale),
-        ipr::rendering::pixelCeil((double)rootBounds.size.height * (double)renderScale)
+        lightmorph::rendering::pixelCeil((double)rootBounds.size.width * (double)renderScale),
+        lightmorph::rendering::pixelCeil((double)rootBounds.size.height * (double)renderScale)
     };
     renderContext->setClipBounds(CGRectMake(0, 0, rootBounds.size.width, rootBounds.size.height));
-    renderContext->targetBounds = ipr::Rect{0, 0, rootBounds.size.width, rootBounds.size.height};
+    renderContext->targetBounds = lightmorph::Rect{0, 0, rootBounds.size.width, rootBounds.size.height};
     renderContext->opacity = 1.0;
 
     // Requests raised during this frame land in the live set and are served next frame. The
@@ -618,7 +618,7 @@ bool LayerRenderer::renderFrame() {
 
     const auto drawFrame = [&](id<MTLTexture> currentDrawable) {
         if (!currentDrawable) {
-            frameGate_.report(ipr::DiagnosticLevel::Error, "Renderer", "output provided no drawable; frame not drawn");
+            frameGate_.report(lightmorph::DiagnosticLevel::Error, "Renderer", "output provided no drawable; frame not drawn");
             return;
         }
         frameGate_.reset();
@@ -638,9 +638,9 @@ bool LayerRenderer::renderFrame() {
         updateReportedResourceBytes();
         id<MTLCommandBuffer> commandBuffer = [commandQueue_ commandBuffer];
         if (labelsEncoders()) {
-            // Matches `sequence=` in the frame's IPR_PASS records, so a GPU trace groups by frame. A
+            // Matches `sequence=` in the frame's LIGHTMORPH_PASS records, so a GPU trace groups by frame. A
             // capture reads the label when the buffer first appears, so it is set before encoding.
-            commandBuffer.label = [NSString stringWithFormat:@"IPR frame %llu", (unsigned long long)(metricsSequence_ + 1)];
+            commandBuffer.label = [NSString stringWithFormat:@"Lightmorph frame %llu", (unsigned long long)(metricsSequence_ + 1)];
         }
         renderContext->currentCommandBuffer = commandBuffer;
         renderContext->destinationPixelFormat = currentDrawable.pixelFormat;
@@ -653,12 +653,12 @@ bool LayerRenderer::renderFrame() {
         frameBuilder_.contentAtlases().beginFrameDirty();
 
         if (traceGroups_) {
-            traceLine("IPR_GROUP frame %llu\n", (unsigned long long)(metricsSequence_ + 1));
+            traceLine("LIGHTMORPH_GROUP frame %llu\n", (unsigned long long)(metricsSequence_ + 1));
         }
         // Frame phases are orchestrated by Core (`FrameBuilder::buildFrame`); this backend executes them.
         FrameExecution execution(*this, renderContext, currentDrawable);
         const auto built = frameBuilder_.buildFrame(*renderContext, surfaces_->surface(currentDrawable), execution);
-        id<MTLTexture> target = ipr::metal::texture(built.target);
+        id<MTLTexture> target = lightmorph::metal::texture(built.target);
         const double start = built.start;
         const double precisionSelected = built.analyzed;
         const double prepared = built.prepared;
@@ -688,13 +688,13 @@ bool LayerRenderer::renderFrame() {
         PendingSubmission pending = submissions_->beginSubmission(commandBuffer);
         // The output may fail here; the handle then cancels the record it just created.
         frameOutput->schedulePresentation(*renderContext, commandBuffer);
-        recordTextureRead(currentDrawable, ipr::rendering::AttachmentRead::present);
+        recordTextureRead(currentDrawable, lightmorph::rendering::AttachmentRead::present);
         if (renderContext->frameMetrics) {
             auto &metrics = *renderContext->frameMetrics;
             metrics.sequence = metricsSequence_ + 1;
             metrics.submitted = true;
             metrics.submission = pending.submission();
-            metrics.status = ipr::FrameStatus::submitted;
+            metrics.status = lightmorph::FrameStatus::submitted;
             metrics.analysisMS = (precisionSelected - start) * 1000;
             metrics.resourcesMS = (prepared - precisionSelected) * 1000;
             metrics.atlasMS = (atlased - prepared) * 1000;
@@ -742,7 +742,7 @@ bool LayerRenderer::renderFrame() {
             }
         }
         if (phase != FramePhase::committed) {
-            reportUnsubmittedFrame(*renderContext, ipr::FrameStatus::notSubmitted, frameStart);
+            reportUnsubmittedFrame(*renderContext, lightmorph::FrameStatus::notSubmitted, frameStart);
             return false;
         }
         if (renderContext->frameMetrics) {
@@ -753,7 +753,7 @@ bool LayerRenderer::renderFrame() {
             metrics.poolPeakResidentBytes = texturePool_->peakResidentBytes();
             metrics.poolBudgetBytes = texturePool_->byteBudget();
             metrics.atlasBytes = 0;
-            for (int kind = 0; kind < ipr::rendering::kAtlasKindCount; ++kind) {
+            for (int kind = 0; kind < lightmorph::rendering::kAtlasKindCount; ++kind) {
                 const auto &atlas = frameBuilder_.contentAtlases().atlases()[kind];
                 metrics.atlasBytes += atlas.surface ? texture(atlas.surface).allocatedSize : 0;
                 metrics.dedicatedSlots += atlas.dedicated.size();
@@ -766,7 +766,7 @@ bool LayerRenderer::renderFrame() {
             metricsSubmissionPendingCleanup_ = submission;
             for (const auto &[output, storage] : frameBuilder_.publishedOutputs()) {
                 if (storage.result) {
-                    metrics.outputResidentBytes += ipr::metal::texture(storage.result->surface).allocatedSize;
+                    metrics.outputResidentBytes += lightmorph::metal::texture(storage.result->surface).allocatedSize;
                 }
             }
             metrics.backdropBufferBytes = backdropBufferBytes();
@@ -857,11 +857,11 @@ void LayerRenderer::finishFrame() noexcept {
         }
         resourceBudget_.resetStatistics();
     } catch (...) {
-        IPR_REPORT_ERROR("Renderer", "frame cleanup failed");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "frame cleanup failed");
     }
 }
 
-void LayerRenderer::reportUnsubmittedFrame(RenderContext &context, ipr::FrameStatus status, double frameStart) {
+void LayerRenderer::reportUnsubmittedFrame(RenderContext &context, lightmorph::FrameStatus status, double frameStart) {
     if (!context.frameMetrics) {
         return;
     }
@@ -890,7 +890,7 @@ void LayerRenderer::restoreUnsubmittedFrame() {
             invalidateContents(this->renderLayer());
         }
     } catch (...) {
-        IPR_REPORT_ERROR("Renderer", "recovery after a failed frame encoding did not complete");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "recovery after a failed frame encoding did not complete");
     }
 }
 
@@ -939,29 +939,29 @@ void LayerRenderer::recoverFromFailedFrame(uint64_t submission) {
     }
     // The frame's generation was marked rendered at commit; a static scene must be drawn again.
     setNeedsRedraw();
-    IPR_REPORT_ERROR("Renderer", "frame ", submission, " failed on the GPU; cached results were invalidated");
+    LIGHTMORPH_REPORT_ERROR("Renderer", "frame ", submission, " failed on the GPU; cached results were invalidated");
 }
 
 void LayerRenderer::processCompletedFrames() {
     if (processingCompletedFrames_) {
-        IPR_REPORT_MISUSE("Renderer", "processCompletedFrames must not be re-entered from a handler");
+        LIGHTMORPH_REPORT_MISUSE("Renderer", "processCompletedFrames must not be re-entered from a handler");
         return;
     }
     processingCompletedFrames_ = true;
-    std::vector<ipr::FrameMetrics> finished;
-    std::vector<std::pair<ipr::rendering::BackdropMeasureCompletion, std::array<float, 4>>> completedLuma;
+    std::vector<lightmorph::FrameMetrics> finished;
+    std::vector<std::pair<lightmorph::rendering::BackdropMeasureCompletion, std::array<float, 4>>> completedLuma;
     for (const auto &record : submissions_->takeCompleted()) {
         while (!retiredTextures_.empty() && retiredTextures_.front().submission <= record.submission) {
             retiredInFlightBytes_ -= retiredTextures_.front().bytes;
             retiredTextures_.pop_front();
         }
         resourceBudget_.completeSubmission(record.submission);
-        if (record.status == ipr::FrameStatus::error) {
+        if (record.status == lightmorph::FrameStatus::error) {
             recoverFromFailedFrame(record.submission);
         }
         uint64_t digest = 0;
         while (!digestBuffers_.empty() && digestBuffers_.front().first <= record.submission) {
-            if (digestBuffers_.front().first == record.submission && record.status == ipr::FrameStatus::completed) {
+            if (digestBuffers_.front().first == record.submission && record.status == lightmorph::FrameStatus::completed) {
                 digest = framePixelsDigest(digestBuffers_.front().second);
             }
             digestBuffers_.pop_front();
@@ -969,7 +969,7 @@ void LayerRenderer::processCompletedFrames() {
         while (!pendingLumaMeasurements_.empty() && pendingLumaMeasurements_.front().submission <= record.submission) {
             PendingLumaMeasurement entry = std::move(pendingLumaMeasurements_.front());
             pendingLumaMeasurements_.pop_front();
-            if (entry.submission == record.submission && record.status == ipr::FrameStatus::completed &&
+            if (entry.submission == record.submission && record.status == lightmorph::FrameStatus::completed &&
                 entry.buffers.result && entry.completion) {
                 std::array<float, 4> sums{};
                 if (const void *contents = [entry.buffers.result contents]) {
@@ -985,10 +985,10 @@ void LayerRenderer::processCompletedFrames() {
         if (pending == pendingMetrics_.end()) {
             continue;
         }
-        ipr::FrameMetrics metrics = pending->metrics;
+        lightmorph::FrameMetrics metrics = pending->metrics;
         pendingMetrics_.erase(pending);
         metrics.status = record.status;
-        metrics.completed = record.status == ipr::FrameStatus::completed;
+        metrics.completed = record.status == lightmorph::FrameStatus::completed;
         metrics.frameDigest = digest;
         metrics.completionLatencyMS = (record.completedAt - record.committedAt) * 1000;
         metrics.gpuTimeAvailable = metrics.completed && record.gpuStart > 0 && record.gpuEnd >= record.gpuStart;
@@ -996,7 +996,7 @@ void LayerRenderer::processCompletedFrames() {
             metrics.gpuMS = (record.gpuEnd - record.gpuStart) * 1000;
         }
         lastMetrics_ = metrics;
-        IPR_TRACE("Frame", "IPR_FRAME ", ipr::description(metrics));
+        LIGHTMORPH_TRACE("Frame", "LIGHTMORPH_FRAME ", lightmorph::description(metrics));
         finished.push_back(std::move(metrics));
     }
     // Internal state is consistent before anything outside observes the frames.
@@ -1007,7 +1007,7 @@ void LayerRenderer::processCompletedFrames() {
     }
     processingCompletedFrames_ = false;
     if (!completedLuma.empty()) {
-        if (threadingMode() == ipr::ThreadingMode::RenderThread) {
+        if (threadingMode() == lightmorph::ThreadingMode::RenderThread) {
             for (auto &item : completedLuma) {
                 completedLumaNotifications_.emplace_back(
                     [completion = std::move(item.first), sums = item.second] {
@@ -1057,7 +1057,7 @@ std::vector<std::function<void()>> LayerRenderer::takeCompletedLumaNotifications
 uint64_t LayerRenderer::shadowTextureBytes() const {
     uint64_t bytes = 0;
     for (const auto &surface : frameBuilder_.shadowSurfaces()) {
-        bytes += ipr::metal::texture(surface).allocatedSize;
+        bytes += lightmorph::metal::texture(surface).allocatedSize;
     }
     return bytes;
 }
@@ -1066,10 +1066,10 @@ uint64_t LayerRenderer::ownedSurfaceBytes() const {
     // The gradient layers' colour maps, one 2 KiB texture per layer drawn.
     uint64_t gradientBytes = 0;
     for (const auto &surface : frameBuilder_.gradientSurfaces()) {
-        gradientBytes += ipr::metal::texture(surface).allocatedSize;
+        gradientBytes += lightmorph::metal::texture(surface).allocatedSize;
     }
     for (const auto &surface : frameBuilder_.colorMapSurfaces()) {
-        gradientBytes += ipr::metal::texture(surface).allocatedSize;
+        gradientBytes += lightmorph::metal::texture(surface).allocatedSize;
     }
     return (frameTarget_ ? frameTarget_.allocatedSize : 0) + shadowTextureBytes() + backdropBufferBytes() + gradientBytes;
 }
@@ -1105,7 +1105,7 @@ id<MTLTexture> LayerRenderer::frameTargetForDrawable(id<MTLTexture> drawable, Re
         descriptor.storageMode = MTLStorageModePrivate;
         countTextureAllocation(context.frameMetrics.get());
         frameTarget_ = [device_ newTextureWithDescriptor:descriptor];
-        frameTarget_.label = @"IPR frame target";
+        frameTarget_.label = @"Lightmorph frame target";
         ++frameTargetGeneration_;
     }
     context.countOwnedSurface(frameTarget_, width, height);
@@ -1119,9 +1119,9 @@ void LayerRenderer::copyFrame(id<MTLTexture> frame, id<MTLTexture> drawable, std
     if (!drawable.framebufferOnly) {
         // The copy is the frame's last pass, in the frame's command buffer, which the frame sets
         // before anything is drawn.
-        IPR_ASSERT(context->currentCommandBuffer, "the frame copy needs the frame's command buffer");
+        LIGHTMORPH_ASSERT(context->currentCommandBuffer, "the frame copy needs the frame's command buffer");
         if (!context->currentCommandBuffer) {
-            IPR_REPORT_ERROR("Renderer", "the frame has no command buffer; the frame copy is not encoded");
+            LIGHTMORPH_REPORT_ERROR("Renderer", "the frame has no command buffer; the frame copy is not encoded");
             return;
         }
         encodeCopyPass(context->currentCommandBuffer, context->frameMetrics.get(), frame, MTLOriginMake(0, 0, 0), MTLSizeMake(width, height, 1),
@@ -1130,7 +1130,7 @@ void LayerRenderer::copyFrame(id<MTLTexture> frame, id<MTLTexture> drawable, std
         return;
     }
     // A framebuffer-only drawable rejects blits: draw the frame 1:1 (exact at texel centres).
-    auto whole = chainContentForLayer(this->renderLayer(), surfaces_->surface(frame), ipr::colorEncoding(), context);
+    auto whole = chainContentForLayer(this->renderLayer(), surfaces_->surface(frame), lightmorph::colorEncoding(), context);
     drawContents({ whole }, surfaces_->surface(drawable), nullptr, CGPointZero, context);
 }
 
@@ -1186,22 +1186,22 @@ uint64_t LayerRenderer::framePixelsDigest(id<MTLBuffer> pixels) {
 /// Accepts the composition's source bindings and reports the refused declarations.
 
 /// `rendering::chainContentForLayer`: every surface but the shared transparent texture is pooled.
-std::shared_ptr<ipr::metal::RenderContent> LayerRenderer::chainContentForLayer(LayerRef layer, const ipr::rendering::SurfaceRef &surface, ipr::ContentEncoding encoding, std::shared_ptr<RenderContext> context) {
-    return ipr::rendering::chainContentForLayer(layer, surface, encoding, *context, ipr::metal::texture(surface) != transparentTexture_);
+std::shared_ptr<lightmorph::metal::RenderContent> LayerRenderer::chainContentForLayer(LayerRef layer, const lightmorph::rendering::SurfaceRef &surface, lightmorph::ContentEncoding encoding, std::shared_ptr<RenderContext> context) {
+    return lightmorph::rendering::chainContentForLayer(layer, surface, encoding, *context, lightmorph::metal::texture(surface) != transparentTexture_);
 }
 
-FilterPass *LayerRenderer::filterPass(const std::shared_ptr<ipr::Filter> &filter) {
+FilterPass *LayerRenderer::filterPass(const std::shared_ptr<lightmorph::Filter> &filter) {
     auto [entry, inserted] = filterImplementations_.try_emplace(filter);
     if (inserted) {
         entry->second = filterPassForFilter(*filter);
         if (!entry->second) {
-            IPR_REPORT_ERROR("Renderer", "filter has no Metal implementation; layer not drawn");
+            LIGHTMORPH_REPORT_ERROR("Renderer", "filter has no Metal implementation; layer not drawn");
         }
     }
     return entry->second.get();
 }
 
-std::optional<FilterOutput> LayerRenderer::applyFilter(const std::shared_ptr<ipr::Filter> &filter, const FilterInputs &inputs, RenderContext &context) {
+std::optional<FilterOutput> LayerRenderer::applyFilter(const std::shared_ptr<lightmorph::Filter> &filter, const FilterInputs &inputs, RenderContext &context) {
     const auto pass = filterPass(filter);
     if (!pass) {
         return std::nullopt;
@@ -1211,10 +1211,10 @@ std::optional<FilterOutput> LayerRenderer::applyFilter(const std::shared_ptr<ipr
     // (`TaskRecordingSuspension`), so its group holds no operation.
     TaskRecorder *recorder = currentTaskRecorder();
     const size_t operationGroup = recorder
-        ? recorder->beginGroup(ipr::rendering::OperationGroupKind::filterApplication, filter.get())
-        : ipr::rendering::FrameRecorder::kNoGroup;
+        ? recorder->beginGroup(lightmorph::rendering::OperationGroupKind::filterApplication, filter.get())
+        : lightmorph::rendering::FrameRecorder::kNoGroup;
     auto output = pass->apply(inputs, context);
-    if (operationGroup != ipr::rendering::FrameRecorder::kNoGroup) {
+    if (operationGroup != lightmorph::rendering::FrameRecorder::kNoGroup) {
         auto &group = recorder->group(operationGroup);
         if (inputs.result) {
             group.inputs.append(inputs.result->surface);
@@ -1235,7 +1235,7 @@ std::optional<FilterOutput> LayerRenderer::applyFilter(const std::shared_ptr<ipr
 
 /// The SDF effect draws a composite batch runs (`CompositeBatchKey::sdfEffectDraw`), prepared
 /// from the Core value the first time it is encoded.
-static std::shared_ptr<const SDFEffectDraws> sdfEffectDrawsOf(const ipr::rendering::CompositeBatchKey &key) {
+static std::shared_ptr<const SDFEffectDraws> sdfEffectDrawsOf(const lightmorph::rendering::CompositeBatchKey &key) {
     const auto &effect = *key.sdfEffectDraw;
     if (!effect.encoded) {
         effect.encoded = std::make_shared<SDFEffectDraws>(encodeSDFEffectDraws(*effect.draws));
@@ -1247,16 +1247,16 @@ static std::shared_ptr<const SDFEffectDraws> sdfEffectDrawsOf(const ipr::renderi
 /// the pixels its quads cover within the target, and the layers composited.
 template <typename Items>
 static void recordCompositeBatch(FrameMetrics &metrics, DrawRecord &draw, const Items &items, CGPoint translation, CGFloat renderScale,
-    ipr::Size targetPixelSize) {
+    lightmorph::Size targetPixelSize) {
     draw.instances = static_cast<uint32_t>(items.size());
     const CGRect target = CGRectMake(0, 0, targetPixelSize.width, targetPixelSize.height);
     for (const auto &item : items) {
         const auto &content = item.content;
         // The clips the instance evaluates, not the entry's: omitted clips cost nothing.
-        const ipr::rendering::RoundedClip *evaluated = nullptr;
+        const lightmorph::rendering::RoundedClip *evaluated = nullptr;
         size_t clipCount = 0;
         for (size_t index = 0; index < content->roundedClips.size(); ++index) {
-            if (index >= ipr::rendering::kMaxOmittableClips || (item.instance.clips & (uint32_t{1} << index))) {
+            if (index >= lightmorph::rendering::kMaxOmittableClips || (item.instance.clips & (uint32_t{1} << index))) {
                 evaluated = &content->roundedClips[index];
                 clipCount += 1;
             }
@@ -1265,12 +1265,12 @@ static void recordCompositeBatch(FrameMetrics &metrics, DrawRecord &draw, const 
             draw.unclippedInstances += 1;
         } else if (clipCount > 1) {
             draw.multipleClipInstances += 1;
-        } else if (evaluated->curve == ipr::CornerCurve::Circular) {
+        } else if (evaluated->curve == lightmorph::CornerCurve::Circular) {
             draw.circularClipInstances += 1;
         } else {
             draw.continuousClipInstances += 1;
         }
-        if (ipr::rendering::hasEdgeCoverage(content->edgeCoverage)) {
+        if (lightmorph::rendering::hasEdgeCoverage(content->edgeCoverage)) {
             draw.edgeAntialiasedInstances += 1;
         }
         const CGRect whole = CGRectOffset(rect(content->frame), translation.x, translation.y);
@@ -1291,7 +1291,7 @@ static void recordCompositeBatch(FrameMetrics &metrics, DrawRecord &draw, const 
 template <typename Items>
 static NSString *compositeBatchLabel(const Items &items) {
     std::string label = "composite x" + std::to_string(items.size());
-    const ipr::Layer *previous = nullptr;
+    const lightmorph::Layer *previous = nullptr;
     size_t named = 0;
     for (const auto &content : items) {
         const auto layer = content->layer.lock();
@@ -1313,7 +1313,7 @@ static NSString *compositeBatchLabel(const Items &items) {
 static std::vector<shader::RoundedClipData> roundedClipData(const RenderContent &content, uint32_t mask = UINT32_MAX) {
     std::vector<shader::RoundedClipData> data;
     for (size_t index = 0; index < content.roundedClips.size(); ++index) {
-        if (index < ipr::rendering::kMaxOmittableClips && !(mask & (uint32_t{1} << index))) {
+        if (index < lightmorph::rendering::kMaxOmittableClips && !(mask & (uint32_t{1} << index))) {
             continue;
         }
         data.push_back(roundedClipData(content.roundedClips[index], simd_make_double2(1, 1)));
@@ -1328,7 +1328,7 @@ struct RoundedClipBinding {
     id<MTLBuffer> buffer = nil;
 };
 
-static RoundedClipBinding roundedClipBinding(id<MTLDevice> device, std::vector<shader::RoundedClipData> clips, ipr::FrameMetrics *metrics) {
+static RoundedClipBinding roundedClipBinding(id<MTLDevice> device, std::vector<shader::RoundedClipData> clips, lightmorph::FrameMetrics *metrics) {
     RoundedClipBinding binding;
     if (clips.size() * sizeof(shader::RoundedClipData) > 4096) {
         countBufferAllocation(metrics);
@@ -1350,10 +1350,10 @@ static void bindRoundedClips(id<MTLRenderCommandEncoder> encoder, const RoundedC
     }
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::copyOutputPixels(const ipr::rendering::OutputCopy &request, RenderContext &context) {
+lightmorph::rendering::SurfaceRef LayerRenderer::copyOutputPixels(const lightmorph::rendering::OutputCopy &request, RenderContext &context) {
     const auto &result = *request.result;
-    id<MTLTexture> source = ipr::metal::texture(result.surface);
-    const auto region = ipr::metal::contentRegion(result, context.renderScale);
+    id<MTLTexture> source = lightmorph::metal::texture(result.surface);
+    const auto region = lightmorph::metal::contentRegion(result, context.renderScale);
     // A fraction of the texture times its size can fall a hair short of the texel.
     NSUInteger width = static_cast<NSUInteger>(std::round(region.sourcePixelWidth));
     NSUInteger height = static_cast<NSUInteger>(std::round(region.sourcePixelHeight));
@@ -1366,7 +1366,7 @@ ipr::rendering::SurfaceRef LayerRenderer::copyOutputPixels(const ipr::rendering:
     auto descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:source.pixelFormat width:width height:height mipmapped:NO];
     descriptor.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
     descriptor.storageMode = MTLStorageModePrivate;
-    id<MTLTexture> texture = ipr::metal::texture(request.previous);
+    id<MTLTexture> texture = lightmorph::metal::texture(request.previous);
     if (!texture || texture.width != width || texture.height != height || texture.pixelFormat != source.pixelFormat) {
         countTextureAllocation(context.frameMetrics.get());
         texture = [device_ newTextureWithDescriptor:descriptor];
@@ -1387,11 +1387,11 @@ std::shared_ptr<RenderContent> LayerRenderer::resolvedOutput(const std::shared_p
 
 // MARK: - Layout pass
 
-void LayerRenderer::verifySceneAgainstFullWalk(LayerRef layer, CGFloat renderScale, ipr::FrameMetrics *metrics, ipr::rendering::ContentBackend &contents) {
-    std::vector<ipr::rendering::PreparedContent> expected;
+void LayerRenderer::verifySceneAgainstFullWalk(LayerRef layer, CGFloat renderScale, lightmorph::FrameMetrics *metrics, lightmorph::rendering::ContentBackend &contents) {
+    std::vector<lightmorph::rendering::PreparedContent> expected;
     auto differences = scene_.verifyAgainstFullWalk(
         layer,
-        [&](const LayerRef &current, ipr::rendering::NodeID node) {
+        [&](const LayerRef &current, lightmorph::rendering::NodeID node) {
             if (expected.size() <= node) {
                 expected.resize(node + 1);
             }
@@ -1414,15 +1414,15 @@ void LayerRenderer::verifySceneAgainstFullWalk(LayerRef layer, CGFloat renderSca
     if (differences.empty()) {
         return;
     }
-    ipr::rendering::recordSceneVerificationFailures(differences.size());
+    lightmorph::rendering::recordSceneVerificationFailures(differences.size());
     for (const auto &difference : differences) {
-        traceLine("IPR_SCENE_VERIFY %s\n", difference.c_str());
+        traceLine("LIGHTMORPH_SCENE_VERIFY %s\n", difference.c_str());
     }
     std::string message = "scene verification: " + std::to_string(differences.size()) + " differences from a full walk";
     for (size_t index = 0; index < differences.size() && index < 8; ++index) {
         message += "; " + differences[index];
     }
-    sceneVerifyGate_.report(ipr::DiagnosticLevel::Error, "Renderer", message);
+    sceneVerifyGate_.report(lightmorph::DiagnosticLevel::Error, "Renderer", message);
 }
 
 // MARK: - Atlases
@@ -1458,7 +1458,7 @@ id<MTLTexture> LayerRenderer::newContentTexture(MTLTextureDescriptor *descriptor
     return [device_ newTextureWithDescriptor:descriptor];
 }
 
-bool LayerRenderer::moveWindowPixels(id<MTLTexture> from, id<MTLTexture> to, const ipr::Rect &fromWindow, const ipr::Rect &toWindow, const ipr::Rect &kept, RenderContext &context) {
+bool LayerRenderer::moveWindowPixels(id<MTLTexture> from, id<MTLTexture> to, const lightmorph::Rect &fromWindow, const lightmorph::Rect &toWindow, const lightmorph::Rect &kept, RenderContext &context) {
     const MTLSize size = MTLSizeMake(static_cast<NSUInteger>(kept.size.width), static_cast<NSUInteger>(kept.size.height), 1);
     const MTLOrigin source = MTLOriginMake(static_cast<NSUInteger>(kept.origin.x - fromWindow.origin.x), static_cast<NSUInteger>(kept.origin.y - fromWindow.origin.y), 0);
     const MTLOrigin destination = MTLOriginMake(static_cast<NSUInteger>(kept.origin.x - toWindow.origin.x), static_cast<NSUInteger>(kept.origin.y - toWindow.origin.y), 0);
@@ -1474,10 +1474,10 @@ bool LayerRenderer::moveWindowPixels(id<MTLTexture> from, id<MTLTexture> to, con
         return false;
     }
     const auto stagingSurface = context.surface(staging);
-    std::vector<ipr::rendering::BlitStep> steps;
-    steps.push_back(ipr::rendering::BlitStep::copy(context.surface(from), (uint32_t)source.x, (uint32_t)source.y,
+    std::vector<lightmorph::rendering::BlitStep> steps;
+    steps.push_back(lightmorph::rendering::BlitStep::copy(context.surface(from), (uint32_t)source.x, (uint32_t)source.y,
         (uint32_t)size.width, (uint32_t)size.height, stagingSurface, 0, 0));
-    steps.push_back(ipr::rendering::BlitStep::copy(stagingSurface, 0, 0, (uint32_t)size.width, (uint32_t)size.height,
+    steps.push_back(lightmorph::rendering::BlitStep::copy(stagingSurface, 0, 0, (uint32_t)size.width, (uint32_t)size.height,
         context.surface(to), (uint32_t)destination.x, (uint32_t)destination.y));
     encodeBlitSteps(commandBuffer, context.frameMetrics.get(), std::move(steps));
     countBlitCopy(context.frameMetrics.get(), size);
@@ -1519,7 +1519,7 @@ void LayerRenderer::clearAtlasRects(id<MTLTexture> texture, const std::vector<CG
     }
     const auto tileSurface = context->surface(tile);
     const auto destinationSurface = context->surface(texture);
-    std::vector<ipr::rendering::BlitStep> steps;
+    std::vector<lightmorph::rendering::BlitStep> steps;
     for (const CGRect &slotRect : rects) {
         const NSUInteger minX = static_cast<NSUInteger>(slotRect.origin.x);
         const NSUInteger minY = static_cast<NSUInteger>(slotRect.origin.y);
@@ -1529,7 +1529,7 @@ void LayerRenderer::clearAtlasRects(id<MTLTexture> texture, const std::vector<CG
             for (NSUInteger x = minX; x < maxX; x += kTile) {
                 const NSUInteger width = std::min(kTile, maxX - x);
                 const NSUInteger height = std::min(kTile, maxY - y);
-                steps.push_back(ipr::rendering::BlitStep::copy(tileSurface, 0, 0, (uint32_t)width, (uint32_t)height,
+                steps.push_back(lightmorph::rendering::BlitStep::copy(tileSurface, 0, 0, (uint32_t)width, (uint32_t)height,
                     destinationSurface, (uint32_t)x, (uint32_t)y));
                 countBlitCopy(context->frameMetrics.get(), MTLSizeMake(width, height, 1));
             }
@@ -1546,9 +1546,9 @@ void LayerRenderer::clearAtlasRects(id<MTLTexture> texture, const std::vector<CG
 /// `backdropDownsample8`) in the half or float family, replacing texels for the first source and
 /// blending premultiplied source-over for subsequent sources.
 id<MTLRenderPipelineState> LayerRenderer::backdropCopyPipeline(
-    ipr::rendering::BackdropDownsampleMode mode, bool blends, MTLPixelFormat pixelFormat
+    lightmorph::rendering::BackdropDownsampleMode mode, bool blends, MTLPixelFormat pixelFormat
 ) {
-    using ipr::rendering::BackdropDownsampleMode;
+    using lightmorph::rendering::BackdropDownsampleMode;
     const bool half = shaderResources_->usesHalfPrecisionShaders();
     NSString *fragment = mode == BackdropDownsampleMode::None
         ? (half ? shaderFunction::backdropCopyHalfFragment : shaderFunction::backdropCopyFragment)
@@ -1573,8 +1573,8 @@ id<MTLRenderPipelineState> LayerRenderer::backdropCopyPipeline(
     return shaderResources_->renderPipeline(key, descriptor);
 }
 
-bool LayerRenderer::encodeBackdropCopy(const ipr::rendering::BackdropCopy &copy, RenderContext &context) {
-    using namespace ipr::rendering;
+bool LayerRenderer::encodeBackdropCopy(const lightmorph::rendering::BackdropCopy &copy, RenderContext &context) {
+    using namespace lightmorph::rendering;
     id<MTLTexture> sourceTexture = texture(copy.source);
     id<MTLTexture> surface = texture(copy.surface);
     id<MTLSamplerState> sampler = shaderResources_->sampler(copy.filter, copy.filter, false);
@@ -1727,9 +1727,9 @@ bool LayerRenderer::encodeBackdropCopy(const ipr::rendering::BackdropCopy &copy,
 }
 
 void LayerRenderer::encodeBackdropLumaMeasurement(
-    const ipr::rendering::SurfaceRef &surface,
-    const ipr::rendering::PixelBounds &region,
-    ipr::rendering::BackdropMeasureCompletion completion,
+    const lightmorph::rendering::SurfaceRef &surface,
+    const lightmorph::rendering::PixelBounds &region,
+    lightmorph::rendering::BackdropMeasureCompletion completion,
     RenderContext &context
 ) {
     id<MTLTexture> surfaceTexture = texture(surface);
@@ -1792,7 +1792,7 @@ void LayerRenderer::encodeBackdropLumaMeasurement(
     id<MTLBuffer> partialBuffer = buffers.partial;
     id<MTLBuffer> resultBuffer = buffers.result;
     context.endRenderEncoding();
-    recordTextureRead(surfaceTexture, ipr::rendering::AttachmentRead::sample);
+    recordTextureRead(surfaceTexture, lightmorph::rendering::AttachmentRead::sample);
     encodeComputePass(
         context.currentCommandBuffer,
         context.frameMetrics.get(),
@@ -1837,16 +1837,16 @@ size_t LayerRenderer::backdropBufferTextureCount() {
 // MARK: - Plane projection
 
 id<MTLRenderPipelineState> LayerRenderer::projectionPipelineForFormat(MTLPixelFormat format) {
-    return shaderResources_->fullScreenPipeline(ipr::metal::shaderFunction::projectColorFragment, format);
+    return shaderResources_->fullScreenPipeline(lightmorph::metal::shaderFunction::projectColorFragment, format);
 }
 
 /// Encodes a projection draw (`rendering::ProjectionDraw`) into `target`: a pass of its own that
 /// clears it, the full-screen quad through the projection fragment with the source's rounded clips.
-void LayerRenderer::encodeProjection(const ipr::rendering::SurfaceRef &target, const ipr::rendering::ProjectionDraw &draw, RenderContext &context) {
+void LayerRenderer::encodeProjection(const lightmorph::rendering::SurfaceRef &target, const lightmorph::rendering::ProjectionDraw &draw, RenderContext &context) {
     const auto &source = *draw.source;
     id<MTLRenderPipelineState> pipeline = projectionPipelineForFormat(context.intermediatePixelFormat());
     const auto float4 = [](const std::array<float, 4> &values) { return simd_make_float4(values[0], values[1], values[2], values[3]); };
-    ipr::shader::ProjectionUniforms uniforms = {};
+    lightmorph::shader::ProjectionUniforms uniforms = {};
     uniforms.inverseX = float4(draw.inverse[0]);
     uniforms.inverseY = float4(draw.inverse[1]);
     uniforms.inverseW = float4(draw.inverse[2]);
@@ -1857,7 +1857,7 @@ void LayerRenderer::encodeProjection(const ipr::rendering::SurfaceRef &target, c
     uniforms.clipRect = float4(draw.clipRect);
     uniforms.drawableSize = simd_make_float2(draw.drawableSize[0], draw.drawableSize[1]);
     MTLRenderPassDescriptor *pass = makeRenderPassDescriptor(context.frameMetrics.get());
-    pass.colorAttachments[0].texture = ipr::metal::texture(target);
+    pass.colorAttachments[0].texture = lightmorph::metal::texture(target);
     pass.colorAttachments[0].loadAction = MTLLoadActionClear;
     pass.colorAttachments[0].storeAction = MTLStoreActionStore;
     RenderPassTask task = beginRenderPass(context.currentCommandBuffer, pass, context.frameMetrics.get());
@@ -1869,7 +1869,7 @@ void LayerRenderer::encodeProjection(const ipr::rendering::SurfaceRef &target, c
         struct Bindings {
             id<MTLRenderPipelineState> pipeline;
             id<MTLBuffer> quad;
-            ipr::shader::ProjectionUniforms uniforms;
+            lightmorph::shader::ProjectionUniforms uniforms;
             RoundedClipBinding clips;
             id<MTLTexture> source;
             id<MTLSamplerState> sampler;
@@ -1879,9 +1879,9 @@ void LayerRenderer::encodeProjection(const ipr::rendering::SurfaceRef &target, c
         bindings->quad = shaderResources_->fullScreenQuadBuffer();
         bindings->uniforms = uniforms;
         bindings->clips = roundedClipBinding(device_, roundedClipData(source), context.frameMetrics.get());
-        bindings->source = ipr::metal::texture(source.surface);
+        bindings->source = lightmorph::metal::texture(source.surface);
         bindings->sampler = shaderResources_->sampler(draw.minificationFilter, draw.magnificationFilter, source.mipmapped);
-        task.draw({ipr::metal::texture(source.surface)}, [bindings](id<MTLRenderCommandEncoder> encoder, const TaskPlacement &) {
+        task.draw({lightmorph::metal::texture(source.surface)}, [bindings](id<MTLRenderCommandEncoder> encoder, const TaskPlacement &) {
             const Bindings &bound = *bindings;
             [encoder setRenderPipelineState:bound.pipeline];
             [encoder setVertexBuffer:bound.quad offset:0 atIndex:0];
@@ -1901,19 +1901,19 @@ void LayerRenderer::encodeProjection(const ipr::rendering::SurfaceRef &target, c
 // MARK: - Mesh
 
 id<MTLRenderPipelineState> LayerRenderer::meshPipelineForFormat(MTLPixelFormat format) {
-    const std::string key = std::string(ipr::metal::shaderFunction::meshDrawFragment.UTF8String) + "/" + std::to_string(format);
+    const std::string key = std::string(lightmorph::metal::shaderFunction::meshDrawFragment.UTF8String) + "/" + std::to_string(format);
     if (id<MTLRenderPipelineState> cached = shaderResources_->cachedRenderPipeline(key)) {
         return cached;
     }
-    id<MTLFunction> vertex = shaderResources_->function(ipr::metal::shaderFunction::meshDrawVertex);
-    id<MTLFunction> fragment = shaderResources_->function(ipr::metal::shaderFunction::meshDrawFragment);
+    id<MTLFunction> vertex = shaderResources_->function(lightmorph::metal::shaderFunction::meshDrawVertex);
+    id<MTLFunction> fragment = shaderResources_->function(lightmorph::metal::shaderFunction::meshDrawFragment);
     if (!vertex || !fragment) {
         return nil;
     }
     MTLRenderPipelineDescriptor *descriptor = [[MTLRenderPipelineDescriptor alloc] init];
     descriptor.vertexFunction = vertex;
     descriptor.fragmentFunction = fragment;
-    descriptor.label = ipr::metal::shaderFunction::meshDrawFragment;
+    descriptor.label = lightmorph::metal::shaderFunction::meshDrawFragment;
     auto *attachment = descriptor.colorAttachments[0];
     attachment.pixelFormat = format;
     attachment.blendingEnabled = YES;
@@ -1929,14 +1929,14 @@ id<MTLRenderPipelineState> LayerRenderer::meshPipelineForFormat(MTLPixelFormat f
 
 /// Encodes a mesh draw (`rendering::MeshDraw`) into `target`: a pass of its own that clears it, the
 /// triangles within the draw's scissor.
-void LayerRenderer::encodeMesh(const ipr::rendering::SurfaceRef &target, const ipr::rendering::MeshDraw &draw, RenderContext &context) {
+void LayerRenderer::encodeMesh(const lightmorph::rendering::SurfaceRef &target, const lightmorph::rendering::MeshDraw &draw, RenderContext &context) {
     const auto &source = *draw.source;
     id<MTLRenderPipelineState> pipeline = meshPipelineForFormat(context.intermediatePixelFormat());
     const auto &triangles = draw.geometry.vertices;
     if (!pipeline || triangles.empty()) {
         return;
     }
-    std::vector<ipr::shader::MeshVertex> vertices(triangles.size());
+    std::vector<lightmorph::shader::MeshVertex> vertices(triangles.size());
     for (size_t index = 0; index < triangles.size(); ++index) {
         const auto &position = triangles[index].position;
         const auto &texcoord = triangles[index].texcoord;
@@ -1945,13 +1945,13 @@ void LayerRenderer::encodeMesh(const ipr::rendering::SurfaceRef &target, const i
     }
     countBufferAllocation(context.frameMetrics.get());
     id<MTLBuffer> vertexBuffer = [device_ newBufferWithBytes:vertices.data()
-                                                      length:vertices.size() * sizeof(ipr::shader::MeshVertex)
+                                                      length:vertices.size() * sizeof(lightmorph::shader::MeshVertex)
                                                      options:MTLResourceStorageModeShared];
     if (!vertexBuffer) {
-        IPR_REPORT_ERROR("Renderer", "a mesh's vertex buffer could not be allocated");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "a mesh's vertex buffer could not be allocated");
         return;
     }
-    ipr::shader::MeshUniforms uniforms = {};
+    lightmorph::shader::MeshUniforms uniforms = {};
     const auto &matrix = draw.geometry.matrix;
     for (size_t column = 0; column < 4; ++column) {
         uniforms.matrix[column] = simd_make_float4(matrix[4 * column], matrix[4 * column + 1], matrix[4 * column + 2], matrix[4 * column + 3]);
@@ -1963,7 +1963,7 @@ void LayerRenderer::encodeMesh(const ipr::rendering::SurfaceRef &target, const i
     }
     uniforms.clipPlaneCount = draw.clipPlaneCount;
     MTLRenderPassDescriptor *pass = makeRenderPassDescriptor(context.frameMetrics.get());
-    pass.colorAttachments[0].texture = ipr::metal::texture(target);
+    pass.colorAttachments[0].texture = lightmorph::metal::texture(target);
     pass.colorAttachments[0].loadAction = MTLLoadActionClear;
     pass.colorAttachments[0].storeAction = MTLStoreActionStore;
     RenderPassTask task = beginRenderPass(context.currentCommandBuffer, pass, context.frameMetrics.get());
@@ -1972,7 +1972,7 @@ void LayerRenderer::encodeMesh(const ipr::rendering::SurfaceRef &target, const i
             id<MTLRenderPipelineState> pipeline;
             id<MTLBuffer> vertices;
             NSUInteger vertexCount;
-            ipr::shader::MeshUniforms uniforms;
+            lightmorph::shader::MeshUniforms uniforms;
             id<MTLTexture> source;
             id<MTLSamplerState> sampler;
             MTLScissorRect scissor;
@@ -1983,7 +1983,7 @@ void LayerRenderer::encodeMesh(const ipr::rendering::SurfaceRef &target, const i
         bindings->vertices = vertexBuffer;
         bindings->vertexCount = vertices.size();
         bindings->uniforms = uniforms;
-        bindings->source = ipr::metal::texture(source.surface);
+        bindings->source = lightmorph::metal::texture(source.surface);
         bindings->sampler = shaderResources_->sampler(draw.minificationFilter, draw.magnificationFilter, false);
         bindings->scissor = {(NSUInteger)draw.scissor[0], (NSUInteger)draw.scissor[1],
             (NSUInteger)(draw.scissor[2] - draw.scissor[0]), (NSUInteger)(draw.scissor[3] - draw.scissor[1])};
@@ -2058,8 +2058,8 @@ id<MTLRenderPipelineState> LayerRenderer::cornerMaskPipeline(MTLPixelFormat pixe
 namespace {
 
 /// The shader uniforms of a shadow draw (`shader::LayerShadowUniforms`).
-ipr::shader::LayerShadowUniforms shadowUniforms(const ipr::rendering::ShadowDraw &draw) {
-    ipr::shader::LayerShadowUniforms uniforms{};
+lightmorph::shader::LayerShadowUniforms shadowUniforms(const lightmorph::rendering::ShadowDraw &draw) {
+    lightmorph::shader::LayerShadowUniforms uniforms{};
     uniforms.color = simd_make_float4(draw.color[0], draw.color[1], draw.color[2], draw.color[3]);
     std::memcpy(uniforms.coefficients, draw.coefficients.data(), sizeof(uniforms.coefficients));
     uniforms.sourceRect = simd_make_float4(draw.sourceRect[0], draw.sourceRect[1], draw.sourceRect[2], draw.sourceRect[3]);
@@ -2074,15 +2074,15 @@ ipr::shader::LayerShadowUniforms shadowUniforms(const ipr::rendering::ShadowDraw
 } // namespace
 
 const LayerRenderer::EncodedShadowMesh *LayerRenderer::encodedShadowMesh(
-    const ipr::rendering::ShadowDraw &draw,
-    ipr::FrameMetrics *metrics
+    const lightmorph::rendering::ShadowDraw &draw,
+    lightmorph::FrameMetrics *metrics
 ) {
     if (draw.encodedMesh) {
         return static_cast<const EncodedShadowMesh *>(draw.encodedMesh.get());
     }
     auto mesh = std::make_shared<EncodedShadowMesh>();
     mesh->vertices = [device_ newBufferWithBytes:draw.vertices.data()
-        length:draw.vertices.size() * sizeof(ipr::rendering::ShadowVertex) options:MTLResourceStorageModeShared];
+        length:draw.vertices.size() * sizeof(lightmorph::rendering::ShadowVertex) options:MTLResourceStorageModeShared];
     mesh->indices = [device_ newBufferWithBytes:draw.indices.data()
         length:draw.indices.size() * sizeof(uint16_t) options:MTLResourceStorageModeShared];
     if (!mesh->vertices || !mesh->indices) {
@@ -2100,8 +2100,8 @@ const LayerRenderer::EncodedShadowMesh *LayerRenderer::encodedShadowMesh(
 /// entries in the run's placement, and the clip data; `inputs` receives the textures the draw reads.
 /// Called when the run is recorded, so frame metrics and draw records follow the recording order.
 RenderTaskDraw LayerRenderer::prepareCompositeRun(
-    const ipr::rendering::CompositeRun &compositeRun,
-    std::span<const ipr::rendering::CompositeBatch> batches,
+    const lightmorph::rendering::CompositeRun &compositeRun,
+    std::span<const lightmorph::rendering::CompositeBatch> batches,
     MTLPixelFormat pixelFormat,
     id<MTLRenderPipelineState> pipelineState,
     const std::shared_ptr<RenderContext> &context,
@@ -2112,11 +2112,11 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
     const NSUInteger targetHeight = compositeRun.scissorHeight;
     const CGPoint translation = CGPointMake(compositeRun.translation.x, compositeRun.translation.y);
     const CGFloat renderScale = compositeRun.renderScale;
-    const ipr::Size targetPixelSize = compositeRun.targetPixelSize;
+    const lightmorph::Size targetPixelSize = compositeRun.targetPixelSize;
     const simd_double2 surfaceOrigin = simd_make_double2(compositeRun.surfaceOriginX, compositeRun.surfaceOriginY);
     // The frame in clip space (left, top, right, bottom) against the target's pixel extent.
     const auto positionRect = [&](CGRect frame) {
-        const auto clip = ipr::rendering::clipSpaceRect(rect(frame), renderScale, targetPixelSize);
+        const auto clip = lightmorph::rendering::clipSpaceRect(rect(frame), renderScale, targetPixelSize);
         return simd_make_float4((float)clip.left, (float)clip.top, (float)clip.right, (float)clip.bottom);
     };
 
@@ -2129,20 +2129,20 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
         id<MTLSamplerState> sampler;
         simd_float2 sdfInputSize;
         std::shared_ptr<const SDFEffectDraws> sdfEffect;
-        std::shared_ptr<const ipr::rendering::ShadowDraw> shadow;
+        std::shared_ptr<const lightmorph::rendering::ShadowDraw> shadow;
         /// The shadow draw's uniforms, its punchout input and its mesh's buffers.
-        ipr::shader::LayerShadowUniforms shadowUniforms;
+        lightmorph::shader::LayerShadowUniforms shadowUniforms;
         id<MTLTexture> shadowSource;
         id<MTLBuffer> meshVertices;
         id<MTLBuffer> meshIndices;
         size_t sdfOperation = 0;
         /// The batch's color-matrix draw, bound as fragment buffer 1.
-        std::optional<ipr::shader::ColorMatrixDrawUniforms> colorMatrix;
+        std::optional<lightmorph::shader::ColorMatrixDrawUniforms> colorMatrix;
         /// The batch's gradient fill, bound as fragment buffer 1, and the noise tile it dithers with.
-        std::optional<ipr::shader::GradientDrawUniforms> gradient;
+        std::optional<lightmorph::shader::GradientDrawUniforms> gradient;
         id<MTLTexture> gradientNoise;
         /// The batch's mask, bound as fragment buffer 1 and texture 1.
-        std::optional<ipr::shader::LayerMaskUniforms> mask;
+        std::optional<lightmorph::shader::LayerMaskUniforms> mask;
         id<MTLTexture> maskTexture;
         NSString *label;
         NSUInteger instanceCount;
@@ -2154,7 +2154,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
         MTLScissorRect scissor;
         id<MTLRenderPipelineState> pipeline;
         id<MTLBuffer> quad;
-        std::vector<ipr::shader::InstanceData> instances;
+        std::vector<lightmorph::shader::InstanceData> instances;
         id<MTLBuffer> instanceBuffer;
         RoundedClipBinding clips;
         std::vector<BatchDraw> batches;
@@ -2166,8 +2166,8 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
     run->pipeline = pipelineState;
     run->quad = quadVertexBuffer_;
 
-    std::vector<ipr::shader::InstanceData> &instances = run->instances;
-    std::vector<ipr::shader::RoundedClipData> clips;
+    std::vector<lightmorph::shader::InstanceData> &instances = run->instances;
+    std::vector<lightmorph::shader::RoundedClipData> clips;
     bool declaresTransparent = false;
     for (const auto &batch : batches) {
         for (const auto &item : batch.items) {
@@ -2175,7 +2175,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
             const CGRect atlasRect = rect(content->atlasRect);
             const CGRect sampleRect = rect(content->sampleRect);
             const CGRect frame = CGRectOffset(rect(content->frame), translation.x, translation.y);
-            ipr::shader::InstanceData instanceData = {};
+            lightmorph::shader::InstanceData instanceData = {};
             if (content->solidColor) {
                 const auto &color = *content->solidColor;
                 instanceData.atlasRect = simd_make_float4((float)color[0], (float)color[1], (float)color[2], (float)color[3]);
@@ -2223,7 +2223,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
         context->frameMetrics->solidFillEntries += compositeRun.solidEntries;
     }
     if (!instances.empty()) {
-        const size_t instanceBytes = sizeof(ipr::shader::InstanceData) * instances.size();
+        const size_t instanceBytes = sizeof(lightmorph::shader::InstanceData) * instances.size();
         if (instanceBytes > 4096) {
             countBufferAllocation(context->frameMetrics.get());
             run->instanceBuffer = [device_ newBufferWithBytes:instances.data()
@@ -2242,7 +2242,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
                       batch.key.solid);
             // A solid fill samples nothing; the bound texture only satisfies the argument table.
             draw.texture =
-                batch.key.solid || !batch.key.texture ? transparentTexture_ : ipr::metal::texture(batch.items.front().content->surface);
+                batch.key.solid || !batch.key.texture ? transparentTexture_ : lightmorph::metal::texture(batch.items.front().content->surface);
             draw.bindsTexture = true;
             draw.sampler = shaderResources_->sampler(batch.key.minificationFilter, batch.key.magnificationFilter, batch.key.mipmapped);
             draw.pipeline = batchPipeline;
@@ -2251,7 +2251,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
                 const auto &shadow = *draw.shadow;
                 const bool mesh = shadow.drawsMesh();
                 draw.shadowUniforms = shadowUniforms(shadow);
-                draw.shadowSource = ipr::metal::texture(shadow.source);
+                draw.shadowSource = lightmorph::metal::texture(shadow.source);
                 if (mesh) {
                     const auto *encoded = encodedShadowMesh(shadow, context->frameMetrics.get());
                     draw.meshVertices = encoded ? encoded->vertices : nil;
@@ -2305,7 +2305,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
                     draw.pipeline = shaderResources_->renderPipeline(key, descriptor);
                 }
                 batchPipeline = draw.pipeline;
-                ipr::shader::ColorMatrixDrawUniforms uniforms = {};
+                lightmorph::shader::ColorMatrixDrawUniforms uniforms = {};
                 for (size_t column = 0; column < 5; ++column) {
                     const auto &values = matrix->columns[column];
                     uniforms.columns[column] = simd_make_float4(values[0], values[1], values[2], values[3]);
@@ -2326,12 +2326,12 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
                     draw.pipeline = shaderResources_->renderPipeline(key, descriptor);
                 }
                 batchPipeline = draw.pipeline;
-                ipr::shader::GradientDrawUniforms uniforms = {};
+                lightmorph::shader::GradientDrawUniforms uniforms = {};
                 const auto &coordinates = gradient->coordinates;
                 uniforms.coordinates = simd_make_float4(coordinates[0], coordinates[1], coordinates[2], coordinates[3]);
                 uniforms.function = static_cast<uint32_t>(gradient->function);
                 // Dither noise scale: amplitude times destination precision step.
-                const float step = ipr::rendering::gradientNoiseStep(ipr::metal::corePixelFormat(pixelFormat));
+                const float step = lightmorph::rendering::gradientNoiseStep(lightmorph::metal::corePixelFormat(pixelFormat));
                 uniforms.noiseScale = gradient->noiseAmplitude * step;
                 draw.gradient = uniforms;
                 draw.gradientNoise = gradientNoiseTexture();
@@ -2354,7 +2354,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
                     draw.pipeline = shaderResources_->renderPipeline(key, descriptor);
                 }
                 batchPipeline = draw.pipeline;
-                ipr::shader::LayerMaskUniforms uniforms = {};
+                lightmorph::shader::LayerMaskUniforms uniforms = {};
                 const auto &transform = mask->transform;
                 uniforms.transform = simd_make_float4((float)transform[0], (float)transform[1], (float)transform[2], (float)transform[3]);
                 const auto &rect = mask->sampleRect;
@@ -2362,7 +2362,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
                     (float)(rect.origin.x + rect.size.width), (float)(rect.origin.y + rect.size.height));
                 uniforms.inverts = mask->inverts ? 1 : 0;
                 draw.mask = uniforms;
-                draw.maskTexture = ipr::metal::texture(mask->surface);
+                draw.maskTexture = lightmorph::metal::texture(mask->surface);
                 if (draw.maskTexture) {
                     inputs.append(draw.maskTexture);
                 }
@@ -2459,7 +2459,7 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
         if (bound.instanceBuffer) {
             [encoder setVertexBuffer:bound.instanceBuffer offset:0 atIndex:1];
         } else {
-            [encoder setVertexBytes:bound.instances.data() length:sizeof(ipr::shader::InstanceData) * bound.instances.size() atIndex:1];
+            [encoder setVertexBytes:bound.instances.data() length:sizeof(lightmorph::shader::InstanceData) * bound.instances.size() atIndex:1];
         }
         bindRoundedClips(encoder, bound.clips, 0);
         for (const BatchDraw &draw : bound.batches) {
@@ -2530,22 +2530,22 @@ RenderTaskDraw LayerRenderer::prepareCompositeRun(
 }
 
 void LayerRenderer::drawContents(
-    const std::vector<std::shared_ptr<ipr::metal::RenderContent>> &contents,
-    const ipr::rendering::SurfaceRef &target,
+    const std::vector<std::shared_ptr<lightmorph::metal::RenderContent>> &contents,
+    const lightmorph::rendering::SurfaceRef &target,
     const CaptureTarget *capture,
     CGPoint translation,
     std::shared_ptr<RenderContext> context,
     bool capturesPreviousContents,
     bool loadsTarget,
-    std::vector<std::shared_ptr<ipr::metal::RenderContent>> *keptPassReleases
+    std::vector<std::shared_ptr<lightmorph::metal::RenderContent>> *keptPassReleases
 ) {
     // The list's policy is Core's (`FrameBuilder::drawList`); this backend executes it.
-    DrawListExecution execution(*this, ipr::metal::texture(target), std::move(context));
-    ipr::rendering::DrawListRequest request;
+    DrawListExecution execution(*this, lightmorph::metal::texture(target), std::move(context));
+    lightmorph::rendering::DrawListRequest request;
     request.contents = &contents;
     request.target = target;
     request.capture = capture;
-    request.translation = ipr::Point{translation.x, translation.y};
+    request.translation = lightmorph::Point{translation.x, translation.y};
     request.capturesPreviousContents = capturesPreviousContents;
     request.loadsTarget = loadsTarget;
     request.keptPassReleases = keptPassReleases;
@@ -2564,18 +2564,18 @@ double LayerRenderer::FrameExecution::currentTime() {
     return CACurrentMediaTime();
 }
 
-bool LayerRenderer::FrameExecution::isSampleable(const ipr::rendering::SurfaceRef &surface) {
-    return textureIsSampleable(ipr::metal::texture(surface));
+bool LayerRenderer::FrameExecution::isSampleable(const lightmorph::rendering::SurfaceRef &surface) {
+    return textureIsSampleable(lightmorph::metal::texture(surface));
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::FrameExecution::frameTarget() {
+lightmorph::rendering::SurfaceRef LayerRenderer::FrameExecution::frameTarget() {
     const PassAttributionScope attribution(RenderPassReason::final, renderer_.renderLayer().get());
     id<MTLTexture> frameTexture = renderer_.frameTargetForDrawable(drawable_, *context_);
     return frameTexture ? renderer_.surfaces_->surface(frameTexture) : nullptr;
 }
 
 // A pooled target covering the damage draw's placed region, in the frame target's format.
-ipr::rendering::SurfaceRef LayerRenderer::FrameExecution::acquireFrameSurface(size_t width, size_t height) {
+lightmorph::rendering::SurfaceRef LayerRenderer::FrameExecution::acquireFrameSurface(size_t width, size_t height) {
     id<MTLTexture> frame = renderer_.frameTarget_;
     if (!frame || width == 0 || height == 0) {
         return nullptr;
@@ -2589,30 +2589,30 @@ ipr::rendering::SurfaceRef LayerRenderer::FrameExecution::acquireFrameSurface(si
     return damage ? renderer_.surfaces_->surface(damage) : nullptr;
 }
 
-void LayerRenderer::FrameExecution::releaseFrameSurface(const ipr::rendering::SurfaceRef &surface) {
+void LayerRenderer::FrameExecution::releaseFrameSurface(const lightmorph::rendering::SurfaceRef &surface) {
     if (surface) {
-        context_->releaseTemporaryTexture(ipr::metal::texture(surface));
+        context_->releaseTemporaryTexture(lightmorph::metal::texture(surface));
     }
 }
 
 void LayerRenderer::FrameExecution::copyFrameRegion(
-    const ipr::rendering::SurfaceRef &from,
+    const lightmorph::rendering::SurfaceRef &from,
     std::array<int32_t, 2> sourceOrigin,
-    const ipr::rendering::SurfaceRef &to,
-    ipr::rendering::PixelBounds region
+    const lightmorph::rendering::SurfaceRef &to,
+    lightmorph::rendering::PixelBounds region
 ) {
     const PassAttributionScope attribution(RenderPassReason::copy, renderer_.renderLayer().get());
     const MTLOrigin srcOrigin = MTLOriginMake(static_cast<NSUInteger>(sourceOrigin[0]), static_cast<NSUInteger>(sourceOrigin[1]), 0);
     const MTLOrigin dstOrigin = MTLOriginMake(static_cast<NSUInteger>(region.x), static_cast<NSUInteger>(region.y), 0);
     const MTLSize size = MTLSizeMake(static_cast<NSUInteger>(region.width), static_cast<NSUInteger>(region.height), 1);
-    encodeCopyPass(context_->currentCommandBuffer, context_->frameMetrics.get(), ipr::metal::texture(from), srcOrigin, size,
-        ipr::metal::texture(to), dstOrigin);
+    encodeCopyPass(context_->currentCommandBuffer, context_->frameMetrics.get(), lightmorph::metal::texture(from), srcOrigin, size,
+        lightmorph::metal::texture(to), dstOrigin);
     countBlitCopy(context_->frameMetrics.get(), size);
 }
 
 void LayerRenderer::FrameExecution::drawRootList(
-    const ipr::rendering::ContentList &contents,
-    const ipr::rendering::SurfaceRef &target,
+    const lightmorph::rendering::ContentList &contents,
+    const lightmorph::rendering::SurfaceRef &target,
     const CaptureTarget *capture
 ) {
     const PassAttributionScope attribution(RenderPassReason::final, renderer_.renderLayer().get());
@@ -2645,7 +2645,7 @@ double LayerRenderer::FrameExecution::takeUpdateTime() {
 }
 
 void LayerRenderer::FrameExecution::verifyScene() {
-    if (ipr::rendering::sceneVerificationEnabled()) {
+    if (lightmorph::rendering::sceneVerificationEnabled()) {
         renderer_.verifySceneAgainstFullWalk(renderer_.renderLayer(), context_->renderScale, context_->frameMetrics.get(), renderer_.contentExecution_);
     }
 }
@@ -2658,44 +2658,44 @@ void LayerRenderer::FrameExecution::sceneDidUpdate() {
 // The contents' facts and execution Core's content storage reads (`rendering::ContentBackend`, step
 // 4.5), in the order Core calls them.
 
-ipr::Size LayerRenderer::ContentExecution::preparedSize(const ipr::rendering::ContentHandle &content, double scale) {
+lightmorph::Size LayerRenderer::ContentExecution::preparedSize(const lightmorph::rendering::ContentHandle &content, double scale) {
     const CGSize size = rasterizer(content).preparedSize(scale);
     return {size.width, size.height};
 }
 
-ipr::Size LayerRenderer::ContentExecution::preparedRasterSize(const ipr::rendering::ContentHandle &content, double scale) {
+lightmorph::Size LayerRenderer::ContentExecution::preparedRasterSize(const lightmorph::rendering::ContentHandle &content, double scale) {
     const CGSize size = rasterizer(content).preparedRasterSize(scale);
     return {size.width, size.height};
 }
 
-std::optional<ipr::Color> LayerRenderer::ContentExecution::prepareSolidFill(const ipr::rendering::ContentHandle &content) {
+std::optional<lightmorph::Color> LayerRenderer::ContentExecution::prepareSolidFill(const lightmorph::rendering::ContentHandle &content) {
     return rasterizer(content).prepareSolidFill();
 }
 
-bool LayerRenderer::ContentExecution::isImageContent(const ipr::rendering::ContentHandle &content) {
+bool LayerRenderer::ContentExecution::isImageContent(const lightmorph::rendering::ContentHandle &content) {
     return rasterizer(content).isImageContent();
 }
 
-bool LayerRenderer::ContentExecution::requiresHighPrecisionTexture(const ipr::rendering::ContentHandle &content) {
+bool LayerRenderer::ContentExecution::requiresHighPrecisionTexture(const lightmorph::rendering::ContentHandle &content) {
     return rasterizer(content).requiresHighPrecisionTexture();
 }
 
-bool LayerRenderer::ContentExecution::rendersRegions(const ipr::rendering::ContentHandle &content) {
+bool LayerRenderer::ContentExecution::rendersRegions(const lightmorph::rendering::ContentHandle &content) {
     return rasterizer(content).rendersRegions();
 }
 
-ipr::RenderState LayerRenderer::ContentExecution::preparationState(const ipr::rendering::ContentHandle &content) {
+lightmorph::RenderState LayerRenderer::ContentExecution::preparationState(const lightmorph::rendering::ContentHandle &content) {
     return rasterizer(content).preparationState();
 }
 
-bool LayerRenderer::ContentExecution::rendersOpaque(const ipr::rendering::ContentHandle &content) {
+bool LayerRenderer::ContentExecution::rendersOpaque(const lightmorph::rendering::ContentHandle &content) {
     return rasterizer(content).rendersOpaque();
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::ContentExecution::standaloneSurface(
-    const ipr::rendering::ContentHandle &content,
-    ipr::Size targetPixelSize,
-    const ipr::RenderContext &context
+lightmorph::rendering::SurfaceRef LayerRenderer::ContentExecution::standaloneSurface(
+    const lightmorph::rendering::ContentHandle &content,
+    lightmorph::Size targetPixelSize,
+    const lightmorph::RenderContext &context
 ) {
     const PassAttributionScope attribution(RenderPassReason::content);
     RenderContext execution = context_->withLayout(context);
@@ -2703,7 +2703,7 @@ ipr::rendering::SurfaceRef LayerRenderer::ContentExecution::standaloneSurface(
     return texture ? renderer_.surfaces_->surface(texture) : nullptr;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::ContentExecution::acquireContentSurface(size_t width, size_t height, ipr::PixelFormat format) {
+lightmorph::rendering::SurfaceRef LayerRenderer::ContentExecution::acquireContentSurface(size_t width, size_t height, lightmorph::PixelFormat format) {
     const MTLPixelFormat native = pixelFormat(format);
     if (native == MTLPixelFormatInvalid || !context_) {
         return nullptr;
@@ -2713,8 +2713,8 @@ ipr::rendering::SurfaceRef LayerRenderer::ContentExecution::acquireContentSurfac
 }
 
 bool LayerRenderer::ContentExecution::drawEncodedContent(
-    const ipr::rendering::ContentHandle &content,
-    const ipr::rendering::EncodedContentDraw &draw
+    const lightmorph::rendering::ContentHandle &content,
+    const lightmorph::rendering::EncodedContentDraw &draw
 ) {
     auto *encoded = dynamic_cast<EncodedContent *>(&rasterizer(content));
     if (!encoded || !context_) {
@@ -2724,7 +2724,7 @@ bool LayerRenderer::ContentExecution::drawEncodedContent(
     return encoded->encode(draw, *context_);
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::ContentExecution::allocateContentSurface(AtlasKind kind, size_t width, size_t height) {
+lightmorph::rendering::SurfaceRef LayerRenderer::ContentExecution::allocateContentSurface(AtlasKind kind, size_t width, size_t height) {
     id<MTLTexture> texture = renderer_.newContentTexture(
         contentTextureDescriptor(pixelFormatForAtlas(kind), (NSUInteger)width, (NSUInteger)height), *context_
     );
@@ -2736,20 +2736,20 @@ ipr::rendering::SurfaceRef LayerRenderer::ContentExecution::allocateContentSurfa
     return surface;
 }
 
-void LayerRenderer::ContentExecution::clearRects(const ipr::rendering::SurfaceRef &surface, const std::vector<ipr::Rect> &rects) {
+void LayerRenderer::ContentExecution::clearRects(const lightmorph::rendering::SurfaceRef &surface, const std::vector<lightmorph::Rect> &rects) {
     std::vector<CGRect> cgRects;
     cgRects.reserve(rects.size());
     for (const auto &value : rects) {
-        cgRects.push_back(ipr::metal::rect(value));
+        cgRects.push_back(lightmorph::metal::rect(value));
     }
     renderer_.clearAtlasRects(texture(surface), cgRects, context_);
 }
 
-bool LayerRenderer::ContentExecution::overwritesFullAtlasSlot(const ipr::rendering::ContentHandle &content) const {
+bool LayerRenderer::ContentExecution::overwritesFullAtlasSlot(const lightmorph::rendering::ContentHandle &content) const {
     return content && rasterizer(content).rasterStaging() != RasterStaging::none;
 }
 
-void LayerRenderer::ContentExecution::copyContentSurface(const ipr::rendering::SurfaceRef &from, const ipr::rendering::SurfaceRef &to) {
+void LayerRenderer::ContentExecution::copyContentSurface(const lightmorph::rendering::SurfaceRef &from, const lightmorph::rendering::SurfaceRef &to) {
     id<MTLTexture> previousTexture = texture(from);
     encodeCopyPass(context_->currentCommandBuffer, context_->frameMetrics.get(), previousTexture, MTLOriginMake(0, 0, 0),
         MTLSizeMake(previousTexture.width, previousTexture.height, 1), texture(to), MTLOriginMake(0, 0, 0));
@@ -2757,11 +2757,11 @@ void LayerRenderer::ContentExecution::copyContentSurface(const ipr::rendering::S
 }
 
 bool LayerRenderer::ContentExecution::moveWindowPixels(
-    const ipr::rendering::SurfaceRef &from,
-    const ipr::rendering::SurfaceRef &to,
-    const ipr::Rect &fromWindow,
-    const ipr::Rect &toWindow,
-    const ipr::Rect &kept
+    const lightmorph::rendering::SurfaceRef &from,
+    const lightmorph::rendering::SurfaceRef &to,
+    const lightmorph::Rect &fromWindow,
+    const lightmorph::Rect &toWindow,
+    const lightmorph::Rect &kept
 ) {
     return renderer_.moveWindowPixels(texture(from), texture(to), fromWindow, toWindow, kept, *context_);
 }
@@ -2778,37 +2778,37 @@ void LayerRenderer::ContentExecution::endAtlasUpdate() {
 }
 
 void LayerRenderer::ContentExecution::rasterize(
-    const ipr::rendering::ContentHandle &content,
-    const ipr::rendering::SurfaceRef &target,
-    const ipr::Rect &targetRect,
-    const std::optional<ipr::Rect> &region,
+    const lightmorph::rendering::ContentHandle &content,
+    const lightmorph::rendering::SurfaceRef &target,
+    const lightmorph::Rect &targetRect,
+    const std::optional<lightmorph::Rect> &region,
     std::function<void(bool)> completion
 ) {
     ContentRasterizer *drawn = &rasterizer(content);
-    batch_->add(*drawn, texture(target), ipr::metal::rect(targetRect), region, *context_,
+    batch_->add(*drawn, texture(target), lightmorph::metal::rect(targetRect), region, *context_,
         [drawn, completion = std::move(completion)](bool rasterized) {
             completion(rasterized);
             drawn->didRasterize();
         });
 }
 
-void LayerRenderer::ContentExecution::retireSurface(const ipr::rendering::SurfaceRef &surface) {
+void LayerRenderer::ContentExecution::retireSurface(const lightmorph::rendering::SurfaceRef &surface) {
     renderer_.retiredAtlases_.push_back(texture(surface));
 }
 
 void LayerRenderer::ContentExecution::traceAtlasRefresh(
-    const ipr::rendering::ContentHandle &content,
-    const ipr::rendering::AtlasSlot &slot,
-    const ipr::rendering::AtlasSlotRequest &request,
+    const lightmorph::rendering::ContentHandle &content,
+    const lightmorph::rendering::AtlasSlot &slot,
+    const lightmorph::rendering::AtlasSlotRequest &request,
     bool invalidated,
     bool scaleChanged
 ) {
-    // IPR_ATLAS_TRACE=1: which slots are re-rasterized and why, on stderr.
-    static const bool traceAtlas = getenv("IPR_ATLAS_TRACE") != nullptr;
+    // LIGHTMORPH_ATLAS_TRACE=1: which slots are re-rasterized and why, on stderr.
+    static const bool traceAtlas = getenv("LIGHTMORPH_ATLAS_TRACE") != nullptr;
     if (traceAtlas) {
         auto &drawn = rasterizer(content);
         const auto &model = drawn.model();
-        traceLine("IPR_ATLAS refresh %s %s %dx%d -> %.0fx%.0f invalidated=%d scale=%d\n",
+        traceLine("LIGHTMORPH_ATLAS refresh %s %s %dx%d -> %.0fx%.0f invalidated=%d scale=%d\n",
             typeid(model).name(), drawn.isImageContent() ? "image" : "raster",
             slot.width, slot.height, request.contentSize.width, request.contentSize.height,
             invalidated ? 1 : 0, scaleChanged ? 1 : 0);
@@ -2826,9 +2826,9 @@ bool LayerRenderer::DrawListExecution::canDrawComposites() {
 }
 
 void LayerRenderer::DrawListExecution::drawCompositeRun(
-    ipr::rendering::CompositeBatcher &batcher,
-    ipr::rendering::CompositeRun &run,
-    ipr::rendering::LoadAction load
+    lightmorph::rendering::CompositeBatcher &batcher,
+    lightmorph::rendering::CompositeRun &run,
+    lightmorph::rendering::LoadAction load
 ) {
     RenderContext &context = *context_;
     RenderPassTask task = context.currentRenderTask;
@@ -2836,7 +2836,7 @@ void LayerRenderer::DrawListExecution::drawCompositeRun(
         MTLRenderPassDescriptor *renderPassDescriptor = makeRenderPassDescriptor(context.frameMetrics.get());
         renderPassDescriptor.colorAttachments[0].texture = target_;
         renderPassDescriptor.colorAttachments[0].loadAction =
-            load == ipr::rendering::LoadAction::load ? MTLLoadActionLoad : MTLLoadActionClear;
+            load == lightmorph::rendering::LoadAction::load ? MTLLoadActionLoad : MTLLoadActionClear;
         renderPassDescriptor.colorAttachments[0].clearColor = MTLClearColorMake(0.0, 0.0, 0.0, 0.0);
         renderPassDescriptor.colorAttachments[0].storeAction = MTLStoreActionStore;
         task = beginRenderPass(context.currentCommandBuffer, renderPassDescriptor, context.frameMetrics.get());
@@ -2847,32 +2847,32 @@ void LayerRenderer::DrawListExecution::drawCompositeRun(
         context.currentRenderTask = task;
     }
     // The run's draw: the batches as a Core composite run, prepared into the backend's draw.
-    std::vector<ipr::rendering::CompositeBatch> &batchStorage = task.compositeBatchStorage();
+    std::vector<lightmorph::rendering::CompositeBatch> &batchStorage = task.compositeBatchStorage();
     batcher.takeRun(run, batchStorage);
     TaskInputs inputs;
     RenderTaskDraw runDraw = renderer_.prepareCompositeRun(
-        run, ipr::rendering::compositeRunBatches(batchStorage, run), target_.pixelFormat,
+        run, lightmorph::rendering::compositeRunBatches(batchStorage, run), target_.pixelFormat,
         pipeline_, context_, (bool)task, inputs
     );
     task.drawComposite(std::move(run), inputs, std::move(runDraw));
 }
 
-void LayerRenderer::DrawListExecution::releaseSurface(const ipr::rendering::SurfaceRef &surface) {
-    context_->releaseTemporaryTexture(ipr::metal::texture(surface));
+void LayerRenderer::DrawListExecution::releaseSurface(const lightmorph::rendering::SurfaceRef &surface) {
+    context_->releaseTemporaryTexture(lightmorph::metal::texture(surface));
 }
 
-uint64_t LayerRenderer::DrawListExecution::allocatedBytes(const ipr::rendering::SurfaceRef &surface) const {
-    return ipr::metal::texture(surface).allocatedSize;
+uint64_t LayerRenderer::DrawListExecution::allocatedBytes(const lightmorph::rendering::SurfaceRef &surface) const {
+    return lightmorph::metal::texture(surface).allocatedSize;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::DrawListExecution::acquireDrawableSurface(size_t width, size_t height) {
+lightmorph::rendering::SurfaceRef LayerRenderer::DrawListExecution::acquireDrawableSurface(size_t width, size_t height) {
     id<MTLTexture> texture = context_->acquireTemporaryTexture(
         (NSUInteger)width, (NSUInteger)height, context_->intermediatePixelFormat(), MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget
     );
     return texture ? renderer_.surfaces_->surface(texture) : nullptr;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::DrawListExecution::acquireTargetSurface(size_t width, size_t height) {
+lightmorph::rendering::SurfaceRef LayerRenderer::DrawListExecution::acquireTargetSurface(size_t width, size_t height) {
     if (!target_) {
         return nullptr;
     }
@@ -2883,8 +2883,8 @@ ipr::rendering::SurfaceRef LayerRenderer::DrawListExecution::acquireTargetSurfac
 }
 
 void LayerRenderer::DrawListExecution::drawNestedList(
-    const ipr::rendering::DrawListRequest &request,
-    const std::optional<ipr::rendering::GroupSurfaceLayout> &layout
+    const lightmorph::rendering::DrawListRequest &request,
+    const std::optional<lightmorph::rendering::GroupSurfaceLayout> &layout
 ) {
     auto nested = std::make_shared<RenderContext>(*context_);
     nested->currentRenderTask = {};
@@ -2899,12 +2899,12 @@ void LayerRenderer::DrawListExecution::drawNestedList(
     );
 }
 
-bool LayerRenderer::DrawListExecution::copySurfaceRegion(const ipr::rendering::BlitStep &step) {
-    if (step.kind != ipr::rendering::BlitStepKind::copy || !ipr::rendering::isValidBlitStep(step)) {
+bool LayerRenderer::DrawListExecution::copySurfaceRegion(const lightmorph::rendering::BlitStep &step) {
+    if (step.kind != lightmorph::rendering::BlitStepKind::copy || !lightmorph::rendering::isValidBlitStep(step)) {
         return false;
     }
-    id<MTLTexture> source = ipr::metal::texture(step.source);
-    id<MTLTexture> destination = ipr::metal::texture(step.destination);
+    id<MTLTexture> source = lightmorph::metal::texture(step.source);
+    id<MTLTexture> destination = lightmorph::metal::texture(step.destination);
     if (!source || !destination || source.pixelFormat != destination.pixelFormat) {
         return false;
     }
@@ -2914,16 +2914,16 @@ bool LayerRenderer::DrawListExecution::copySurfaceRegion(const ipr::rendering::B
     return true;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::DrawListExecution::errorSurface() {
+lightmorph::rendering::SurfaceRef LayerRenderer::DrawListExecution::errorSurface() {
     return renderer_.surfaces_->surface(renderer_.errorTexture_);
 }
 
 // MARK: Groups and backdrops
 
-std::unique_ptr<ipr::rendering::RasterExecution> LayerRenderer::DrawListExecution::groupExecution(
-    const ipr::RenderContext &layout,
-    const ipr::rendering::BackdropChain *chain,
-    const ipr::rendering::SurfaceRef &chainSource
+std::unique_ptr<lightmorph::rendering::RasterExecution> LayerRenderer::DrawListExecution::groupExecution(
+    const lightmorph::RenderContext &layout,
+    const lightmorph::rendering::BackdropChain *chain,
+    const lightmorph::rendering::SurfaceRef &chainSource
 ) {
     auto context = std::make_shared<RenderContext>(context_->drawing(layout));
     context->backdropChain = chain;
@@ -2932,10 +2932,10 @@ std::unique_ptr<ipr::rendering::RasterExecution> LayerRenderer::DrawListExecutio
 }
 
 void LayerRenderer::DrawListExecution::drawGroupList(
-    const ipr::rendering::DrawListRequest &request,
-    const ipr::RenderContext &layout,
-    const ipr::rendering::BackdropChain *chain,
-    const ipr::rendering::SurfaceRef &chainSource
+    const lightmorph::rendering::DrawListRequest &request,
+    const lightmorph::RenderContext &layout,
+    const lightmorph::rendering::BackdropChain *chain,
+    const lightmorph::rendering::SurfaceRef &chainSource
 ) {
     auto context = std::make_shared<RenderContext>(context_->drawing(layout));
     context->backdropChain = chain;
@@ -2947,20 +2947,20 @@ void LayerRenderer::DrawListExecution::drawGroupList(
 }
 
 bool LayerRenderer::DrawListExecution::compositeVibrantColorMatrix(
-    const ipr::rendering::PointwiseFilterDraw &draw,
+    const lightmorph::rendering::PointwiseFilterDraw &draw,
     const DeferredGroup &group,
-    const ipr::RenderContext &layout
+    const lightmorph::RenderContext &layout
 ) {
     RenderContext groupContext = context_->drawing(layout);
     groupContext.currentRenderTask = context_->currentRenderTask;
-    if (!ipr::metal::compositeVibrantColorMatrix(draw, group, groupContext)) {
+    if (!lightmorph::metal::compositeVibrantColorMatrix(draw, group, groupContext)) {
         return false;
     }
     context_->currentRenderTask = groupContext.currentRenderTask;
     return true;
 }
 
-std::unique_ptr<ipr::rendering::ProjectionBackend> LayerRenderer::DrawListExecution::projection() {
+std::unique_ptr<lightmorph::rendering::ProjectionBackend> LayerRenderer::DrawListExecution::projection() {
     return std::make_unique<ProjectionExecution>(renderer_, context_);
 }
 
@@ -2968,36 +2968,36 @@ bool LayerRenderer::DrawListExecution::supportsImageBlocks() {
     return renderer_.shaderResources_->supportsImageBlocks();
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::DrawListExecution::acquireCaptureSurface(
+lightmorph::rendering::SurfaceRef LayerRenderer::DrawListExecution::acquireCaptureSurface(
     size_t width,
     size_t height,
-    ipr::rendering::BackdropCopyForm form
+    lightmorph::rendering::BackdropCopyForm form
 ) {
-    const MTLTextureUsage usage = form == ipr::rendering::BackdropCopyForm::Compute
+    const MTLTextureUsage usage = form == lightmorph::rendering::BackdropCopyForm::Compute
                                       ? MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite
                                       : MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
     id<MTLTexture> surface = context_->acquireTemporaryTexture(width, height, context_->intermediatePixelFormat(), usage);
     return surface ? context_->surface(surface) : nullptr;
 }
 
-bool LayerRenderer::DrawListExecution::encodeBackdropCopy(const ipr::rendering::BackdropCopy &copy) {
+bool LayerRenderer::DrawListExecution::encodeBackdropCopy(const lightmorph::rendering::BackdropCopy &copy) {
     return renderer_.encodeBackdropCopy(copy, *context_);
 }
 
 void LayerRenderer::DrawListExecution::encodeBackdropLumaMeasurement(
-    const ipr::rendering::SurfaceRef &surface,
-    const ipr::rendering::PixelBounds &region,
-    ipr::rendering::BackdropMeasureCompletion completion
+    const lightmorph::rendering::SurfaceRef &surface,
+    const lightmorph::rendering::PixelBounds &region,
+    lightmorph::rendering::BackdropMeasureCompletion completion
 ) {
     renderer_.encodeBackdropLumaMeasurement(surface, region, std::move(completion), *context_);
 }
 
-std::optional<ipr::rendering::BackdropChain> LayerRenderer::DrawListExecution::prepareGlassChain(
-    const ipr::rendering::SurfaceRef &output,
-    const ipr::rendering::PixelBounds &rect,
-    const ipr::rendering::VariableBlurChain &chain
+std::optional<lightmorph::rendering::BackdropChain> LayerRenderer::DrawListExecution::prepareGlassChain(
+    const lightmorph::rendering::SurfaceRef &output,
+    const lightmorph::rendering::PixelBounds &rect,
+    const lightmorph::rendering::VariableBlurChain &chain
 ) {
-    id<MTLTexture> outputTexture = ipr::metal::texture(output);
+    id<MTLTexture> outputTexture = lightmorph::metal::texture(output);
     // Over the buffer rect, whose origin is the output's texel (0, 0).
     SubcontentRegion region = {};
     const float rectWidth = (float)rect.width;
@@ -3013,17 +3013,17 @@ std::optional<ipr::rendering::BackdropChain> LayerRenderer::DrawListExecution::p
     return prepareBlurMipmap(region, outputTexture, false, chain, *context_);
 }
 
-void LayerRenderer::DrawListExecution::retainForPersistentUse(const ipr::rendering::SurfaceRef &surface) {
-    id<MTLTexture> texture = ipr::metal::texture(surface);
+void LayerRenderer::DrawListExecution::retainForPersistentUse(const lightmorph::rendering::SurfaceRef &surface) {
+    id<MTLTexture> texture = lightmorph::metal::texture(surface);
     if (renderer_.texturePool_->removeTextureForPersistentUse(texture)) {
-        renderer_.surfaces_->setLifetime(texture, ipr::rendering::SurfaceLifetime::persistent);
+        renderer_.surfaces_->setLifetime(texture, lightmorph::rendering::SurfaceLifetime::persistent);
     }
 }
 
-void LayerRenderer::DrawListExecution::returnFromPersistentUse(const ipr::rendering::SurfaceRef &surface) {
-    id<MTLTexture> texture = ipr::metal::texture(surface);
+void LayerRenderer::DrawListExecution::returnFromPersistentUse(const lightmorph::rendering::SurfaceRef &surface) {
+    id<MTLTexture> texture = lightmorph::metal::texture(surface);
     renderer_.texturePool_->returnTextureFromPersistentUse(texture);
-    renderer_.surfaces_->setLifetime(texture, ipr::rendering::SurfaceLifetime::frame);
+    renderer_.surfaces_->setLifetime(texture, lightmorph::rendering::SurfaceLifetime::frame);
 }
 
 // MARK: Corner masks
@@ -3031,8 +3031,8 @@ void LayerRenderer::DrawListExecution::returnFromPersistentUse(const ipr::render
 namespace {
 
 /// The shader vertices of a Core corner mask draw (`shader::CornerMaskVertex`, three float pairs).
-std::vector<ipr::shader::CornerMaskVertex> cornerMaskVertices(const ipr::rendering::CornerMaskDraw &draw) {
-    std::vector<ipr::shader::CornerMaskVertex> vertices;
+std::vector<lightmorph::shader::CornerMaskVertex> cornerMaskVertices(const lightmorph::rendering::CornerMaskDraw &draw) {
+    std::vector<lightmorph::shader::CornerMaskVertex> vertices;
     vertices.reserve(draw.vertices.size());
     for (const auto &vertex : draw.vertices) {
         vertices.push_back({simd_make_float2(vertex.position[0], vertex.position[1]),
@@ -3042,7 +3042,7 @@ std::vector<ipr::shader::CornerMaskVertex> cornerMaskVertices(const ipr::renderi
     return vertices;
 }
 
-ipr::shader::CornerMaskParameters cornerMaskParameters(const ipr::rendering::CornerMaskDraw &draw) {
+lightmorph::shader::CornerMaskParameters cornerMaskParameters(const lightmorph::rendering::CornerMaskDraw &draw) {
     return {
         simd_make_float2(draw.blend[0], draw.blend[1]),
         draw.continuous ? 1u : 0u,
@@ -3071,8 +3071,8 @@ bool LayerRenderer::DrawListExecution::hasAliasedCornerMaskPipelines() {
     return copyPipeline && restorePipeline;
 }
 
-bool LayerRenderer::DrawListExecution::hasPackedCornerMaskPipelines(ipr::rendering::CornerMaskRestore restore) {
-    const bool programmable = restore == ipr::rendering::CornerMaskRestore::texture;
+bool LayerRenderer::DrawListExecution::hasPackedCornerMaskPipelines(lightmorph::rendering::CornerMaskRestore restore) {
+    const bool programmable = restore == lightmorph::rendering::CornerMaskRestore::texture;
     id<MTLRenderPipelineState> pipeline =
         renderer_.cornerMaskPipeline(target_.pixelFormat, programmable ? CornerMaskRestore::Texture : CornerMaskRestore::Multiply);
     id<MTLRenderPipelineState> addPipeline = programmable ? nil : renderer_.cornerMaskPipeline(target_.pixelFormat, CornerMaskRestore::Add);
@@ -3081,7 +3081,7 @@ bool LayerRenderer::DrawListExecution::hasPackedCornerMaskPipelines(ipr::renderi
     return pipeline && (programmable || addPipeline) && savePipeline;
 }
 
-ipr::rendering::OpenPassIdentity LayerRenderer::DrawListExecution::openPass() const {
+lightmorph::rendering::OpenPassIdentity LayerRenderer::DrawListExecution::openPass() const {
     return context_->currentRenderTask.identity();
 }
 
@@ -3105,10 +3105,10 @@ bool LayerRenderer::DrawListExecution::openLoadingPass() {
     return true;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::DrawListExecution::saveCornerRegions(
+lightmorph::rendering::SurfaceRef LayerRenderer::DrawListExecution::saveCornerRegions(
     size_t width,
     size_t height,
-    const std::vector<ipr::rendering::CornerMaskSave> &corners,
+    const std::vector<lightmorph::rendering::CornerMaskSave> &corners,
     uint64_t savedPixels
 ) {
     id<MTLTexture> texture = target_;
@@ -3151,11 +3151,11 @@ ipr::rendering::SurfaceRef LayerRenderer::DrawListExecution::saveCornerRegions(
     });
     saveTask.end();
     recordDraw(context_->frameMetrics.get(), savePipeline, static_cast<uint32_t>(saves.size()), savedPixels);
-    recordTextureRead(texture, ipr::rendering::AttachmentRead::sample);
+    recordTextureRead(texture, lightmorph::rendering::AttachmentRead::sample);
     return context_->surface(saved);
 }
 
-bool LayerRenderer::DrawListExecution::encodeCornerMaskIndices(const ipr::rendering::CornerMaskIndices &indices) {
+bool LayerRenderer::DrawListExecution::encodeCornerMaskIndices(const lightmorph::rendering::CornerMaskIndices &indices) {
     if (indices.encoded) {
         return true;
     }
@@ -3171,7 +3171,7 @@ bool LayerRenderer::DrawListExecution::encodeCornerMaskIndices(const ipr::render
     return true;
 }
 
-void LayerRenderer::DrawListExecution::drawCornerMaskCopy(const ipr::rendering::CornerMaskDraw &draw) {
+void LayerRenderer::DrawListExecution::drawCornerMaskCopy(const lightmorph::rendering::CornerMaskDraw &draw) {
     id<MTLRenderPipelineState> pipeline = renderer_.cornerMaskPipeline(target_.pixelFormat, CornerMaskRestore::Copy);
     id<MTLBuffer> indexBuffer = (__bridge id<MTLBuffer>)draw.indices->encoded.get();
     const simd_float4 projection = simd_make_float4(draw.projection[0], draw.projection[1], draw.projection[2], draw.projection[3]);
@@ -3190,14 +3190,14 @@ void LayerRenderer::DrawListExecution::drawCornerMaskCopy(const ipr::rendering::
 }
 
 void LayerRenderer::DrawListExecution::drawCornerMaskRestore(
-    const ipr::rendering::CornerMaskDraw &draw,
-    const ipr::rendering::SurfaceRef &savedSurface
+    const lightmorph::rendering::CornerMaskDraw &draw,
+    const lightmorph::rendering::SurfaceRef &savedSurface
 ) {
     id<MTLBuffer> indexBuffer = (__bridge id<MTLBuffer>)draw.indices->encoded.get();
     const simd_float4 projection = simd_make_float4(draw.projection[0], draw.projection[1], draw.projection[2], draw.projection[3]);
     const shader::CornerMaskParameters parameters = cornerMaskParameters(draw);
     const NSUInteger indexCount = draw.indices->indices.size();
-    if (draw.restore == ipr::rendering::CornerMaskRestore::attachment) {
+    if (draw.restore == lightmorph::rendering::CornerMaskRestore::attachment) {
         id<MTLRenderPipelineState> pipeline = renderer_.cornerMaskPipeline(target_.pixelFormat, CornerMaskRestore::Attachment);
         context_->currentRenderTask.draw([pipeline, vertices = cornerMaskVertices(draw), indexBuffer, indexCount, projection, parameters](
                                              id<MTLRenderCommandEncoder> encoder, const TaskPlacement &) {
@@ -3211,11 +3211,11 @@ void LayerRenderer::DrawListExecution::drawCornerMaskRestore(
         recordDraw(context_->frameMetrics.get(), pipeline, draw.quadCount, draw.pixels);
         return;
     }
-    const bool programmable = draw.restore == ipr::rendering::CornerMaskRestore::texture;
+    const bool programmable = draw.restore == lightmorph::rendering::CornerMaskRestore::texture;
     id<MTLRenderPipelineState> pipeline =
         renderer_.cornerMaskPipeline(target_.pixelFormat, programmable ? CornerMaskRestore::Texture : CornerMaskRestore::Multiply);
     id<MTLRenderPipelineState> addPipeline = programmable ? nil : renderer_.cornerMaskPipeline(target_.pixelFormat, CornerMaskRestore::Add);
-    id<MTLTexture> saved = ipr::metal::texture(savedSurface);
+    id<MTLTexture> saved = lightmorph::metal::texture(savedSurface);
     const MTLScissorRect clip{draw.scissor[0], draw.scissor[1], draw.scissor[2], draw.scissor[3]};
     const MTLScissorRect whole{draw.restoredScissor[0], draw.restoredScissor[1], draw.restoredScissor[2], draw.restoredScissor[3]};
     context_->currentRenderTask.draw({saved}, [pipeline, addPipeline, saved, vertices = cornerMaskVertices(draw), indexBuffer, indexCount,
@@ -3243,17 +3243,17 @@ void LayerRenderer::DrawListExecution::traceAccumulatedCapture(
     const CaptureTarget &capture,
     size_t firstPass,
     size_t index,
-    const ipr::rendering::SurfaceRef &accumulated,
-    const ipr::rendering::PixelEdges &held
+    const lightmorph::rendering::SurfaceRef &accumulated,
+    const lightmorph::rendering::PixelEdges &held
 ) {
     const auto &metrics = context_->frameMetrics;
     const LayerRef groupLayer = group.layer.lock();
-    id<MTLTexture> accumulatedTexture = ipr::metal::texture(accumulated);
+    id<MTLTexture> accumulatedTexture = lightmorph::metal::texture(accumulated);
     const bool singleReader = group.capturesBackdrop && !group.projection && group.children.empty();
     const auto region = captureRegionPx(group, capture, context_->renderScale);
     const auto needed = region.value_or(simd_make_float4(0, 0, 0, 0));
     traceLine(
-        "IPR_CAPTURE sequence=%llu firstPass=%zu endPass=%zu layer=%llu instance=%zu "
+        "LIGHTMORPH_CAPTURE sequence=%llu firstPass=%zu endPass=%zu layer=%llu instance=%zu "
         "width=%.0f height=%.0f allocatedWidth=%lu allocatedHeight=%lu "
         "minX=%.0f minY=%.0f maxX=%.0f maxY=%.0f singleReader=%d "
         "projected=%d prefixIndex=%zu children=%zu boundedWidth=%.0f boundedHeight=%.0f\n",
@@ -3288,8 +3288,8 @@ void LayerRenderer::DrawListExecution::traceGroup(
 ) {
     const LayerRef groupLayer = group.layer.lock();
     const auto &metrics = context_->frameMetrics;
-    const auto pixels = rect(ipr::rendering::rasterRectInPixels(group.rasterRect, context_->renderScale));
-    traceLine("IPR_GROUP %s '%s' %.0fx%.0f encoders=+%llu filters=+%llu targetSegments=%llu children=%zu filterCount=%zu %s%s\n",
+    const auto pixels = rect(lightmorph::rendering::rasterRectInPixels(group.rasterRect, context_->renderScale));
+    traceLine("LIGHTMORPH_GROUP %s '%s' %.0fx%.0f encoders=+%llu filters=+%llu targetSegments=%llu children=%zu filterCount=%zu %s%s\n",
         accumulates ? "nested" : "list", groupLayer->name().value_or("").c_str(), pixels.size.width, pixels.size.height,
         (unsigned long long)(metrics ? metrics->renderEncoders - encodersBefore : 0),
         (unsigned long long)(metrics ? metrics->filterApplications - filtersBefore : 0),
@@ -3303,39 +3303,39 @@ void LayerRenderer::DrawListExecution::traceGroup(
 // Backend traversal execution (`rendering::FrameTraversalBackend`).
 // Each builds its execution context from the builder's Core context only when it draws.
 
-std::unique_ptr<ipr::rendering::RasterExecution> LayerRenderer::TraversalBackend::rasterExecution(const ipr::RenderContext &context) {
+std::unique_ptr<lightmorph::rendering::RasterExecution> LayerRenderer::TraversalBackend::rasterExecution(const lightmorph::RenderContext &context) {
     return std::make_unique<OffscreenExecution>(renderer_, renderer_.executionContext(context));
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::TraversalBackend::transparentSurface() {
+lightmorph::rendering::SurfaceRef LayerRenderer::TraversalBackend::transparentSurface() {
     return renderer_.transparentTexture_ ? renderer_.surfaces_->surface(renderer_.transparentTexture_) : nullptr;
 }
 
-uint64_t LayerRenderer::TraversalBackend::allocatedBytes(const ipr::rendering::SurfaceRef &surface) const {
-    return ipr::metal::texture(surface).allocatedSize;
+uint64_t LayerRenderer::TraversalBackend::allocatedBytes(const lightmorph::rendering::SurfaceRef &surface) const {
+    return lightmorph::metal::texture(surface).allocatedSize;
 }
 
-bool LayerRenderer::TraversalBackend::retainSurfaceForCache(const ipr::rendering::SurfaceRef &surface) {
-    id<MTLTexture> texture = ipr::metal::texture(surface);
+bool LayerRenderer::TraversalBackend::retainSurfaceForCache(const lightmorph::rendering::SurfaceRef &surface) {
+    id<MTLTexture> texture = lightmorph::metal::texture(surface);
     if (!renderer_.texturePool_->removeTextureForPersistentUse(texture)) {
         return false;
     }
-    renderer_.surfaces_->setLifetime(texture, ipr::rendering::SurfaceLifetime::persistent);
-    recordTextureRead(texture, ipr::rendering::AttachmentRead::retain);
+    renderer_.surfaces_->setLifetime(texture, lightmorph::rendering::SurfaceLifetime::persistent);
+    recordTextureRead(texture, lightmorph::rendering::AttachmentRead::retain);
     return true;
 }
 
-std::unique_ptr<ipr::rendering::ProjectionBackend> LayerRenderer::TraversalBackend::projection() {
+std::unique_ptr<lightmorph::rendering::ProjectionBackend> LayerRenderer::TraversalBackend::projection() {
     return std::make_unique<ProjectionExecution>(renderer_, std::make_shared<RenderContext>(renderer_.traversalRoot_));
 }
 
 // MARK: - Projection execution
 
-std::shared_ptr<RenderContext> LayerRenderer::ProjectionExecution::execution(const ipr::RenderContext &layout) const {
+std::shared_ptr<RenderContext> LayerRenderer::ProjectionExecution::execution(const lightmorph::RenderContext &layout) const {
     return std::make_shared<RenderContext>(base_->drawing(layout));
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::ProjectionExecution::acquireSurface(size_t width, size_t height, const ipr::RenderContext &layout) {
+lightmorph::rendering::SurfaceRef LayerRenderer::ProjectionExecution::acquireSurface(size_t width, size_t height, const lightmorph::RenderContext &layout) {
     const auto context = execution(layout);
     id<MTLTexture> texture = context->acquireTemporaryTexture(
         width, height, context->intermediatePixelFormat(), MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget
@@ -3343,83 +3343,83 @@ ipr::rendering::SurfaceRef LayerRenderer::ProjectionExecution::acquireSurface(si
     return texture ? renderer_.surfaces_->surface(texture) : nullptr;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::ProjectionExecution::acquireMipmappedSurface(
+lightmorph::rendering::SurfaceRef LayerRenderer::ProjectionExecution::acquireMipmappedSurface(
     size_t width,
     size_t height,
-    const ipr::rendering::SurfaceRef &source,
-    const ipr::RenderContext &layout
+    const lightmorph::rendering::SurfaceRef &source,
+    const lightmorph::RenderContext &layout
 ) {
     const auto context = execution(layout);
-    id<MTLTexture> mip = context->acquireMipmappedTexture(width, height, ipr::metal::texture(source).pixelFormat, MTLTextureUsageShaderRead);
+    id<MTLTexture> mip = context->acquireMipmappedTexture(width, height, lightmorph::metal::texture(source).pixelFormat, MTLTextureUsageShaderRead);
     return mip ? context->surface(mip) : nullptr;
 }
 
 void LayerRenderer::ProjectionExecution::encodeMipmapChain(
-    std::vector<ipr::rendering::BlitStep> steps,
+    std::vector<lightmorph::rendering::BlitStep> steps,
     size_t copyWidth,
     size_t copyHeight,
-    const ipr::rendering::SurfaceRef &mip,
-    const ipr::RenderContext &layout
+    const lightmorph::rendering::SurfaceRef &mip,
+    const lightmorph::RenderContext &layout
 ) {
     const auto context = execution(layout);
     encodeBlitSteps(context->currentCommandBuffer, context->frameMetrics.get(), std::move(steps));
     countBlitCopy(context->frameMetrics.get(), MTLSizeMake(copyWidth, copyHeight, 1));
-    countMipmapGeneration(context->frameMetrics.get(), ipr::metal::texture(mip));
+    countMipmapGeneration(context->frameMetrics.get(), lightmorph::metal::texture(mip));
 }
 
-void LayerRenderer::ProjectionExecution::releaseSurface(const ipr::rendering::SurfaceRef &surface, const ipr::RenderContext &layout) {
-    execution(layout)->releaseTemporaryTexture(ipr::metal::texture(surface));
+void LayerRenderer::ProjectionExecution::releaseSurface(const lightmorph::rendering::SurfaceRef &surface, const lightmorph::RenderContext &layout) {
+    execution(layout)->releaseTemporaryTexture(lightmorph::metal::texture(surface));
 }
 
-bool LayerRenderer::ProjectionExecution::canDrawProjection(const ipr::RenderContext &layout) {
+bool LayerRenderer::ProjectionExecution::canDrawProjection(const lightmorph::RenderContext &layout) {
     return renderer_.projectionPipelineForFormat(execution(layout)->intermediatePixelFormat()) != nil;
 }
 
 void LayerRenderer::ProjectionExecution::drawProjection(
-    const ipr::rendering::SurfaceRef &target,
-    const ipr::rendering::ProjectionDraw &draw,
-    const ipr::RenderContext &layout
+    const lightmorph::rendering::SurfaceRef &target,
+    const lightmorph::rendering::ProjectionDraw &draw,
+    const lightmorph::RenderContext &layout
 ) {
     renderer_.encodeProjection(target, draw, *execution(layout));
 }
 
 void LayerRenderer::ProjectionExecution::drawList(
-    const ipr::rendering::ContentList &contents,
-    const ipr::rendering::SurfaceRef &target,
+    const lightmorph::rendering::ContentList &contents,
+    const lightmorph::rendering::SurfaceRef &target,
     const CaptureTarget *capture,
-    const ipr::RenderContext &layout
+    const lightmorph::RenderContext &layout
 ) {
     renderer_.drawContents(contents, target, capture, CGPointZero, execution(layout), true);
 }
 
-bool LayerRenderer::ProjectionExecution::canDrawMesh(const ipr::RenderContext &layout) {
+bool LayerRenderer::ProjectionExecution::canDrawMesh(const lightmorph::RenderContext &layout) {
     return renderer_.meshPipelineForFormat(execution(layout)->intermediatePixelFormat()) != nil;
 }
 
 void LayerRenderer::ProjectionExecution::drawMesh(
-    const ipr::rendering::SurfaceRef &target,
-    const ipr::rendering::MeshDraw &draw,
-    const ipr::RenderContext &layout
+    const lightmorph::rendering::SurfaceRef &target,
+    const lightmorph::rendering::MeshDraw &draw,
+    const lightmorph::RenderContext &layout
 ) {
     renderer_.encodeMesh(target, draw, *execution(layout));
 }
 
-std::unique_ptr<ipr::rendering::DrawListBackend> LayerRenderer::ProjectionExecution::groupLists(const ipr::RenderContext &layout) {
+std::unique_ptr<lightmorph::rendering::DrawListBackend> LayerRenderer::ProjectionExecution::groupLists(const lightmorph::RenderContext &layout) {
     return std::make_unique<DrawListExecution>(renderer_, nil, execution(layout));
 }
 
 std::shared_ptr<RenderContent> LayerRenderer::ProjectionExecution::materializeSolidFill(
     const std::shared_ptr<RenderContent> &content,
-    const ipr::RenderContext &layout
+    const lightmorph::RenderContext &layout
 ) {
     return renderer_.materializeSolidFill(content, *execution(layout));
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::ProjectionExecution::errorSurface() {
+lightmorph::rendering::SurfaceRef LayerRenderer::ProjectionExecution::errorSurface() {
     return renderer_.surfaces_->surface(renderer_.errorTexture_);
 }
 
-ipr::FrameMetrics *LayerRenderer::ProjectionExecution::frameMetrics() {
+lightmorph::FrameMetrics *LayerRenderer::ProjectionExecution::frameMetrics() {
     return base_->frameMetrics.get();
 }
 
@@ -3427,14 +3427,14 @@ void LayerRenderer::ProjectionExecution::traceCaptureMap(
     const DeferredGroup &group,
     const CaptureTarget &capture,
     size_t firstPass,
-    const ipr::Rect &bounds,
+    const lightmorph::Rect &bounds,
     const std::shared_ptr<RenderContent> &output,
     double renderScale
 ) {
     const auto layer = group.layer.lock();
     const auto metrics = base_->frameMetrics;
     traceLine(
-        "IPR_CAPTURE_MAP sequence=%llu firstPass=%zu endPass=%zu layer=%llu instance=%zu "
+        "LIGHTMORPH_CAPTURE_MAP sequence=%llu firstPass=%zu endPass=%zu layer=%llu instance=%zu "
         "sourceWidth=%.0f sourceHeight=%.0f boundX=%.3f boundY=%.3f boundWidth=%.3f boundHeight=%.3f "
         "outputWidth=%.0f outputHeight=%.0f renderScale=%.3f\n",
         (unsigned long long)(renderer_.metricsSequence_ + 1),
@@ -3454,7 +3454,7 @@ void LayerRenderer::ProjectionExecution::traceCaptureMap(
     );
 }
 
-ipr::rendering::ShadowBackend &LayerRenderer::TraversalBackend::shadows() {
+lightmorph::rendering::ShadowBackend &LayerRenderer::TraversalBackend::shadows() {
     return renderer_.shadowExecution_;
 }
 
@@ -3462,11 +3462,11 @@ double LayerRenderer::ShadowExecution::clock() {
     return CACurrentMediaTime();
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::ShadowExecution::createMaskSurface(
+lightmorph::rendering::SurfaceRef LayerRenderer::ShadowExecution::createMaskSurface(
     const std::vector<uint8_t> &pixels,
     int width,
     int height,
-    ipr::FrameMetrics *metrics
+    lightmorph::FrameMetrics *metrics
 ) {
     id<MTLTexture> texture = createMaskTexture(renderer_.device_, pixels, width, height);
     if (!texture) {
@@ -3477,15 +3477,15 @@ ipr::rendering::SurfaceRef LayerRenderer::ShadowExecution::createMaskSurface(
 }
 
 bool LayerRenderer::ShadowExecution::prepareShadowMesh(
-    const ipr::rendering::ShadowDraw &draw,
+    const lightmorph::rendering::ShadowDraw &draw,
     DiagnosticGate &,
-    ipr::FrameMetrics *metrics
+    lightmorph::FrameMetrics *metrics
 ) {
     // `encodedShadowMesh` reports a failed allocation through the builder's shadow gate, the gate Core passes.
     return renderer_.encodedShadowMesh(draw, metrics) != nullptr;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::ShadowExecution::createShadowLookupSurface(ipr::FrameMetrics *metrics) {
+lightmorph::rendering::SurfaceRef LayerRenderer::ShadowExecution::createShadowLookupSurface(lightmorph::FrameMetrics *metrics) {
     id<MTLTexture> texture = createShadowGaussianTexture(renderer_.device_);
     if (!texture) {
         return nullptr;
@@ -3494,9 +3494,9 @@ ipr::rendering::SurfaceRef LayerRenderer::ShadowExecution::createShadowLookupSur
     return renderer_.surfaces_->surface(texture);
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::TraversalBackend::createGradientColorMapSurface(
-    const ipr::rendering::GradientColorMap &map,
-    ipr::FrameMetrics *metrics
+lightmorph::rendering::SurfaceRef LayerRenderer::TraversalBackend::createGradientColorMapSurface(
+    const lightmorph::rendering::GradientColorMap &map,
+    lightmorph::FrameMetrics *metrics
 ) {
     id<MTLTexture> texture = createGradientColorMapTexture(renderer_.device_, map);
     if (!texture) {
@@ -3513,11 +3513,11 @@ id<MTLTexture> LayerRenderer::gradientNoiseTexture() {
     return gradientNoiseTexture_;
 }
 
-ipr::rendering::ContentBackend &LayerRenderer::TraversalBackend::contents() {
+lightmorph::rendering::ContentBackend &LayerRenderer::TraversalBackend::contents() {
     return renderer_.contentExecution_;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::TraversalBackend::errorSurface() {
+lightmorph::rendering::SurfaceRef LayerRenderer::TraversalBackend::errorSurface() {
     return renderer_.surfaces_->surface(renderer_.errorTexture_);
 }
 
@@ -3526,24 +3526,24 @@ ipr::rendering::SurfaceRef LayerRenderer::TraversalBackend::errorSurface() {
 // One raster's draw list, filter chain, and output copy in one Metal context
 // (`rendering::RasterExecution`); policy belongs to the frame builder.
 
-std::optional<FilterOutput> LayerRenderer::OffscreenExecution::applyFilter(const std::shared_ptr<ipr::Filter> &filter, const FilterInputs &inputs) {
+std::optional<FilterOutput> LayerRenderer::OffscreenExecution::applyFilter(const std::shared_ptr<lightmorph::Filter> &filter, const FilterInputs &inputs) {
     return renderer_.applyFilter(filter, inputs, *context_);
 }
 
 std::optional<FilterOutput> LayerRenderer::OffscreenExecution::drawColorMatrix(
-    const ipr::rendering::FilterChainNode &node,
+    const lightmorph::rendering::FilterChainNode &node,
     const RenderContent &input,
     bool inPlace
 ) {
     return emitColorMatrixNode(node, input, *context_, inPlace);
 }
 
-void LayerRenderer::OffscreenExecution::releaseSurface(const ipr::rendering::SurfaceRef &surface) {
-    context_->releaseTemporaryTexture(ipr::metal::texture(surface));
+void LayerRenderer::OffscreenExecution::releaseSurface(const lightmorph::rendering::SurfaceRef &surface) {
+    context_->releaseTemporaryTexture(lightmorph::metal::texture(surface));
 }
 
-bool LayerRenderer::OffscreenExecution::isPlaceholderSurface(const ipr::rendering::SurfaceRef &surface) const {
-    return ipr::metal::texture(surface) == renderer_.transparentTexture_;
+bool LayerRenderer::OffscreenExecution::isPlaceholderSurface(const lightmorph::rendering::SurfaceRef &surface) const {
+    return lightmorph::metal::texture(surface) == renderer_.transparentTexture_;
 }
 
 bool LayerRenderer::OffscreenExecution::supportsProgrammableBlending() const {
@@ -3555,7 +3555,7 @@ bool LayerRenderer::OffscreenExecution::supportsProgrammableBlending() const {
 #endif
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::acquireRasterSurface() {
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::acquireRasterSurface() {
     id<MTLTexture> texture = context_->acquireTemporaryTexture(
         (size_t)context_->drawablePixelSize.width,
         (size_t)context_->drawablePixelSize.height,
@@ -3566,27 +3566,27 @@ ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::acquireRasterSurfa
 }
 
 void LayerRenderer::OffscreenExecution::drawList(
-    const ipr::rendering::ContentList &contents,
-    const ipr::rendering::SurfaceRef &target,
+    const lightmorph::rendering::ContentList &contents,
+    const lightmorph::rendering::SurfaceRef &target,
     const CaptureTarget *capture
 ) {
     renderer_.drawContents(contents, target, capture, CGPointZero, context_);
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::copyOutput(const ipr::rendering::OutputCopy &copy) {
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::copyOutput(const lightmorph::rendering::OutputCopy &copy) {
     return renderer_.copyOutputPixels(copy, *context_);
 }
 
 // MARK: SDF
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::acquireFieldSurface(size_t width, size_t height) {
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::acquireFieldSurface(size_t width, size_t height) {
     id<MTLTexture> texture = context_->acquireTemporaryTexture(
         (NSUInteger)width, (NSUInteger)height, MTLPixelFormatRGBA16Float, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead
     );
     return texture ? renderer_.surfaces_->surface(texture) : nullptr;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::allocateRetainedFieldSurface(const ipr::rendering::PixelBounds &allocation) {
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::allocateRetainedFieldSurface(const lightmorph::rendering::PixelBounds &allocation) {
     if (allocation.width <= 0 || allocation.height <= 0) {
         return nullptr;
     }
@@ -3603,64 +3603,64 @@ ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::allocateRetainedFi
         return nullptr;
     }
     acquired.label = @"sdf-node-retain-surface";
-    const ipr::rendering::SurfaceRef surface = renderer_.surfaces_->checkOut(acquired, width, height);
+    const lightmorph::rendering::SurfaceRef surface = renderer_.surfaces_->checkOut(acquired, width, height);
     if (!surface || !renderer_.texturePool_->removeTextureForPersistentUse(acquired)) {
         renderer_.texturePool_->releaseTexture(acquired);
         renderer_.surfaces_->checkIn(acquired);
         return nullptr;
     }
-    renderer_.surfaces_->setLifetime(acquired, ipr::rendering::SurfaceLifetime::persistent);
+    renderer_.surfaces_->setLifetime(acquired, lightmorph::rendering::SurfaceLifetime::persistent);
     return surface;
 }
 
-bool LayerRenderer::OffscreenExecution::drawSDFField(const ipr::rendering::SDFFieldDraw &draw, const ipr::rendering::SurfaceRef &target) {
-    return ipr::metal::drawSDFField(draw, texture(target), *context_);
+bool LayerRenderer::OffscreenExecution::drawSDFField(const lightmorph::rendering::SDFFieldDraw &draw, const lightmorph::rendering::SurfaceRef &target) {
+    return lightmorph::metal::drawSDFField(draw, texture(target), *context_);
 }
 
-ipr::DestinationPrecision LayerRenderer::OffscreenExecution::destinationPrecision() const {
-    return ipr::metal::destinationPrecision(context_->destinationPixelFormat);
+lightmorph::DestinationPrecision LayerRenderer::OffscreenExecution::destinationPrecision() const {
+    return lightmorph::metal::destinationPrecision(context_->destinationPixelFormat);
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::prepareBlurSource(
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::prepareBlurSource(
     const RenderContent &input,
-    const ipr::rendering::PixelBounds &bounds
+    const lightmorph::rendering::PixelBounds &bounds
 ) {
-    return ipr::metal::prepareBlurSourceSurface(input, bounds, *context_);
+    return lightmorph::metal::prepareBlurSourceSurface(input, bounds, *context_);
 }
 
-ipr::rendering::BlurCapabilities LayerRenderer::OffscreenExecution::blurCapabilities() const {
+lightmorph::rendering::BlurCapabilities LayerRenderer::OffscreenExecution::blurCapabilities() const {
     ShaderResources *resources = context_->shaderResources.get();
-    return resources ? ipr::metal::blurCapabilities(*resources) : ipr::rendering::BlurCapabilities{};
+    return resources ? lightmorph::metal::blurCapabilities(*resources) : lightmorph::rendering::BlurCapabilities{};
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawBlur(const ipr::rendering::BlurDraw &blur) {
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawBlur(const lightmorph::rendering::BlurDraw &blur) {
     std::string failure;
-    ipr::rendering::SurfaceRef output = ipr::metal::drawBlurSurface(blur, *context_, failure);
+    lightmorph::rendering::SurfaceRef output = lightmorph::metal::drawBlurSurface(blur, *context_, failure);
     if (!output && !failure.empty()) {
-        renderer_.blurGate_.report(ipr::DiagnosticLevel::Error, "LayerRenderer", failure);
+        renderer_.blurGate_.report(lightmorph::DiagnosticLevel::Error, "LayerRenderer", failure);
     } else if (output) {
         renderer_.blurGate_.reset();
     }
     return output;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawVariableBlur(const ipr::rendering::VariableBlurDraw &draw) {
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawVariableBlur(const lightmorph::rendering::VariableBlurDraw &draw) {
     std::string failure;
-    ipr::rendering::SurfaceRef output = ipr::metal::drawVariableBlurSurface(draw, *context_, failure);
+    lightmorph::rendering::SurfaceRef output = lightmorph::metal::drawVariableBlurSurface(draw, *context_, failure);
     if (!output && !failure.empty()) {
-        renderer_.blurGate_.report(ipr::DiagnosticLevel::Error, "LayerRenderer", failure);
+        renderer_.blurGate_.report(lightmorph::DiagnosticLevel::Error, "LayerRenderer", failure);
     }
     return output;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawPointwiseFilter(const ipr::rendering::PointwiseFilterDraw &draw) {
-    return ipr::metal::drawPointwiseFilterSurface(draw, *context_);
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawPointwiseFilter(const lightmorph::rendering::PointwiseFilterDraw &draw) {
+    return lightmorph::metal::drawPointwiseFilterSurface(draw, *context_);
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::colorMapSurface(const std::shared_ptr<const ipr::ImageSource> &source) {
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::colorMapSurface(const std::shared_ptr<const lightmorph::ImageSource> &source) {
     return renderer_.frameBuilder_.colorMapSurface(
         source,
-        [&](uint32_t width, uint32_t height, std::span<const uint8_t> pixels) -> ipr::rendering::SurfaceRef {
+        [&](uint32_t width, uint32_t height, std::span<const uint8_t> pixels) -> lightmorph::rendering::SurfaceRef {
             id<MTLTexture> texture = createColorMapTexture(renderer_.device_, width, height, pixels);
             if (!texture) {
                 return nullptr;
@@ -3671,34 +3671,34 @@ ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::colorMapSurface(co
     );
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawGlassBackground(
-    const ipr::rendering::GlassBackgroundFilterDraw &draw
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawGlassBackground(
+    const lightmorph::rendering::GlassBackgroundFilterDraw &draw
 ) {
     std::string failure;
-    ipr::rendering::SurfaceRef output = ipr::metal::drawGlassBackgroundSurface(draw, *context_, failure);
+    lightmorph::rendering::SurfaceRef output = lightmorph::metal::drawGlassBackgroundSurface(draw, *context_, failure);
     if (!output && !failure.empty()) {
-        renderer_.blurGate_.report(ipr::DiagnosticLevel::Error, "LayerRenderer", failure);
+        renderer_.blurGate_.report(lightmorph::DiagnosticLevel::Error, "LayerRenderer", failure);
     }
     return output;
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawGlassForeground(
-    const ipr::rendering::GlassForegroundFilterDraw &draw
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawGlassForeground(
+    const lightmorph::rendering::GlassForegroundFilterDraw &draw
 ) {
     std::string failure;
-    return ipr::metal::drawGlassForegroundSurface(draw, *context_, failure);
+    return lightmorph::metal::drawGlassForegroundSurface(draw, *context_, failure);
 }
 
-ipr::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawSDFEffect(
-    const ipr::rendering::SDFEffectDraws &draws,
+lightmorph::rendering::SurfaceRef LayerRenderer::OffscreenExecution::drawSDFEffect(
+    const lightmorph::rendering::SDFEffectDraws &draws,
     const RenderContent &field,
     const std::array<uint32_t, 4> &scissor,
-    const ipr::RenderContext &effectContext
+    const lightmorph::RenderContext &effectContext
 ) {
     RenderContext context = context_->withLayout(effectContext);
     id<MTLTexture> output =
-        ipr::metal::drawSDFEffect(draws, field, MTLScissorRect{scissor[0], scissor[1], scissor[2], scissor[3]}, context);
+        lightmorph::metal::drawSDFEffect(draws, field, MTLScissorRect{scissor[0], scissor[1], scissor[2], scissor[3]}, context);
     return output ? renderer_.surfaces_->surface(output) : nullptr;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

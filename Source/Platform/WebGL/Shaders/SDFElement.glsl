@@ -23,7 +23,7 @@ struct SDFFieldInput {
     ivec2 padding;
 };
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 vec3 sdfCorner(vec2 p, vec2 halfSize, float radius, vec2 blend) {
     float absRadius = abs(radius);

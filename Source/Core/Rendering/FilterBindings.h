@@ -11,7 +11,7 @@
 #include <memory>
 #include <unordered_map>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Accepted source declarations, retaining every consuming filter occurrence.
 /// Bindings do not alter ordinary display ownership.
@@ -62,4 +62,4 @@ private:
     std::unordered_map<std::shared_ptr<Layer>, std::vector<Use>> uses_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

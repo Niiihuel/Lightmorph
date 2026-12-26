@@ -8,11 +8,11 @@
 #include "Metal/ShaderResources.h"
 #include "Rendering/FilterNode.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
-std::optional<FilterOutput> emitColorMatrixNode(const ipr::rendering::FilterChainNode &node, const RenderContent &input,
+std::optional<FilterOutput> emitColorMatrixNode(const lightmorph::rendering::FilterChainNode &node, const RenderContent &input,
     RenderContext &context, bool inPlace) {
-    if (!input.surface || input.encoding.kind != ipr::RenderContentKind::Color || !node.colorMatrix) {
+    if (!input.surface || input.encoding.kind != lightmorph::RenderContentKind::Color || !node.colorMatrix) {
         return std::nullopt;
     }
     ShaderResources *resources = context.shaderResources.get();
@@ -20,7 +20,7 @@ std::optional<FilterOutput> emitColorMatrixNode(const ipr::rendering::FilterChai
         return std::nullopt;
     }
     const bool opaque = input.samplesOpaqueSurface();
-    const auto draw = ipr::rendering::emitColorMatrix(*node.colorMatrix, node.colorMatrixMode, {1, 1, 1, 1}, opaque);
+    const auto draw = lightmorph::rendering::emitColorMatrix(*node.colorMatrix, node.colorMatrixMode, {1, 1, 1, 1}, opaque);
     shader::ColorMatrixUniforms uniforms = {};
     for (size_t column = 0; column < 5; ++column) {
         uniforms.columns[column] =
@@ -33,14 +33,14 @@ std::optional<FilterOutput> emitColorMatrixNode(const ipr::rendering::FilterChai
     if (inPlace) {
         id<MTLRenderPipelineState> pipeline = resources->fullScreenPipeline(
             half ? shaderFunction::colorMatrixInPlaceHalfFragment : shaderFunction::colorMatrixInPlaceFragment,
-            ipr::metal::texture(input.surface).pixelFormat);
+            lightmorph::metal::texture(input.surface).pixelFormat);
         if (!pipeline) {
             return std::nullopt;
         }
-        encodeFullScreenPass({.pipeline = pipeline, .target = ipr::metal::texture(input.surface), .textures = {}, .sampler = resources->sampler(false),
+        encodeFullScreenPass({.pipeline = pipeline, .target = lightmorph::metal::texture(input.surface), .textures = {}, .sampler = resources->sampler(false),
                                  .uniforms = &uniforms, .uniformsLength = sizeof(uniforms), .loadsTarget = true},
             context.fullScreenQuadBuffer, context.currentCommandBuffer, context.frameMetrics.get());
-        return FilterOutput{input.surface, ipr::colorEncoding()};
+        return FilterOutput{input.surface, lightmorph::colorEncoding()};
     }
     // The generic fallback: the node drawn into a surface
     // of its own over its input.
@@ -49,7 +49,7 @@ std::optional<FilterOutput> emitColorMatrixNode(const ipr::rendering::FilterChai
     if (!texture) {
         return std::nullopt;
     }
-    return FilterOutput{context.surface(texture), ipr::colorEncoding()};
+    return FilterOutput{context.surface(texture), lightmorph::colorEncoding()};
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

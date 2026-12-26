@@ -7,12 +7,12 @@
 
 #if defined(__METAL_VERSION__)
 
-#define IPR_SHADER_ATTRIBUTE(n) [[ attribute(n) ]]
-#define IPR_SHADER_POSITION [[ position ]]
-#define IPR_SHADER_FLAT [[ flat ]]
-#define IPR_SHADER_THREAD thread
-#define IPR_SHADER_CEIL(x) metal::ceil(x)
-#define IPR_SHADER_EXP(x) metal::exp(x)
+#define LIGHTMORPH_SHADER_ATTRIBUTE(n) [[ attribute(n) ]]
+#define LIGHTMORPH_SHADER_POSITION [[ position ]]
+#define LIGHTMORPH_SHADER_FLAT [[ flat ]]
+#define LIGHTMORPH_SHADER_THREAD thread
+#define LIGHTMORPH_SHADER_CEIL(x) metal::ceil(x)
+#define LIGHTMORPH_SHADER_EXP(x) metal::exp(x)
 
 #else
 
@@ -20,19 +20,19 @@
 #include <simd/simd.h>
 #include <stdint.h>
 
-#define IPR_SHADER_ATTRIBUTE(n)
-#define IPR_SHADER_POSITION
-#define IPR_SHADER_FLAT
-#define IPR_SHADER_THREAD
-#define IPR_SHADER_CEIL(x) ceil(x)
-#define IPR_SHADER_EXP(x) exp(x)
+#define LIGHTMORPH_SHADER_ATTRIBUTE(n)
+#define LIGHTMORPH_SHADER_POSITION
+#define LIGHTMORPH_SHADER_FLAT
+#define LIGHTMORPH_SHADER_THREAD
+#define LIGHTMORPH_SHADER_CEIL(x) ceil(x)
+#define LIGHTMORPH_SHADER_EXP(x) exp(x)
 
 #endif
 
 /// Types shared by the shaders and the host code that binds them. Entry points stay at global
 /// scope in the `.metal` files; their names are listed once for the host in
-/// `ipr::metal::shaderFunction` (Metal/ShaderResources.h).
-namespace ipr {
+/// `lightmorph::metal::shaderFunction` (Metal/ShaderResources.h).
+namespace lightmorph {
 namespace shader {
 
 #if defined(__METAL_VERSION__)
@@ -166,8 +166,8 @@ struct DisplacementMapUniforms {
 };
 
 struct VertexIn {
-    Float2 position IPR_SHADER_ATTRIBUTE(0);
-    Float2 texCoord IPR_SHADER_ATTRIBUTE(1);
+    Float2 position LIGHTMORPH_SHADER_ATTRIBUTE(0);
+    Float2 texCoord LIGHTMORPH_SHADER_ATTRIBUTE(1);
 };
 
 /// Per-instance data for the main compositing pass. All rects are (minX, minY, maxX, maxY).
@@ -177,12 +177,12 @@ struct RoundedClipData {
     Float4 blendX;
     Float4 blendY;
     /// A corner mask's regions (minX, minY, maxX, maxY in clip points about the center;
-    /// ipr::rendering::RoundedClip::maskRegions), where the clip covers everything: their count in
+    /// lightmorph::rendering::RoundedClip::maskRegions), where the clip covers everything: their count in
     /// `maskRegionInfo`.
     Float4 maskRegions[4];
     uint32_t continuous;
     uint32_t maskRegionInfo;
-    Float2 scale; // clip points per local point (ipr::rendering::RoundedClip::scale)
+    Float2 scale; // clip points per local point (lightmorph::rendering::RoundedClip::scale)
 };
 
 struct InstanceData {
@@ -193,7 +193,7 @@ struct InstanceData {
     Float4 sampleRect;
     /// NDC rect of the whole quad (left, top, right, bottom).
     Float4 positionRect;
-    /// The part of the quad this instance rasterizes (ipr::rendering::CompositeInstance::piece).
+    /// The part of the quad this instance rasterizes (lightmorph::rendering::CompositeInstance::piece).
     Float4 pieceRect;
     /// The whole quad's origin in target pixels and the reciprocal of its pixel size: fragments
     /// map their position through it, never through the piece they belong to.
@@ -211,16 +211,16 @@ struct InstanceData {
 };
 
 struct VertexOut {
-    Float4 position IPR_SHADER_POSITION;
-    Float4 atlasRect IPR_SHADER_FLAT;
-    Float4 sampleRect IPR_SHADER_FLAT;
-    Float4 pixelMap IPR_SHADER_FLAT;
-    Float4 edgeCoverage IPR_SHADER_FLAT;
-    Float4 tint IPR_SHADER_FLAT;
-    Float2 localSize IPR_SHADER_FLAT;
-    float opacity IPR_SHADER_FLAT;
-    uint32_t clipOffset IPR_SHADER_FLAT;
-    uint32_t clipCount IPR_SHADER_FLAT;
+    Float4 position LIGHTMORPH_SHADER_POSITION;
+    Float4 atlasRect LIGHTMORPH_SHADER_FLAT;
+    Float4 sampleRect LIGHTMORPH_SHADER_FLAT;
+    Float4 pixelMap LIGHTMORPH_SHADER_FLAT;
+    Float4 edgeCoverage LIGHTMORPH_SHADER_FLAT;
+    Float4 tint LIGHTMORPH_SHADER_FLAT;
+    Float2 localSize LIGHTMORPH_SHADER_FLAT;
+    float opacity LIGHTMORPH_SHADER_FLAT;
+    uint32_t clipOffset LIGHTMORPH_SHADER_FLAT;
+    uint32_t clipCount LIGHTMORPH_SHADER_FLAT;
 };
 
 /// Vertex of the shared full-screen triangle strip used by filter passes.
@@ -327,7 +327,7 @@ typedef int2 BlurSourceInt2;
 typedef simd_int2 BlurSourceInt2;
 #endif
 
-/// IPR's preparation of a blur's source (`ipr::metal::prepareBlurSource`, BlurSource.metal): target texel `p`
+/// Lightmorph's preparation of a blur's source (`lightmorph::metal::prepareBlurSource`, BlurSource.metal): target texel `p`
 /// is the source's texel `targetOrigin + p`, whose centre is the target's pixel `targetOrigin + p - anchor +
 /// 0.5`, read from the input through `input`. Texels at or beyond `targetSize`, and those whose position falls
 /// outside the input, are transparent.
@@ -500,7 +500,7 @@ struct ColorMatrixDrawUniforms {
     uint32_t operation;
 };
 
-/// A gradient layer's fill (`ipr::rendering::GradientDraw`): coordinate function values, the
+/// A gradient layer's fill (`lightmorph::rendering::GradientDraw`): coordinate function values, the
 /// function (`GradientCoordinateFunction`: 0 axial, 1 radial, 2 conic), and the dither noise scale
 /// (noise amplitude times destination precision step, rounded to binary16; zero disables dither).
 struct GradientDrawUniforms {
@@ -509,7 +509,7 @@ struct GradientDrawUniforms {
     float noiseScale;
 };
 
-/// A layer's mask where its entry is composited (`ipr::rendering::LayerMaskDraw`): the entry's texture
+/// A layer's mask where its entry is composited (`lightmorph::rendering::LayerMaskDraw`): the entry's texture
 /// coordinates to the mask's (`uv * transform.xy + transform.zw`), the mask's drawn texels (min, max) and
 /// whether the mask's complement applies.
 struct LayerMaskUniforms {
@@ -700,4 +700,4 @@ static inline float4 sampleInput(metal::texture2d<float> texture, metal::sampler
 #endif
 
 } // namespace shader
-} // namespace ipr
+} // namespace lightmorph

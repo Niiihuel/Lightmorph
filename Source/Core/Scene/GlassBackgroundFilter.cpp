@@ -10,7 +10,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace ipr {
+namespace lightmorph {
 namespace {
 bool finite(double value) {
     return std::isfinite(value);
@@ -42,7 +42,7 @@ Color straight(Color color) {
 } // namespace
 
 GlassBackgroundFilter::GlassBackgroundFilter() {
-    // IPR's glass starts with every effect off but the inner refraction.
+    // Lightmorph's glass starts with every effect off but the inner refraction.
     auto &in = inputs_;
     in.innerRefractionAmount = -12;
     in.innerRefractionHeight = 20;
@@ -431,4 +431,4 @@ bool GlassBackgroundFilter::setVisualization(GlassVisualization visualization) {
     return assign(visualization_, visualization);
 }
 
-} // namespace ipr
+} // namespace lightmorph

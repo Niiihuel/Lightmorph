@@ -7,7 +7,7 @@
 #include "Scene/Filter.h"
 #include <optional>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Gaussian blur quality preset: "low" and "high" select quality flags, default uses standard levels.
 enum class BlurQuality : uint8_t {
@@ -80,4 +80,4 @@ private:
     BlurQuality quality_ = BlurQuality::Default;
     BlurIntermediateBitDepth intermediateBitDepth_ = BlurIntermediateBitDepth::Default;
 };
-} // namespace ipr
+} // namespace lightmorph

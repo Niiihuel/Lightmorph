@@ -11,7 +11,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// The fragment function a composite instance runs. Each variant evaluates a subset of the
 /// general composite's coverage terms; it is selected only for instances whose omitted terms are
@@ -108,4 +108,4 @@ CompositeVariant compositeVariant(const std::vector<RoundedClip> &allClips, uint
 /// instance evaluating every clip.
 void appendCompositeInstances(const CompositeCoverage &coverage, bool enabled, std::vector<CompositeInstance> &instances);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

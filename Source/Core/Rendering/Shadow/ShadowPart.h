@@ -8,7 +8,7 @@
 #include "Rendering/Shadow/PathShadow.h"
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct ShadowPart {
     Rect frame;
@@ -23,4 +23,4 @@ std::vector<ShadowPart> shadowPathParts(const PathShadowRaster &raster, Point of
 
 void appendShadowSurround(std::vector<ShadowPart> &parts, Rect quad, Rect clip);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

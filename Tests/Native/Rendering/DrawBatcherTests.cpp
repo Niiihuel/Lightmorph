@@ -9,7 +9,7 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -18,7 +18,7 @@ struct Item {
 };
 using Batcher = DrawBatcher<std::shared_ptr<Item>, int>;
 
-std::shared_ptr<Item> append(Batcher &batcher, int key, ipr::Rect rect) {
+std::shared_ptr<Item> append(Batcher &batcher, int key, lightmorph::Rect rect) {
     static int next = 0;
     auto item = std::make_shared<Item>(Item{next++});
     batcher.append(item, key, rect);
@@ -35,7 +35,7 @@ void rectGeometry() {
     CHECK_FALSE(overlaps({0, 0, 10, 10}, {10, 0, 10, 10}));
     CHECK(overlaps({10, 10, -10, -10}, {5, 5, 1, 1}));
     CHECK_FALSE(overlaps({0, 0, 10, 10}, {5, 5, 0, 10}));
-    const ipr::Rect both = united(ipr::Rect{0, 0, 2, 2}, {5, -1, 1, 1});
+    const lightmorph::Rect both = united(lightmorph::Rect{0, 0, 2, 2}, {5, -1, 1, 1});
     CHECK_EQUAL(both.origin.x, 0);
     CHECK_EQUAL(both.origin.y, -1);
     CHECK_EQUAL(both.size.width, 6);
@@ -119,7 +119,7 @@ void backdropReadsIncludeMarginsAndPixelAlignment() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"rectGeometry", rectGeometry},
         {"backdropReadsIncludeMarginsAndPixelAlignment", backdropReadsIncludeMarginsAndPixelAlignment},
         {"mergesOverlappingItemsWithOneKey", mergesOverlappingItemsWithOneKey},

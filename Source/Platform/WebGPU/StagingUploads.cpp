@@ -7,7 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include <algorithm>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 StagingUploads::StagingUploads(WGPUDevice device, WGPUQueue queue, SurfaceTable &surfaces, uint32_t pageSize)
     : device_(device), queue_(queue), surfaces_(surfaces), pageSize_(pageSize) {}
@@ -18,10 +18,10 @@ std::shared_ptr<Texture> StagingUploads::createPage(uint32_t width, uint32_t hei
     descriptor.height = height;
     descriptor.format = WGPUTextureFormat_BGRA8Unorm;
     descriptor.usage = WGPUTextureUsage_CopyDst | WGPUTextureUsage_CopySrc;
-    descriptor.label = "IPR staging";
+    descriptor.label = "Lightmorph staging";
     auto texture = Texture::create(device_, descriptor);
     if (!texture) {
-        IPR_REPORT_ERROR("WebGPU", "could not create a ", width, " x ", height, " staging texture");
+        LIGHTMORPH_REPORT_ERROR("WebGPU", "could not create a ", width, " x ", height, " staging texture");
     }
     return texture;
 }
@@ -89,4 +89,4 @@ uint64_t StagingUploads::residentBytes() const {
     return bytes;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

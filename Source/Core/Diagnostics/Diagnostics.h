@@ -13,15 +13,15 @@
 #include <type_traits>
 #include <unordered_map>
 
-namespace ipr {
+namespace lightmorph {
 
 enum class DiagnosticLevel : uint8_t {
     /// A recoverable failure: a resource could not be created or an input is unsupported.
     /// Reported in every build.
     Error,
-    /// Programmer misuse of the scene graph. Compiled out unless IPR_DEBUG is defined.
+    /// Programmer misuse of the scene graph. Compiled out unless LIGHTMORPH_DEBUG is defined.
     Misuse,
-    /// Per-frame tracing. Compiled out unless IPR_DEBUG is defined.
+    /// Per-frame tracing. Compiled out unless LIGHTMORPH_DEBUG is defined.
     Trace,
 };
 
@@ -38,8 +38,8 @@ using DiagnosticSink = std::function<void(const Diagnostic &)>;
 void setDiagnosticSink(DiagnosticSink sink);
 DiagnosticSink diagnosticSink();
 void reportDiagnostic(DiagnosticLevel level, const char *category, std::string_view message);
-/// Writes one line of an opt-in trace switch (`IPR_ATLAS_TRACE`, `IPR_GROUP_TRACE`, `IPR_CAPTURE`,
-/// `IPR_SCENE_VERIFY`) to standard error, unchanged and in every configuration, for the scripts that
+/// Writes one line of an opt-in trace switch (`LIGHTMORPH_ATLAS_TRACE`, `LIGHTMORPH_GROUP_TRACE`, `LIGHTMORPH_CAPTURE`,
+/// `LIGHTMORPH_SCENE_VERIFY`) to standard error, unchanged and in every configuration, for the scripts that
 /// parse those lines. Diagnostics go through `reportDiagnostic`.
 void writeTraceLine(std::string_view line);
 /// Reports a failed assertion at the misuse level and aborts.
@@ -146,24 +146,24 @@ private:
     std::unordered_map<Subject, unsigned, Hash> reported_;
 };
 
-} // namespace ipr
+} // namespace lightmorph
 
-#define IPR_REPORT_ERROR(category, ...) \
-    ::ipr::reportDiagnostic(::ipr::DiagnosticLevel::Error, category, ::ipr::diagnostics::message(__VA_ARGS__))
+#define LIGHTMORPH_REPORT_ERROR(category, ...) \
+    ::lightmorph::reportDiagnostic(::lightmorph::DiagnosticLevel::Error, category, ::lightmorph::diagnostics::message(__VA_ARGS__))
 
-#if defined(IPR_DEBUG)
-    #define IPR_REPORT_MISUSE(category, ...) \
-        ::ipr::reportDiagnostic(::ipr::DiagnosticLevel::Misuse, category, ::ipr::diagnostics::message(__VA_ARGS__))
-    #define IPR_TRACE(category, ...) \
-        ::ipr::reportDiagnostic(::ipr::DiagnosticLevel::Trace, category, ::ipr::diagnostics::message(__VA_ARGS__))
-    #define IPR_ASSERT(condition, message) \
+#if defined(LIGHTMORPH_DEBUG)
+    #define LIGHTMORPH_REPORT_MISUSE(category, ...) \
+        ::lightmorph::reportDiagnostic(::lightmorph::DiagnosticLevel::Misuse, category, ::lightmorph::diagnostics::message(__VA_ARGS__))
+    #define LIGHTMORPH_TRACE(category, ...) \
+        ::lightmorph::reportDiagnostic(::lightmorph::DiagnosticLevel::Trace, category, ::lightmorph::diagnostics::message(__VA_ARGS__))
+    #define LIGHTMORPH_ASSERT(condition, message) \
         do { \
             if (!(condition)) { \
-                ::ipr::failAssertion(#condition, message, __FILE__, __LINE__); \
+                ::lightmorph::failAssertion(#condition, message, __FILE__, __LINE__); \
             } \
         } while (0)
 #else
-    #define IPR_REPORT_MISUSE(category, ...) ((void)0)
-    #define IPR_TRACE(category, ...) ((void)0)
-    #define IPR_ASSERT(condition, message) ((void)0)
+    #define LIGHTMORPH_REPORT_MISUSE(category, ...) ((void)0)
+    #define LIGHTMORPH_TRACE(category, ...) ((void)0)
+    #define LIGHTMORPH_ASSERT(condition, message) ((void)0)
 #endif

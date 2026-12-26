@@ -18,7 +18,7 @@
 #include <memory>
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// The radii a glass background's blur chain is built for, in points: its blur radius times the smallest and the largest of its four widths,
 /// widened by the bleed's blur radius while the bleed opacity is positive, by the shadow's blur radius while
@@ -110,4 +110,4 @@ struct GlassForegroundFilterDraw {
     std::shared_ptr<RenderContent> shape;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

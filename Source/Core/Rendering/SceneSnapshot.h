@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 class RenderTree;
 
@@ -108,7 +108,7 @@ public:
     /// Prepares the frame from the previous node table when no change since that frame altered
     /// which layers are instances or where they sit: hierarchy and attachment changes, a changed
     /// layer without an instance, an instance released since, a different root or scale, and
-    /// `IPR_SCENE_FULL_REBUILD=1` rebuild the table as `prepareLayers` does. Otherwise only the
+    /// `LIGHTMORPH_SCENE_FULL_REBUILD=1` rebuild the table as `prepareLayers` does. Otherwise only the
     /// instances of changed layers, and those of layers whose content is another layer's output,
     /// prepare their content again and recompute their flags and local geometry; each recomputed
     /// node recomputes its parent until an ancestor's extent is unchanged and the ancestor had no
@@ -149,7 +149,7 @@ public:
     /// The frame pixels `rect` of `node`'s own space covers, with a pixel around them.
     PixelBounds frameBounds(NodeID node, const Rect &rect) const;
 
-    /// `IPR_SCENE_VERIFY=1`: compares the prepared node table, flags and geometry with a full walk
+    /// `LIGHTMORPH_SCENE_VERIFY=1`: compares the prepared node table, flags and geometry with a full walk
     /// of `root` into a scratch snapshot, calling `prepareContent` for every layer of it. Returns a
     /// description of each difference. Supplying a threshold also compares effective composition
     /// after routing, including visibility, source hiding, failures and execution order.
@@ -658,10 +658,10 @@ struct NodeChildren {
     void damageChangedNodes(const std::vector<uint8_t> &changes, const std::vector<PixelBounds> &previousBounds);
 };
 
-/// `IPR_SCENE_FULL_REBUILD=1` rebuilds the node table every frame.
+/// `LIGHTMORPH_SCENE_FULL_REBUILD=1` rebuilds the node table every frame.
 bool sceneFullRebuildRequested();
 
-/// `IPR_SCENE_VERIFY=1` compares every incremental preparation with a full walk.
+/// `LIGHTMORPH_SCENE_VERIFY=1` compares every incremental preparation with a full walk.
 bool sceneVerificationEnabled();
 
 void setSceneVerificationEnabled(bool enabled);
@@ -671,4 +671,4 @@ uint64_t sceneVerificationFailures();
 
 void recordSceneVerificationFailures(uint64_t count);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -81,7 +81,7 @@ def main() -> None:
         text = shader_path.read_text(encoding="utf-8")
         if arguments.strip:
             text = minify_wgsl(text)
-        definitions.append(f'const char *const {variable} = R"IPR_WGSL({text})IPR_WGSL";\n')
+        definitions.append(f'const char *const {variable} = R"LIGHTMORPH_WGSL({text})LIGHTMORPH_WGSL";\n')
 
     body = (
         f'#include "{arguments.header}"\n\n'

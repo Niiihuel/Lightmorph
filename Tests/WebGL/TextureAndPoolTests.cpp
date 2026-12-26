@@ -10,11 +10,11 @@
 #include <array>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgl;
-using iprtest::nearRGBA;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgl;
+using lightmorphtest::nearRGBA;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -192,7 +192,7 @@ void testPersistentSurfaceReturnDoesNotChainSurfaces() {
 
 } // namespace
 
-namespace iprtest {
+namespace lightmorphtest {
 
 void registerTextureAndPoolTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"TextureAndPool", "TextureCreationUploadAndLeadingLevelsAliasIdentity", testTextureCreationUploadAndLeadingLevelsAliasIdentity});
@@ -201,4 +201,4 @@ void registerTextureAndPoolTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"TextureAndPool", "PersistentSurfaceReturnDoesNotChainSurfaces", testPersistentSurfaceReturnDoesNotChainSurfaces});
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest

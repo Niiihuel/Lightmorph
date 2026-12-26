@@ -23,11 +23,11 @@
 #include <string>
 #include <vector>
 
-using namespace ipr::rendering;
-using ipr::EncodedContent;
-using ipr::Layer;
-using ipr::PixelFormat;
-using ipr::Rect;
+using namespace lightmorph::rendering;
+using lightmorph::EncodedContent;
+using lightmorph::Layer;
+using lightmorph::PixelFormat;
+using lightmorph::Rect;
 
 namespace {
 
@@ -89,15 +89,15 @@ public:
         }
         return handle;
     }
-    ipr::Size preparedSize(const ContentHandle &, double) override { return {0, 0}; }
-    ipr::Size preparedRasterSize(const ContentHandle &, double) override { return {0, 0}; }
-    std::optional<ipr::Color> prepareSolidFill(const ContentHandle &) override { return std::nullopt; }
+    lightmorph::Size preparedSize(const ContentHandle &, double) override { return {0, 0}; }
+    lightmorph::Size preparedRasterSize(const ContentHandle &, double) override { return {0, 0}; }
+    std::optional<lightmorph::Color> prepareSolidFill(const ContentHandle &) override { return std::nullopt; }
     bool isImageContent(const ContentHandle &) override { return false; }
     bool requiresHighPrecisionTexture(const ContentHandle &) override { return false; }
     bool rendersRegions(const ContentHandle &) override { return false; }
-    ipr::RenderState preparationState(const ContentHandle &) override { return ipr::RenderState::Ready; }
+    lightmorph::RenderState preparationState(const ContentHandle &) override { return lightmorph::RenderState::Ready; }
     bool rendersOpaque(const ContentHandle &) override { return false; }
-    SurfaceRef standaloneSurface(const ContentHandle &, ipr::Size, const ipr::RenderContext &) override {
+    SurfaceRef standaloneSurface(const ContentHandle &, lightmorph::Size, const lightmorph::RenderContext &) override {
         calls->push_back("standaloneSurface");
         return nullptr;
     }
@@ -109,7 +109,7 @@ public:
         description.allocatedWidth = (width + 63) / 64 * 64;
         description.allocatedHeight = (height + 63) / 64 * 64;
         description.format = format;
-        description.usage = ipr::TextureUsage::RenderTarget | ipr::TextureUsage::ShaderRead;
+        description.usage = lightmorph::TextureUsage::RenderTarget | lightmorph::TextureUsage::ShaderRead;
         description.lifetime = SurfaceLifetime::frame;
         return surfaces->registry.add(description, std::make_shared<int>(0));
     }
@@ -147,16 +147,16 @@ public:
     void traceAtlasRefresh(const ContentHandle &, const AtlasSlot &, const AtlasSlotRequest &, bool, bool) override {}
 
 private:
-    std::unordered_map<const ipr::LayerContent *, ContentHandle> handles_;
+    std::unordered_map<const lightmorph::LayerContent *, ContentHandle> handles_;
 };
 
 /// An offscreen raster's execution: pooled surfaces, a recorded draw list, no filters to run.
 class Raster final : public RasterExecution {
 public:
-    Raster(const ipr::RenderContext &context, Surfaces &surfaces, std::vector<std::string> &calls)
+    Raster(const lightmorph::RenderContext &context, Surfaces &surfaces, std::vector<std::string> &calls)
         : context_(context), surfaces_(surfaces), calls_(calls) {}
-    const ipr::RenderContext &context() const override { return context_; }
-    std::optional<FilterOutput> applyFilter(const std::shared_ptr<ipr::Filter> &, const FilterInputs &) override { return std::nullopt; }
+    const lightmorph::RenderContext &context() const override { return context_; }
+    std::optional<FilterOutput> applyFilter(const std::shared_ptr<lightmorph::Filter> &, const FilterInputs &) override { return std::nullopt; }
     std::optional<FilterOutput> drawColorMatrix(const FilterChainNode &, const RenderContent &, bool) override { return std::nullopt; }
     void releaseSurface(const SurfaceRef &) override {}
     bool isPlaceholderSurface(const SurfaceRef &) const override { return false; }
@@ -169,46 +169,46 @@ public:
     }
     SurfaceRef copyOutput(const OutputCopy &) override { return nullptr; }
     SurfaceRef acquireFieldSurface(size_t, size_t) override { return nullptr; }
-    SurfaceRef allocateRetainedFieldSurface(const ipr::rendering::PixelBounds &) override { return nullptr; }
-    bool drawSDFField(const ipr::rendering::SDFFieldDraw &, const SurfaceRef &) override { return false; }
-    ipr::DestinationPrecision destinationPrecision() const override {
-        return ipr::DestinationPrecision::Unknown;
+    SurfaceRef allocateRetainedFieldSurface(const lightmorph::rendering::PixelBounds &) override { return nullptr; }
+    bool drawSDFField(const lightmorph::rendering::SDFFieldDraw &, const SurfaceRef &) override { return false; }
+    lightmorph::DestinationPrecision destinationPrecision() const override {
+        return lightmorph::DestinationPrecision::Unknown;
     }
-    SurfaceRef prepareBlurSource(const RenderContent &, const ipr::rendering::PixelBounds &) override {
+    SurfaceRef prepareBlurSource(const RenderContent &, const lightmorph::rendering::PixelBounds &) override {
         return nullptr;
     }
-    ipr::rendering::BlurCapabilities blurCapabilities() const override {
+    lightmorph::rendering::BlurCapabilities blurCapabilities() const override {
         return {};
     }
-    SurfaceRef drawBlur(const ipr::rendering::BlurDraw &) override {
+    SurfaceRef drawBlur(const lightmorph::rendering::BlurDraw &) override {
         return nullptr;
     }
-    SurfaceRef drawVariableBlur(const ipr::rendering::VariableBlurDraw &) override {
+    SurfaceRef drawVariableBlur(const lightmorph::rendering::VariableBlurDraw &) override {
         return nullptr;
     }
-    const ipr::rendering::BackdropChain *backdropChainFor(const SurfaceRef &) const override {
+    const lightmorph::rendering::BackdropChain *backdropChainFor(const SurfaceRef &) const override {
         return nullptr;
     }
-    SurfaceRef drawPointwiseFilter(const ipr::rendering::PointwiseFilterDraw &) override {
+    SurfaceRef drawPointwiseFilter(const lightmorph::rendering::PointwiseFilterDraw &) override {
         return nullptr;
     }
-    SurfaceRef drawGlassBackground(const ipr::rendering::GlassBackgroundFilterDraw &) override {
+    SurfaceRef drawGlassBackground(const lightmorph::rendering::GlassBackgroundFilterDraw &) override {
         return nullptr;
     }
-    SurfaceRef drawGlassForeground(const ipr::rendering::GlassForegroundFilterDraw &) override {
+    SurfaceRef drawGlassForeground(const lightmorph::rendering::GlassForegroundFilterDraw &) override {
         return nullptr;
     }
     SurfaceRef drawSDFEffect(
-        const ipr::rendering::SDFEffectDraws &,
+        const lightmorph::rendering::SDFEffectDraws &,
         const RenderContent &,
         const std::array<uint32_t, 4> &,
-        const ipr::RenderContext &
+        const lightmorph::RenderContext &
     ) override {
         return nullptr;
     }
 
 private:
-    ipr::RenderContext context_;
+    lightmorph::RenderContext context_;
     Surfaces &surfaces_;
     std::vector<std::string> &calls_;
 };
@@ -219,7 +219,7 @@ public:
     Traversal(Surfaces &surfaces, EncodedContents &contents) : surfaces_(surfaces), contents_(contents) {}
     std::vector<std::string> calls;
 
-    std::unique_ptr<RasterExecution> rasterExecution(const ipr::RenderContext &context) override {
+    std::unique_ptr<RasterExecution> rasterExecution(const lightmorph::RenderContext &context) override {
         return std::make_unique<Raster>(context, surfaces_, calls);
     }
     SurfaceRef transparentSurface() override { return nullptr; }
@@ -230,9 +230,9 @@ public:
     }
     SurfaceRegistry projectionSurfaces;
     std::unique_ptr<ProjectionBackend> projection() override {
-        return std::make_unique<iprtest::TestProjection>(projectionSurfaces, calls);
+        return std::make_unique<lightmorphtest::TestProjection>(projectionSurfaces, calls);
     }
-    iprtest::TestShadows testShadows;
+    lightmorphtest::TestShadows testShadows;
     ShadowBackend &shadows() override { return testShadows; }
     ContentBackend &contents() override { return contents_; }
     SurfaceRef errorSurface() override { return nullptr; }
@@ -269,7 +269,7 @@ struct RecordedRun {
 /// A draw list's backend that records what the list asks for, in order.
 class RecordingDrawList final : public DrawListBackend {
 public:
-    RecordingDrawList(const ipr::RenderContext &context, Surfaces &surfaces) : context_(context), surfaces_(surfaces) {}
+    RecordingDrawList(const lightmorph::RenderContext &context, Surfaces &surfaces) : context_(context), surfaces_(surfaces) {}
 
     std::vector<std::string> calls;
     std::vector<RecordedRun> runs;
@@ -284,7 +284,7 @@ public:
     SurfaceRef target;
     size_t openOperation = 0;
 
-    const ipr::RenderContext &context() const override { return context_; }
+    const lightmorph::RenderContext &context() const override { return context_; }
     bool canDrawComposites() override { return true; }
     bool hasOpenPass() const override { return passOpen; }
     void drawCompositeRun(CompositeBatcher &batcher, CompositeRun &run, LoadAction load) override {
@@ -329,19 +329,19 @@ public:
     SurfaceRef acquireDrawableSurface(size_t width, size_t height) override { return surfaces_.make(width, height); }
     void drawNestedList(const DrawListRequest &, const std::optional<GroupSurfaceLayout> &) override { calls.push_back("nested"); }
     SurfaceRef errorSurface() override { return nullptr; }
-    std::unique_ptr<RasterExecution> groupExecution(const ipr::RenderContext &layout, const BackdropChain *, const SurfaceRef &) override {
+    std::unique_ptr<RasterExecution> groupExecution(const lightmorph::RenderContext &layout, const BackdropChain *, const SurfaceRef &) override {
         return std::make_unique<Raster>(layout, surfaces_, calls);
     }
-    void drawGroupList(const DrawListRequest &request, const ipr::RenderContext &, const BackdropChain *, const SurfaceRef &) override {
+    void drawGroupList(const DrawListRequest &request, const lightmorph::RenderContext &, const BackdropChain *, const SurfaceRef &) override {
         calls.push_back("group list " + std::to_string(request.contents ? request.contents->size() : 0));
     }
-    bool compositeVibrantColorMatrix(const ipr::rendering::PointwiseFilterDraw &, const DeferredGroup &, const ipr::RenderContext &) override {
+    bool compositeVibrantColorMatrix(const lightmorph::rendering::PointwiseFilterDraw &, const DeferredGroup &, const lightmorph::RenderContext &) override {
         calls.push_back("in place");
         return true;
     }
     SurfaceRegistry projectionSurfaces;
     std::unique_ptr<ProjectionBackend> projection() override {
-        return std::make_unique<iprtest::TestProjection>(projectionSurfaces, calls);
+        return std::make_unique<lightmorphtest::TestProjection>(projectionSurfaces, calls);
     }
     /// Whether the device has image blocks (the compute form of a backdrop copy).
     bool imageBlocks = false;
@@ -367,7 +367,7 @@ public:
         }
         return true;
     }
-    std::optional<BackdropChain> prepareGlassChain(const SurfaceRef &, const PixelBounds &, const ipr::rendering::VariableBlurChain &) override {
+    std::optional<BackdropChain> prepareGlassChain(const SurfaceRef &, const PixelBounds &, const lightmorph::rendering::VariableBlurChain &) override {
         calls.push_back("glass chain");
         return std::nullopt;
     }
@@ -407,7 +407,7 @@ public:
     void traceGroup(const DeferredGroup &, bool, uint64_t, uint64_t, bool) override {}
 
 private:
-    const ipr::RenderContext &context_;
+    const lightmorph::RenderContext &context_;
     Surfaces &surfaces_;
 };
 
@@ -475,7 +475,7 @@ public:
     void sceneDidUpdate() override { calls.push_back("sceneDidUpdate"); }
 
     SurfaceRef drawable;
-    const ipr::RenderContext *rootContext = nullptr;
+    const lightmorph::RenderContext *rootContext = nullptr;
 
 private:
     SceneSnapshot &scene_;
@@ -493,7 +493,7 @@ struct Frame {
     FrameBuilder builder{scene};
     /// The root list's operations, scheduled once the frame is built (`schedule`).
     FrameRecorder recorder;
-    ipr::RenderContext root;
+    lightmorph::RenderContext root;
     RecordingFrame backend;
     FrameBuildResult result;
 
@@ -513,7 +513,7 @@ struct Frame {
         root.drawablePixelSize = {100 * scale, 100 * scale};
         root.targetBounds = Rect{0, 0, 100, 100};
         root.clipRect = Rect{0, 0, 100, 100};
-        root.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+        root.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
         backend.drawable = surfaces.make((size_t)(100 * scale), (size_t)(100 * scale), SurfaceLifetime::external);
         backend.drawableSampleable = sampleable;
         backend.cornerMaskAttachment = cornerMaskAttachment;
@@ -543,7 +543,7 @@ struct Frame {
         scene.releaseFrame();
         backend.calls.clear();
         recorder.discard();
-        root.frameMetrics = std::make_shared<ipr::FrameMetrics>();
+        root.frameMetrics = std::make_shared<lightmorph::FrameMetrics>();
         result = builder.buildFrame(root, backend.drawable, backend);
     }
 };
@@ -593,7 +593,7 @@ void taskPrecedesItsReader() {
     CHECK(indexOf(calls, "rasterize") == SIZE_MAX);
     const auto &contents = frame.backend.encodedContents();
     CHECK_EQUAL(contents.draws.size(), 1u);
-    CHECK(contents.attributions.size() == 1 && contents.attributions[0].reason == ipr::RenderPassReason::content &&
+    CHECK(contents.attributions.size() == 1 && contents.attributions[0].reason == lightmorph::RenderPassReason::content &&
         contents.attributions[0].layer == light.get());
     const auto &schedule = frame.schedule();
     CHECK_EQUAL(schedule.passes.size(), 2u);
@@ -616,7 +616,7 @@ void taskPrecedesItsReader() {
     if (entries.size() == 1) {
         CHECK(entries[0]->surface == contents.draws[0].target);
         CHECK(near(entries[0]->frame.origin.x, 10) && near(entries[0]->frame.size.width, 30) && near(entries[0]->frame.size.height, 20));
-        CHECK(entries[0]->state == ipr::RenderState::Ready);
+        CHECK(entries[0]->state == lightmorph::RenderState::Ready);
         CHECK(!entries[0]->pooled);
     }
 }
@@ -628,8 +628,8 @@ void surfacesHaveTheContentsSizeAndFormat() {
     auto [byBounds, boundsContent] = encodedLayer({0, 0, 30.4, 20.75});
     auto [sized, sizedContent] = encodedLayer({40, 0, 50, 50});
     CHECK(sizedContent->setPixelFormat(PixelFormat::RG16Float));
-    CHECK(sizedContent->setPixelSize(ipr::Size{7.9, 5}));
-    CHECK(!sizedContent->setPixelSize(ipr::Size{0, 5}));
+    CHECK(sizedContent->setPixelSize(lightmorph::Size{7.9, 5}));
+    CHECK(!sizedContent->setPixelSize(lightmorph::Size{0, 5}));
     CHECK(!sizedContent->setPixelFormat(PixelFormat::RGBA16Unorm));
     CHECK(boundsContent->setPixelFormat(PixelFormat::RGB10A2Unorm));
     root->addSublayer(byBounds);
@@ -662,7 +662,7 @@ void entriesReadTheContentsChannels() {
     auto [opaque, opaqueContent] = encodedLayer({20, 0, 10, 10});
     auto [tenBit, tenBitContent] = encodedLayer({30, 0, 10, 10});
     luminanceContent->setPixelFormat(PixelFormat::RG16Float);
-    opaqueContent->setAlpha(ipr::EncodedContentAlpha::Opaque);
+    opaqueContent->setAlpha(lightmorph::EncodedContentAlpha::Opaque);
     tenBitContent->setPixelFormat(PixelFormat::RGB10A2Unorm);
     for (const auto &child : {plain, luminance, opaque, tenBit}) {
         root->addSublayer(child);
@@ -731,7 +731,7 @@ void offscreenSubtreePreparesContentOnEntry() {
     CHECK(frame.backend.encodedContents().draws.empty());
     content->setParameters(std::vector<uint8_t>{7});
     container->setFrame({0, 60, 100, 40});
-    frame.scene.noteChange(*container, ipr::LayerChange::Layout);
+    frame.scene.noteChange(*container, lightmorph::LayerChange::Layout);
     frame.rebuild();
     const auto &draws = frame.backend.encodedContents().draws;
     CHECK_EQUAL(draws.size(), 1u);
@@ -758,7 +758,7 @@ void parameterRevisionsDamageTheLayer() {
     auto [damaged, damagedContent] = encodedLayer({10, 10, 20, 20});
     damageRoot->addSublayer(damaged);
     SceneSnapshot scene;
-    damageRoot->addRenderingObserver(&scene, [&scene](Layer &changed, ipr::LayerChange change) {
+    damageRoot->addRenderingObserver(&scene, [&scene](Layer &changed, lightmorph::LayerChange change) {
         scene.noteChange(changed, change);
     });
     const auto prepare = [&damaged](const std::shared_ptr<Layer> &candidate, NodeID) {
@@ -788,12 +788,12 @@ void parameterRevisionsDamageTheLayer() {
 void renderCopiesCarryTheBlock() {
     EncodedContent content("light");
     content.setPixelFormat(PixelFormat::RG16Float);
-    content.setPixelSize(ipr::Size{8, 4});
+    content.setPixelSize(lightmorph::Size{8, 4});
     content.setParameters(std::vector<uint8_t>{1, 2});
     const auto copy = std::static_pointer_cast<EncodedContent>(content.makeCopy());
     CHECK(copy && copy->renderID() == content.renderID());
     CHECK(copy->parameters() == content.parameters() && copy->parametersRevision() == 1);
-    CHECK(copy->pixelFormat() == PixelFormat::RG16Float && copy->pixelSize() == std::optional<ipr::Size>(ipr::Size{8, 4}));
+    CHECK(copy->pixelFormat() == PixelFormat::RG16Float && copy->pixelSize() == std::optional<lightmorph::Size>(lightmorph::Size{8, 4}));
     content.setParameters(std::vector<uint8_t>{3});
     CHECK((*copy->parameters())[0] == 1);
     copy->copyParameters(content);
@@ -808,7 +808,7 @@ void renderCopiesCarryTheBlock() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"TaskPrecedesItsReader", taskPrecedesItsReader},
         {"SurfacesHaveTheContentsSizeAndFormat", surfacesHaveTheContentsSizeAndFormat},
         {"EntriesReadTheContentsChannels", entriesReadTheContentsChannels},

@@ -38,12 +38,12 @@
 #include <optional>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgl;
-using iprtest::nearRGBA;
-using iprtest::QuietDiagnostics;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevicePtr;
+using namespace lightmorph;
+using namespace lightmorph::webgl;
+using lightmorphtest::nearRGBA;
+using lightmorphtest::QuietDiagnostics;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevicePtr;
 
 namespace {
 
@@ -694,7 +694,7 @@ void testMultiFrameRoundedClipUpdateAndDamageRedraw() {
 
 } // namespace
 
-namespace iprtest {
+namespace lightmorphtest {
 
 void registerRendererTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"Renderer", "EmptyRootAndSolidCompositingOrder", testEmptyRootAndSolidCompositingOrder});
@@ -714,4 +714,4 @@ void registerRendererTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"Renderer", "MultiFrameRoundedClipUpdateAndDamageRedraw", testMultiFrameRoundedClipUpdateAndDamageRedraw});
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest

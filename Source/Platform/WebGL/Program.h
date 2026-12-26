@@ -16,7 +16,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// One sampler uniform's texture unit, or one uniform block's binding point.
 struct ProgramBinding {
@@ -108,4 +108,4 @@ private:
     bool failed_ = false;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

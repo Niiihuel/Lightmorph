@@ -8,7 +8,7 @@
 #include "Scene/Layer.h"
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// How a render context's layer points map to its target's points: a translation and a positive
 /// scale per axis. A sublayer's space is the
@@ -97,4 +97,4 @@ struct ContextMapping {
     bool operator==(const ContextMapping &other) const = default;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

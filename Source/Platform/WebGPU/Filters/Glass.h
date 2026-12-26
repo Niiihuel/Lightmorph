@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Glass background and foreground optical pipelines (`Shaders/Glass.wgsl`).
 class GlassPipelines {
@@ -79,4 +79,4 @@ private:
     BindGroupCache bindGroups_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

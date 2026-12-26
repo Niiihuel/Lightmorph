@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Request flags beyond size, format and usage.
 struct TexturePoolFlags {
@@ -49,7 +49,7 @@ public:
     TexturePool &operator=(const TexturePool &) = delete;
 
     /// Nil for an unsupported core format.
-    id<MTLTexture> acquireTexture(size_t width, size_t height, ipr::TextureDescriptor descriptor);
+    id<MTLTexture> acquireTexture(size_t width, size_t height, lightmorph::TextureDescriptor descriptor);
     id<MTLTexture> acquireTexture(
         size_t width,
         size_t height,
@@ -69,7 +69,7 @@ public:
     void purge();
     void setFrameMetrics(std::shared_ptr<FrameMetrics> metrics);
     /// Debug aid: a released texture is cleared to magenta before it is reissued, so any read
-    /// encoded after its release shows up in the output. `IPR_POISON_RELEASED=1` enables it.
+    /// encoded after its release shows up in the output. `LIGHTMORPH_POISON_RELEASED=1` enables it.
     void setPoisonsReleasedTextures(bool poisons);
     bool poisonsReleasedTextures() const;
     /// 0 disables the budget.
@@ -91,4 +91,4 @@ private:
     std::unique_ptr<Storage> storage_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

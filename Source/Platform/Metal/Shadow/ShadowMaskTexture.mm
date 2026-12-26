@@ -5,7 +5,7 @@
 
 #include "Metal/Shadow/ShadowMaskTexture.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 id<MTLTexture> createMaskTexture(id<MTLDevice> device, const std::vector<uint8_t> &pixels, int width, int height) {
     if (!device || width <= 0 || height <= 0 || pixels.size() != size_t(width) * size_t(height)) {
@@ -28,4 +28,4 @@ id<MTLTexture> createMaskTexture(id<MTLDevice> device, const std::vector<uint8_t
     return texture;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

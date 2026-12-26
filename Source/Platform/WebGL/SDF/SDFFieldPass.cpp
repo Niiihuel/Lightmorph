@@ -14,7 +14,7 @@
 #include <type_traits>
 #include <variant>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 using rendering::SurfaceRef;
 
@@ -32,16 +32,16 @@ std::vector<uint8_t> bytesOf(const Data &data) {
 
 ProgramCache::Builder elementBuilder(uint32_t fragment) {
     return [fragment]() {
-        std::string variant = "IPR_SDF_ELEMENT_WRITE";
+        std::string variant = "LIGHTMORPH_SDF_ELEMENT_WRITE";
         if (fragment == 1) {
-            variant = "IPR_SDF_ELEMENT_UNION";
+            variant = "LIGHTMORPH_SDF_ELEMENT_UNION";
         } else if (fragment == 2) {
-            variant = "IPR_SDF_ELEMENT_SUBTRACTION";
+            variant = "LIGHTMORPH_SDF_ELEMENT_SUBTRACTION";
         }
         ProgramDescription description;
         description.label = "SDF element " + variant;
-        description.vertex = shaderSource(false, {"IPR_SDF_ELEMENT", variant}, {kCommonShader, kSDFElementShader, kSDFEffectShader, kSDFFieldShader});
-        description.fragment = shaderSource(true, {"IPR_SDF_ELEMENT", variant}, {kCommonShader, kSDFElementShader, kSDFEffectShader, kSDFFieldShader});
+        description.vertex = shaderSource(false, {"LIGHTMORPH_SDF_ELEMENT", variant}, {kCommonShader, kSDFElementShader, kSDFEffectShader, kSDFFieldShader});
+        description.fragment = shaderSource(true, {"LIGHTMORPH_SDF_ELEMENT", variant}, {kCommonShader, kSDFElementShader, kSDFEffectShader, kSDFFieldShader});
         description.samplers = {{"destination", kFieldUnit}};
         description.blocks = {{"SDFElementUniforms", kParameterBinding}};
         return description;
@@ -50,7 +50,7 @@ ProgramCache::Builder elementBuilder(uint32_t fragment) {
 
 ProgramCache::Builder effectBuilder(uint32_t kind) {
     return [kind]() {
-        const std::string kindDefine = "IPR_SDF_EFFECT_KIND " + std::to_string(kind);
+        const std::string kindDefine = "LIGHTMORPH_SDF_EFFECT_KIND " + std::to_string(kind);
         ProgramDescription description;
         description.label = "SDF effect " + std::to_string(kind);
         description.vertex = shaderSource(false, {kindDefine}, {kCommonShader, kSDFElementShader, kSDFEffectShader, kSDFFieldShader});
@@ -352,4 +352,4 @@ SurfaceRef SDFFieldPrograms::drawEffect(
     return output;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

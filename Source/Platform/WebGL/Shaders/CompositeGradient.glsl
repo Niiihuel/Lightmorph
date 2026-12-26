@@ -12,7 +12,7 @@ layout(std140) uniform GradientDrawParameters {
     float noiseScale;
 } gradient;
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 const uint kGradientRadial = 1u;
 const uint kGradientConic = 2u;

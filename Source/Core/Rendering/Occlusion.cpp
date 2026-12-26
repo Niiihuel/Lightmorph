@@ -10,7 +10,7 @@
 #include <cstring>
 #include <deque>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 bool coversEntry(const Rect &cover, const Rect &entry) {
     const Rect c = standardized(cover);
@@ -66,7 +66,7 @@ std::vector<bool> occludedEntries(std::span<const OcclusionEntry> entries, size_
 
 static std::atomic<bool> &occlusionCullingState() {
     static std::atomic<bool> state{[] {
-        const char *value = std::getenv("IPR_OCCLUSION_CULL");
+        const char *value = std::getenv("LIGHTMORPH_OCCLUSION_CULL");
         return !(value && std::strcmp(value, "0") == 0);
     }()};
     return state;
@@ -80,4 +80,4 @@ void setOcclusionCullingEnabled(bool enabled) {
     occlusionCullingState().store(enabled, std::memory_order_relaxed);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

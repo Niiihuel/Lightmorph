@@ -10,16 +10,16 @@
 
 #if !defined(__APPLE__) && (defined(__aarch64__) || defined(_M_ARM64))
 #include <arm_neon.h>
-#define IPR_TRANSFORM3D_NEON 1
+#define LIGHTMORPH_TRANSFORM3D_NEON 1
 #elif !defined(__APPLE__) && defined(__wasm_simd128__)
 #include <wasm_simd128.h>
-#define IPR_TRANSFORM3D_WASM_SIMD 1
+#define LIGHTMORPH_TRANSFORM3D_WASM_SIMD 1
 #elif !defined(__APPLE__) && (defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2))
 #include <emmintrin.h>
-#define IPR_TRANSFORM3D_SSE2 1
+#define LIGHTMORPH_TRANSFORM3D_SSE2 1
 #endif
 
-namespace ipr {
+namespace lightmorph {
 
 namespace {
 
@@ -150,7 +150,7 @@ Transform3D Transform3D::translated(double tx, double ty, double tz) const {
     simd_double4x4 m = double4x4();
     m.columns[3] += tx * m.columns[0] + ty * m.columns[1] + tz * m.columns[2];
     return Transform3D(m);
-    #elif defined(IPR_TRANSFORM3D_NEON)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_NEON)
     const double *src = &m11;
     float64x2_t r3Lo = vld1q_f64(src + 12);
     float64x2_t r3Hi = vld1q_f64(src + 14);
@@ -164,7 +164,7 @@ Transform3D Transform3D::translated(double tx, double ty, double tz) const {
     vst1q_f64(&result.m41, r3Lo);
     vst1q_f64(&result.m43, r3Hi);
     return result;
-    #elif defined(IPR_TRANSFORM3D_WASM_SIMD)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_WASM_SIMD)
     const double *src = &m11;
     const v128_t vx = wasm_f64x2_splat(tx);
     const v128_t vy = wasm_f64x2_splat(ty);
@@ -181,7 +181,7 @@ Transform3D Transform3D::translated(double tx, double ty, double tz) const {
     wasm_v128_store(&result.m41, r3Lo);
     wasm_v128_store(&result.m43, r3Hi);
     return result;
-    #elif defined(IPR_TRANSFORM3D_SSE2)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_SSE2)
     const double *src = &m11;
     const __m128d vx = _mm_set1_pd(tx);
     const __m128d vy = _mm_set1_pd(ty);
@@ -215,7 +215,7 @@ Transform3D Transform3D::scaled(double sx, double sy, double sz) const {
     m.columns[1] *= sy;
     m.columns[2] *= sz;
     return Transform3D(m);
-    #elif defined(IPR_TRANSFORM3D_NEON)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_NEON)
     const double *src = &m11;
     Transform3D result;
     vst1q_f64(&result.m11, vmulq_n_f64(vld1q_f64(src + 0), sx));
@@ -227,7 +227,7 @@ Transform3D Transform3D::scaled(double sx, double sy, double sz) const {
     vst1q_f64(&result.m41, vld1q_f64(src + 12));
     vst1q_f64(&result.m43, vld1q_f64(src + 14));
     return result;
-    #elif defined(IPR_TRANSFORM3D_WASM_SIMD)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_WASM_SIMD)
     const double *src = &m11;
     const v128_t vx = wasm_f64x2_splat(sx);
     const v128_t vy = wasm_f64x2_splat(sy);
@@ -242,7 +242,7 @@ Transform3D Transform3D::scaled(double sx, double sy, double sz) const {
     wasm_v128_store(&result.m41, wasm_v128_load(src + 12));
     wasm_v128_store(&result.m43, wasm_v128_load(src + 14));
     return result;
-    #elif defined(IPR_TRANSFORM3D_SSE2)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_SSE2)
     const double *src = &m11;
     const __m128d vx = _mm_set1_pd(sx);
     const __m128d vy = _mm_set1_pd(sy);
@@ -299,7 +299,7 @@ Transform3D Transform3D::inverted() const {
 Transform3D concat(const Transform3D &first, const Transform3D &second) {
     #if defined(__APPLE__)
     return Transform3D(simd_mul(second.double4x4(), first.double4x4()));
-    #elif defined(IPR_TRANSFORM3D_NEON)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_NEON)
     const double *a = &first.m11;
     const double *b = &second.m11;
     const float64x2_t b0Lo = vld1q_f64(b + 0);
@@ -326,7 +326,7 @@ Transform3D concat(const Transform3D &first, const Transform3D &second) {
         vst1q_f64(out + row * 4 + 2, hi);
     }
     return result;
-    #elif defined(IPR_TRANSFORM3D_WASM_SIMD)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_WASM_SIMD)
     const double *a = &first.m11;
     const double *b = &second.m11;
     const v128_t b0Lo = wasm_v128_load(b + 0);
@@ -357,7 +357,7 @@ Transform3D concat(const Transform3D &first, const Transform3D &second) {
         wasm_v128_store(out + row * 4 + 2, hi);
     }
     return result;
-    #elif defined(IPR_TRANSFORM3D_SSE2)
+    #elif defined(LIGHTMORPH_TRANSFORM3D_SSE2)
     const double *a = &first.m11;
     const double *b = &second.m11;
     const __m128d b0Lo = _mm_loadu_pd(b + 0);
@@ -405,4 +405,4 @@ Transform3D concat(const Transform3D &first, const Transform3D &second) {
     #endif
 }
 
-} // namespace ipr
+} // namespace lightmorph

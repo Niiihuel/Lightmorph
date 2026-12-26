@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// How a pass leaves a color attachment when it ends.
 enum class AttachmentStore : uint8_t {
@@ -40,7 +40,7 @@ enum class AttachmentRead : uint8_t {
 const char *attachmentReadName(AttachmentRead read);
 
 /// The attachment writes and texture reads of one frame, in encoding order
-/// (`IPR_ATTACHMENT_VERIFY=1`). Resources are compared by identity at texture granularity, so
+/// (`LIGHTMORPH_ATTACHMENT_VERIFY=1`). Resources are compared by identity at texture granularity, so
 /// every region of a texture is conservatively one resource: a read of any part of it after a
 /// discarded write is a violation.
 class AttachmentAccessLog {
@@ -116,4 +116,4 @@ private:
     bool encoding_ = false;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

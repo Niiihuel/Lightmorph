@@ -7,7 +7,7 @@
 
 #import <Metal/Metal.h>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 MTLPixelFormat auxiliaryAttachmentFormat(id<MTLDevice> device);
 
@@ -19,4 +19,4 @@ void declareAuxiliaryAttachment(MTLRenderPipelineDescriptor *descriptor, id<MTLD
 /// stored; clears attachment 1 where the device has none.
 void attachAuxiliaryAttachment(MTLRenderPassDescriptor *pass);
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

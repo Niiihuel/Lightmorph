@@ -12,7 +12,7 @@
 #include <cmath>
 #include <unordered_set>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 Point transformAxisScales(const ProjectionMatrix &transform) {
     double x = transform[0] * transform[0] + transform[1] * transform[1];
@@ -375,4 +375,4 @@ PixelBounds roundedOutPixelBounds(const ProjectionBounds &bounds, const Projecti
     return {(int32_t)minX, (int32_t)minY, (int32_t)(maxX - minX), (int32_t)(maxY - minY)};
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 class FrameSubmissionQueue;
 
@@ -94,4 +94,4 @@ private:
     std::function<void()> completionHandler_;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

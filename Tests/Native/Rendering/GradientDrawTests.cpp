@@ -14,8 +14,8 @@
 #include <optional>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::rendering;
+using namespace lightmorph;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -343,7 +343,7 @@ void noiseTileProperties() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"ColorMapEvaluationAndModes", colorMapEvaluationAndModes},
         {"ColorMapTexelsAreSamplesAtTexelCentres", colorMapTexelsAreSamplesAtTexelCentres},
         {"FewerThanTwoColorsDrawNothing", fewerThanTwoColorsDrawNothing},

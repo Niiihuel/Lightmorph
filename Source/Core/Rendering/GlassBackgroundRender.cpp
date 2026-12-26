@@ -9,7 +9,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 namespace {
 
 std::array<float, 20> multiplyColorMatrices(const std::array<float, 20> &a, const std::array<float, 20> &b) {
@@ -431,4 +431,4 @@ GlassRect glassBackgroundTextureQuad(const GlassBackgroundInputs &inputs, GlassR
     return quad;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

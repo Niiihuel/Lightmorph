@@ -9,7 +9,7 @@
 #include <cstring>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -290,4 +290,4 @@ bool MeshPipelines::record(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

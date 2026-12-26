@@ -8,7 +8,7 @@
 #include <cmath>
 #include <cstdint>
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -124,7 +124,7 @@ void expansionFactor() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"separableWeightsCoverOneSide", separableWeightsCoverOneSide},
         {"separablePairCapRenormalizesWeights", separablePairCapRenormalizesWeights},
         {"prefilterTablesSumToOne", prefilterTablesSumToOne},

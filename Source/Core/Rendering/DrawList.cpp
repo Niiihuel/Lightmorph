@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -221,7 +221,7 @@ void FrameBuilder::drawList(const DrawListRequest &request, DrawListBackend &bac
         targetWidth / renderScale, targetHeight / renderScale};
     // Every list is drawn at a whole-pixel translation: a corner mask rounds its regions to the
     // list's pixels, which match the coverage the shader evaluates at pixel centres only then.
-    IPR_ASSERT(
+    LIGHTMORPH_ASSERT(
         std::fabs(translation.x * renderScale - std::round(translation.x * renderScale)) < 1e-3 &&
             std::fabs(translation.y * renderScale - std::round(translation.y * renderScale)) < 1e-3,
         "a draw list is drawn at a whole-pixel translation"
@@ -2002,4 +2002,4 @@ void FrameBuilder::drawList(const DrawListRequest &request, DrawListBackend &bac
     }
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

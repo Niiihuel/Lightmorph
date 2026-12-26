@@ -15,7 +15,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Glass background and foreground full-screen pipelines (`Shaders/Glass.*`).
 class GlassPipelines {
@@ -84,4 +84,4 @@ private:
     std::unordered_map<uint64_t, VkPipeline> pipelines_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

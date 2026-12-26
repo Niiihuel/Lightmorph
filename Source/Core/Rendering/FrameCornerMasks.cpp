@@ -15,7 +15,7 @@
 // Corner masks for rounded-clip containers: Core decides the route, captures, and finish quads;
 // the backend draws them.
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -363,7 +363,7 @@ ContentList FrameBuilder::clipEntriesToRoundedBounds(
         }
     }
     if (maskedCorners == 0) {
-        // Nothing to restore: a corner-mask bracket whose corners begin skips, or IPR's own admission
+        // Nothing to restore: a corner-mask bracket whose corners begin skips, or Lightmorph's own admission
         // clipping each entry. Without begin's geometry (a degenerate transform), with parts that
         // carry the rounded shape, or when a non-programmable-blending container has at most one
         // plain SourceOver entry crossing each corner's curved edge, each entry takes the rounded clip.
@@ -1037,4 +1037,4 @@ void FrameBuilder::drawAliasedCornerMask(
     }
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

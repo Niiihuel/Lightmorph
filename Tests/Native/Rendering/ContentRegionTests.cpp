@@ -21,9 +21,9 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
-using ipr::Rect;
-using ipr::Size;
+using namespace lightmorph::rendering;
+using lightmorph::Rect;
+using lightmorph::Size;
 
 namespace {
 
@@ -129,9 +129,9 @@ void windowsMoveBeforeTheRegionLeaves() {
 
 // A filter chain reads as far as each filter's input margin and output growth, summed along it.
 void chainReachSumsTheFilters() {
-    const auto layer = std::make_shared<ipr::Layer>();
+    const auto layer = std::make_shared<lightmorph::Layer>();
     CHECK_EQUAL(chainReach(*layer), 0.0);
-    auto blur = std::make_shared<ipr::BlurFilter>();
+    auto blur = std::make_shared<lightmorph::BlurFilter>();
     blur->setRadius(2);
     layer->setFilters({blur});
     // The input margin is three radii and the domain expands by 3.0 radii.
@@ -144,11 +144,11 @@ void chainReachSumsTheFilters() {
 // 3.0 × its radius, a displacement map by its amount, and custom filters by their input margin and
 // output growth.
 void regionOfInterestFollowsFilterReach() {
-    const auto layer = std::make_shared<ipr::Layer>();
+    const auto layer = std::make_shared<lightmorph::Layer>();
     CHECK_EQUAL(chainRegionOfInterestOutset(*layer, 1), 0.0);
-    auto blur = std::make_shared<ipr::BlurFilter>();
+    auto blur = std::make_shared<lightmorph::BlurFilter>();
     blur->setRadius(4);
-    auto displacement = std::make_shared<ipr::DisplacementMapFilter>();
+    auto displacement = std::make_shared<lightmorph::DisplacementMapFilter>();
     displacement->setAmount(-75);
     layer->setFilters({blur, displacement});
     CHECK_NEAR(chainRegionOfInterestOutset(*layer, 1), 3.0 * 4 + 75, 1e-12);
@@ -156,7 +156,7 @@ void regionOfInterestFollowsFilterReach() {
     blur->setRadius(0);
     CHECK_NEAR(chainRegionOfInterestOutset(*layer, 1), 75, 1e-12);
     // The alpha threshold reads one pixel beyond the request.
-    layer->setFilters({std::make_shared<ipr::AlphaThresholdFilter>()});
+    layer->setFilters({std::make_shared<lightmorph::AlphaThresholdFilter>()});
     CHECK_NEAR(chainRegionOfInterestOutset(*layer, 0.5), 0.5, 1e-12);
     // The displacement map draws up to its amount beyond its input.
     const auto grown = displacement->outputBounds({0, 0, 10, 10});
@@ -167,13 +167,13 @@ void regionOfInterestFollowsFilterReach() {
 // its bounds; empty
 // bounds at the origin do not pull the box there.
 void drawnExtentLeavesOutBoundsThatDrawNothing() {
-    auto layer = std::make_shared<ipr::Layer>();
+    auto layer = std::make_shared<lightmorph::Layer>();
     layer->setBounds({0, 0, 400, 800});
-    auto blur = std::make_shared<ipr::BlurFilter>();
+    auto blur = std::make_shared<lightmorph::BlurFilter>();
     blur->setRadius(2);
     layer->setFilters({blur});
     CHECK(!layerDrawsOverBounds(*layer));
-    auto child = std::make_shared<ipr::Layer>();
+    auto child = std::make_shared<lightmorph::Layer>();
     child->setAnchorPoint({0, 0});
     child->setPosition({100, 200});
     child->setBounds({0, 0, 50, 20});
@@ -192,8 +192,8 @@ void drawnExtentLeavesOutBoundsThatDrawNothing() {
     // A matrix that writes where its input is transparent keeps its input's domain: no filter adds
     // the bounds; a backdrop does.
     layer->setBounds({0, 0, 400, 800});
-    auto tint = std::make_shared<ipr::ColorMatrixFilter>();
-    ipr::ColorMatrix opaque;
+    auto tint = std::make_shared<lightmorph::ColorMatrixFilter>();
+    lightmorph::ColorMatrix opaque;
     opaque.m45 = 0.5f;
     tint->setColorMatrix(opaque);
     layer->setFilters({tint});
@@ -202,7 +202,7 @@ void drawnExtentLeavesOutBoundsThatDrawNothing() {
     kept.includeSublayer(*child, {ProjectionBoundsKind::Finite, {0, 0, 50, 20}});
     kept.applyFiltersAndClip(*layer);
     CHECK(kept.boundingBox().rect == Rect(100, 200, 50, 20));
-    CHECK(layerDrawsOverBounds(ipr::BackdropLayer()));
+    CHECK(layerDrawsOverBounds(lightmorph::BackdropLayer()));
     // `hardEdges` bounds the blur's domain by the layer's bounds.
     blur->setHardEdges(true);
     layer->setBounds({0, 0, 120, 210});
@@ -213,7 +213,7 @@ void drawnExtentLeavesOutBoundsThatDrawNothing() {
     CHECK(hard.boundingBox().rect == Rect(100 - 6.0, 200 - 6.0, 120 - 94.0, 210 - 194.0));
     // A layer that clips to its bounds, or that has contents, counts only what it draws: bounds enter
     // a domain only for a background color, border, or layer content, and `clipToBounds` only intersects.
-    auto clipping = std::make_shared<ipr::Layer>();
+    auto clipping = std::make_shared<lightmorph::Layer>();
     clipping->setBounds({0, 0, 400, 800});
     clipping->setClipToBounds(true);
     CHECK(!layerDrawsOverBounds(*clipping));
@@ -225,15 +225,15 @@ void drawnExtentLeavesOutBoundsThatDrawNothing() {
 
 // An SDF layer's field covers its elements grown by its padding, whatever its bounds.
 void fieldDomainCoversTheElements() {
-    auto field = std::make_shared<ipr::SDFLayer>();
+    auto field = std::make_shared<lightmorph::SDFLayer>();
     field->setBounds({0, 0, 1206, 2622});
     field->setSmoothness(0);
-    field->setEffect(ipr::SDFGlassDisplacementEffect{0, 1, 0, 0});
+    field->setEffect(lightmorph::SDFGlassDisplacementEffect{0, 1, 0, 0});
     for (const Rect rect : {Rect{300, 100, 40, 40}, Rect{100, 150, 250, 300}}) {
-        auto element = std::make_shared<ipr::SDFElementLayer>();
+        auto element = std::make_shared<lightmorph::SDFElementLayer>();
         element->setFrame(rect);
         element->setCornerRadius(10);
-        element->setCornerCurve(ipr::CornerCurve::Continuous);
+        element->setCornerCurve(lightmorph::CornerCurve::Continuous);
         field->addSublayer(element);
     }
     auto domain = sdfField(*field)->domain;
@@ -246,7 +246,7 @@ void fieldDomainCoversTheElements() {
     domain = sdfField(*field)->domain;
     CHECK(*domain == Rect(100 - 12.0, 100 - 12.0, 250 + 24.0, 350 + 24.0));
     // A mask offset inward reaches farther.
-    field->setEffect(ipr::SDFGlassDisplacementEffect{0, 1, 0, -3});
+    field->setEffect(lightmorph::SDFGlassDisplacementEffect{0, 1, 0, -3});
     CHECK(sdfField(*field)->domain->origin.x == 100 - 12.0 - 3);
 }
 
@@ -317,14 +317,14 @@ void exactWindowHoldsOnlyTheNeededPixels() {
 }
 
 void directRoundedClipPreservesRasterizedChildSupport() {
-    ipr::Layer layer;
+    lightmorph::Layer layer;
     layer.setBounds({0, 0, 180, 140});
     layer.setClipToBounds(true);
     layer.setCornerRadius(18);
-    ipr::RenderContext context;
+    lightmorph::RenderContext context;
     context.mapping = {{-9, 10.5}, 1.1, .85, {}};
     context.renderScale = 1;
-    context.clipRect = ipr::Rect{0, 0, 180, 140};
+    context.clipRect = lightmorph::Rect{0, 0, 180, 140};
     auto fractional = context;
     fractional.clipToLayer(layer);
     CHECK_EQUAL(fractional.clipRect->origin.y + fractional.clipRect->size.height, 129.5);
@@ -339,9 +339,9 @@ void directRoundedClipPreservesRasterizedChildSupport() {
 
 void shadowCacheRetainsEntries() {
     ShadowCache cache;
-    std::weak_ptr<const ipr::Path> oldest;
+    std::weak_ptr<const lightmorph::Path> oldest;
     for (int index = 0; index < 17; ++index) {
-        auto path = cache.lookupRoundedRectPath({0, 0, 30.0 + index, 20}, {}, ipr::CornerCurve::Circular, 1);
+        auto path = cache.lookupRoundedRectPath({0, 0, 30.0 + index, 20}, {}, lightmorph::CornerCurve::Circular, 1);
         if (index == 0) {
             oldest = path;
         }
@@ -349,15 +349,15 @@ void shadowCacheRetainsEntries() {
     CHECK(!oldest.expired());
     cache.collect(1);
     CHECK(oldest.expired());
-    auto newest = cache.lookupRoundedRectPath({0, 0, 46, 20}, {}, ipr::CornerCurve::Circular, 2);
-    std::weak_ptr<const ipr::Path> age = newest;
+    auto newest = cache.lookupRoundedRectPath({0, 0, 46, 20}, {}, lightmorph::CornerCurve::Circular, 2);
+    std::weak_ptr<const lightmorph::Path> age = newest;
     newest.reset();
     cache.collect(62);
     CHECK(!age.expired());
     cache.collect(62.001);
     CHECK(age.expired());
 
-    auto path = cache.lookupRoundedRectPath({0, 0, 30, 20}, {}, ipr::CornerCurve::Circular, 63);
+    auto path = cache.lookupRoundedRectPath({0, 0, 30, 20}, {}, lightmorph::CornerCurve::Circular, 63);
     auto normal = cache.rasterForPath(path, 9, 1, false);
     CHECK(normal != nullptr);
     auto punchout = cache.rasterForPath(path, 9, 1, true);
@@ -376,7 +376,7 @@ void shadowCacheRetainsEntries() {
 }
 
 void shadowRasterRejectsUnrepresentableInputs() {
-    ipr::Path path;
+    lightmorph::Path path;
     path.moveToPoint({0, 0});
     path.addLineToPoint({20, 0});
     path.addLineToPoint({20, 20});
@@ -384,9 +384,9 @@ void shadowRasterRejectsUnrepresentableInputs() {
     CHECK(!rasterizeShadowPath(path, INFINITY, 1, false));
     CHECK(!rasterizeShadowPath(path, 1, 0, false));
     CHECK(!rasterizeShadowPath(path, 1, INFINITY, false));
-    CHECK(!rasterizeShadowPath(ipr::Path{}, 1, 1, false));
+    CHECK(!rasterizeShadowPath(lightmorph::Path{}, 1, 1, false));
     CHECK(!rasterizeShadowPath(path, 100000, 1, true));
-    ipr::Path boundary;
+    lightmorph::Path boundary;
     boundary.moveToPoint({16777208, 0});
     boundary.addLineToPoint({16777220, 0});
     boundary.addLineToPoint({16777220, 8});
@@ -409,7 +409,7 @@ void shadowRasterRejectsUnrepresentableInputs() {
 }
 
 void ordinaryShadowDomainFollowsLayerNode() {
-    ipr::Layer layer;
+    lightmorph::Layer layer;
     layer.setBounds({0, 0, 100, 80});
     layer.setShadowPathIsBounds(true);
     layer.setShadowOpacity(0.001f);
@@ -419,18 +419,18 @@ void ordinaryShadowDomainFollowsLayerNode() {
     CHECK_EQUAL(layerShadowOpacityByte(layer), 1);
     layer.setShadowOpacity(0.5f);
     CHECK_EQUAL(layerShadowOpacityByte(layer), 128);
-    layer.setShadowColor(ipr::Color{0.8f, 0.4f, 0.2f, 0.5f});
-    CHECK(layerShadowColor(layer) == (ipr::Color{0.4f, 0.2f, 0.1f, 0.5f}));
-    layer.setShadowColor(ipr::Color{0.0001f, 0.0002f, 0.0003f, 0.9999f});
-    CHECK(layerShadowColor(layer) == (ipr::Color{0, 0, 0, 1}));
+    layer.setShadowColor(lightmorph::Color{0.8f, 0.4f, 0.2f, 0.5f});
+    CHECK(layerShadowColor(layer) == (lightmorph::Color{0.4f, 0.2f, 0.1f, 0.5f}));
+    layer.setShadowColor(lightmorph::Color{0.0001f, 0.0002f, 0.0003f, 0.9999f});
+    CHECK(layerShadowColor(layer) == (lightmorph::Color{0, 0, 0, 1}));
     layer.setShadowColor(std::nullopt);
     CHECK(layerHasExplicitShadow(layer));
-    CHECK(layerShadowColor(layer) == (ipr::Color{0, 0, 0, 1}));
-    layer.setShadowColor(ipr::Color{0, 0, 0, 0});
+    CHECK(layerShadowColor(layer) == (lightmorph::Color{0, 0, 0, 1}));
+    layer.setShadowColor(lightmorph::Color{0, 0, 0, 0});
     CHECK(!layerHasExplicitShadow(layer));
-    layer.setShadowColor(ipr::Color{1, 1, 1, 0});
+    layer.setShadowColor(lightmorph::Color{1, 1, 1, 0});
     CHECK(!layerHasExplicitShadow(layer));
-    layer.setShadowColor(ipr::Color{0, 0, 0, 1});
+    layer.setShadowColor(lightmorph::Color{0, 0, 0, 1});
     layer.setShadowRadius(2);
     layer.setShadowOffset({3, -4});
     auto bounds = layerShadowBounds(layer);
@@ -439,7 +439,7 @@ void ordinaryShadowDomainFollowsLayerNode() {
     CHECK(std::abs(bounds.rect.origin.y - (-10.0)) < 1e-12);
     CHECK(std::abs(bounds.rect.size.width - 112.0) < 1e-12);
     CHECK(std::abs(bounds.rect.size.height - 92.0) < 1e-12);
-    ipr::Path path;
+    lightmorph::Path path;
     path.moveToPoint({10.25, 20.5});
     path.addCurveToPoint({40.75, 50.25}, {-20, 100}, {80, -10});
     path.closeSubpath();
@@ -466,7 +466,7 @@ void ordinaryShadowDomainFollowsLayerNode() {
 } // namespace
 
 void imageShadowDomainFollowsTheShadowNode() {
-    ipr::Layer layer;
+    lightmorph::Layer layer;
     layer.setBounds({0, 0, 100, 80});
     layer.setShadowOpacity(0.5f);
     layer.setShadowRadius(2);
@@ -493,12 +493,12 @@ void imageShadowDomainFollowsTheShadowNode() {
     layer.setShadowPathIsBounds(true);
     CHECK(!layerHasImageShadow(layer));
     layer.setShadowPathIsBounds(false);
-    layer.setShadowColor(ipr::Color{0, 0, 0, 0});
+    layer.setShadowColor(lightmorph::Color{0, 0, 0, 0});
     CHECK(!layerHasImageShadow(layer));
 }
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"ordinaryShadowDomainFollowsLayerNode", ordinaryShadowDomainFollowsLayerNode},
         {"imageShadowDomainFollowsTheShadowNode", imageShadowDomainFollowsTheShadowNode},
         {"shadowCacheRetainsEntries", shadowCacheRetainsEntries},

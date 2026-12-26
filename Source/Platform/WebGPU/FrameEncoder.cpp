@@ -6,7 +6,7 @@
 #include "WebGPU/FrameEncoder.h"
 #include "Diagnostics/Diagnostics.h"
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 using rendering::FrameOperation;
 using rendering::FrameOperationKind;
@@ -75,7 +75,7 @@ size_t FrameEncoder::beginDraw(const DrawPassDescriptor &descriptor) {
 void FrameEncoder::addDraw(size_t operation, std::initializer_list<rendering::SurfaceRef> reads, RenderDraw draw) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
-        IPR_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
         return;
     }
     for (const rendering::SurfaceRef &surface : reads) {
@@ -90,7 +90,7 @@ void FrameEncoder::addDraw(size_t operation, std::initializer_list<rendering::Su
 void FrameEncoder::addDraw(size_t operation, const std::vector<rendering::SurfaceRef> &reads, RenderDraw draw) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
-        IPR_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
         return;
     }
     for (const rendering::SurfaceRef &surface : reads) {
@@ -110,7 +110,7 @@ void FrameEncoder::addCompositeRun(
 ) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
-        IPR_REPORT_MISUSE(kCategory, "a composite run was added to operation ", operation, ", which is not an open draw operation");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a composite run was added to operation ", operation, ", which is not an open draw operation");
         return;
     }
     for (const rendering::SurfaceRef &surface : reads) {
@@ -182,7 +182,7 @@ size_t FrameEncoder::addComputeDispatch(
 WGPUCommandEncoder FrameEncoder::commandEncoder() {
     if (!commandEncoder_) {
         WGPUCommandEncoderDescriptor descriptor = WGPU_COMMAND_ENCODER_DESCRIPTOR_INIT;
-        descriptor.label = stringView("IPR frame");
+        descriptor.label = stringView("Lightmorph frame");
         commandEncoder_ = CommandEncoderHandle(wgpuDeviceCreateCommandEncoder(device_.device(), &descriptor));
     }
     return commandEncoder_.get();
@@ -212,7 +212,7 @@ CommandBufferHandle FrameEncoder::finishCommands() {
         return {};
     }
     WGPUCommandBufferDescriptor descriptor = WGPU_COMMAND_BUFFER_DESCRIPTOR_INIT;
-    descriptor.label = stringView("IPR frame");
+    descriptor.label = stringView("Lightmorph frame");
     CommandBufferHandle result(wgpuCommandEncoderFinish(commandEncoder_.get(), &descriptor));
     commandEncoder_.reset();
     return result;
@@ -236,7 +236,7 @@ void FrameEncoder::validateTransitions(const ScheduledPass &pass) {
         const WGPUTextureUsage required = requiredTextureUsage(transition.after);
         if ((resource->usage() & required) != required) {
             ++usageDefects_;
-            IPR_REPORT_MISUSE(
+            LIGHTMORPH_REPORT_MISUSE(
                 kCategory,
                 "operation ",
                 transition.operation,
@@ -257,7 +257,7 @@ void FrameEncoder::validateTransitions(const ScheduledPass &pass) {
             rendering::hasUsage(transition.after, ResourceUsage::sampled);
         if (attachedAndSampled || storageAndRead) {
             ++usageConflicts_;
-            IPR_REPORT_MISUSE(
+            LIGHTMORPH_REPORT_MISUSE(
                 kCategory,
                 "operation ",
                 transition.operation,
@@ -331,7 +331,7 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass) {
     WGPUTextureView view = output ? output->levelView(0) : nullptr;
     if (!view) {
         ++failedOperations_;
-        IPR_REPORT_ERROR(kCategory, "draw operation ", pass.firstOperation, " has no output to render into; its draws were not encoded");
+        LIGHTMORPH_REPORT_ERROR(kCategory, "draw operation ", pass.firstOperation, " has no output to render into; its draws were not encoded");
         return;
     }
     WGPURenderPassColorAttachment attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
@@ -363,7 +363,7 @@ void FrameEncoder::encodeBlit(size_t index) {
     for (const rendering::BlitStep &step : frame_.operation(index).blitSteps) {
         if (!rendering::isValidBlitStep(step)) {
             ++invalidBlitSteps_;
-            IPR_REPORT_MISUSE(kCategory, "blit operation ", index, " has an invalid step; it was not encoded");
+            LIGHTMORPH_REPORT_MISUSE(kCategory, "blit operation ", index, " has an invalid step; it was not encoded");
             continue;
         }
         Texture *destination = texture(step.destination);
@@ -373,7 +373,7 @@ void FrameEncoder::encodeBlit(size_t index) {
                 // `copyTextureToTexture` needs matching formats; Core copies within one format class.
                 if (source->format() != destination->format()) {
                     ++invalidBlitSteps_;
-                    IPR_REPORT_MISUSE(kCategory, "blit operation ", index, " copies between formats ", static_cast<int>(source->format()),
+                    LIGHTMORPH_REPORT_MISUSE(kCategory, "blit operation ", index, " copies between formats ", static_cast<int>(source->format()),
                         " and ", static_cast<int>(destination->format()));
                     continue;
                 }
@@ -390,7 +390,7 @@ void FrameEncoder::encodeBlit(size_t index) {
             case rendering::BlitStepKind::generateMipmaps:
                 if (!mipmaps_.encode(commandEncoder(), *destination)) {
                     ++failedOperations_;
-                    IPR_REPORT_ERROR(kCategory, "could not generate the mipmaps of a ", destination->width(), " x ", destination->height(),
+                    LIGHTMORPH_REPORT_ERROR(kCategory, "could not generate the mipmaps of a ", destination->width(), " x ", destination->height(),
                         " texture of format ", static_cast<int>(destination->format()));
                 }
                 break;
@@ -398,4 +398,4 @@ void FrameEncoder::encodeBlit(size_t index) {
     }
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -12,7 +12,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 using rendering::SurfaceRef;
 
@@ -117,7 +117,7 @@ ShaderModuleHandle makeModule(WGPUDevice device, const char *format) {
     source.code = {code.data(), code.size()};
     WGPUShaderModuleDescriptor descriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     descriptor.nextInChain = &source.chain;
-    descriptor.label = stringView("IPR variable blur");
+    descriptor.label = stringView("Lightmorph variable blur");
     return ShaderModuleHandle(wgpuDeviceCreateShaderModule(device, &descriptor));
 }
 
@@ -649,4 +649,4 @@ SurfaceRef VariableBlurPipelines::draw(
     return output;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

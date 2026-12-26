@@ -21,9 +21,9 @@
 #include <unordered_set>
 #include <vector>
 
-using namespace ipr::rendering;
-using ipr::Layer;
-using ipr::Rect;
+using namespace lightmorph::rendering;
+using lightmorph::Layer;
+using lightmorph::Rect;
 
 namespace {
 
@@ -52,10 +52,10 @@ std::shared_ptr<Layer> layer(Rect frame, bool content) {
 /// has no filters to run.
 class RecordingRaster final : public RasterExecution {
 public:
-    RecordingRaster(const ipr::RenderContext &context, SurfaceRegistry &surfaces, std::vector<std::string> &calls)
+    RecordingRaster(const lightmorph::RenderContext &context, SurfaceRegistry &surfaces, std::vector<std::string> &calls)
         : context_(context), surfaces_(surfaces), calls_(calls) {}
-    const ipr::RenderContext &context() const override { return context_; }
-    std::optional<FilterOutput> applyFilter(const std::shared_ptr<ipr::Filter> &, const FilterInputs &) override { return std::nullopt; }
+    const lightmorph::RenderContext &context() const override { return context_; }
+    std::optional<FilterOutput> applyFilter(const std::shared_ptr<lightmorph::Filter> &, const FilterInputs &) override { return std::nullopt; }
     std::optional<FilterOutput> drawColorMatrix(const FilterChainNode &, const RenderContent &, bool) override { return std::nullopt; }
     void releaseSurface(const SurfaceRef &) override {}
     bool isPlaceholderSurface(const SurfaceRef &) const override { return false; }
@@ -75,54 +75,54 @@ public:
         calls_.push_back("sdf field " + std::to_string(width) + "x" + std::to_string(height));
         return surface(width, height);
     }
-    SurfaceRef allocateRetainedFieldSurface(const ipr::rendering::PixelBounds &) override {
+    SurfaceRef allocateRetainedFieldSurface(const lightmorph::rendering::PixelBounds &) override {
         calls_.push_back("retained sdf field");
         return nullptr;
     }
-    bool drawSDFField(const ipr::rendering::SDFFieldDraw &draw, const SurfaceRef &) override {
+    bool drawSDFField(const lightmorph::rendering::SDFFieldDraw &draw, const SurfaceRef &) override {
         lastFieldDraw = draw;
         return true;
     }
-    std::optional<ipr::rendering::SDFFieldDraw> lastFieldDraw;
-    std::optional<ipr::rendering::SDFEffectDraws> lastEffectDraws;
-    ipr::DestinationPrecision destinationPrecision() const override {
-        return ipr::DestinationPrecision::Unknown;
+    std::optional<lightmorph::rendering::SDFFieldDraw> lastFieldDraw;
+    std::optional<lightmorph::rendering::SDFEffectDraws> lastEffectDraws;
+    lightmorph::DestinationPrecision destinationPrecision() const override {
+        return lightmorph::DestinationPrecision::Unknown;
     }
-    SurfaceRef prepareBlurSource(const RenderContent &, const ipr::rendering::PixelBounds &) override {
+    SurfaceRef prepareBlurSource(const RenderContent &, const lightmorph::rendering::PixelBounds &) override {
         return nullptr;
     }
-    ipr::rendering::BlurCapabilities blurCapabilities() const override {
+    lightmorph::rendering::BlurCapabilities blurCapabilities() const override {
         return {};
     }
-    SurfaceRef drawBlur(const ipr::rendering::BlurDraw &blur) override {
+    SurfaceRef drawBlur(const lightmorph::rendering::BlurDraw &blur) override {
         const auto &region = blur.destinationBounds;
         calls_.push_back("draw blur " + std::to_string(region.x) + " " + std::to_string(region.y) + " " +
             std::to_string(region.width) + " " + std::to_string(region.height));
         return surface((size_t)region.width, (size_t)region.height);
     }
-    SurfaceRef drawVariableBlur(const ipr::rendering::VariableBlurDraw &) override {
+    SurfaceRef drawVariableBlur(const lightmorph::rendering::VariableBlurDraw &) override {
         calls_.push_back("draw variable blur");
         return nullptr;
     }
-    const ipr::rendering::BackdropChain *backdropChainFor(const SurfaceRef &) const override {
+    const lightmorph::rendering::BackdropChain *backdropChainFor(const SurfaceRef &) const override {
         return nullptr;
     }
-    SurfaceRef drawPointwiseFilter(const ipr::rendering::PointwiseFilterDraw &) override {
+    SurfaceRef drawPointwiseFilter(const lightmorph::rendering::PointwiseFilterDraw &) override {
         return nullptr;
     }
-    SurfaceRef drawGlassBackground(const ipr::rendering::GlassBackgroundFilterDraw &) override {
+    SurfaceRef drawGlassBackground(const lightmorph::rendering::GlassBackgroundFilterDraw &) override {
         calls_.push_back("draw glass background");
         return nullptr;
     }
-    SurfaceRef drawGlassForeground(const ipr::rendering::GlassForegroundFilterDraw &) override {
+    SurfaceRef drawGlassForeground(const lightmorph::rendering::GlassForegroundFilterDraw &) override {
         calls_.push_back("draw glass foreground");
         return nullptr;
     }
     SurfaceRef drawSDFEffect(
-        const ipr::rendering::SDFEffectDraws &draws,
+        const lightmorph::rendering::SDFEffectDraws &draws,
         const RenderContent &,
         const std::array<uint32_t, 4> &scissor,
-        const ipr::RenderContext &
+        const lightmorph::RenderContext &
     ) override {
         calls_.push_back("sdf effect " + std::to_string(scissor[2]) + "x" + std::to_string(scissor[3]));
         lastEffectDraws = draws;
@@ -137,7 +137,7 @@ public:
     }
 
 private:
-    ipr::RenderContext context_;
+    lightmorph::RenderContext context_;
     SurfaceRegistry &surfaces_;
     std::vector<std::string> &calls_;
 };
@@ -148,7 +148,7 @@ public:
     std::vector<std::string> calls;
     SurfaceRegistry surfaces;
 
-    std::unique_ptr<RasterExecution> rasterExecution(const ipr::RenderContext &context) override {
+    std::unique_ptr<RasterExecution> rasterExecution(const lightmorph::RenderContext &context) override {
         return std::make_unique<RecordingRaster>(context, surfaces, calls);
     }
     SurfaceRef transparentSurface() override { return nullptr; }
@@ -161,22 +161,22 @@ public:
     /// The frame's recorder (`FrameBuilder::setFrameRecorder`) and the reason the last projection draw
     /// was attributed to.
     FrameRecorder recorder;
-    ipr::RenderPassReason projectionReason = ipr::RenderPassReason::unattributed;
+    lightmorph::RenderPassReason projectionReason = lightmorph::RenderPassReason::unattributed;
     std::optional<MeshDraw> lastMesh;
-    ipr::RenderPassReason meshReason = ipr::RenderPassReason::unattributed;
+    lightmorph::RenderPassReason meshReason = lightmorph::RenderPassReason::unattributed;
     std::unique_ptr<ProjectionBackend> projection() override {
-        return std::make_unique<iprtest::TestProjection>(
+        return std::make_unique<lightmorphtest::TestProjection>(
             surfaces, calls, &lastProjection, &recorder, &projectionReason, &lastMesh, &meshReason
         );
     }
-    iprtest::TestShadows testShadows;
+    lightmorphtest::TestShadows testShadows;
     ShadowBackend &shadows() override { return testShadows; }
-    iprtest::SolidContents solid;
+    lightmorphtest::SolidContents solid;
     ContentBackend &contents() override { return solid; }
     SurfaceRef errorSurface() override { return nullptr; }
     /// Colour maps become 256 x 1 surfaces; each creation appends "gradient map".
     bool failsColorMaps = false;
-    SurfaceRef createGradientColorMapSurface(const GradientColorMap &, ipr::FrameMetrics *) override {
+    SurfaceRef createGradientColorMapSurface(const GradientColorMap &, lightmorph::FrameMetrics *) override {
         calls.push_back("gradient map");
         if (failsColorMaps) {
             return nullptr;
@@ -234,7 +234,7 @@ struct Frame {
         for (const auto &layer : unsupported) {
             builder.markUnsupported(layer);
         }
-        ipr::RenderContext rootContext;
+        lightmorph::RenderContext rootContext;
         rootContext.targetSize = {100, 100};
         rootContext.drawablePixelSize = {100, 100};
         rootContext.targetBounds = Rect{0, 0, 100, 100};
@@ -265,8 +265,8 @@ struct Frame {
     }
 };
 
-std::shared_ptr<ipr::GradientLayer> gradientLayer(Rect frame) {
-    auto result = std::make_shared<ipr::GradientLayer>();
+std::shared_ptr<lightmorph::GradientLayer> gradientLayer(Rect frame) {
+    auto result = std::make_shared<lightmorph::GradientLayer>();
     result->setFrame(frame);
     result->setColors({{1, 0, 0, 1}, {0, 0, 1, 0.5f}});
     return result;
@@ -320,7 +320,7 @@ void gradientDrawsBetweenBackgroundAndContent() {
 void colorMapSurfacesFollowTheMapRevision() {
     auto root = layer({0, 0, 100, 100}, false);
     auto gradient = gradientLayer({10, 10, 80, 80});
-    gradient->setType(ipr::GradientType::Radial);
+    gradient->setType(lightmorph::GradientType::Radial);
     root->addSublayer(gradient);
     Frame frame(root);
     CHECK(frame.call("gradient map") != SIZE_MAX);
@@ -384,7 +384,7 @@ void gradientsWithoutAMapDrawNothing() {
     frame.render(root);
     const auto &entries = frame.builder.results(0);
     CHECK_EQUAL(entries.size(), 1u);
-    CHECK(entries[0]->state == ipr::RenderState::Failed);
+    CHECK(entries[0]->state == lightmorph::RenderState::Failed);
 }
 
 // A translucent gradient layer inside a group draws its fill into the group's raster.
@@ -403,7 +403,7 @@ void groupedGradientsDrawInTheirGroup() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"GradientDrawsBetweenBackgroundAndContent", gradientDrawsBetweenBackgroundAndContent},
         {"ColorMapSurfacesFollowTheMapRevision", colorMapSurfacesFollowTheMapRevision},
         {"RoundedGradientsCarryTheirCorners", roundedGradientsCarryTheirCorners},

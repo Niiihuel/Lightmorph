@@ -8,9 +8,9 @@
 #include <cmath>
 #include <functional>
 
-using namespace ipr::path;
+using namespace lightmorph::path;
 
-namespace iprtest {
+namespace lightmorphtest {
 
 namespace {
 
@@ -339,4 +339,4 @@ bool referenceStrokeContains(const Data &data, const StrokeStyle &style, Vec2 p)
     return false;
 }
 
-}  // namespace iprtest
+}  // namespace lightmorphtest

@@ -19,8 +19,8 @@
 #include "Support/PolygonReference.h"
 #include "Support/StrokeReference.h"
 
-using namespace ipr::path;
-using namespace iprtest;
+using namespace lightmorph::path;
+using namespace lightmorphtest;
 
 
 
@@ -220,7 +220,7 @@ static void testSecondStageOnGridPolygons() {
 
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"testFlatteningMeetsSagittaAndTurning", testFlatteningMeetsSagittaAndTurning},
         {"testFlatteningOfLinesAndCoincidentControlPoints", testFlatteningOfLinesAndCoincidentControlPoints},
         {"testDirectionGeneratorReductions", testDirectionGeneratorReductions},

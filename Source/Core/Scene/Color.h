@@ -5,7 +5,7 @@
 
 #pragma once
 
-namespace ipr {
+namespace lightmorph {
 struct Color {
     float red = 0;
     float green = 0;
@@ -13,4 +13,4 @@ struct Color {
     float alpha = 1;
     bool operator==(const Color &) const = default;
 };
-} // namespace ipr
+} // namespace lightmorph

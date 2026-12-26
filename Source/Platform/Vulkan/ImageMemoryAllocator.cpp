@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <limits>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 namespace {
 
@@ -365,4 +365,4 @@ void ImageMemoryAllocator::free(const ImageMemoryAllocation &allocation) {
     }
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

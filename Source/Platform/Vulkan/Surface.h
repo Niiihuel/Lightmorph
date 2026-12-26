@@ -9,7 +9,7 @@
 #include <optional>
 #include <span>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Android native-window dimensions are authoritative across resize. Convert them to the
 /// presentation image's orientation, then clamp to the surface's advertised image limits.
@@ -21,4 +21,4 @@ std::optional<VkSurfaceFormatKHR> surfaceColorFormat(std::span<const VkSurfaceFo
 /// How the window system reads the alpha of a window's frames, whose colors are multiplied by it.
 VkCompositeAlphaFlagBitsKHR surfaceCompositeAlpha(VkCompositeAlphaFlagsKHR supported, bool opaque);
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

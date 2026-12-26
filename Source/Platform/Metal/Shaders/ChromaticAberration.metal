@@ -9,7 +9,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 static inline bool sampleShiftedChannel(
     texture2d<float> input,

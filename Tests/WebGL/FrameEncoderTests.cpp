@@ -10,12 +10,12 @@
 #include <array>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::webgl;
-using iprtest::nearRGBA;
-using iprtest::QuietDiagnostics;
-using iprtest::requireNoDeviceErrors;
-using iprtest::sharedDevice;
+using namespace lightmorph;
+using namespace lightmorph::webgl;
+using lightmorphtest::nearRGBA;
+using lightmorphtest::QuietDiagnostics;
+using lightmorphtest::requireNoDeviceErrors;
+using lightmorphtest::sharedDevice;
 
 namespace {
 
@@ -253,7 +253,7 @@ void testInvalidBlitsUsageConflictsAndUndeclaredReadsAreDetected() {
 
 } // namespace
 
-namespace iprtest {
+namespace lightmorphtest {
 
 void registerFrameEncoderTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"FrameEncoder", "ClearedDrawAndLoadedDrawAndDontCareStore", testClearedDrawAndLoadedDrawAndDontCareStore});
@@ -262,4 +262,4 @@ void registerFrameEncoderTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"FrameEncoder", "InvalidBlitsUsageConflictsAndUndeclaredReadsAreDetected", testInvalidBlitsUsageConflictsAndUndeclaredReadsAreDetected});
 }
 
-} // namespace iprtest
+} // namespace lightmorphtest

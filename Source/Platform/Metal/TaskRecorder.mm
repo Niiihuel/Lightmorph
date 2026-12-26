@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <optional>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -42,8 +42,8 @@ bool RenderPassTask::recorded(const char *use) const {
         return false;
     }
     if (isStale()) {
-        IPR_ASSERT(!isStale(), "a render task handle of an earlier frame was used");
-        IPR_REPORT_ERROR("Renderer", "a render task of an earlier frame was used (", use, "); it is ignored");
+        LIGHTMORPH_ASSERT(!isStale(), "a render task handle of an earlier frame was used");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "a render task of an earlier frame was used (", use, "); it is ignored");
         return false;
     }
     return true;
@@ -58,7 +58,7 @@ void RenderPassTask::draw(RenderTaskDraw draw) const {
         return;
     }
     if (recorder_->operation(index_).ended) {
-        IPR_REPORT_ERROR("Renderer", "a draw was added to an ended render task; it is dropped");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "a draw was added to an ended render task; it is dropped");
         return;
     }
     recorder_->appendNativeDrawStep(index_);
@@ -96,7 +96,7 @@ void RenderPassTask::drawComposite(rendering::CompositeRun run, const TaskInputs
         return;
     }
     if (recorder_->operation(index_).ended) {
-        IPR_REPORT_ERROR("Renderer", "a draw was added to an ended render task; it is dropped");
+        LIGHTMORPH_REPORT_ERROR("Renderer", "a draw was added to an ended render task; it is dropped");
         return;
     }
     for (size_t index = 0; index < inputs.size(); ++index) {
@@ -330,14 +330,14 @@ void TaskRecorder::auditTransitions(const rendering::ScheduledPass &pass, const 
         ++auditedAccesses_;
         if (!covered(object, false)) {
             ++uncoveredAccesses_;
-            IPR_REPORT_MISUSE("Renderer", "pass of operation ", pass.firstOperation, " read a texture without a transition");
+            LIGHTMORPH_REPORT_MISUSE("Renderer", "pass of operation ", pass.firstOperation, " read a texture without a transition");
         }
     }
     for (const void *object : audit.writes) {
         ++auditedAccesses_;
         if (!covered(object, true)) {
             ++uncoveredAccesses_;
-            IPR_REPORT_MISUSE("Renderer", "pass of operation ", pass.firstOperation, " wrote a texture without a writing transition");
+            LIGHTMORPH_REPORT_MISUSE("Renderer", "pass of operation ", pass.firstOperation, " wrote a texture without a writing transition");
         }
     }
 }
@@ -392,7 +392,7 @@ void TaskRecorder::auditDrawSteps(size_t index, const TaskBody &body) {
     compositeRuns_ += composite;
     if (!valid) {
         ++invalidDrawSteps_;
-        IPR_REPORT_MISUSE("Renderer", "a draw operation's steps do not match its draws");
+        LIGHTMORPH_REPORT_MISUSE("Renderer", "a draw operation's steps do not match its draws");
     }
 }
 
@@ -430,7 +430,7 @@ void TaskRecorder::auditDeclarations(const rendering::ScheduledPass &pass, const
     const auto report = [&](const void *object, const char *access) {
         ++undeclaredAccesses_;
         id<MTLTexture> texture = (__bridge id<MTLTexture>)object;
-        IPR_REPORT_MISUSE("Renderer", "task ", index, " (", description(operation.reason), ", layer ", operation.owner, ") ",
+        LIGHTMORPH_REPORT_MISUSE("Renderer", "task ", index, " (", description(operation.reason), ", layer ", operation.owner, ") ",
             access, " a texture it did not declare: ", texture.width, " x ", texture.height,
             texture.label ? " " : "", texture.label ? texture.label.UTF8String : "");
     };
@@ -504,4 +504,4 @@ TaskRecordingSuspension::~TaskRecordingSuspension() {
     }
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

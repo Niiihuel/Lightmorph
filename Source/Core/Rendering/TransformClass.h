@@ -8,7 +8,7 @@
 #include "Scene/Layer.h"
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// How a layer's geometry transform maps its plane. Only the terms that act on points at z = 0 count, as in `projection`.
 enum class TransformClass {
@@ -65,4 +65,4 @@ inline RectilinearPlacement rectilinearPlacement(const Layer &layer) {
     return rectilinearPlacement(layer.geometryTransform(), layer.anchor(), layer.position());
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

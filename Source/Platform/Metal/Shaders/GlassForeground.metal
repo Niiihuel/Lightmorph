@@ -10,7 +10,7 @@
 #include "GlassDraw.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 struct GlassForegroundParams {
     float4 uvMatrix;

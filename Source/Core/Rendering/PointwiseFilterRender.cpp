@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -482,4 +482,4 @@ std::optional<PointwiseFilterDraw> luminanceCurveMapDraw(
     return draw;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

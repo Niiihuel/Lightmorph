@@ -9,7 +9,7 @@
 #include <cmath>
 #include <limits>
 
-namespace ipr::path {
+namespace lightmorph::path {
 
 namespace {
 
@@ -275,4 +275,4 @@ PathSegmentBuffer materializeSegments(const PathTopology &topology, Vec2 originP
     return buffer;
 }
 
-}  // namespace ipr::path
+}  // namespace lightmorph::path

@@ -8,7 +8,7 @@
 #include "Scene/Filter.h"
 #include <array>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Maps the saturated Rec. 709 luminance (0.2126, 0.7152, 0.0722) of each texel's unpremultiplied
 /// color through the 1D cubic Bezier defined by `values`, clamps the mapped luminance to [0, 1],
@@ -67,4 +67,4 @@ private:
     double amount_ = 0.0;
 };
 
-} // namespace ipr
+} // namespace lightmorph

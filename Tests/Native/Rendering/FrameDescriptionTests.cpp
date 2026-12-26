@@ -6,8 +6,8 @@
 #include "Rendering/FrameDescription.h"
 #include "Support/TestSupport.h"
 
-using namespace ipr::rendering;
-using ipr::RenderPassReason;
+using namespace lightmorph::rendering;
+using lightmorph::RenderPassReason;
 
 namespace {
 
@@ -185,7 +185,7 @@ void groupsSpanTheirOperations() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"kindsStartCompleteExceptDraws", kindsStartCompleteExceptDraws},
         {"computeDispatchesJoinTheOpenComputeOperation", computeDispatchesJoinTheOpenComputeOperation},
         {"encodingStopsAtAnOpenDraw", encodingStopsAtAnOpenDraw},

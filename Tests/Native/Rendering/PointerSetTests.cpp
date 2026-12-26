@@ -9,10 +9,10 @@
 #include <stdexcept>
 #include <vector>
 
-using ipr::rendering::PointerSet;
+using lightmorph::rendering::PointerSet;
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 static void holdsEveryObjectOnce() {
     const std::vector<int> objects(1000);

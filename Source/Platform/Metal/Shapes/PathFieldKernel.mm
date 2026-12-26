@@ -7,18 +7,18 @@
 #include "Metal/RenderContext.h"
 #include "Metal/Contents/AtlasUpdateBatch.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 PathFieldKernel::PathFieldKernel(const std::shared_ptr<ShaderResources> &resources)
-    : device_(resources ? resources->device() : nil), pipelineState_(resources ? resources->computePipeline(ipr::metal::shaderFunction::pathFieldKernel) : nil) {
+    : device_(resources ? resources->device() : nil), pipelineState_(resources ? resources->computePipeline(lightmorph::metal::shaderFunction::pathFieldKernel) : nil) {
 }
 
 bool PathFieldKernel::encode(
     id<MTLBuffer> segments,
-    ipr::shader::PathFieldParams params,
+    lightmorph::shader::PathFieldParams params,
     id<MTLTexture> texture,
     id<MTLCommandBuffer> commandBuffer,
-    ipr::FrameMetrics *metrics
+    lightmorph::FrameMetrics *metrics
 ) const {
     ComputeTaskDraw draw = dispatch(segments, params, texture);
     if (!draw) {
@@ -28,7 +28,7 @@ bool PathFieldKernel::encode(
     return true;
 }
 
-ComputeTaskDraw PathFieldKernel::dispatch(id<MTLBuffer> segments, ipr::shader::PathFieldParams params, id<MTLTexture> texture) const {
+ComputeTaskDraw PathFieldKernel::dispatch(id<MTLBuffer> segments, lightmorph::shader::PathFieldParams params, id<MTLTexture> texture) const {
     if (!pipelineState_) {
         reportMissingRasterPipeline("pathFieldKernel");
         return {};
@@ -37,10 +37,10 @@ ComputeTaskDraw PathFieldKernel::dispatch(id<MTLBuffer> segments, ipr::shader::P
         return {};
     }
     // The kernel bins per 16 x 16 tile with threadgroup memory, so the threadgroup shape is fixed.
-    const MTLSize threadgroupSize = MTLSizeMake(ipr::shader::PathFieldTileSize, ipr::shader::PathFieldTileSize, 1);
+    const MTLSize threadgroupSize = MTLSizeMake(lightmorph::shader::PathFieldTileSize, lightmorph::shader::PathFieldTileSize, 1);
     const MTLSize threadgroupCount = MTLSizeMake(
-        (params.width + ipr::shader::PathFieldTileSize - 1) / ipr::shader::PathFieldTileSize,
-        (params.height + ipr::shader::PathFieldTileSize - 1) / ipr::shader::PathFieldTileSize,
+        (params.width + lightmorph::shader::PathFieldTileSize - 1) / lightmorph::shader::PathFieldTileSize,
+        (params.height + lightmorph::shader::PathFieldTileSize - 1) / lightmorph::shader::PathFieldTileSize,
         1
     );
     return [pipeline = pipelineState_, texture, params, segments, threadgroupCount, threadgroupSize](id<MTLComputeCommandEncoder> encoder) {
@@ -52,4 +52,4 @@ ComputeTaskDraw PathFieldKernel::dispatch(id<MTLBuffer> segments, ipr::shader::P
     };
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

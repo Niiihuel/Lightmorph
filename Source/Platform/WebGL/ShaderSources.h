@@ -5,7 +5,7 @@
 
 #pragma once
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 // The GLSL ES 3.00 files under `Shaders/`, embedded at build time by `Scripts/embed-shaders.py`.
 // Programs assemble them in dependency order after the version header (`shaderSource`).
@@ -34,4 +34,4 @@ extern const char *const kVariableBlurShader;
 extern const char *const kGlassShader;
 extern const char *const kMipmapShader;
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

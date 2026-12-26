@@ -35,7 +35,7 @@
 #include <set>
 #include <string>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 class FrameExecution;
 class TraversalExecution;
@@ -57,7 +57,7 @@ class ShadowExecution;
 /// each failing through its result so Core shows the failure (reported once per feature): output copies and
 /// external filters. Corner masks take the packed route, the general form; color-matrix nodes and the
 /// pointwise filters are drawn into surfaces of their own.
-class LayerRenderer final : public ipr::LayerRenderer {
+class LayerRenderer final : public lightmorph::LayerRenderer {
 public:
     explicit LayerRenderer(std::shared_ptr<Device> device);
     ~LayerRenderer() override;
@@ -210,4 +210,4 @@ private:
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Binding 4, `GlassBackgroundParams`: identical 16-byte-aligned layout in C++ and WGSL storage.
 using GlassBackgroundData = rendering::GlassBackgroundParams;
@@ -68,4 +68,4 @@ inline GlassDrawData glassDrawData(const rendering::GlassDrawGeometry &geometry)
 using GlassForegroundData = rendering::GlassForegroundParams;
 static_assert(sizeof(GlassForegroundData) == 5 * 16, "WGSL storage layout of GlassForegroundParams");
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

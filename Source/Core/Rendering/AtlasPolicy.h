@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Atlases are keyed by what they store and at which precision.
 enum class AtlasKind : int {
@@ -205,4 +205,4 @@ struct AtlasState {
     }
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

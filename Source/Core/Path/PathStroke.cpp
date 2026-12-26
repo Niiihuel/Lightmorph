@@ -15,7 +15,7 @@
 #include <functional>
 #include "Path/PathValidity.h"
 
-namespace ipr::path {
+namespace lightmorph::path {
 
 namespace {
 
@@ -195,12 +195,12 @@ bool canonicalizePieces(std::vector<std::vector<Vec2>> &pieces, const Quantizer 
             continue;
         }
         Clipper2Lib::Paths64 set{ polygon };
-        if (!ipr::polygon::validatePolygons(set).valid()) {
+        if (!lightmorph::polygon::validatePolygons(set).valid()) {
             if (!(foldBudget > 0.0) || !boundedFoldHull(polygon, foldBudget * q.scale)) {
                 return false;
             }
             set = { std::move(polygon) };
-            if (!ipr::polygon::validatePolygons(set).valid()) {
+            if (!lightmorph::polygon::validatePolygons(set).valid()) {
                 return false;
             }
         }
@@ -786,4 +786,4 @@ StrokePieces strokePath(const Data &data, const StrokeStyle &style, const Stroke
     return result;
 }
 
-}  // namespace ipr::path
+}  // namespace lightmorph::path

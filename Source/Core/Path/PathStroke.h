@@ -11,7 +11,7 @@
 
 #include "Path/PathGeometry.h"
 
-namespace ipr::path {
+namespace lightmorph::path {
 
 enum class LineJoin {
     Miter,
@@ -73,4 +73,4 @@ StrokePieces strokeSubpath(const Subpath &subpath, const StrokeStyle &style, con
 /// Strokes every subpath of `data`, concatenating the pieces.
 StrokePieces strokePath(const Data &data, const StrokeStyle &style, const StrokeOptions &options);
 
-}  // namespace ipr::path
+}  // namespace lightmorph::path

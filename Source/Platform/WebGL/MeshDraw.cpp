@@ -10,7 +10,7 @@
 #include <cstring>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -127,4 +127,4 @@ bool MeshPrograms::record(
     return true;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

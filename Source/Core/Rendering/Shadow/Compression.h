@@ -8,7 +8,7 @@
 #include <cmath>
 #include <vector>
 
-namespace ipr::rendering::shadow {
+namespace lightmorph::rendering::shadow {
 class Compression {
     public:
     struct Interval {
@@ -37,7 +37,7 @@ class Compression {
         return result;
     }
 
-    Compression(const ipr::Path &path, double protection) {
+    Compression(const lightmorph::Path &path, double protection) {
         std::vector<Interval> eligible[2], protectedIntervals[2];
         auto addRect = [&](double minX, double minY, double maxX, double maxY) {
             const double low[2] = {minX, minY}, high[2] = {maxX, maxY};
@@ -57,7 +57,7 @@ class Compression {
                 }
             }
         };
-        ipr::path::Vec2 current{}, start{};
+        lightmorph::path::Vec2 current{}, start{};
         int closes = 0;
         bool hasSegments = false;
         auto line = [&](auto end) {
@@ -78,12 +78,12 @@ class Compression {
             }
             hasSegments = false;
         };
-        path.enumerateElements([&](ipr::path::Verb verb, const ipr::path::Vec2 *points, size_t count) {
-            if (verb == ipr::path::Verb::Move) {
+        path.enumerateElements([&](lightmorph::path::Verb verb, const lightmorph::path::Vec2 *points, size_t count) {
+            if (verb == lightmorph::path::Verb::Move) {
                 current = start = points[0];
-            } else if (verb == ipr::path::Verb::Close) {
+            } else if (verb == lightmorph::path::Verb::Close) {
                 close();
-            } else if (verb == ipr::path::Verb::Line) {
+            } else if (verb == lightmorph::path::Verb::Line) {
                 line(points[0]);
                 hasSegments = true;
             } else {
@@ -137,27 +137,27 @@ class Compression {
         return result;
     }
 
-    ipr::Path mapPath(const ipr::Path &path) const {
-        ipr::Path result;
-        path.enumerateElements([&](ipr::path::Verb verb, const ipr::path::Vec2 *points, size_t count) {
-            ipr::path::Vec2 p[3];
+    lightmorph::Path mapPath(const lightmorph::Path &path) const {
+        lightmorph::Path result;
+        path.enumerateElements([&](lightmorph::path::Verb verb, const lightmorph::path::Vec2 *points, size_t count) {
+            lightmorph::path::Vec2 p[3];
             for (size_t index = 0; index < count; ++index) {
                 p[index] = {map(points[index].x, 0), map(points[index].y, 1)};
             }
             switch (verb) {
-                case ipr::path::Verb::Move:
+                case lightmorph::path::Verb::Move:
                     result.moveToPoint(p[0]);
                     break;
-                case ipr::path::Verb::Line:
+                case lightmorph::path::Verb::Line:
                     result.addLineToPoint(p[0]);
                     break;
-                case ipr::path::Verb::Quad:
+                case lightmorph::path::Verb::Quad:
                     result.addQuadCurveToPoint(p[1], p[0]);
                     break;
-                case ipr::path::Verb::Cubic:
+                case lightmorph::path::Verb::Cubic:
                     result.addCurveToPoint(p[2], p[0], p[1]);
                     break;
-                case ipr::path::Verb::Close:
+                case lightmorph::path::Verb::Close:
                     result.closeSubpath();
                     break;
             }
@@ -166,4 +166,4 @@ class Compression {
         return result;
     }
 };
-} // namespace ipr::rendering::shadow
+} // namespace lightmorph::rendering::shadow

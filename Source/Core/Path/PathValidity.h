@@ -10,7 +10,7 @@
 
 #include "clipper2/clipper.core.h"
 
-namespace ipr::polygon {
+namespace lightmorph::polygon {
 
 /// Why a polygon set was rejected.
 enum class ValidityFailure {
@@ -68,4 +68,4 @@ constexpr int64_t kValidityCoordinateLimit = int64_t(1) << 60;
 /// T-junction vertices are inserted. The modified paths are the ones the report refers to.
 ValidityReport validatePolygons(Clipper2Lib::Paths64 &paths);
 
-}  // namespace ipr::polygon
+}  // namespace lightmorph::polygon

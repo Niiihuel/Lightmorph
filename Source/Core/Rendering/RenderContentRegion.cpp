@@ -6,7 +6,7 @@
 #include "Rendering/RenderContentRegion.h"
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 RenderContentRegion renderContentRegion(const RenderContent &content, double renderScale) {
     RenderContentRegion region;
@@ -87,4 +87,4 @@ SDFFieldRead sdfFieldRead(const RenderContent &content, double renderScale) {
     return input;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

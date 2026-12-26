@@ -12,7 +12,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 struct BufferAllocation {
     VkBuffer buffer = VK_NULL_HANDLE;
@@ -85,4 +85,4 @@ private:
     std::shared_ptr<PoolState> poolState_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

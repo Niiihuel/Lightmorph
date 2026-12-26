@@ -5,10 +5,10 @@
 
 #pragma once
 
-namespace ipr {
+namespace lightmorph {
 enum class RenderState {
     Ready,
     Empty,
     Failed,
 };
-} // namespace ipr
+} // namespace lightmorph

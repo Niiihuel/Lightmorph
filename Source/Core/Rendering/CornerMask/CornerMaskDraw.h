@@ -10,7 +10,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// One vertex of a corner mask draw: its position in destination pixels, its corner
 /// coordinate, and its texel coordinate in the packed saved copy. Laid out as the shader's `CornerMaskVertex`
@@ -72,4 +72,4 @@ struct OpenPassIdentity {
     bool operator==(const OpenPassIdentity &) const = default;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

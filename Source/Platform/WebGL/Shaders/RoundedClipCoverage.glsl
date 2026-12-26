@@ -5,7 +5,7 @@
 
 // Rounded clip coverage backed by a GL_RGBA32F data texture (`clipData`, nine texels per clip).
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 uniform highp sampler2D clipData;
 

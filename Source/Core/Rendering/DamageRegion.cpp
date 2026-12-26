@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <limits>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 PixelBounds unitedPixelBounds(PixelBounds a, PixelBounds b) {
     if (isEmptyPixelBounds(a)) {
@@ -142,4 +142,4 @@ bool DamageRegion::intersects(PixelBounds rect) const {
     return false;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

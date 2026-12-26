@@ -13,7 +13,7 @@
 #include <variant>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -86,13 +86,13 @@ shader::SDFElementUniforms elementUniforms(const rendering::SDFElementDraw &draw
     return uniforms;
 }
 
-NSString *elementFragment(ipr::rendering::SDFElementBlend blend, bool readsTexture) {
+NSString *elementFragment(lightmorph::rendering::SDFElementBlend blend, bool readsTexture) {
     switch (blend) {
-        case ipr::rendering::SDFElementBlend::Write:
+        case lightmorph::rendering::SDFElementBlend::Write:
             return shaderFunction::sdfElementWriteFragment;
-        case ipr::rendering::SDFElementBlend::Union:
+        case lightmorph::rendering::SDFElementBlend::Union:
             return readsTexture ? shaderFunction::sdfElementUnionTextureFragment : shaderFunction::sdfElementUnionFragment;
-        case ipr::rendering::SDFElementBlend::Subtraction:
+        case lightmorph::rendering::SDFElementBlend::Subtraction:
             return readsTexture ? shaderFunction::sdfElementSubtractionTextureFragment : shaderFunction::sdfElementSubtractionFragment;
     }
     return shaderFunction::sdfElementWriteFragment;
@@ -129,7 +129,7 @@ void encodeElementDraw(id<MTLRenderCommandEncoder> encoder, const ElementDraw &d
 
 } // namespace
 
-bool drawSDFField(const ipr::rendering::SDFFieldDraw &field, id<MTLTexture> texture, RenderContext &context) {
+bool drawSDFField(const lightmorph::rendering::SDFFieldDraw &field, id<MTLTexture> texture, RenderContext &context) {
     ShaderResources *resources = context.shaderResources.get();
     if (!resources || !context.currentCommandBuffer || !texture) {
         return false;
@@ -149,7 +149,7 @@ bool drawSDFField(const ipr::rendering::SDFFieldDraw &field, id<MTLTexture> text
         if (!draw.pipeline) {
             return false;
         }
-        draw.reads = element.blendMode != ipr::rendering::SDFElementBlend::Write;
+        draw.reads = element.blendMode != lightmorph::rendering::SDFElementBlend::Write;
         draw.vertices = shaderVertices(element.vertices);
         draw.boxVertices = shaderVertices(element.boxVertices);
         draw.uniforms = elementUniforms(element);
@@ -234,7 +234,7 @@ bool drawSDFField(const ipr::rendering::SDFFieldDraw &field, id<MTLTexture> text
     return true;
 }
 
-SDFEffectDraws encodeSDFEffectDraws(const ipr::rendering::SDFEffectDraws &effect) {
+SDFEffectDraws encodeSDFEffectDraws(const lightmorph::rendering::SDFEffectDraws &effect) {
     SDFEffectDraws result;
     result.format = pixelFormat(effect.format);
     const auto field = fieldInput(effect.field);
@@ -245,13 +245,13 @@ SDFEffectDraws encodeSDFEffectDraws(const ipr::rendering::SDFEffectDraws &effect
         result.draws.push_back(std::move(draw));
     };
     for (const auto &operation : effect.operations) {
-        if (const auto *displacement = std::get_if<ipr::rendering::SDFGlassDisplacementDraw>(&operation)) {
+        if (const auto *displacement = std::get_if<lightmorph::rendering::SDFGlassDisplacementDraw>(&operation)) {
             shader::SDFGlassDisplacementUniforms uniforms = {};
             uniforms.field = field;
             uniforms.parameters = vector(displacement->parameters);
             uniforms.rotation = vector(displacement->rotation);
             append(shaderFunction::sdfGlassDisplacementFragment, uniforms);
-        } else if (const auto *lights = std::get_if<ipr::rendering::SDFKeyFillHighlightDraw>(&operation)) {
+        } else if (const auto *lights = std::get_if<lightmorph::rendering::SDFKeyFillHighlightDraw>(&operation)) {
             shader::SDFKeyFillHighlightUniforms uniforms = {};
             uniforms.field = field;
             uniforms.first = vector(lights->first);
@@ -264,7 +264,7 @@ SDFEffectDraws encodeSDFEffectDraws(const ipr::rendering::SDFEffectDraws &effect
             uniforms.effectOffset = lights->effectOffset;
             uniforms.normalizesDistance = lights->normalizesDistance ? 1 : 0;
             append(shaderFunction::sdfKeyFillHighlightFragment, uniforms);
-        } else if (const auto *diffuse = std::get_if<ipr::rendering::SDFDiffuseKeyFillHighlightDraw>(&operation)) {
+        } else if (const auto *diffuse = std::get_if<lightmorph::rendering::SDFDiffuseKeyFillHighlightDraw>(&operation)) {
             shader::SDFDiffuseKeyFillHighlightUniforms uniforms = {};
             uniforms.field = field;
             uniforms.key = vector(diffuse->key);
@@ -278,7 +278,7 @@ SDFEffectDraws encodeSDFEffectDraws(const ipr::rendering::SDFEffectDraws &effect
             uniforms.effectOffset = diffuse->effectOffset;
             uniforms.normalizesDistance = diffuse->normalizesDistance ? 1 : 0;
             append(shaderFunction::sdfDiffuseKeyFillHighlightFragment, uniforms);
-        } else if (const auto *visualization = std::get_if<ipr::rendering::SDFVisualizationDraw>(&operation)) {
+        } else if (const auto *visualization = std::get_if<lightmorph::rendering::SDFVisualizationDraw>(&operation)) {
             shader::SDFVisualizationUniforms uniforms = {};
             uniforms.field = field;
             uniforms.frequency = visualization->frequency;
@@ -290,7 +290,7 @@ SDFEffectDraws encodeSDFEffectDraws(const ipr::rendering::SDFEffectDraws &effect
 }
 
 id<MTLTexture> drawSDFEffect(
-    const ipr::rendering::SDFEffectDraws &effect,
+    const lightmorph::rendering::SDFEffectDraws &effect,
     const RenderContent &field,
     MTLScissorRect scissor,
     RenderContext &context
@@ -301,7 +301,7 @@ id<MTLTexture> drawSDFEffect(
     if (!resources || !context.currentCommandBuffer || !context.fullScreenQuadBuffer || width == 0 || height == 0) {
         return nil;
     }
-    id<MTLTexture> fieldTexture = ipr::metal::texture(field.surface) ? ipr::metal::texture(field.surface) : resources->placeholderTexture();
+    id<MTLTexture> fieldTexture = lightmorph::metal::texture(field.surface) ? lightmorph::metal::texture(field.surface) : resources->placeholderTexture();
     id<MTLSamplerState> nearest = resources->sampler(ContentFilter::Nearest, ContentFilter::Nearest, false);
     FrameMetrics *metrics = context.frameMetrics.get();
     const auto prepared = encodeSDFEffectDraws(effect);
@@ -354,4 +354,4 @@ id<MTLTexture> drawSDFEffect(
     return output;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

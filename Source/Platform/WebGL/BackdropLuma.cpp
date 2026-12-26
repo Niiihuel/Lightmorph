@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <array>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -71,7 +71,7 @@ void BackdropLumaPrograms::record(
     if (!device_.capabilities().renderableFloat32()) {
         if (!reportedMissingFloat_) {
             reportedMissingFloat_ = true;
-            IPR_REPORT_ERROR("WebGL", "backdrop luminance is not measured: the context cannot render into RGBA32F");
+            LIGHTMORPH_REPORT_ERROR("WebGL", "backdrop luminance is not measured: the context cannot render into RGBA32F");
         }
         return;
     }
@@ -205,4 +205,4 @@ void BackdropLumaPrograms::discardPending() {
     pending_.clear();
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

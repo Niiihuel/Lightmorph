@@ -8,7 +8,7 @@
 #include <map>
 #include <utility>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 MTLPixelFormat auxiliaryAttachmentFormat(id<MTLDevice> device) {
     #if TARGET_OS_SIMULATOR
@@ -63,4 +63,4 @@ void attachAuxiliaryAttachment(MTLRenderPassDescriptor *pass) {
     auxiliary.storeAction = MTLStoreActionDontCare;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

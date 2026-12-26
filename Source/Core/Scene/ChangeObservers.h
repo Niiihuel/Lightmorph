@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 
 // Owner-keyed callbacks. Used on the scene's owning thread. Delivery visits the entries present
 // when it starts; an entry removed during delivery is skipped, and an entry added during delivery
@@ -68,4 +68,4 @@ private:
     size_t activeCount_ = 0;
 };
 
-} // namespace ipr
+} // namespace lightmorph

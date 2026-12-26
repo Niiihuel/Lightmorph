@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace ipr {
+namespace lightmorph {
 
 /// How an encoded content's alpha channel is read where it is composited.
 enum class EncodedContentAlpha : uint8_t {
@@ -31,7 +31,7 @@ using EncodedContentParameters = std::vector<uint8_t>;
 
 /// Layer content whose pixels a client draws directly with the backend GPU API.
 ///
-/// Because IPR renders in-process without a drawable queue, each frame schedules the content as a
+/// Because Lightmorph renders in-process without a drawable queue, each frame schedules the content as a
 /// render task (`rendering::EncodedContentDraw`) that clears a pooled surface of the content's pixel
 /// size and format and invokes the backend encoder registered for `encoder()` with the immutable
 /// parameter block; the surface is then composited like any standalone content surface.
@@ -100,4 +100,4 @@ private:
     uint64_t parametersRevision_ = 0;
 };
 
-} // namespace ipr
+} // namespace lightmorph

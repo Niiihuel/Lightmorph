@@ -11,7 +11,7 @@
 #include "WebGL/UploadArena.h"
 #include <cstdint>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// Render-form backdrop capture copy programs (`Shaders/BackdropCopy.glsl`), selecting direct copy,
 /// 4-tap downsample, or 16-tap downsample according to `BackdropDownsampleMode`.
@@ -37,4 +37,4 @@ private:
     GLuint vertexArray_ = 0;
 };
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

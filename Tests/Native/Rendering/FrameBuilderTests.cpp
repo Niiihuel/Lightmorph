@@ -9,8 +9,8 @@
 #include <cfloat>
 #include <cmath>
 
-using namespace ipr::rendering;
-using ipr::Rect;
+using namespace lightmorph::rendering;
+using lightmorph::Rect;
 
 namespace {
 
@@ -32,8 +32,8 @@ std::shared_ptr<RenderContent> colorResult(const SurfaceRef &surface, Rect frame
     result->frame = frame;
     result->atlasRect = atlas;
     result->sampleRect = atlas;
-    result->encoding = ipr::colorEncoding();
-    result->state = ipr::RenderState::Ready;
+    result->encoding = lightmorph::colorEncoding();
+    result->state = lightmorph::RenderState::Ready;
     return result;
 }
 
@@ -78,9 +78,9 @@ void glassRasterStartsOnEvenPixels() {
 void outputLayerPixelsRules() {
     SurfaceRegistry registry;
     const SurfaceRef surface = surfaceOf(registry, 64, 64);
-    auto layer = std::make_shared<ipr::Layer>();
+    auto layer = std::make_shared<lightmorph::Layer>();
     layer->setBounds({0, 0, 20, 10});
-    ipr::RenderContext context;
+    lightmorph::RenderContext context;
     context.renderScale = 2;
     // The raster is the layer's bounds at 2x, at texel (4, 6) of the surface.
     auto exact = colorResult(surface, {0, 0, 20, 10}, {4.0 / 64, 6.0 / 64, 40.0 / 64, 20.0 / 64});
@@ -101,7 +101,7 @@ void outputLayerPixelsRules() {
     auto offGrid = colorResult(surface, {0, 0, 2.5, 10}, {0, 0, 5.0 / 64, 20.0 / 64});
     CHECK(!outputLayerPixels(*layer, *offGrid, context));
     // A field result publishes its region as is.
-    exact->encoding.kind = ipr::RenderContentKind::Field;
+    exact->encoding.kind = lightmorph::RenderContentKind::Field;
     CHECK(!outputLayerPixels(*layer, *exact, context));
 }
 
@@ -109,9 +109,9 @@ void outputLayerPixelsRules() {
 void outputPlacementFractions() {
     SurfaceRegistry registry;
     const SurfaceRef surface = surfaceOf(registry, 64, 64);
-    auto layer = std::make_shared<ipr::Layer>();
+    auto layer = std::make_shared<lightmorph::Layer>();
     layer->setBounds({0, 0, 20, 10});
-    ipr::RenderContext context;
+    lightmorph::RenderContext context;
     CHECK(!outputPlacement(*layer, *colorResult(surface, {0, 0, 20, 10}, {0, 0, 1, 1}), context));
     const auto half = outputPlacement(*layer, *colorResult(surface, {5, 0, 10, 5}, {0, 0, 1, 1}), context);
     CHECK(half && same(*half, {0.25, 0, 0.5, 0.5}));
@@ -148,8 +148,8 @@ void offsetEntryMovesGroups() {
     CHECK(same(unmasked->deferredGroup->children[0]->frame, {1, 1, 2, 2}));
     // A group draws children when one composites in its parent, ready and in color, or is a group.
     CHECK(!groupDrawsChildren(DeferredGroup{}));
-    child->state = ipr::RenderState::Ready;
-    child->encoding = ipr::colorEncoding();
+    child->state = lightmorph::RenderState::Ready;
+    child->encoding = lightmorph::colorEncoding();
     CHECK(groupDrawsChildren(*group));
     child->compositesInParent = false;
     CHECK(!groupDrawsChildren(*group));
@@ -159,7 +159,7 @@ void offsetEntryMovesGroups() {
 void entryCompositingCrops() {
     SurfaceRegistry registry;
     const SurfaceRef surface = surfaceOf(registry, 64, 64);
-    auto layer = std::make_shared<ipr::Layer>();
+    auto layer = std::make_shared<lightmorph::Layer>();
     auto result = colorResult(surface, {0, 0, 10, 10}, {0, 0, 0.5, 0.5});
     const auto entry = entryCompositing(result, layer, Rect{20, 20, 10, 10}, Rect{20, 20, 5, 10}, 0.5, {1, 0.5, 1}, {}, std::nullopt);
     CHECK(entry != nullptr);
@@ -167,7 +167,7 @@ void entryCompositingCrops() {
     CHECK(same(entry->atlasRect, {0, 0, 0.25, 0.5}));
     CHECK(entry->opacity == 0.5f && entry->tint[1] == 0.5f && entry->surface == surface);
     CHECK(entryCompositing(result, layer, Rect{20, 20, 10, 10}, Rect{40, 40, 5, 5}, 1, {1, 1, 1}, {}, std::nullopt) == nullptr);
-    result->encoding.kind = ipr::RenderContentKind::Field;
+    result->encoding.kind = lightmorph::RenderContentKind::Field;
     const auto field = entryCompositing(result, layer, Rect{0, 0, 10, 10}, std::nullopt, 0.5, {1, 0.5, 1}, {}, std::nullopt);
     CHECK(field && field->opacity == 1 && field->tint[1] == 1);
 }
@@ -175,11 +175,11 @@ void entryCompositingCrops() {
 // A reference to an output resolves to the output's published result, to the error entry when the
 // output belongs to another renderer, and to nothing before anything was published.
 void outputReferencesResolve() {
-    ipr::rendering::SceneSnapshot scene;
+    lightmorph::rendering::SceneSnapshot scene;
     FrameBuilder builder(scene);
     auto identity = std::make_shared<int>(0);
-    auto source = std::make_shared<ipr::Layer>();
-    auto output = std::make_shared<ipr::LayerOutput>(source);
+    auto source = std::make_shared<lightmorph::Layer>();
+    auto output = std::make_shared<lightmorph::LayerOutput>(source);
     auto plain = std::make_shared<RenderContent>();
     CHECK(builder.resolvedOutput(plain, identity, [] { return SurfaceRef(); }) == plain);
     auto reference = std::make_shared<RenderContent>();
@@ -196,7 +196,7 @@ void outputReferencesResolve() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"rectGeometrySemantics", rectGeometrySemantics},
         {"glassRasterStartsOnEvenPixels", glassRasterStartsOnEvenPixels},
         {"outputLayerPixelsRules", outputLayerPixelsRules},

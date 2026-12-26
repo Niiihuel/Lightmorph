@@ -6,7 +6,7 @@
 #pragma once
 #include "Scene/Filter.h"
 
-namespace ipr {
+namespace lightmorph {
 
 /// A blur whose radius varies over the input: `radius` times the alpha of a bound mask layer at
 /// each pixel (without one it draws nothing, unless the radius and fill are zero). The output covers
@@ -86,4 +86,4 @@ private:
     std::shared_ptr<Layer> fillMask_;
 };
 
-} // namespace ipr
+} // namespace lightmorph

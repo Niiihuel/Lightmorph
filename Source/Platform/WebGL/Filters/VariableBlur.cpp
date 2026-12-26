@@ -11,7 +11,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 using rendering::SurfaceRef;
 
@@ -83,20 +83,20 @@ ProgramCache::Builder variableBlurBuilder(uint32_t kind) {
         ProgramDescription description;
         if (kind == 0) {
             description.label = "variable blur copy";
-            description.vertex = shaderSource(false, {"IPR_VB_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
-            description.fragment = shaderSource(true, {"IPR_VB_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
+            description.vertex = shaderSource(false, {"LIGHTMORPH_VB_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
+            description.fragment = shaderSource(true, {"LIGHTMORPH_VB_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
             description.samplers = {{"chainInput", kChainUnit}};
             description.blocks = {{"CopyUniforms", kParameterBinding}};
         } else if (kind == 1) {
             description.label = "variable blur mirror copy";
-            description.vertex = shaderSource(false, {"IPR_VB_MIRROR_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
-            description.fragment = shaderSource(true, {"IPR_VB_MIRROR_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
+            description.vertex = shaderSource(false, {"LIGHTMORPH_VB_MIRROR_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
+            description.fragment = shaderSource(true, {"LIGHTMORPH_VB_MIRROR_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
             description.samplers = {{"chainInput", kChainUnit}};
             description.blocks = {{"MirrorCopyUniforms", kParameterBinding}};
         } else if (kind == 2) {
             description.label = "variable blur downsample";
-            description.vertex = shaderSource(false, {"IPR_VB_DOWNSAMPLE"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
-            description.fragment = shaderSource(true, {"IPR_VB_DOWNSAMPLE"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
+            description.vertex = shaderSource(false, {"LIGHTMORPH_VB_DOWNSAMPLE"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
+            description.fragment = shaderSource(true, {"LIGHTMORPH_VB_DOWNSAMPLE"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
             description.samplers = {{"chainInput", kChainUnit}};
             description.blocks = {{"DownsampleUniforms", kParameterBinding}};
         } else {
@@ -460,4 +460,4 @@ SurfaceRef VariableBlurPrograms::draw(
     return output;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

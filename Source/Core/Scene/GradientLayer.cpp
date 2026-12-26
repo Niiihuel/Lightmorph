@@ -5,7 +5,7 @@
 
 #include "Scene/GradientLayer.h"
 
-namespace ipr {
+namespace lightmorph {
 
 std::shared_ptr<Layer> GradientLayer::makeRenderCopy() const {
     return std::shared_ptr<Layer>(new GradientLayer(RenderCopy{renderID()}));
@@ -105,4 +105,4 @@ void GradientLayer::colorMapDidChange() {
     didChange(LayerChange::Content);
 }
 
-} // namespace ipr
+} // namespace lightmorph

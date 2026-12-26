@@ -8,10 +8,10 @@
 #include "Metal/RenderContent.h"
 #include "Rendering/FilterInputs.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 // A filter application's inputs and result are Core values (`Rendering/FilterInputs.h`).
-using ipr::rendering::FilterInputs;
-using ipr::rendering::FilterOutput;
+using lightmorph::rendering::FilterInputs;
+using lightmorph::rendering::FilterOutput;
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

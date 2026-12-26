@@ -14,7 +14,7 @@
 #include <optional>
 #include <string>
 
-namespace ipr {
+namespace lightmorph {
 
 enum class BackdropGroupNamespace : uint8_t {
     owningContext = 0,
@@ -195,4 +195,4 @@ private:
     uint32_t flags_ = 0;
     uint64_t backdropRevision_ = 0;
 };
-} // namespace ipr
+} // namespace lightmorph

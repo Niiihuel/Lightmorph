@@ -10,7 +10,7 @@
 #include <array>
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 struct RenderContent;
 
@@ -47,4 +47,4 @@ layerMaskPixelBounds(const std::optional<Rect> &extent, const Rect &coverage, do
 /// nothing where the entry lies. Returns false when the entry draws nothing.
 bool applyLayerMask(RenderContent &entry, const RenderContent *mask, bool inverts);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

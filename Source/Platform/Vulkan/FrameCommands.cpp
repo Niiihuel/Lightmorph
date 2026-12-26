@@ -5,7 +5,7 @@
 
 #include "Vulkan/FrameCommands.h"
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 FrameCommands::~FrameCommands() {
     vkDestroyCommandPool(device_, pool_, nullptr);
@@ -52,4 +52,4 @@ VkResult FrameCommands::create(uint32_t queueFamily) {
     return result;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

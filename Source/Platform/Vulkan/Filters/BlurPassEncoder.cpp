@@ -14,7 +14,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 using rendering::BlurPass;
 using rendering::BlurPassKind;
@@ -1333,4 +1333,4 @@ bool encodeBlurBatchStage(
     return true;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

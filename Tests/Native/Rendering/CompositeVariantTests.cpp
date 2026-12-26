@@ -12,8 +12,8 @@
 
 #include "Support/TestSupport.h"
 
-using namespace ipr;
-using namespace ipr::rendering;
+using namespace lightmorph;
+using namespace lightmorph::rendering;
 
 namespace {
 
@@ -286,7 +286,7 @@ void omitsAndSplits() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"opaqueCompositeSources", opaqueCompositeSources},
         {"interiorCoverageIsExactlyOne", interiorCoverageIsExactlyOne},
         {"rejectsCornersAndEdges", rejectsCornersAndEdges},

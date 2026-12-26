@@ -14,7 +14,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 inline constexpr double kSDFGaussianExpansion = 3.0;
 
@@ -152,4 +152,4 @@ inline double sdfClampedUnit(double value) {
     return value > 1 ? 1 : (value >= 0 ? value : 0);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

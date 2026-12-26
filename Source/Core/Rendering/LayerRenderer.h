@@ -12,7 +12,7 @@
 #include <optional>
 #include <utility>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Where a renderer runs, fixed for its lifetime.
 enum class ThreadingMode {
@@ -37,7 +37,7 @@ public:
     /// The root layer frames draw: the root's render copy under scene commits, otherwise the root.
     std::shared_ptr<Layer> renderLayer() const { return commitsScene_ ? renderRoot_ : layer_; }
     /// Whether frames draw a render tree that a scene commit brings up to the model before each
-    /// frame rather than the model itself. IPR_SCENE_COMMIT=1 turns
+    /// frame rather than the model itself. LIGHTMORPH_SCENE_COMMIT=1 turns
     /// it on for every synchronous renderer; a render thread's renderer always draws one.
     bool commitsScene() const { return commitsScene_; }
     /// Synchronous renderers only.
@@ -123,4 +123,4 @@ private:
     std::optional<double> pendingUpdateTime_;
 };
 
-} // namespace ipr
+} // namespace lightmorph

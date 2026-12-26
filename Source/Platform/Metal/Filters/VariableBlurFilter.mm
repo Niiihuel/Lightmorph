@@ -12,11 +12,11 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 /// A transparent result of the context's drawable size, cleared by a pass of its own.
-ipr::rendering::SurfaceRef transparentSurface(MTLPixelFormat format, RenderContext &context) {
+lightmorph::rendering::SurfaceRef transparentSurface(MTLPixelFormat format, RenderContext &context) {
     const auto size = context.drawablePixelSize;
     id<MTLCommandBuffer> commandBuffer = context.currentCommandBuffer;
     if (!(size.width > 0) || !(size.height > 0) || !commandBuffer) {
@@ -46,12 +46,12 @@ ipr::rendering::SurfaceRef transparentSurface(MTLPixelFormat format, RenderConte
 }
 } // namespace
 
-ipr::rendering::SurfaceRef drawVariableBlurSurface(
-    const ipr::rendering::VariableBlurDraw &draw,
+lightmorph::rendering::SurfaceRef drawVariableBlurSurface(
+    const lightmorph::rendering::VariableBlurDraw &draw,
     RenderContext &context,
     std::string &failure
 ) {
-    const MTLPixelFormat format = ipr::metal::pixelFormat(draw.format);
+    const MTLPixelFormat format = lightmorph::metal::pixelFormat(draw.format);
     if (draw.transparent) {
         return transparentSurface(format, context);
     }
@@ -63,10 +63,10 @@ ipr::rendering::SurfaceRef drawVariableBlurSurface(
         return nullptr;
     }
     id<MTLComputePipelineState> copyPipeline =
-        resources->computePipeline(ipr::metal::shaderFunction::variableBlurCopyKernel);
+        resources->computePipeline(lightmorph::metal::shaderFunction::variableBlurCopyKernel);
     id<MTLComputePipelineState> downsamplePipeline =
-        resources->computePipeline(ipr::metal::shaderFunction::variableBlurDownsampleKernel);
-    id<MTLRenderPipelineState> blurPipeline = resources->fullScreenPipeline(ipr::metal::shaderFunction::variableBlurFragment, format);
+        resources->computePipeline(lightmorph::metal::shaderFunction::variableBlurDownsampleKernel);
+    id<MTLRenderPipelineState> blurPipeline = resources->fullScreenPipeline(lightmorph::metal::shaderFunction::variableBlurFragment, format);
     if (!copyPipeline || !downsamplePipeline || !blurPipeline) {
         failure = "variable blur pipelines are unavailable";
         return nullptr;
@@ -74,7 +74,7 @@ ipr::rendering::SurfaceRef drawVariableBlurSurface(
     const auto drawableSize = context.drawablePixelSize;
     const NSUInteger width = (NSUInteger)drawableSize.width, height = (NSUInteger)drawableSize.height;
     const double renderScale = context.renderScale;
-    const SubcontentRegion inputRegion = ipr::metal::contentRegion(*input, renderScale);
+    const SubcontentRegion inputRegion = lightmorph::metal::contentRegion(*input, renderScale);
     const auto &chainLayout = draw.chain;
     const int levels = chainLayout.count();
     const NSUInteger chainWidth = chainLayout.width(), chainHeight = chainLayout.height();
@@ -105,12 +105,12 @@ ipr::rendering::SurfaceRef drawVariableBlurSurface(
                                                            slices:NSMakeRange(0, 1)];
 
     const simd_float2 chainOrigin = simd_make_float2((float)-chainLayout.originX, (float)-chainLayout.originY);
-    ipr::shader::VariableBlurCopyUniforms copy = {};
+    lightmorph::shader::VariableBlurCopyUniforms copy = {};
     copy.input = inputRegion.inputRegion();
     copy.origin = chainOrigin;
     copy.width = (uint32_t)chainWidth;
     copy.height = (uint32_t)chainHeight;
-    id<MTLTexture> inputTexture = ipr::metal::texture(input->surface);
+    id<MTLTexture> inputTexture = lightmorph::metal::texture(input->surface);
     id<MTLSamplerState> inputSampler = resources->sampler(input->mipmapped);
     id<MTLSamplerState> levelSampler = resources->sampler(false);
     encodeComputePass(
@@ -139,7 +139,7 @@ ipr::rendering::SurfaceRef drawVariableBlurSurface(
             [encoder setComputePipelineState:downsamplePipeline];
             [encoder setSamplerState:levelSampler atIndex:0];
             for (int level = 1; level < levels; ++level) {
-                ipr::shader::VariableBlurDownsampleUniforms downsample = {};
+                lightmorph::shader::VariableBlurDownsampleUniforms downsample = {};
                 downsample.width = (uint32_t)(chainWidth >> level);
                 downsample.height = (uint32_t)(chainHeight >> level);
                 downsample.texel = simd_make_float2(1.0f / downsample.width, 1.0f / downsample.height);
@@ -155,7 +155,7 @@ ipr::rendering::SurfaceRef drawVariableBlurSurface(
         }
     );
 
-    ipr::shader::VariableBlurUniforms uniforms = {};
+    lightmorph::shader::VariableBlurUniforms uniforms = {};
     uniforms.inputFrameMin = inputRegion.frameMinPx;
     uniforms.inputFrameMax = inputRegion.frameMaxPx;
     uniforms.chainOrigin = chainOrigin;
@@ -174,12 +174,12 @@ ipr::rendering::SurfaceRef drawVariableBlurSurface(
     if (draw.hasMask) {
         uniforms.hasMask = 1;
         if (draw.mask) {
-            const SubcontentRegion maskRegion = ipr::metal::contentRegion(*draw.mask, renderScale);
+            const SubcontentRegion maskRegion = lightmorph::metal::contentRegion(*draw.mask, renderScale);
             uniforms.maskAtlasRect = maskRegion.atlasRect;
             uniforms.maskSampleRect = maskRegion.sampleRect;
             uniforms.maskFrameMin = maskRegion.frameMinPx;
             uniforms.maskFrameMax = maskRegion.frameMaxPx;
-            maskTexture = ipr::metal::texture(draw.mask->surface);
+            maskTexture = lightmorph::metal::texture(draw.mask->surface);
         }
         // A bound mask that produced nothing this frame covers nothing: no blur anywhere (its frame
         // stays empty).
@@ -188,12 +188,12 @@ ipr::rendering::SurfaceRef drawVariableBlurSurface(
     if (draw.hasFillMask) {
         uniforms.hasFillMask = 1;
         if (draw.fillMask) {
-            const SubcontentRegion maskRegion = ipr::metal::contentRegion(*draw.fillMask, renderScale);
+            const SubcontentRegion maskRegion = lightmorph::metal::contentRegion(*draw.fillMask, renderScale);
             uniforms.fillMaskAtlasRect = maskRegion.atlasRect;
             uniforms.fillMaskSampleRect = maskRegion.sampleRect;
             uniforms.fillMaskFrameMin = maskRegion.frameMinPx;
             uniforms.fillMaskFrameMax = maskRegion.frameMaxPx;
-            fillMaskTexture = ipr::metal::texture(draw.fillMask->surface);
+            fillMaskTexture = lightmorph::metal::texture(draw.fillMask->surface);
         }
     }
     id<MTLTexture> output = context.acquireTemporaryTexture(
@@ -221,11 +221,11 @@ ipr::rendering::SurfaceRef drawVariableBlurSurface(
 std::optional<FilterOutput> VariableBlurFilter::apply(const FilterInputs &inputs, RenderContext &context) {
     // A layer's variable blur is Core's (`drawVariableBlur`), executed here when the pass is applied directly.
     DirectFilterExecution execution(context);
-    auto output = ipr::rendering::drawVariableBlur(filter_, inputs, execution, gate_);
+    auto output = lightmorph::rendering::drawVariableBlur(filter_, inputs, execution, gate_);
     if (!output && !execution.failure.empty()) {
-        gate_.report(ipr::DiagnosticLevel::Error, "VariableBlurFilter", execution.failure);
+        gate_.report(lightmorph::DiagnosticLevel::Error, "VariableBlurFilter", execution.failure);
     }
     return output;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

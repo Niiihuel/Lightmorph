@@ -13,7 +13,7 @@
 #include <map>
 #include <utility>
 
-namespace ipr {
+namespace lightmorph {
 
 namespace {
 
@@ -129,7 +129,7 @@ void subdivideOnce(
         float from[2] = {0.0f, 0.0f};
         float to[3] = {0.0f, 0.0f, 0.0f};
         for (size_t corner = 0; corner < 4; ++corner) {
-            IPR_ASSERT(indices[corner] < oldVertexCount, "face vertex index out of range");
+            LIGHTMORPH_ASSERT(indices[corner] < oldVertexCount, "face vertex index out of range");
             const MeshVertex &v = vertices[indices[corner]];
             from[0] += v.from[0];
             from[1] += v.from[1];
@@ -391,7 +391,7 @@ bool MeshTransform::computeValidityLocked() const {
     }
     valid_ = false;
     if (edges_.size() != 4 * faces_.size()) {
-        IPR_REPORT_MISUSE(
+        LIGHTMORPH_REPORT_MISUSE(
             "MeshTransform",
             static_cast<const void *>(this),
             "mesh edge count does not match four edges per face"
@@ -401,7 +401,7 @@ bool MeshTransform::computeValidityLocked() const {
     for (const auto &face : faces_) {
         for (const uint32_t index : face) {
             if (index >= vertices_.size()) {
-                IPR_REPORT_MISUSE(
+                LIGHTMORPH_REPORT_MISUSE(
                     "MeshTransform",
                     static_cast<const void *>(this),
                     "mesh face references an out-of-range vertex index"
@@ -414,7 +414,7 @@ bool MeshTransform::computeValidityLocked() const {
     const int32_t totalHalfEdges = static_cast<int32_t>(edges_.size());
     for (const MeshEdge &edge : edges_) {
         if (edge.pair >= totalHalfEdges) {
-            IPR_REPORT_MISUSE(
+            LIGHTMORPH_REPORT_MISUSE(
                 "MeshTransform",
                 static_cast<const void *>(this),
                 "mesh edge pairing produced an out-of-range neighbor index"
@@ -756,4 +756,4 @@ std::shared_ptr<const MeshTransform> MeshTransform::subdividedMesh(int32_t level
     return mesh;
 }
 
-} // namespace ipr
+} // namespace lightmorph

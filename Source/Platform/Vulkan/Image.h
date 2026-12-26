@@ -11,7 +11,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Owns or views a 2D `VkImage`, tracking per-mip layouts and retiring native handles via `Device`.
 class Image {
@@ -101,4 +101,4 @@ private:
     Image *root_ = nullptr;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

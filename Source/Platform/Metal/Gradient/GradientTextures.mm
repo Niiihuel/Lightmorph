@@ -5,7 +5,7 @@
 
 #include "Metal/Gradient/GradientTextures.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 namespace {
 
@@ -33,8 +33,8 @@ id<MTLTexture> createSampledTexture(
 
 } // namespace
 
-id<MTLTexture> createGradientColorMapTexture(id<MTLDevice> device, const ipr::rendering::GradientColorMap &map) {
-    using ipr::rendering::kGradientColorMapWidth;
+id<MTLTexture> createGradientColorMapTexture(id<MTLDevice> device, const lightmorph::rendering::GradientColorMap &map) {
+    using lightmorph::rendering::kGradientColorMapWidth;
     return createSampledTexture(device, MTLPixelFormatRGBA16Float, kGradientColorMapWidth, 1, map.texels.data(),
         kGradientColorMapWidth * 4 * sizeof(uint16_t));
 }
@@ -51,10 +51,10 @@ id<MTLTexture> createColorMapTexture(id<MTLDevice> device, uint32_t width, uint3
 }
 
 id<MTLTexture> createGradientNoiseTexture(id<MTLDevice> device) {
-    using ipr::rendering::kGradientNoiseWidth;
-    const auto &noise = ipr::rendering::gradientNoiseTexels();
+    using lightmorph::rendering::kGradientNoiseWidth;
+    const auto &noise = lightmorph::rendering::gradientNoiseTexels();
     return createSampledTexture(device, MTLPixelFormatBGRA8Unorm, kGradientNoiseWidth, kGradientNoiseWidth,
         noise.data(), kGradientNoiseWidth * 4);
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

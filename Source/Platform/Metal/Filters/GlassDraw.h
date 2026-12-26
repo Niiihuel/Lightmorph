@@ -7,9 +7,9 @@
 #include "Metal/Shaders/ShaderTypes.h"
 #include "Rendering/GlassDraw.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// Core's glass draw geometry (`rendering::GlassDrawGeometry`) in the glass fragments' layout.
-shader::GlassDrawUniforms glassDrawUniforms(const ipr::rendering::GlassDrawGeometry &geometry);
+shader::GlassDrawUniforms glassDrawUniforms(const lightmorph::rendering::GlassDrawGeometry &geometry);
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

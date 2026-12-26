@@ -12,7 +12,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// Host pixels on their way into textures the frame's commands write (atlas slots), as Metal's staging
 /// textures are. `upload` writes the pixels into a staging page at once (`wgpuQueueWriteTexture`), and
@@ -64,4 +64,4 @@ private:
     std::vector<Page> dedicated_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

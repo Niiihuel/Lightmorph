@@ -8,7 +8,7 @@
 #include "Metal/PixelFormat.h"
 #include "Metal/RenderContext.h"
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 bool EncodedContent::encode(const rendering::EncodedContentDraw &draw, RenderContext &context) {
     const std::shared_ptr<const ContentEncoder> encoder = contentEncoder(context.device, content_.encoder());
@@ -57,4 +57,4 @@ bool EncodedContent::encode(const rendering::EncodedContentDraw &draw, RenderCon
     return true;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

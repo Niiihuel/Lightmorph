@@ -12,7 +12,7 @@
 #include <limits>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 using NodeID = size_t;
 constexpr NodeID noNode = std::numeric_limits<NodeID>::max();
@@ -62,7 +62,7 @@ struct SceneNode {
     bool clipsToBounds = false;
     bool clipsRoundedBounds = false;
     bool bracketsRoundedClip = false;
-    /// A rounded-clip container IPR's own policy draws in place with its corners masked: an entry
+    /// A rounded-clip container Lightmorph's own policy draws in place with its corners masked: an entry
     /// that reads the destination reaches a corner that two or more of its entries reach
     /// (`SceneSnapshot::admitCornerMasks`). Any other rounded-clip container that does not bracket
     /// its clip and has more than one entry is drawn into its own surface.
@@ -197,4 +197,4 @@ bool meshReadsDestination(const SceneNode &node);
 /// Whether the node waits for the pixels beneath it, which it or its subtree reads, to be projected.
 bool defersProjection(const SceneNode &node, const CompositionNode &composition);
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

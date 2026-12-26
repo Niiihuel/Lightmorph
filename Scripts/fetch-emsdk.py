@@ -43,7 +43,7 @@ BOOTSTRAP_PYTHON_URL = "https://storage.googleapis.com/webassembly/emscripten-re
 BOOTSTRAP_PYTHON_PATH = "python/3.13.3_64bit"
 ROOT = Path(__file__).resolve().parent.parent
 DESTINATION = ROOT / "External/emsdk"
-STAMP = ".ipr-emsdk-release"
+STAMP = ".lightmorph-emsdk-release"
 
 
 def run(arguments, **options):

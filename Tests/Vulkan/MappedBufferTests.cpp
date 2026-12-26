@@ -119,7 +119,7 @@ namespace {
 void failuresNeverPublishAnInvalidMapping() {
     for (unsigned step = 0; step <= 4; ++step) {
         reset(step);
-        auto buffer = std::make_unique<ipr::vulkan::MappedBuffer>(kDevice);
+        auto buffer = std::make_unique<lightmorph::vulkan::MappedBuffer>(kDevice);
         CHECK_EQUAL(buffer->create(kPhysical, 64, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT),
             step == 4 ? VK_SUCCESS : VK_ERROR_OUT_OF_HOST_MEMORY);
         CHECK_EQUAL(buffer->handle(), step > 0 ? kBuffer : VK_NULL_HANDLE);
@@ -138,7 +138,7 @@ void failuresNeverPublishAnInvalidMapping() {
 }
 void emptyBufferRequestsCannotReachDriver() {
     reset(4);
-    ipr::vulkan::MappedBuffer buffer(kDevice);
+    lightmorph::vulkan::MappedBuffer buffer(kDevice);
     CHECK_EQUAL(buffer.create(kPhysical, 0, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT), VK_ERROR_INITIALIZATION_FAILED);
     CHECK_EQUAL(buffer.create(kPhysical, 64, 0), VK_ERROR_INITIALIZATION_FAILED);
     CHECK_EQUAL(calls, 0u);
@@ -146,7 +146,7 @@ void emptyBufferRequestsCannotReachDriver() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"Mapping failures never publish or release invalid storage", failuresNeverPublishAnInvalidMapping},
         {"Empty mapped-buffer requests are rejected before allocation", emptyBufferRequestsCannotReachDriver},
     });

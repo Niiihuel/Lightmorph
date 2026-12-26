@@ -11,9 +11,9 @@
 #include "Scene/BlurFilter.h"
 #include <optional>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
-/// IPR's margin of a prepared blur source beyond its far edges, in texels (`FilterChainBackend::
+/// Lightmorph's margin of a prepared blur source beyond its far edges, in texels (`FilterChainBackend::
 /// prepareBlurSource`): farther than any pass reads past a source's bounds (a narrow pass on a dilated
 /// level, about 28 texels; a SIMD pass, a group and its fill, 64 texels and its radius).
 inline constexpr int32_t kBlurSourceMargin = 96;
@@ -51,4 +51,4 @@ BlurPassSequence gaussianBlurSequence(
     const BlurCapabilities &capabilities
 );
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

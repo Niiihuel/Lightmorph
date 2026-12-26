@@ -5,7 +5,7 @@
 
 // Analytic circle and supercircle coverage helpers.
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 
 float circleImageCoverage(vec2 uv) {
     float radius = length(uv);

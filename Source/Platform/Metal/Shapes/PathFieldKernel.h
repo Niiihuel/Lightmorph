@@ -11,7 +11,7 @@
 #include "Metal/TaskRecorder.h"
 #include <memory>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 // Encodes PathField.metal using its fixed 16 x 16 threadgroup shape.
 class PathFieldKernel {
@@ -19,15 +19,15 @@ public:
     explicit PathFieldKernel(const std::shared_ptr<ShaderResources> &resources);
     id<MTLDevice> device() const { return device_; }
     id<MTLComputePipelineState> pipelineState() const { return pipelineState_; }
-    bool encode(id<MTLBuffer> segments, ipr::shader::PathFieldParams params, id<MTLTexture> texture, id<MTLCommandBuffer> commandBuffer, ipr::FrameMetrics *metrics = nullptr) const;
+    bool encode(id<MTLBuffer> segments, lightmorph::shader::PathFieldParams params, id<MTLTexture> texture, id<MTLCommandBuffer> commandBuffer, lightmorph::FrameMetrics *metrics = nullptr) const;
     /// The kernel's dispatch over `params.width` x `params.height` pixels, written at the params'
     /// output origin of `texture`, for an encoder shared with other work; empty when the arguments
     /// are invalid. Everything it binds is captured by value.
-    ComputeTaskDraw dispatch(id<MTLBuffer> segments, ipr::shader::PathFieldParams params, id<MTLTexture> texture) const;
+    ComputeTaskDraw dispatch(id<MTLBuffer> segments, lightmorph::shader::PathFieldParams params, id<MTLTexture> texture) const;
 
 private:
     id<MTLDevice> device_ = nil;
     id<MTLComputePipelineState> pipelineState_ = nil;
 };
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

@@ -8,7 +8,7 @@
 #include "Scene/Filter.h"
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 
 /// Samples the input at position + amount * map.rg and multiplies it by map.b.
 class DisplacementMapFilter : public Filter {
@@ -42,4 +42,4 @@ private:
     Point offset_;
 };
 
-} // namespace ipr
+} // namespace lightmorph

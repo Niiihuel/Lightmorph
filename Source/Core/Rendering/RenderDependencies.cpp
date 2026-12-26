@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <numeric>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 std::vector<size_t> orderCompositeAccesses(std::span<const CompositeAccess> accesses) {
     if (accesses.size() > kMaxCompositeAccesses) {
@@ -131,4 +131,4 @@ DependencyOrder orderRenderDependencies(const RenderDependencies &dependencies) 
     return result;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -13,7 +13,7 @@
 #include "Scene/ShapeLayer.h"
 #include <string>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -21,7 +21,7 @@ namespace {
 class UnsupportedContent final : public ContentRasterizer {
 public:
     explicit UnsupportedContent(LayerContent &content) : content_(content) {
-        IPR_REPORT_ERROR("WebGPU", "content has no WebGPU implementation yet; content not drawn");
+        LIGHTMORPH_REPORT_ERROR("WebGPU", "content has no WebGPU implementation yet; content not drawn");
         content_.setPreparationState(RenderState::Failed);
     }
     LayerContent &model() const override { return content_; }
@@ -34,13 +34,13 @@ std::array<float, 4> premultiplied(Color color) {
     return {color.red * color.alpha, color.green * color.alpha, color.blue * color.alpha, color.alpha};
 }
 
-/// A shape layer's content (`ipr::ShapeContent`, Metal's `metal::ShapeContent`). A shape that is one
+/// A shape layer's content (`lightmorph::ShapeContent`, Metal's `metal::ShapeContent`). A shape that is one
 /// color over its bounds (`ShapeLayer::uniformFillColor`, every background color) is drawn from its
 /// color; any other is rasterized by the path field kernel from the segments Core's path cache
 /// prepares (Metal's `ShapeContent::rasterizePixels`).
 class ShapeContent final : public ContentRasterizer {
 public:
-    explicit ShapeContent(ipr::ShapeContent &content) : content_(content) {}
+    explicit ShapeContent(lightmorph::ShapeContent &content) : content_(content) {}
     LayerContent &model() const override { return content_; }
 
     Size preparedSize(double scale) override {
@@ -107,19 +107,19 @@ private:
             diagnostics::message(static_cast<const void *>(content_.layer().get()), ": ", diagnostic));
     }
 
-    ipr::ShapeContent &content_;
+    lightmorph::ShapeContent &content_;
     path::PathSegmentCache<> segments_;
     uint64_t geometryRevision_ = 0;
     DiagnosticGate gate_;
 };
 
-/// An image (`ipr::ImageContent`, Metal's `metal::ImageContent`): its source rasterizes premultiplied
+/// An image (`lightmorph::ImageContent`, Metal's `metal::ImageContent`): its source rasterizes premultiplied
 /// BGRA8 pixels on the host, which the atlas update stages and copies into the slot. The mipmapped
 /// standalone texture Metal makes for an image drawn at less than half its size is not supported yet;
 /// such an image is drawn from its atlas slot, minified by bilinear sampling.
 class ImageContent final : public ContentRasterizer {
 public:
-    explicit ImageContent(ipr::ImageContent &content) : content_(content) {}
+    explicit ImageContent(lightmorph::ImageContent &content) : content_(content) {}
     LayerContent &model() const override { return content_; }
     bool rendersRegions() const override { return content_.rasterizesRegions(); }
     bool rendersOpaque() const override { return opaque_; }
@@ -147,7 +147,7 @@ public:
     }
 
 private:
-    ipr::ImageContent &content_;
+    lightmorph::ImageContent &content_;
     bool opaque_ = false;
 };
 
@@ -161,16 +161,16 @@ std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<La
     if (dynamic_cast<LayerOutputContent *>(content.get())) {
         return nullptr;
     }
-    if (auto *image = dynamic_cast<ipr::ImageContent *>(content.get())) {
+    if (auto *image = dynamic_cast<lightmorph::ImageContent *>(content.get())) {
         return std::make_shared<ImageContent>(*image);
     }
-    if (auto *shape = dynamic_cast<ipr::ShapeContent *>(content.get())) {
+    if (auto *shape = dynamic_cast<lightmorph::ShapeContent *>(content.get())) {
         return std::make_shared<ShapeContent>(*shape);
     }
-    if (auto *encoded = dynamic_cast<ipr::EncodedContent *>(content.get())) {
+    if (auto *encoded = dynamic_cast<lightmorph::EncodedContent *>(content.get())) {
         return std::make_shared<EncodedContent>(*encoded);
     }
     return std::make_shared<UnsupportedContent>(*content);
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

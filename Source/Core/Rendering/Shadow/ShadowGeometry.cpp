@@ -10,7 +10,7 @@
 #include <limits>
 #include <numbers>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 namespace {
 
 // Compact degree-7 Bernstein-weight polynomials in tau = corner / (corner + 4 * sigma) on [0, 1],
@@ -532,4 +532,4 @@ ShadowMesh shadowRectangleMesh(Rect bounds, Point offset, float radius) {
     return result;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

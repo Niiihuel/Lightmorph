@@ -16,7 +16,7 @@
 #include <string>
 #include <iostream>
 #include <algorithm>
-#include <iterator> // IPR: for std::back_inserter, which Emscripten's libc++ does not include transitively.
+#include <iterator> // Lightmorph: for std::back_inserter, which Emscripten's libc++ does not include transitively.
 #include <numeric>
 #include <cmath>
 

@@ -9,7 +9,7 @@
 #include <chrono>
 #include <poll.h>
 
-namespace ipr::wayland {
+namespace lightmorph::wayland {
 
 /// Paces the frames of a surface with its frame callbacks, so that presenting them never waits
 /// (`vulkan::WindowOutput::setPacedByHost`). A compositor sends none to a surface that is not visible, and
@@ -101,4 +101,4 @@ private:
     Clock::time_point begun_;
 };
 
-} // namespace ipr::wayland
+} // namespace lightmorph::wayland

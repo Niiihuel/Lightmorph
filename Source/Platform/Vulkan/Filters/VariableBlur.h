@@ -15,7 +15,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Source specification for level 0 of a variable-blur or glass mip chain.
 struct VariableBlurChainSource {
@@ -94,4 +94,4 @@ private:
     std::unordered_map<uint64_t, VkPipeline> draws_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

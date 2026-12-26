@@ -10,7 +10,7 @@
 #include <webgpu/webgpu.h>
 #include <cstdint>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// The WebGPU format of a Core format, or `WGPUTextureFormat_Undefined` when the device lacks it
 ///. Core is never handed a substitute it did not choose.
@@ -36,4 +36,4 @@ bool supportsBlending(WGPUDevice device, WGPUTextureFormat format);
 /// The Core usage of a WebGPU usage set.
 TextureUsage coreUsage(WGPUTextureUsage usage);
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

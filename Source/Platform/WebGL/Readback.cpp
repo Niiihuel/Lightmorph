@@ -7,7 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include <algorithm>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 std::optional<TextureContents> readTexture(Device &device, Texture &texture, uint32_t level) {
     const uint32_t texelBytes = bytesPerTexel(texture.format());
@@ -15,7 +15,7 @@ std::optional<TextureContents> readTexture(Device &device, Texture &texture, uin
         texture.format() == TextureFormat::RGBA32Float;
     if (texture.isDefaultFramebuffer() || level >= texture.mipLevelCount() || !readable ||
         !isRenderable(texture.format(), device.capabilities())) {
-        IPR_REPORT_ERROR("WebGL", "a texture of format ", static_cast<int>(texture.format()), " cannot be read back at level ", level);
+        LIGHTMORPH_REPORT_ERROR("WebGL", "a texture of format ", static_cast<int>(texture.format()), " cannot be read back at level ", level);
         return std::nullopt;
     }
     TextureContents contents;
@@ -56,4 +56,4 @@ std::optional<TextureContents> readDefaultFramebuffer(Device &device, uint32_t w
     return contents;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

@@ -14,7 +14,7 @@
 #include <memory>
 #include <optional>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// What a filter's passes execute in: the frame's encoder and uploads, the raster's scale and mapping, and the
 /// output surface of the raster's size in the frame's intermediate format.
@@ -30,7 +30,7 @@ struct FilterContext {
     std::function<rendering::SurfaceRef()> acquireOutput;
 };
 
-/// The WebGL execution of one `ipr::Filter` (Metal's `metal::FilterPass`): it references its model, which the
+/// The WebGL execution of one `lightmorph::Filter` (Metal's `metal::FilterPass`): it references its model, which the
 /// caller keeps alive while it runs.
 class FilterPass {
 public:
@@ -71,4 +71,4 @@ std::optional<rendering::FilterOutput> drawColorMatrixNode(
     FilterContext &context
 );
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

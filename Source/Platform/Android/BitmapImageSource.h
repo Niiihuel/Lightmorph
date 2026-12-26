@@ -9,7 +9,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include <jni.h>
 
-namespace ipr::android {
+namespace lightmorph::android {
 
 /// Copies a software sRGB ARGB_8888/RGB_565 or colorless ALPHA_8 Bitmap into an immutable Core image source.
 /// Call on a thread attached to the JVM, with no concurrent mutation or recycling of the Bitmap.
@@ -18,4 +18,4 @@ namespace ipr::android {
 /// Pending Java exceptions remain pending. The caller owns the gate for repeated input failures.
 std::shared_ptr<const ImageSource> copyBitmapImageSource(JNIEnv *environment, jobject bitmap, DiagnosticGate &gate);
 
-} // namespace ipr::android
+} // namespace lightmorph::android

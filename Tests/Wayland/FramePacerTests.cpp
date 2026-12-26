@@ -8,8 +8,8 @@
 #include <sys/socket.h>
 #include <vector>
 
-using namespace iprtest;
-using ipr::wayland::FramePacer;
+using namespace lightmorphtest;
+using lightmorph::wayland::FramePacer;
 using namespace std::chrono_literals;
 
 namespace {

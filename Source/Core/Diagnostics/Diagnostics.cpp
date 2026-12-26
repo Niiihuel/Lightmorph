@@ -8,12 +8,12 @@
 #include <cstdlib>
 #include <mutex>
 
-namespace ipr {
+namespace lightmorph {
 
 namespace {
 
 void writeToStandardError(const Diagnostic &diagnostic) {
-    std::string line = "IPR ";
+    std::string line = "Lightmorph ";
     line.append(diagnostic.category);
     line.append(": ");
     line.append(diagnostic.message);
@@ -61,4 +61,4 @@ void failAssertion(const char *condition, const char *message, const char *file,
     std::abort();
 }
 
-} // namespace ipr
+} // namespace lightmorph

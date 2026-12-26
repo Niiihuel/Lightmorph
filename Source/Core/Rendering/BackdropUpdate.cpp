@@ -25,7 +25,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -635,4 +635,4 @@ void BackdropUpdate::finish() {
     lists_->finishUpdate(states, seed_, target_);
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

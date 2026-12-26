@@ -9,9 +9,9 @@
 #include <cstdio>
 #include <optional>
 
-using namespace ipr;
-using iprtest::ReadbackContents;
-using iprtest::require;
+using namespace lightmorph;
+using lightmorphtest::ReadbackContents;
+using lightmorphtest::require;
 
 namespace {
 
@@ -28,7 +28,7 @@ std::shared_ptr<vulkan::Device> windowDevice() {
         vulkan::Device::Options options;
         options.surfaceInstanceExtensions = {VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME};
         options.enablesValidation = true;
-        const char *required = std::getenv("IPR_REQUIRE_VALIDATION_LAYERS");
+        const char *required = std::getenv("LIGHTMORPH_REQUIRE_VALIDATION_LAYERS");
         if (required && required[0] == '1') {
             return vulkan::Device::create(options);
         }
@@ -348,7 +348,7 @@ int main() {
         std::puts("skipped: no VK_EXT_headless_surface");
         return 0;
     }
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"EveryImageHoldsAWholeFrame", testEveryImageHoldsAWholeFrame},
         {"EveryImageHoldsAWholeFrameOfAScrollingList", testEveryImageHoldsAWholeFrameOfAScrollingList},
         {"EveryImageHoldsAWholeFrameWithoutWaiting", testEveryImageHoldsAWholeFrameWithoutWaiting},

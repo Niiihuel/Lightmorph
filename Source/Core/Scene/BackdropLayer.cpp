@@ -6,7 +6,7 @@
 #include "Scene/BackdropLayer.h"
 #include <limits>
 
-namespace ipr {
+namespace lightmorph {
 
 BackdropLayer::~BackdropLayer() {
     if (!isRenderCopy_ && lumaObserver_) {
@@ -156,4 +156,4 @@ bool BackdropLayer::boundsAreVisible() const {
     return (flags() & (backdropLayerEnabled | backdropLayerTracksLuma)) != 0 && !captureOnly();
 }
 
-} // namespace ipr
+} // namespace lightmorph

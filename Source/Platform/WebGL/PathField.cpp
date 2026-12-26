@@ -10,7 +10,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -467,4 +467,4 @@ bool PathFieldRasterizer::record(
     return true;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

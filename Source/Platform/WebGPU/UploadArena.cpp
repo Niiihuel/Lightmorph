@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <atomic>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 namespace {
 
@@ -43,12 +43,12 @@ UploadAllocation UploadArena::allocate(uint64_t size, uint64_t alignment) {
     Chunk chunk;
     chunk.capacity = alignUp(std::max(chunkSize_, size), 4);
     WGPUBufferDescriptor descriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    descriptor.label = stringView("IPR frame uploads");
+    descriptor.label = stringView("Lightmorph frame uploads");
     descriptor.usage = usage_;
     descriptor.size = chunk.capacity;
     chunk.buffer = BufferHandle(wgpuDeviceCreateBuffer(device_, &descriptor));
     if (!chunk.buffer) {
-        IPR_REPORT_ERROR("WebGPU", "could not create a ", chunk.capacity, "-byte upload buffer");
+        LIGHTMORPH_REPORT_ERROR("WebGPU", "could not create a ", chunk.capacity, "-byte upload buffer");
         return {};
     }
     chunk.id = nextUploadBufferId();
@@ -89,4 +89,4 @@ uint64_t UploadArena::residentBytes() const {
     return bytes;
 }
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

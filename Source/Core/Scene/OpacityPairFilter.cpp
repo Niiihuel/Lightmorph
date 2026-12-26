@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ipr {
+namespace lightmorph {
 bool OpacityPairFilter::setAmount(double value) {
     return std::isfinite(value) && assign(amount_, std::clamp(value, 0.0, 1.0));
 }
-} // namespace ipr
+} // namespace lightmorph

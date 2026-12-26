@@ -8,7 +8,7 @@
 #include <cstring>
 #include <limits>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 VkResult Texture::createUploadStorage(
     VkPhysicalDevice physicalDevice,
@@ -80,4 +80,4 @@ VkResult Texture::createUploadStorage(
     return VK_SUCCESS;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

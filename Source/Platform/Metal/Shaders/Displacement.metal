@@ -9,7 +9,7 @@
 #include "ShaderTypes.h"
 
 using namespace metal;
-using namespace ipr::shader;
+using namespace lightmorph::shader;
 
 fragment float4 displacementMapFragment(
     FullScreenVertexOut in [[stage_in]],

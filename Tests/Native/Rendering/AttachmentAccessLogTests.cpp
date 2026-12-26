@@ -8,10 +8,10 @@
 #include <iostream>
 #include <stdexcept>
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 static const int textures[4] = {};
 static const void *const a = &textures[0];

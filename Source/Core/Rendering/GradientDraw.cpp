@@ -9,7 +9,7 @@
 #include <cmath>
 #include <utility>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 namespace {
 
@@ -334,4 +334,4 @@ const std::array<uint8_t, 4 * kGradientNoiseWidth * kGradientNoiseWidth> &gradie
     return tile;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -11,11 +11,11 @@
 #include <stdexcept>
 #include <vector>
 
-using namespace ipr;
-using namespace ipr::rendering;
+using namespace lightmorph;
+using namespace lightmorph::rendering;
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 namespace {
 
@@ -251,7 +251,7 @@ int main() {
         growthOfAReportedCategoryTrimsTheCaches();
         memoryPressureEvictsEverything();
         rasterCacheFollowsTheBudget();
-        if (!std::getenv("IPR_RESOURCE_BUDGET_MB")) {
+        if (!std::getenv("LIGHTMORPH_RESOURCE_BUDGET_MB")) {
             defaultTotal();
         }
         std::cout << "Resource budget tests passed\n";

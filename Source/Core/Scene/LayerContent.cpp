@@ -9,7 +9,7 @@
 #include <limits>
 #include <cstring>
 
-namespace ipr {
+namespace lightmorph {
 std::shared_ptr<LayerContent> contentForLayer(const std::shared_ptr<Layer> &layer) {
     if (!layer) {
         return nullptr;
@@ -225,4 +225,4 @@ bool ShapeContent::requiresHighPrecisionTexture() const {
     return translucentFill || translucentStroke;
 }
 
-} // namespace ipr
+} // namespace lightmorph

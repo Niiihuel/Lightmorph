@@ -15,15 +15,15 @@
 #include <memory>
 #include <stdexcept>
 
-using namespace ipr::rendering;
+using namespace lightmorph::rendering;
 
 #include "Support/TestSupport.h"
-using iprtest::require;
+using lightmorphtest::require;
 
 namespace {
 
 const ProjectionMatrix kIdentity{1, 0, 0, 0, 1, 0, 0, 0, 1};
-const ipr::Rect kRect{0, 0, 100, 50};
+const lightmorph::Rect kRect{0, 0, 100, 50};
 const PixelBounds kBounds{0, 0, 100, 50};
 
 ProjectionMatrix translated(double x, double y) {
@@ -44,7 +44,7 @@ void update(
     SDFState &state,
     double time,
     const ProjectionMatrix &transform = kIdentity,
-    const ipr::Rect &rect = kRect,
+    const lightmorph::Rect &rect = kRect,
     const PixelBounds &bounds = kBounds,
     bool enabled = true
 ) {
@@ -319,22 +319,22 @@ static void retainedSurfaceRegionAndPlacement() {
 }
 
 static void portalCopiesJoinTheSourceState() {
-    auto root = std::make_shared<ipr::Layer>();
+    auto root = std::make_shared<lightmorph::Layer>();
     root->setBounds({0, 0, 200, 200});
-    auto glass = std::make_shared<ipr::SDFLayer>();
-    glass->setEffect(ipr::SDFOutputEffect{});
+    auto glass = std::make_shared<lightmorph::SDFLayer>();
+    glass->setEffect(lightmorph::SDFOutputEffect{});
     glass->setBounds({0, 0, 200, 100});
-    auto container = std::make_shared<ipr::Layer>();
+    auto container = std::make_shared<lightmorph::Layer>();
     container->setBounds({0, 0, 200, 100});
-    auto element = std::make_shared<ipr::SDFElementLayer>();
+    auto element = std::make_shared<lightmorph::SDFElementLayer>();
     element->setBounds({0, 0, 80, 40});
     element->setPosition({60, 40});
     container->addSublayer(element);
     glass->addSublayer(container);
-    auto highlight = std::make_shared<ipr::SDFLayer>();
-    highlight->setEffect(ipr::SDFKeyFillHighlightEffect{});
+    auto highlight = std::make_shared<lightmorph::SDFLayer>();
+    highlight->setEffect(lightmorph::SDFKeyFillHighlightEffect{});
     highlight->setBounds({0, 0, 200, 100});
-    auto portal = std::make_shared<ipr::PortalLayer>();
+    auto portal = std::make_shared<lightmorph::PortalLayer>();
     portal->setBounds({0, 0, 200, 100});
     portal->setSourceLayer(container);
     highlight->addSublayer(portal);
@@ -406,7 +406,7 @@ static void portalCopiesJoinTheSourceState() {
     states.prepare(scene, true);
     require(shared->copyCount() == 1, "a copy that leaves the scene leaves the state");
     // An SDF layer inside another marks the state it draws for good.
-    auto inner = std::make_shared<ipr::SDFLayer>();
+    auto inner = std::make_shared<lightmorph::SDFLayer>();
     container->addSublayer(inner);
     prepare();
     states.prepare(scene, true);
@@ -415,12 +415,12 @@ static void portalCopiesJoinTheSourceState() {
 
 // `countSDFElementLayers`: traverses sublayers, skipping subtrees whose opacity is zero.
 static void elementCountSkipsTransparentSubtrees() {
-    auto field = std::make_shared<ipr::SDFLayer>();
-    auto group = std::make_shared<ipr::Layer>();
-    group->addSublayer(std::make_shared<ipr::SDFElementLayer>());
-    group->addSublayer(std::make_shared<ipr::SDFElementLayer>());
+    auto field = std::make_shared<lightmorph::SDFLayer>();
+    auto group = std::make_shared<lightmorph::Layer>();
+    group->addSublayer(std::make_shared<lightmorph::SDFElementLayer>());
+    group->addSublayer(std::make_shared<lightmorph::SDFElementLayer>());
     field->addSublayer(group);
-    auto hidden = std::make_shared<ipr::SDFElementLayer>();
+    auto hidden = std::make_shared<lightmorph::SDFElementLayer>();
     hidden->setOpacity(0);
     field->addSublayer(hidden);
     require(countSDFElementLayers(*field) == 2, "two visible elements");
@@ -429,12 +429,12 @@ static void elementCountSkipsTransparentSubtrees() {
 }
 
 static void sdfGroupOpacityUsesPreparedChildren() {
-    auto root = std::make_shared<ipr::Layer>();
-    auto parent = std::make_shared<ipr::Layer>();
-    auto field = std::make_shared<ipr::SDFLayer>();
-    field->setEffect(ipr::SDFKeyFillHighlightEffect{});
-    auto first = std::make_shared<ipr::SDFElementLayer>();
-    auto second = std::make_shared<ipr::SDFElementLayer>();
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto parent = std::make_shared<lightmorph::Layer>();
+    auto field = std::make_shared<lightmorph::SDFLayer>();
+    field->setEffect(lightmorph::SDFKeyFillHighlightEffect{});
+    auto first = std::make_shared<lightmorph::SDFElementLayer>();
+    auto second = std::make_shared<lightmorph::SDFElementLayer>();
     first->setBounds({0, 0, 100, 50});
     second->setBounds({0, 0, 80, 40});
     field->addSublayer(first);
@@ -466,7 +466,7 @@ static void sdfGroupOpacityUsesPreparedChildren() {
     second->setCompositesInParent(false);
     require(!retains(), "source-only child does not contribute");
     second->setCompositesInParent(true);
-    auto group = std::make_shared<ipr::Layer>();
+    auto group = std::make_shared<lightmorph::Layer>();
     group->addSublayer(first);
     group->addSublayer(second);
     field->addSublayer(group);
@@ -477,18 +477,18 @@ static void sdfGroupOpacityUsesPreparedChildren() {
     first->removeFromSuperlayer();
     group->removeFromSuperlayer();
     field->addSublayer(first);
-    auto empty = std::make_shared<ipr::Layer>();
+    auto empty = std::make_shared<lightmorph::Layer>();
     empty->setBounds({0, 0, 100, 100});
     field->addSublayer(empty);
     require(!retains(), "empty ordinary wrapper contributes no prepared content");
     empty->removeFromSuperlayer();
     field->addSublayer(second);
 
-    class SourceFilter final : public ipr::Filter {
+    class SourceFilter final : public lightmorph::Filter {
         public:
-        std::shared_ptr<ipr::Layer> source;
+        std::shared_ptr<lightmorph::Layer> source;
 
-        std::vector<std::shared_ptr<ipr::Layer>> sourceLayers() const override {
+        std::vector<std::shared_ptr<lightmorph::Layer>> sourceLayers() const override {
             return {source};
         }
     };

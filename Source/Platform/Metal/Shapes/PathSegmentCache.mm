@@ -9,19 +9,19 @@
 #include <type_traits>
 #include "Metal/Shaders/ShaderTypes.h"
 
-static_assert(std::is_trivially_copyable_v<ipr::path::PathSegment>);
-static_assert(std::is_standard_layout_v<ipr::path::PathSegment>);
-static_assert(sizeof(ipr::path::PathSegment) == sizeof(ipr::shader::PathSegment));
-static_assert(alignof(ipr::path::PathSegment) == alignof(ipr::shader::PathSegment));
-static_assert(offsetof(ipr::path::PathSegment, a) == offsetof(ipr::shader::PathSegment, a));
-static_assert(offsetof(ipr::path::PathSegment, b) == offsetof(ipr::shader::PathSegment, b));
-static_assert(offsetof(ipr::path::PathSegment, set) == offsetof(ipr::shader::PathSegment, set));
-static_assert(offsetof(ipr::path::PathSegment, padding) == offsetof(ipr::shader::PathSegment, padding));
-static_assert(static_cast<uint32_t>(ipr::path::FieldSet::Union) == ipr::shader::PathFieldSetUnion);
-static_assert(static_cast<uint32_t>(ipr::path::FieldSet::Fill) == ipr::shader::PathFieldSetFill);
-static_assert(static_cast<uint32_t>(ipr::path::FieldSet::Stroke) == ipr::shader::PathFieldSetStroke);
+static_assert(std::is_trivially_copyable_v<lightmorph::path::PathSegment>);
+static_assert(std::is_standard_layout_v<lightmorph::path::PathSegment>);
+static_assert(sizeof(lightmorph::path::PathSegment) == sizeof(lightmorph::shader::PathSegment));
+static_assert(alignof(lightmorph::path::PathSegment) == alignof(lightmorph::shader::PathSegment));
+static_assert(offsetof(lightmorph::path::PathSegment, a) == offsetof(lightmorph::shader::PathSegment, a));
+static_assert(offsetof(lightmorph::path::PathSegment, b) == offsetof(lightmorph::shader::PathSegment, b));
+static_assert(offsetof(lightmorph::path::PathSegment, set) == offsetof(lightmorph::shader::PathSegment, set));
+static_assert(offsetof(lightmorph::path::PathSegment, padding) == offsetof(lightmorph::shader::PathSegment, padding));
+static_assert(static_cast<uint32_t>(lightmorph::path::FieldSet::Union) == lightmorph::shader::PathFieldSetUnion);
+static_assert(static_cast<uint32_t>(lightmorph::path::FieldSet::Fill) == lightmorph::shader::PathFieldSetFill);
+static_assert(static_cast<uint32_t>(lightmorph::path::FieldSet::Stroke) == lightmorph::shader::PathFieldSetStroke);
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 id<MTLBuffer> PathSegmentCache::bufferForEntry(const std::shared_ptr<PathSegmentCacheEntry> &entry, id<MTLDevice> device) {
     if (entry->diagnostic) {
@@ -31,13 +31,13 @@ id<MTLBuffer> PathSegmentCache::bufferForEntry(const std::shared_ptr<PathSegment
         return entry->buffer;
     }
     const auto &segments = entry->segments.segments;
-    id<MTLBuffer> buffer = [device newBufferWithLength:std::max<size_t>(segments.size(), 1) * sizeof(ipr::shader::PathSegment)
+    id<MTLBuffer> buffer = [device newBufferWithLength:std::max<size_t>(segments.size(), 1) * sizeof(lightmorph::shader::PathSegment)
                                              options:MTLResourceStorageModeShared];
     if (!buffer) {
         return nil;
     }
     if (!segments.empty()) {
-        memcpy(buffer.contents, segments.data(), segments.size() * sizeof(ipr::shader::PathSegment));
+        memcpy(buffer.contents, segments.data(), segments.size() * sizeof(lightmorph::shader::PathSegment));
     }
     entry->buffer = buffer;
     entry->device = device;
@@ -46,4 +46,4 @@ id<MTLBuffer> PathSegmentCache::bufferForEntry(const std::shared_ptr<PathSegment
 }
 
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

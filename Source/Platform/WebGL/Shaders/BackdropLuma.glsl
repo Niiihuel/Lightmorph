@@ -13,13 +13,13 @@ layout(std140) uniform BackdropLumaUniforms {
     ivec2 bounds;
 } u;
 
-#ifdef IPR_VERTEX
+#ifdef LIGHTMORPH_VERTEX
 void main() {
-    gl_Position = iprPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
+    gl_Position = lightmorphPosition(vec4(stripCorner(gl_VertexID) * 2.0 - 1.0, 0.0, 1.0));
 }
 #endif
 
-#ifdef IPR_FRAGMENT
+#ifdef LIGHTMORPH_FRAGMENT
 uniform sampler2D source;
 layout(location = 0) out vec4 fragColor;
 

@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Raster pixels a draw reads beyond the ones it shows: bilinear filtering at a shown pixel on
 /// the region's edge reads the texel next to it.
@@ -185,4 +185,4 @@ inline RasterRect windowedRasterRect(const RasterRect &whole, const Rect &clip, 
     return result;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

@@ -10,13 +10,13 @@
 #include <simd/simd.h>
 #include <array>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 /// A backdrop group's retained capture and its glass chain are Core records
 /// (`rendering::BackdropBuffer`, `rendering::BackdropChain`); their surfaces resolve to textures
 /// through `metal::texture`.
-using ipr::rendering::BackdropBuffer;
-using ipr::rendering::BackdropChain;
+using lightmorph::rendering::BackdropBuffer;
+using lightmorph::rendering::BackdropChain;
 
 /// A Core pair of floats as a SIMD vector, and back, for the encoding arithmetic.
 inline simd_float2 simdFloat2(const std::array<float, 2> &value) {
@@ -27,4 +27,4 @@ inline std::array<float, 2> floatPair(simd_float2 value) {
     return {value.x, value.y};
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

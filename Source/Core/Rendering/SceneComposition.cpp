@@ -7,11 +7,11 @@
 #include "Rendering/RenderDependencies.h"
 #include <algorithm>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 namespace {
 
 /// Offscreen surface for a rounded clip over more than one entry, where neither a corner-mask bracket
-/// nor IPR's in-place corner mask draws it.
+/// nor Lightmorph's in-place corner mask draws it.
 bool surfacesRoundedClip(const SceneNode &node) {
     return node.clipsRoundedBounds && !node.bracketsRoundedClip && !node.masksCornersInPlace &&
            !node.drawsOwnRoundedShapes;
@@ -370,4 +370,4 @@ RenderPassReason offscreenReason(const SceneNode &node, const CompositionNode &c
     return RenderPassReason::unattributed;
 }
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

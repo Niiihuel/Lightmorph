@@ -11,7 +11,7 @@
 #include <map>
 #include <memory>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Portable ownership and retention of ordinary shadow paths and CPU masks.
 /// GPU images are backend objects keyed weakly by the returned raster.
@@ -52,4 +52,4 @@ class ShadowCache {
         rasters_;
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

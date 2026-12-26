@@ -74,7 +74,7 @@ namespace {
 void emptyCodeNeverCallsTheDriver() {
     state = {};
     {
-        ipr::vulkan::ShaderModule module(kDevice);
+        lightmorph::vulkan::ShaderModule module(kDevice);
         CHECK_EQUAL(module.create({}), VK_ERROR_INITIALIZATION_FAILED);
         CHECK_EQUAL(module.handle(), VK_NULL_HANDLE);
     }
@@ -87,7 +87,7 @@ void failedOutputsNeverBecomeOwned() {
         state = {};
         state.result_ = result;
         {
-            ipr::vulkan::ShaderModule module(kDevice);
+            lightmorph::vulkan::ShaderModule module(kDevice);
             CHECK_EQUAL(module.create(kCode), result);
             CHECK_EQUAL(module.handle(), VK_NULL_HANDLE);
         }
@@ -101,7 +101,7 @@ void failedCreationCanRetry() {
     state = {};
     state.result_ = VK_ERROR_OUT_OF_HOST_MEMORY;
     {
-        ipr::vulkan::ShaderModule module(kDevice);
+        lightmorph::vulkan::ShaderModule module(kDevice);
         CHECK_EQUAL(module.create(kCode), VK_ERROR_OUT_OF_HOST_MEMORY);
         state.result_ = VK_SUCCESS;
         CHECK_EQUAL(module.create(kCode), VK_SUCCESS);
@@ -115,7 +115,7 @@ void failedCreationCanRetry() {
 void existingOwnershipSurvivesRepeatedInitialization() {
     state = {};
     {
-        ipr::vulkan::ShaderModule module(kDevice);
+        lightmorph::vulkan::ShaderModule module(kDevice);
         CHECK_EQUAL(module.create(kCode), VK_SUCCESS);
         CHECK_EQUAL(module.create(kCode), VK_ERROR_INITIALIZATION_FAILED);
         CHECK_EQUAL(module.create({}), VK_ERROR_INITIALIZATION_FAILED);
@@ -129,9 +129,9 @@ void existingOwnershipSurvivesRepeatedInitialization() {
 void laterFailureReleasesOnlyEarlierSuccess() {
     state = {};
     {
-        ipr::vulkan::ShaderModule vertex(kDevice);
+        lightmorph::vulkan::ShaderModule vertex(kDevice);
         CHECK_EQUAL(vertex.create(kCode), VK_SUCCESS);
-        ipr::vulkan::ShaderModule fragment(kDevice);
+        lightmorph::vulkan::ShaderModule fragment(kDevice);
         state.result_ = VK_ERROR_OUT_OF_HOST_MEMORY;
         CHECK_EQUAL(fragment.create(kCode), VK_ERROR_OUT_OF_HOST_MEMORY);
         CHECK_EQUAL(fragment.handle(), VK_NULL_HANDLE);
@@ -144,7 +144,7 @@ void laterFailureReleasesOnlyEarlierSuccess() {
 void stackUnwindingReleasesTheModule() {
     state = {};
     try {
-        ipr::vulkan::ShaderModule module(kDevice);
+        lightmorph::vulkan::ShaderModule module(kDevice);
         CHECK_EQUAL(module.create(kCode), VK_SUCCESS);
         throw std::bad_alloc{};
     } catch (const std::bad_alloc &) {
@@ -156,7 +156,7 @@ void stackUnwindingReleasesTheModule() {
 } // namespace
 
 int main() {
-    return iprtest::runTests({
+    return lightmorphtest::runTests({
         {"Empty code makes no native calls", emptyCodeNeverCallsTheDriver},
         {"Failed shader output is never owned", failedOutputsNeverBecomeOwned},
         {"Failed shader creation can retry", failedCreationCanRetry},

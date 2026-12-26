@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 using rendering::TexturePoolClass;
 using rendering::TexturePoolKey;
@@ -41,7 +41,7 @@ TexturePool::TexturePool(id<MTLDevice> device) : storage_(std::make_unique<Stora
 
 TexturePool::~TexturePool() = default;
 
-id<MTLTexture> TexturePool::acquireTexture(size_t width, size_t height, ipr::TextureDescriptor descriptor) {
+id<MTLTexture> TexturePool::acquireTexture(size_t width, size_t height, lightmorph::TextureDescriptor descriptor) {
     const auto format = pixelFormat(descriptor.pixelFormat);
     if (format == MTLPixelFormatInvalid) {
         return nil;
@@ -190,4 +190,4 @@ size_t TexturePool::totalMemoryUsage() const {
     });
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

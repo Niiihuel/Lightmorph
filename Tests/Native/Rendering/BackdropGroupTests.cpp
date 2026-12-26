@@ -14,12 +14,12 @@
 
 namespace {
 
-using ipr::rendering::BackdropBuffer;
-using ipr::rendering::BackdropLists;
-using iprtest::require;
+using lightmorph::rendering::BackdropBuffer;
+using lightmorph::rendering::BackdropLists;
+using lightmorphtest::require;
 
-std::shared_ptr<ipr::BackdropLayer> backdrop(std::optional<std::string> name, double scale = 1) {
-    auto layer = std::make_shared<ipr::BackdropLayer>();
+std::shared_ptr<lightmorph::BackdropLayer> backdrop(std::optional<std::string> name, double scale = 1) {
+    auto layer = std::make_shared<lightmorph::BackdropLayer>();
     layer->setBounds({0, 0, 40, 30});
     layer->setGroupName(std::move(name));
     layer->setScale(scale);
@@ -36,7 +36,7 @@ void testGroupIdentity() {
     );
     require(lists.commitLayer(backdrop("other"))->group != first->group, "a different name is another group");
     auto global = backdrop("bar");
-    global->setGroupNamespace(ipr::BackdropGroupNamespace::global);
+    global->setGroupNamespace(lightmorph::BackdropGroupNamespace::global);
     require(lists.commitLayer(global)->group != first->group, "a different namespace is another group");
     // The scale is compared as the float the render copy carries.
     require(
@@ -128,32 +128,32 @@ void testFinishUpdate() {
     group.finalizeSeed = 4;
     group.items.push_back({state.get(), 2, true, 4});
     group.buffer = std::make_unique<TestBuffer>();
-    group.groupRect = ipr::Rect(0, 0, 40, 30);
+    group.groupRect = lightmorph::Rect(0, 0, 40, 30);
     lists.finishUpdate({state}, 4, nullptr);
     require(group.updateSeed == 0 && group.finalizeSeed == 0, "the update's end leaves the group");
     require(
-        group.items.size() == 1 && group.items[0].node == ipr::rendering::noNode && !group.items[0].contained,
+        group.items.size() == 1 && group.items[0].node == lightmorph::rendering::noNode && !group.items[0].contained,
         "items lose their node and containment"
     );
     require(group.buffer != nullptr, "a group with a rect keeps its buffer");
     group.updateSeed = 5;
-    group.groupRect = ipr::Rect(0, 0, 40, 0);
+    group.groupRect = lightmorph::Rect(0, 0, 40, 0);
     lists.finishUpdate({state}, 5, nullptr);
     require(!group.buffer, "a group whose rect is empty releases its buffer");
 }
 
 void testSceneSnapshot() {
-    using namespace ipr::rendering;
-    auto root = std::make_shared<ipr::Layer>();
-    auto content = std::make_shared<ipr::Layer>();
+    using namespace lightmorph::rendering;
+    auto root = std::make_shared<lightmorph::Layer>();
+    auto content = std::make_shared<lightmorph::Layer>();
     auto member = backdrop("bar");
     content->addSublayer(member);
     root->addSublayer(content);
-    auto sharing = std::make_shared<ipr::PortalLayer>();
+    auto sharing = std::make_shared<lightmorph::PortalLayer>();
     sharing->setSourceLayer(content);
     sharing->setAllowsBackdropGroups(true);
     root->addSublayer(sharing);
-    auto isolating = std::make_shared<ipr::PortalLayer>();
+    auto isolating = std::make_shared<lightmorph::PortalLayer>();
     isolating->setSourceLayer(content);
     root->addSublayer(isolating);
 

@@ -12,7 +12,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 /// Takes the sums of the red, green, blue and alpha of the texels of a backdrop, premultiplied as they are.
 using BackdropMeasureCompletion = std::function<void(const std::array<float, 4> &sums)>;
@@ -151,4 +151,4 @@ std::optional<BackdropComputeDispatch> backdropComputeDispatch(
     const std::vector<BackdropComputeQuad> &quads, bool clears, std::array<uint32_t, 2> destinationSize
 );
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

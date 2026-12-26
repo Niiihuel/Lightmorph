@@ -18,7 +18,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// One recorded backdrop luma measurement awaiting GPU submission or unsubmitted cleanup.
 struct PendingBackdropLumaMeasurement {
@@ -84,4 +84,4 @@ private:
     std::shared_ptr<ReadbackPool> readbackPool_ = std::make_shared<ReadbackPool>();
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

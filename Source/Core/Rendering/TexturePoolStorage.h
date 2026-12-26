@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ipr::rendering {
+namespace lightmorph::rendering {
 
 // Backend format and usage values are equality keys only; storage never interprets them.
 // `mipmapped` resources are allocated at their exact size (mip generation must not see padding)
@@ -436,4 +436,4 @@ private:
     std::array<uint64_t, kFreeLifetimeFrames> recentPeaks_{};
 };
 
-} // namespace ipr::rendering
+} // namespace lightmorph::rendering

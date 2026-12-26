@@ -12,7 +12,7 @@
 #include <cmath>
 #include <string>
 
-namespace ipr::metal {
+namespace lightmorph::metal {
 
 // MARK: - Blur chain
 
@@ -29,9 +29,9 @@ std::optional<BackdropChain> prepareBlurMipmap(
         return std::nullopt;
     }
     id<MTLComputePipelineState> copyPipeline =
-        resources->computePipeline(ipr::metal::shaderFunction::variableBlurMirrorCopyKernel);
+        resources->computePipeline(lightmorph::metal::shaderFunction::variableBlurMirrorCopyKernel);
     id<MTLComputePipelineState> downsamplePipeline =
-        resources->computePipeline(ipr::metal::shaderFunction::variableBlurDownsampleKernel);
+        resources->computePipeline(lightmorph::metal::shaderFunction::variableBlurDownsampleKernel);
     if (!copyPipeline || !downsamplePipeline) {
         return std::nullopt;
     }
@@ -68,7 +68,7 @@ std::optional<BackdropChain> prepareBlurMipmap(
                                                         textureType:MTLTextureType2D
                                                              levels:NSMakeRange(0, count)
                                                              slices:NSMakeRange(0, 1)];
-    ipr::shader::VariableBlurMirrorCopyUniforms copy = {};
+    lightmorph::shader::VariableBlurMirrorCopyUniforms copy = {};
     copy.input = region.inputRegion();
     copy.origin = simd_make_float2((float)-minX, (float)-minY);
     copy.clampMin = simd_make_float2((float)std::round(frameMin.x), (float)std::round(frameMin.y));
@@ -104,7 +104,7 @@ std::optional<BackdropChain> prepareBlurMipmap(
             [encoder setComputePipelineState:downsamplePipeline];
             [encoder setSamplerState:levelSampler atIndex:0];
             for (int level = 1; level < count; ++level) {
-                ipr::shader::VariableBlurDownsampleUniforms downsample = {};
+                lightmorph::shader::VariableBlurDownsampleUniforms downsample = {};
                 downsample.width = (uint32_t)(width >> level);
                 downsample.height = (uint32_t)(height >> level);
                 downsample.texel = simd_make_float2(1.0f / downsample.width, 1.0f / downsample.height);
@@ -130,8 +130,8 @@ std::optional<BackdropChain> prepareBlurMipmap(
 
 // MARK: - Draw
 
-ipr::rendering::SurfaceRef drawGlassBackgroundSurface(
-    const ipr::rendering::GlassBackgroundFilterDraw &draw,
+lightmorph::rendering::SurfaceRef drawGlassBackgroundSurface(
+    const lightmorph::rendering::GlassBackgroundFilterDraw &draw,
     RenderContext &context,
     std::string &failure
 ) {
@@ -143,26 +143,26 @@ ipr::rendering::SurfaceRef drawGlassBackgroundSurface(
     }
     // The source: the chain built here of the input, the group's chain, or the input itself.
     std::optional<BackdropChain> ownChain;
-    id<MTLTexture> sourceTexture = ipr::metal::texture(draw.input->surface);
+    id<MTLTexture> sourceTexture = lightmorph::metal::texture(draw.input->surface);
     if (draw.chain) {
-        const SubcontentRegion region = ipr::metal::contentRegion(*draw.input, draw.chainRenderScale);
+        const SubcontentRegion region = lightmorph::metal::contentRegion(*draw.input, draw.chainRenderScale);
         ownChain = prepareBlurMipmap(region, sourceTexture, draw.input->mipmapped, *draw.chain, context);
         if (!ownChain) {
             failure = "the blur chain could not be built";
             return nullptr;
         }
-        sourceTexture = ipr::metal::texture(ownChain->sampled);
+        sourceTexture = lightmorph::metal::texture(ownChain->sampled);
     } else if (draw.groupChain) {
-        sourceTexture = ipr::metal::texture(draw.groupChain->sampled);
+        sourceTexture = lightmorph::metal::texture(draw.groupChain->sampled);
     }
     const auto releaseChain = [&] {
         if (ownChain) {
-            context.releaseTemporaryTexture(ipr::metal::texture(ownChain->texture));
+            context.releaseTemporaryTexture(lightmorph::metal::texture(ownChain->texture));
         }
     };
     id<MTLTexture> shapeTexture = nil;
     if (!draw.sdf) {
-        shapeTexture = draw.shape ? ipr::metal::texture(draw.shape->surface) : nil;
+        shapeTexture = draw.shape ? lightmorph::metal::texture(draw.shape->surface) : nil;
         if (!shapeTexture) {
             releaseChain();
             return nullptr;
@@ -200,7 +200,7 @@ ipr::rendering::SurfaceRef drawGlassBackgroundSurface(
         std::array<id<MTLTexture>, 2> textures;
         id<MTLSamplerState> sourceSampler;
         id<MTLSamplerState> shapeSampler;
-        ipr::rendering::GlassBackgroundParams params;
+        lightmorph::rendering::GlassBackgroundParams params;
         shader::GlassDrawUniforms draw;
     };
     auto bindings = std::make_shared<Bindings>();
@@ -240,11 +240,11 @@ ipr::rendering::SurfaceRef drawGlassBackgroundSurface(
 std::optional<FilterOutput> GlassBackgroundFilter::apply(const FilterInputs &inputs, RenderContext &context) {
     // A glass background is Core's (`drawGlassBackground`), executed here when the pass is applied directly.
     DirectFilterExecution execution(context);
-    auto output = ipr::rendering::drawGlassBackground(filter_, inputs, execution, gate_);
+    auto output = lightmorph::rendering::drawGlassBackground(filter_, inputs, execution, gate_);
     if (!output && !execution.failure.empty()) {
-        gate_.report(ipr::DiagnosticLevel::Error, "GlassBackgroundFilter", execution.failure);
+        gate_.report(lightmorph::DiagnosticLevel::Error, "GlassBackgroundFilter", execution.failure);
     }
     return output;
 }
 
-} // namespace ipr::metal
+} // namespace lightmorph::metal

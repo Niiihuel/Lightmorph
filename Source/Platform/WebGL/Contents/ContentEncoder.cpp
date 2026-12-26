@@ -8,7 +8,7 @@
 #include <mutex>
 #include <utility>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 namespace {
 
@@ -58,4 +58,4 @@ std::shared_ptr<const ContentEncoder> contentEncoder(Device &device, const std::
     return found != registry.encoders.end() ? found->second : nullptr;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

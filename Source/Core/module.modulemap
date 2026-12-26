@@ -1,4 +1,4 @@
-module IPRCore {
+module LightmorphCore {
     requires cplusplus
     umbrella "."
     exclude header "RTree/RTree.h"

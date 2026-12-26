@@ -5,7 +5,7 @@
 
 #include "Vulkan/TextureSampling.h"
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 TextureSampling::~TextureSampling() {
     for (auto sampler : samplers_) {
@@ -53,4 +53,4 @@ VkResult TextureSampling::create() {
     return VK_SUCCESS;
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

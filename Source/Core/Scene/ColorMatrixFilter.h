@@ -7,7 +7,7 @@
 #include "Scene/Filter.h"
 #include "Scene/ColorMatrix.h"
 
-namespace ipr {
+namespace lightmorph {
 
 class ColorMatrixFilter : public Filter {
 public:
@@ -31,4 +31,4 @@ private:
     bool premultipliedValues_ = false;
 };
 
-} // namespace ipr
+} // namespace lightmorph

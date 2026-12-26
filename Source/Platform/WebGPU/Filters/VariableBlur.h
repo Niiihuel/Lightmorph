@@ -15,7 +15,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace ipr::webgpu {
+namespace lightmorph::webgpu {
 
 /// How a chain's first level reads its input (Metal's `variableBlurCopyKernel` or
 /// `variableBlurMirrorCopyKernel`).
@@ -102,4 +102,4 @@ private:
     BindGroupCache bindGroups_;
 };
 
-} // namespace ipr::webgpu
+} // namespace lightmorph::webgpu

@@ -16,7 +16,7 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Request flags beyond size, format, and usage.
 struct TexturePoolFlags {
@@ -87,4 +87,4 @@ private:
     ReportedOnce<uint64_t> unsupported_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

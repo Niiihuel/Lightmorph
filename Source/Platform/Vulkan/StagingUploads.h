@@ -12,7 +12,7 @@
 #include <optional>
 #include <vector>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 class FrameEncoder;
 
@@ -57,4 +57,4 @@ private:
     UploadArena &arena_;
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

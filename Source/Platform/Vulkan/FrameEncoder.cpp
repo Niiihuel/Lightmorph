@@ -7,7 +7,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include <algorithm>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 using rendering::FrameOperation;
 using rendering::FrameOperationKind;
@@ -232,7 +232,7 @@ void FrameEncoder::addDraw(
 ) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
-        IPR_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw was added to operation ", operation, ", which is not an open draw operation");
         return;
     }
     for (const rendering::SurfaceRef &surface : reads) {
@@ -252,7 +252,7 @@ void FrameEncoder::addCompositeRun(
 ) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
-        IPR_REPORT_MISUSE(
+        LIGHTMORPH_REPORT_MISUSE(
             kCategory,
             "a composite run was added to operation ",
             operation,
@@ -517,7 +517,7 @@ void FrameEncoder::validateTransitions(const ScheduledPass &pass) {
         const VkImageUsageFlags required = requiredImageUsage(transition.after);
         if ((resource->usage() & required) != required) {
             ++usageDefects_;
-            IPR_REPORT_MISUSE(
+            LIGHTMORPH_REPORT_MISUSE(
                 kCategory,
                 "operation ",
                 transition.operation,
@@ -535,7 +535,7 @@ void FrameEncoder::validateTransitions(const ScheduledPass &pass) {
             rendering::hasUsage(transition.after, ResourceUsage::sampled);
         if (attachedAndSampled) {
             ++usageConflicts_;
-            IPR_REPORT_MISUSE(
+            LIGHTMORPH_REPORT_MISUSE(
                 kCategory,
                 "operation ",
                 transition.operation,
@@ -813,7 +813,7 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
     const VkImageView view = output ? output->mipView(0) : VK_NULL_HANDLE;
     if (view == VK_NULL_HANDLE) {
         ++failedOperations_;
-        IPR_REPORT_ERROR(
+        LIGHTMORPH_REPORT_ERROR(
             kCategory,
             "draw operation ",
             pass.firstOperation,
@@ -1072,7 +1072,7 @@ void FrameEncoder::encodeBlit(size_t index, AuditRecord *audit) {
             if (!auditsDeclarations_) {
                 ++invalidBlitSteps_;
             }
-            IPR_REPORT_MISUSE(kCategory, "blit operation ", index, " has an invalid step; it was not encoded");
+            LIGHTMORPH_REPORT_MISUSE(kCategory, "blit operation ", index, " has an invalid step; it was not encoded");
             continue;
         }
         Image *destination = image(step.destination);
@@ -1081,7 +1081,7 @@ void FrameEncoder::encodeBlit(size_t index, AuditRecord *audit) {
                 Image *source = image(step.source);
                 if (!source || !destination || source->format() != destination->format()) {
                     ++invalidBlitSteps_;
-                    IPR_REPORT_MISUSE(kCategory, "blit operation ", index, " copies between incompatible formats");
+                    LIGHTMORPH_REPORT_MISUSE(kCategory, "blit operation ", index, " copies between incompatible formats");
                     continue;
                 }
                 const bool overwritesWholeDestination =
@@ -1168,7 +1168,7 @@ void FrameEncoder::encodeBlit(size_t index, AuditRecord *audit) {
                 }
                 if (!mipmaps_.encode(cmd, descriptors_, *destination)) {
                     ++failedOperations_;
-                    IPR_REPORT_ERROR(
+                    LIGHTMORPH_REPORT_ERROR(
                         kCategory,
                         "could not generate mipmaps for ",
                         destination->width(),
@@ -1210,7 +1210,7 @@ void FrameEncoder::auditDrawSteps(size_t index, const OperationBody &body) {
     compositeRuns_ += composite;
     if (!valid) {
         ++invalidDrawSteps_;
-        IPR_REPORT_MISUSE(kCategory, "a draw operation's steps do not match its draws");
+        LIGHTMORPH_REPORT_MISUSE(kCategory, "a draw operation's steps do not match its draws");
     }
 }
 
@@ -1240,7 +1240,7 @@ void FrameEncoder::auditDeclarations(const ScheduledPass &pass, const AuditRecor
     const auto report = [&](const void *object, const char *access) {
         ++undeclaredAccesses_;
         const auto *img = static_cast<const Image *>(object);
-        IPR_REPORT_MISUSE(
+        LIGHTMORPH_REPORT_MISUSE(
             kCategory,
             "operation ",
             index,
@@ -1299,16 +1299,16 @@ void FrameEncoder::auditTransitions(const ScheduledPass &pass, const AuditRecord
         ++auditedAccesses_;
         if (!covered(object, false)) {
             ++uncoveredAccesses_;
-            IPR_REPORT_MISUSE(kCategory, "pass of operation ", pass.firstOperation, " read an image without a transition");
+            LIGHTMORPH_REPORT_MISUSE(kCategory, "pass of operation ", pass.firstOperation, " read an image without a transition");
         }
     }
     for (const void *object : audit.writes) {
         ++auditedAccesses_;
         if (!covered(object, true)) {
             ++uncoveredAccesses_;
-            IPR_REPORT_MISUSE(kCategory, "pass of operation ", pass.firstOperation, " wrote an image without a writing transition");
+            LIGHTMORPH_REPORT_MISUSE(kCategory, "pass of operation ", pass.firstOperation, " wrote an image without a writing transition");
         }
     }
 }
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <stdexcept>
 
-namespace ipr {
+namespace lightmorph {
 namespace {
 
 void validateProperties(LayerProperty properties) {
@@ -173,4 +173,4 @@ void Layer::applyPropertyMatch(const std::shared_ptr<PropertyMatch> &match) {
     }
 }
 
-} // namespace ipr
+} // namespace lightmorph

@@ -18,7 +18,7 @@
 #include <cstring>
 #include <string>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 using rendering::CompositeVariant;
 
@@ -249,13 +249,13 @@ CompositePrograms::~CompositePrograms() {
 
 CompositePrograms::Builder CompositePrograms::baseBuilder(CompositeVariant variant, bool solid) const {
     return [variant, solid]() {
-        const std::string variantDefine = "IPR_VARIANT " + std::to_string(static_cast<unsigned>(variant)) + "u";
-        const std::string solidDefine = std::string("IPR_SOLID ") + (solid ? "1" : "0");
+        const std::string variantDefine = "LIGHTMORPH_VARIANT " + std::to_string(static_cast<unsigned>(variant)) + "u";
+        const std::string solidDefine = std::string("LIGHTMORPH_SOLID ") + (solid ? "1" : "0");
         ProgramDescription description;
         description.label = std::string("composite ") + rendering::compositeVariantName(variant) + (solid ? " solid" : "");
         description.vertex = shaderSource(false, {variantDefine, solidDefine},
             {kCommonShader, kRoundedClipCoverageShader, kSamplingShader, kCompositeShader});
-        description.fragment = shaderSource(true, {variantDefine, solidDefine, "IPR_COMPOSITE_MAIN"},
+        description.fragment = shaderSource(true, {variantDefine, solidDefine, "LIGHTMORPH_COMPOSITE_MAIN"},
             {kCommonShader, kRoundedClipCoverageShader, kSamplingShader, kCompositeShader});
         description.samplers = compositeSamplers();
         description.blocks = compositeBlocks();
@@ -268,10 +268,10 @@ CompositePrograms::Builder CompositePrograms::shadowBuilder(bool mesh) const {
         ProgramDescription description;
         description.label = mesh ? "shadow mesh composite" : "shadow composite";
         if (mesh) {
-            description.vertex = shaderSource(false, {"IPR_SHADOW_MESH", "IPR_CUSTOM_VERTEX"},
+            description.vertex = shaderSource(false, {"LIGHTMORPH_SHADOW_MESH", "LIGHTMORPH_CUSTOM_VERTEX"},
                 {kCommonShader, kRoundedClipCoverageShader, kSamplingShader, kCompositeShader, kAnalyticImageShader,
                     kShadowCompositeShader});
-            description.fragment = shaderSource(true, {"IPR_SHADOW_MESH"},
+            description.fragment = shaderSource(true, {"LIGHTMORPH_SHADOW_MESH"},
                 {kCommonShader, kRoundedClipCoverageShader, kSamplingShader, kCompositeShader, kAnalyticImageShader,
                     kShadowCompositeShader});
         } else {
@@ -305,7 +305,7 @@ CompositePrograms::Builder CompositePrograms::extendedBuilder(const char *label,
 
 CompositePrograms::Builder CompositePrograms::sdfEffectBuilder(uint32_t kind) const {
     return [kind]() {
-        const std::string kindDefine = "IPR_SDF_EFFECT_KIND " + std::to_string(kind);
+        const std::string kindDefine = "LIGHTMORPH_SDF_EFFECT_KIND " + std::to_string(kind);
         ProgramDescription description;
         description.label = "SDF effect composite " + std::to_string(kind);
         description.vertex = shaderSource(false, {kindDefine},
@@ -960,4 +960,4 @@ PreparedCompositeRun prepareCompositeRun(
     return prepared;
 }
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl

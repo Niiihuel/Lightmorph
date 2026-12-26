@@ -8,7 +8,7 @@
 #include <vulkan/vulkan.h>
 #include <array>
 
-namespace ipr::vulkan {
+namespace lightmorph::vulkan {
 
 /// Device-owned texture sampling state. Keep alive until all referencing draws complete,
 /// and destroy before the device. Handles returned by the accessors are borrowed.
@@ -28,4 +28,4 @@ private:
     std::array<VkSampler, 6> samplers_{};
 };
 
-} // namespace ipr::vulkan
+} // namespace lightmorph::vulkan

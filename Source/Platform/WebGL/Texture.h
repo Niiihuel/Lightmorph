@@ -12,14 +12,14 @@
 #include <memory>
 #include <vector>
 
-namespace ipr::webgl {
+namespace lightmorph::webgl {
 
 /// The native object a WebGL surface stands for (`rendering::Surface::backendObject`): one texture with
 /// immutable storage (`glTexStorage2D`), and the framebuffers that render into its levels, made on first
 /// use and deleted with it. Its address is the surface's
 /// resource identity, so every surface registered for one texture aliases.
 ///
-/// Every offscreen texture keeps IPR's top-left convention: logical row 0 is texture row 0, which the
+/// Every offscreen texture keeps Lightmorph's top-left convention: logical row 0 is texture row 0, which the
 /// vertex shaders reach by negating clip-space y. The canvas's drawing buffer (`defaultFramebuffer`) is
 /// bottom-up and cannot be sampled; frames reach it through one flipping blit.
 class Texture : public std::enable_shared_from_this<Texture> {
@@ -111,4 +111,4 @@ inline std::shared_ptr<Texture> sharedTexture(const rendering::SurfaceRef &surfa
 /// The number of levels of a full mipmap chain for a `width` × `height` texture.
 uint32_t mipLevelCount(uint32_t width, uint32_t height);
 
-} // namespace ipr::webgl
+} // namespace lightmorph::webgl
