@@ -54,6 +54,18 @@ uint8_t renderOpacityByte(double opacity) {
     return static_cast<uint8_t>(static_cast<float>(value * 255.0f) + 0.5f);
 }
 
+/// What `updateComposition` reads of a layer that `nodeFlags` does not hold. An opacity counts by whether
+/// it draws; how it adds up along the tree is the culling's (`keepsCulling_`).
+uint16_t compositionInputs(const Layer &layer, double opacity) {
+    static_assert(sizeof(CompositingMode) == 1);
+    uint16_t inputs = static_cast<uint8_t>(layer.compositingMode());
+    for (const bool bit : {layer.compositesInParent(), layer.allowsGroupBlending(), layer.hasExplicitCornerRadii(),
+             layer.backgroundColor().alpha > 0, opacity > 0, renderOpacityByte(opacity) != 0}) {
+        inputs = static_cast<uint16_t>(inputs << 1 | (bit ? 1 : 0));
+    }
+    return inputs;
+}
+
 bool sdfContainerTransformIsAffine(const Transform3D &transform) {
     return transform.isAffine();
 }
@@ -374,9 +386,11 @@ void SceneSnapshot::admitBackdropMeshes() {
     };
     std::map<GroupKey, size_t> members;
     bool candidates = false;
+    compositionReadsMeshes_ = false;
     for (NodeID node = 0; node < nodes_.size(); ++node) {
         nodes_[node].drawsBackdropMesh = false;
         nodes_[node].meshed = drawnMeshTransform(*layers_[node]) != nullptr;
+        compositionReadsMeshes_ = compositionReadsMeshes_ || nodes_[node].meshed;
         if (!dynamic_cast<const BackdropLayer *>(layers_[node].get()) || !drawsVisibly(node)) {
             continue;
         }
@@ -555,6 +569,7 @@ void SceneSnapshot::admitCornerMasks(const std::vector<SourceBinding> &bindings)
         }
         candidates = candidates || (reads[node] && canMaskCorners(node));
     }
+    compositionReadsGeometry_ = candidates;
     if (!candidates) {
         return;
     }
@@ -632,6 +647,7 @@ void SceneSnapshot::clearNodeTable() {
     firstAffectedDraws_.clear();
     frameTransforms_.clear();
     nodes_.clear();
+    compositionInputs_.clear();
     replayRoots_.clear();
     replayPlacements_.clear();
     scopes_.clear();
@@ -744,6 +760,8 @@ void SceneSnapshot::walkLayers(
 ) {
     rebuildPending_ = false;
     pendingChanges_.clear();
+    recomputedNodeList_.clear();
+    keepsConservativeComposition_ = keepsCulling_ = compositionCurrent_ = false;
     enteredLayers_.assign(1, {});
     if (root) {
         prepareLayer(root, noNode, prepareContent, finishLayer, renderScale);
@@ -790,6 +808,7 @@ ProjectionBounds SceneSnapshot::prepareLayer(
     if (replayRoot) {
         replayPlacements_[node] = replay;
         nodes_[node] = nodeFlags(*layer, parent, &*replay);
+        compositionInputs_[node] = compositionInputs(*layer, replay->opacity);
     }
     if (std::find(activeLayers_.begin(), activeLayers_.end(), layer.get()) != activeLayers_.end()) {
         failed_[node] = true;
@@ -1265,6 +1284,11 @@ bool SceneSnapshot::prepareLayersIncrementally(
     }
     pendingChanges_.clear();
     recomputedNodes_ = 0;
+    recomputedNodeList_.clear();
+    // Portals and outputs follow layers all over the scene.
+    keepsConservativeComposition_ = std::exchange(compositionCurrent_, false) && composition_.valid && !walkHasReferences_ &&
+                                    outputContentNodes_.empty() && !compositionReadsMeshes_;
+    keepsCulling_ = keepsConservativeComposition_;
     // Pre-order numbering puts every node after its ancestors: the highest pending node is never
     // an ancestor of another pending node, so each node is recomputed after its children.
     std::set<NodeID, std::greater<>> pending;
@@ -1282,11 +1306,14 @@ bool SceneSnapshot::prepareLayersIncrementally(
             }
         }
     }
+    std::vector<bool> stale(count, false);
     while (!pending.empty()) {
         const NodeID node = *pending.begin();
         pending.erase(pending.begin());
+        stale[node] = true;
         const auto &layer = layers_[node];
         const auto previous = geometry_[node];
+        const SceneNode previousFlags = walkNodes_[node];
         ProjectionBounds contentRect = previous.contentRect;
         if (changes[node]) {
             const auto &replay = replayPlacements_[node];
@@ -1295,14 +1322,33 @@ bool SceneSnapshot::prepareLayersIncrementally(
         }
         geometry_[node] = localGeometry(node, contentRect, renderScale);
         walkNodes_[node].hasContent = contentRect.kind != ProjectionBoundsKind::Empty;
+        // A background color is its background layer's change.
+        const uint16_t inputs =
+            compositionInputs(*layer, replayPlacements_[node] ? replayPlacements_[node]->opacity : layer->opacity());
+        const bool sameInputs = std::exchange(compositionInputs_[node], inputs) == inputs;
         finishLayer(layer, geometry_[node]);
         ++recomputedNodes_;
+        recomputedNodeList_.push_back(node);
+        const bool composes = (changes[node] & changeBit(LayerChange::Composition)) != 0;
+        const bool moves = composes || (changes[node] & changeBit(LayerChange::Layout)) != 0 ||
+                           !sameBounds(previous.boundingBox, geometry_[node].boundingBox) ||
+                           !sameBounds(previous.contentRect, contentRect);
+        // A scale's factors are not in the flags (`admitUnitScaleRestorations`), and a filter that changes
+        // may read another layer than before.
+        keepsConservativeComposition_ = keepsConservativeComposition_ && sameInputs && walkNodes_[node] == previousFlags &&
+                                        (changes[node] & changeBit(LayerChange::Filters)) == 0 && layer->filters().empty() &&
+                                        !(composes && walkNodes_[node].transformClass == TransformClass::Rectilinear) &&
+                                        !(moves && compositionReadsGeometry_);
+        keepsCulling_ = keepsCulling_ && keepsConservativeComposition_ && !composes;
         const NodeID parent = walkNodes_[node].parent;
         if (parent != noNode && (changes[node] || !sameBounds(previous.boundingBox, geometry_[node].boundingBox))) {
             pending.insert(parent);
         }
     }
-    nodes_ = walkNodes_;
+    keepsCulling_ = keepsCulling_ && keepsConservativeComposition_;
+    if (!keepsConservativeComposition_) {
+        nodes_ = walkNodes_;
+    }
     failed_ = walkFailed_;
     hasReferences_ = walkHasReferences_;
     sourceHidden_.assign(count, false);
@@ -1310,8 +1356,8 @@ bool SceneSnapshot::prepareLayersIncrementally(
     if (frameBounds_.size() != count || std::exchange(wholeFrameInvalidated_, false)) {
         damageWholeFrame(*root, renderScale);
     } else if (std::any_of(changes.begin(), changes.end(), [](uint8_t bits) { return bits != 0; })) {
-        std::vector<PixelBounds> previousBounds = std::move(frameBounds_);
-        updateFrameBounds(*root, renderScale);
+        const std::vector<PixelBounds> previousBounds = frameBounds_;
+        updateFrameBounds(*root, renderScale, &stale);
         damageChangedNodes(changes, previousBounds);
     } else {
         // Nothing changed: every node keeps its bounds and nothing is damaged.
@@ -1507,59 +1553,83 @@ std::vector<NodeID> SceneSnapshot::updateReplayPlacements() {
     return changed;
 }
 
-void SceneSnapshot::updateFrameBounds(const Layer &root, double renderScale) {
+void SceneSnapshot::updateFrameBounds(const Layer &root, double renderScale, const std::vector<bool> *stale) {
     const Rect rootBounds = root.bounds();
-    frameExtent_ = {
+    const PixelBounds previousExtent = std::exchange(frameExtent_, {
         0,
         0,
         (int32_t)std::ceil(rootBounds.size.width * renderScale),
         (int32_t)std::ceil(rootBounds.size.height * renderScale)
-    };
+    });
     const size_t count = layers_.size();
-    frameBounds_.assign(count, {});
+    if (previousExtent != frameExtent_ || sublayerSpreads_.size() != count) {
+        stale = nullptr;
+    }
+    frameBounds_.resize(count);
     frameTransforms_.resize(count);
-    // The frame pixels a change below a node spreads by: its ancestors' and its own filter and
-    // shadow reach. A node's own reach is already in its drawn extent; its sublayers add it.
-    std::vector<double> sublayerSpreads(count, 0);
-    // The meshed node a node is drawn in, itself included; none outside a mesh.
-    std::vector<NodeID> meshedAncestors(count, noNode);
+    sublayerSpreads_.resize(count);
+    meshedAncestors_.resize(count);
+    // Whether what a node's sublayers take from it differs from before.
+    std::vector<bool> moved(stale ? count : 0, false);
     for (NodeID node = 0; node < count; ++node) {
         const NodeID parent = nodes_[node].parent;
-        double spread = 0;
-        if (parent == noNode) {
-            const ProjectionMatrix scale{renderScale, 0, 0, 0, renderScale, 0, 0, 0, 1};
-            frameTransforms_[node] = multiply(scale, translation(-rootBounds.origin.x, -rootBounds.origin.y));
-        } else {
-            frameTransforms_[node] = multiply(frameTransforms_[parent], sublayerProjection(node));
-            spread = sublayerSpreads[parent];
-        }
-        sublayerSpreads[node] = spread + drawnSpread(*layers_[node]) * maximumScale(frameTransforms_[node]);
-        if (parent != noNode && meshedAncestors[parent] != noNode) {
-            // Inside a meshed group a change reaches the whole frame of the mesh (`MeshTransform::applyRect`
-            // returns the whole frame for any part of the bounds).
-            meshedAncestors[node] = meshedAncestors[parent];
-            frameBounds_[node] = frameBounds_[meshedAncestors[node]];
-            continue;
-        }
-        if (const auto frame = parent == noNode ? std::nullopt : meshedFrame(node)) {
-            meshedAncestors[node] = node;
-            frameBounds_[node] = framePixelBounds(*frame, frameTransforms_[parent], spread, frameExtent_);
-            continue;
-        }
-        frameBounds_[node] =
-            framePixelBounds(geometry_[node].boundingBox, frameTransforms_[node], spread, frameExtent_);
-        if (parent != noNode && needsTransparentSource(layers_[node]->compositingMode())) {
-            // The layer also clears the rest of the clip it is drawn in (`RenderContent::transparentSourceClip`):
-            // a change reaches up to the nearest ancestor that bounds what its subtree draws, a clip or a
-            // group, or the whole frame.
-            NodeID bound = parent;
-            while (bound != noNode && !layers_[bound]->clipToBounds() && !nodes_[bound].hasFilters &&
-                   !nodes_[bound].blendsSubtree && !nodes_[bound].isolatesCompositing && !drawsBlendingGroup(bound)) {
-                bound = nodes_[bound].parent;
+        // The extent of a layer that clears its surroundings follows its ancestors' flags and bounds.
+        if (!stale || (*stale)[node] || (parent != noNode && moved[parent]) || nodes_[node].blendsSubtree) {
+            const auto previousTransform = frameTransforms_[node];
+            const auto previousSpread = sublayerSpreads_[node];
+            const auto previousMesh = meshedAncestors_[node];
+            const auto previousBounds = frameBounds_[node];
+            updateFrameBounds(node, rootBounds.origin, renderScale);
+            if (stale) {
+                moved[node] = previousTransform != frameTransforms_[node] || previousSpread != sublayerSpreads_[node] ||
+                              previousMesh != meshedAncestors_[node] ||
+                              (previousMesh != noNode && previousBounds != frameBounds_[node]);
             }
-            frameBounds_[node] = bound == noNode ? frameExtent_ : unitedPixelBounds(frameBounds_[node], frameBounds_[bound]);
         }
     }
+}
+
+void SceneSnapshot::updateFrameBounds(NodeID node, Point rootOrigin, double renderScale) {
+    const NodeID parent = nodes_[node].parent;
+    double spread = 0;
+    if (parent == noNode) {
+        const ProjectionMatrix scale{renderScale, 0, 0, 0, renderScale, 0, 0, 0, 1};
+        frameTransforms_[node] = multiply(scale, translation(-rootOrigin.x, -rootOrigin.y));
+    } else {
+        frameTransforms_[node] = multiply(frameTransforms_[parent], sublayerProjection(node));
+        spread = sublayerSpreads_[parent];
+    }
+    sublayerSpreads_[node] = spread + drawnSpread(*layers_[node]) * maximumScale(frameTransforms_[node]);
+    meshedAncestors_[node] = noNode;
+    if (parent != noNode && meshedAncestors_[parent] != noNode) {
+        // Inside a meshed group a change reaches the whole frame of the mesh (`MeshTransform::applyRect`
+        // returns the whole frame for any part of the bounds).
+        meshedAncestors_[node] = meshedAncestors_[parent];
+        frameBounds_[node] = frameBounds_[meshedAncestors_[node]];
+        return;
+    }
+    if (const auto frame = parent == noNode ? std::nullopt : meshedFrame(node)) {
+        meshedAncestors_[node] = node;
+        frameBounds_[node] = framePixelBounds(*frame, frameTransforms_[parent], spread, frameExtent_);
+        return;
+    }
+    frameBounds_[node] =
+        framePixelBounds(geometry_[node].boundingBox, frameTransforms_[node], spread, frameExtent_);
+    if (parent != noNode && needsTransparentSource(layers_[node]->compositingMode())) {
+        // The layer also clears the rest of the clip it is drawn in (`RenderContent::transparentSourceClip`):
+        // a change reaches up to the nearest ancestor that bounds what its subtree draws, a clip or a
+        // group, or the whole frame.
+        NodeID bound = parent;
+        while (bound != noNode && !layers_[bound]->clipToBounds() && !nodes_[bound].hasFilters &&
+               !nodes_[bound].blendsSubtree && !nodes_[bound].isolatesCompositing && !drawsBlendingGroup(bound)) {
+            bound = nodes_[bound].parent;
+        }
+        frameBounds_[node] = bound == noNode ? frameExtent_ : unitedPixelBounds(frameBounds_[node], frameBounds_[bound]);
+    }
+}
+
+PixelBounds SceneSnapshot::frameBounds(NodeID node, const Rect &rect) const {
+    return framePixelBounds({ProjectionBoundsKind::Finite, rect}, frameTransforms_[node], 0, frameExtent_);
 }
 
 void SceneSnapshot::damageWholeFrame(const Layer &root, double renderScale) {
@@ -1956,6 +2026,7 @@ NodeID SceneSnapshot::appendLayer(const std::shared_ptr<Layer> &layer, NodeID pa
     if (nodes_.back().drawsField || nodes_.back().replaysSource) {
         fieldAndPortalNodes_.push_back(index);
     }
+    compositionInputs_.push_back(compositionInputs(*layer, layer->opacity()));
     layers_.push_back(layer);
     nodeIDs_.try_emplace(layer.get(), index);
     instances_[layer.get()].push_back(index);
@@ -2249,14 +2320,26 @@ NodeID SceneSnapshot::resolveSourceUncached(const std::shared_ptr<Layer> &source
 void SceneSnapshot::updateComposition(double opacityCullThreshold) {
     firstCompositionChange_ = composition_.valid ? noNode : 0;
     const auto previousBuilds = dependencyBuilds_;
-    std::swap(composition_, conservativeComposition_);
-    try {
-        updateConservativeComposition();
-    } catch (...) {
+    const bool sameThreshold = std::exchange(previousCullThreshold_, opacityCullThreshold) == opacityCullThreshold;
+    if (std::exchange(keepsConservativeComposition_, false)) {
+        if (dependenciesValid_) {
+            failed_ = previousFailedAfter_;
+        }
+    } else {
         std::swap(composition_, conservativeComposition_);
-        throw;
+        try {
+            updateConservativeComposition();
+        } catch (...) {
+            std::swap(composition_, conservativeComposition_);
+            throw;
+        }
+        std::swap(composition_, conservativeComposition_);
     }
-    std::swap(composition_, conservativeComposition_);
+    compositionCurrent_ = true;
+    if (std::exchange(keepsCulling_, false) && sameThreshold) {
+        damageRouteChanges();
+        return;
+    }
     const auto culled = culledSubtrees(opacityCullThreshold);
     firstCompositionChange_ = std::min(
         {firstCompositionChange_,
@@ -2305,7 +2388,13 @@ uint64_t SceneSnapshot::routeSignature(NodeID node) const {
 void SceneSnapshot::damageRouteChanges() {
     const auto rematched = std::exchange(rematchedNodes_, {});
     const size_t count = nodes_.size();
-    if (!compositionChanged_ && recomputedNodes_ == 0 && previousRoutes_.size() == count) {
+    if (!compositionChanged_ && previousRoutes_.size() == count && recomputedNodeList_.size() == recomputedNodes_) {
+        for (const NodeID node : recomputedNodeList_) {
+            const uint64_t route = routeSignature(node);
+            if (std::exchange(previousRoutes_[node], route) != route) {
+                damagePreparedNode(node);
+            }
+        }
         return;
     }
     std::vector<uint64_t> routes(count);

@@ -206,6 +206,10 @@ void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBac
         if (!scene_.composition().nodes[node].live || isNullRect(layerBounds(node).contentRect)) {
             continue;
         }
+        // A partial redraw prepares only what it draws; the atlases keep what they hold of the rest.
+        if (drawClip_ && culledNodes_[node]) {
+            continue;
+        }
         const ContentHandle content = layerContent(node, backend);
         if (!content || contentAtlases_.solidFills().count(content)) {
             continue;

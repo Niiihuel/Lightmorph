@@ -1,0 +1,302 @@
+//
+//  Created by niihuel on 2026/12/26.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+// What a frame costs on the CPU, the GPU and the heap, for the scenes a window or a desktop shell draws:
+//     VulkanFrameBenchmark [scene] [frames]
+// Judge it in a Release build; `VK_DRIVER_FILES` picks the GPU. Other processes move the times but hardly the
+// instructions, so compare those between two builds.
+
+#include "Path/Path.h"
+#include "Scene/BackdropLayer.h"
+#include "Scene/BlurFilter.h"
+#include "Scene/GlassBackgroundFilter.h"
+#include "Scene/SDFEffect.h"
+#include "Scene/SDFElementLayer.h"
+#include "Scene/SDFLayer.h"
+#include "Scene/ShapeLayer.h"
+#include "Vulkan/Device.h"
+#include "Vulkan/LayerRenderer.h"
+#include "Vulkan/RenderOutput.h"
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
+#if defined(__linux__)
+#include <linux/perf_event.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+
+namespace {
+std::atomic<uint64_t> allocations{0};
+}
+
+void *operator new(size_t size) {
+    allocations.fetch_add(1, std::memory_order_relaxed);
+    if (void *memory = std::malloc(size ? size : 1)) {
+        return memory;
+    }
+    throw std::bad_alloc();
+}
+void operator delete(void *memory) noexcept { std::free(memory); }
+void operator delete(void *memory, size_t) noexcept { std::free(memory); }
+
+using namespace ipr;
+
+namespace {
+
+double milliseconds() {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+/// The instructions this thread has run outside the kernel; 0 where the system does not count them.
+uint64_t instructions() {
+#if defined(__linux__)
+    static const int counter = [] {
+        perf_event_attr attributes{};
+        attributes.size = sizeof attributes;
+        attributes.type = PERF_TYPE_HARDWARE;
+        attributes.config = PERF_COUNT_HW_INSTRUCTIONS;
+        attributes.exclude_kernel = 1;
+        attributes.exclude_hv = 1;
+        return static_cast<int>(syscall(SYS_perf_event_open, &attributes, 0, -1, -1, 0));
+    }();
+    uint64_t value = 0;
+    if (counter >= 0 && read(counter, &value, sizeof value) == sizeof value) {
+        return value;
+    }
+#endif
+    return 0;
+}
+
+/// The process's own memory, without what it shares with others (`Private_*` of smaps_rollup).
+double privateMegabytes() {
+    std::ifstream file("/proc/self/smaps_rollup");
+    std::string word;
+    double kilobytes = 0;
+    while (file >> word) {
+        if (word == "Private_Clean:" || word == "Private_Dirty:") {
+            double value = 0;
+            file >> value;
+            kilobytes += value;
+        }
+    }
+    return kilobytes / 1024;
+}
+
+std::shared_ptr<Layer> box(Rect frame, Color color) {
+    auto layer = std::make_shared<Layer>();
+    layer->setFrame(frame);
+    layer->setBackgroundColor(color);
+    return layer;
+}
+
+struct Window {
+    std::shared_ptr<vulkan::OffscreenOutput> output;
+    vulkan::LayerRenderer renderer;
+    std::shared_ptr<Layer> root;
+
+    Window(const std::shared_ptr<vulkan::Device> &device, uint32_t width, uint32_t height)
+        : output(std::make_shared<vulkan::OffscreenOutput>(*device, width, height)),
+          renderer(device),
+          root(box(Rect(0, 0, width, height), {0.95, 0.95, 0.97, 1})) {
+        renderer.setLayer(root);
+        renderer.setOutput(output);
+        renderer.setRecordsGPUTimestamps(true);
+    }
+};
+
+/// Rows of a list: each a rounded clip with a shadow, a shape and two plain layers.
+void addRows(Layer &root, int count) {
+    for (int index = 0; index < count; ++index) {
+        const double x = 8 + (index % 12) * 158;
+        const double y = 8 + (index / 12) * 42;
+        auto row = box(Rect(x, y, 150, 36), {1, 1, 1, 1});
+        row->setCornerRadius(8);
+        row->setClipToBounds(index % 2 == 0);
+        auto icon = std::make_shared<ShapeLayer>();
+        icon->setFrame(Rect(8, 8, 20, 20));
+        icon->setPath(Path::ellipse(Rect(0, 0, 20, 20)).data());
+        icon->setFillColor(Color{0.2, 0.5, 1, 1});
+        row->addSublayer(icon);
+        row->addSublayer(box(Rect(36, 8, 90, 8), {0.2, 0.2, 0.2, 1}));
+        row->addSublayer(box(Rect(36, 22, 60, 6), {0.6, 0.6, 0.6, 1}));
+        root.addSublayer(row);
+    }
+}
+
+std::shared_ptr<BackdropLayer> blurPanel(Rect frame, double radius) {
+    auto panel = std::make_shared<BackdropLayer>();
+    panel->setFrame(frame);
+    panel->setCornerRadius(20);
+    panel->setClipToBounds(true);
+    auto blur = std::make_shared<BlurFilter>();
+    blur->setRadius(radius);
+    panel->setFilters({blur});
+    return panel;
+}
+
+void addGlassDock(Layer &root, Rect frame) {
+    auto field = std::make_shared<SDFLayer>();
+    field->setFrame(frame);
+    field->setEffect(SDFOutputEffect{});
+    field->setCompositesInParent(false);
+    auto element = std::make_shared<SDFElementLayer>();
+    element->setFrame(Rect(0, 0, frame.size.width, frame.size.height));
+    element->setCornerRadius(24);
+    field->addSublayer(element);
+    root.addSublayer(field);
+    auto glass = std::make_shared<GlassBackgroundFilter>();
+    glass->setShape(field);
+    auto backdrop = std::make_shared<BackdropLayer>();
+    backdrop->setFrame(frame);
+    backdrop->setFilters({glass});
+    root.addSublayer(backdrop);
+}
+
+double median(std::vector<double> values, double quantile = 0.5) {
+    if (values.empty()) {
+        return 0;
+    }
+    std::sort(values.begin(), values.end());
+    return values[std::min(values.size() - 1, static_cast<size_t>(quantile * static_cast<double>(values.size())))];
+}
+
+void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, int frames,
+             const std::function<std::function<void(int)>(Window &)> &build) {
+    Window window(device, 1920, 1080);
+    const auto step = build(window);
+    std::vector<double> gpu;
+    window.renderer.setCompletedFrameMetricsHandler([&](const FrameMetrics &metrics) { gpu.push_back(metrics.gpuMS); });
+    std::vector<double> total, analysis, resources, compose, encode, heap, work;
+    const int warmup = 30;
+    FrameMetrics last;
+    for (int frame = 0; frame < frames + warmup; ++frame) {
+        step(frame);
+        const uint64_t before = allocations.load();
+        const uint64_t instructionsBefore = instructions();
+        const double start = milliseconds();
+        if (!window.renderer.renderIfNeeded()) {
+            std::printf("%-10s frame %d was not drawn\n", name, frame);
+            std::exit(1);
+        }
+        const double time = milliseconds() - start;
+        const uint64_t instructionsAfter = instructions();
+        if (frame >= warmup) {
+            last = window.renderer.frameMetrics();
+            total.push_back(time);
+            analysis.push_back(last.analysisMS);
+            resources.push_back(last.resourcesMS + last.atlasMS);
+            compose.push_back(last.composeMS);
+            encode.push_back(last.finalEncodeMS);
+            work.push_back(static_cast<double>(instructionsAfter - instructionsBefore) * 1e-6);
+            heap.push_back(static_cast<double>(allocations.load() - before));
+        }
+        device->waitUntilIdle();
+    }
+    std::printf("%-7s %6.2f M instructions | cpu %6.3f p95 %6.3f | analysis %6.3f resources %6.3f compose %6.3f encode %6.3f | gpu %6.3f | "
+                "allocations %6.0f | layers %5llu changed %4llu drawn %4.1f%%\n",
+        name, median(work), median(total), median(total, 0.95), median(analysis), median(resources), median(compose), median(encode),
+        median(gpu), median(heap), static_cast<unsigned long long>(last.analyzedLayers),
+        static_cast<unsigned long long>(last.recomputedLayers), 100.0 * static_cast<double>(last.damageDrawnPixels) / (1920.0 * 1080.0));
+    std::fflush(stdout);
+}
+
+/// A shell's surfaces: a bar and a dock on each of several screens, all in one process.
+void measureWindows(const std::shared_ptr<vulkan::Device> &device) {
+    std::vector<std::unique_ptr<Window>> windows;
+    double previous = privateMegabytes();
+    for (int index = 0; index < 8; ++index) {
+        const double start = milliseconds();
+        auto window = std::make_unique<Window>(device, 1920, index % 2 == 0 ? 32 : 96);
+        addRows(*window->root, 12);
+        window->renderer.renderIfNeeded();
+        device->waitUntilIdle();
+        const double time = milliseconds() - start;
+        windows.push_back(std::move(window));
+        const double memory = privateMegabytes();
+        std::printf("window %d   first frame %7.2f ms, %+6.2f MB private\n", index + 1, time, memory - previous);
+        previous = memory;
+    }
+}
+
+} // namespace
+
+int main(int argc, char **argv) {
+    const std::string only = argc > 1 ? argv[1] : "";
+    const int frames = argc > 2 ? std::atoi(argv[2]) : 300;
+    vulkan::Device::Options options;
+    options.enablesSurfaceExtensions = false;
+    const auto device = vulkan::Device::create(options);
+    if (!device) {
+        std::fprintf(stderr, "no Vulkan device\n");
+        return 1;
+    }
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(device->physicalDevice(), &properties);
+    std::printf("%s, times in ms, medians of %d frames\n", properties.deviceName, frames);
+    const auto runs = [&](const char *name) { return only.empty() || only == name; };
+
+    // A small layer moves over a tree of about 1,200 that does not.
+    if (runs("list")) {
+        measure("list", device, frames, [](Window &window) {
+            addRows(*window.root, 240);
+            auto moving = box(Rect(0, 0, 40, 40), {1, 0, 0, 0.8});
+            window.root->addSublayer(moving);
+            return [moving](int frame) { moving->setPosition(Point(100 + frame % 200, 500)); };
+        });
+    }
+    // The same tree, and a caret that blinks.
+    if (runs("blink")) {
+        measure("blink", device, frames, [](Window &window) {
+            addRows(*window.root, 240);
+            auto caret = box(Rect(700, 500, 2, 20), {0, 0, 1, 1});
+            window.root->addSublayer(caret);
+            return [caret](int frame) { caret->setOpacity(frame % 2 ? 1 : 0.5); };
+        });
+    }
+    // The whole list moves, as when it scrolls.
+    if (runs("scroll")) {
+        measure("scroll", device, frames, [](Window &window) {
+            auto content = std::make_shared<Layer>();
+            content->setFrame(Rect(0, 0, 1920, 1080));
+            addRows(*content, 240);
+            window.root->addSublayer(content);
+            return [content](int frame) { content->setPosition(Point(960, 540 - frame % 100)); };
+        });
+    }
+    // A blurred panel with something moving beneath it.
+    if (runs("blur")) {
+        measure("blur", device, frames, [](Window &window) {
+            addRows(*window.root, 240);
+            auto moving = box(Rect(0, 0, 80, 80), {1, 0, 0, 1});
+            window.root->addSublayer(moving);
+            window.root->addSublayer(blurPanel(Rect(560, 300, 800, 480), 30));
+            return [moving](int frame) { moving->setPosition(Point(600 + frame % 600, 500)); };
+        });
+    }
+    // A glass dock with something moving beneath it.
+    if (runs("glass")) {
+        measure("glass", device, frames, [](Window &window) {
+            addRows(*window.root, 240);
+            auto moving = box(Rect(0, 0, 60, 60), {1, 0, 0, 1});
+            window.root->addSublayer(moving);
+            addGlassDock(*window.root, Rect(560, 960, 800, 90));
+            return [moving](int frame) { moving->setPosition(Point(600 + frame % 600, 1000)); };
+        });
+    }
+    if (runs("windows")) {
+        measureWindows(device);
+    }
+    return 0;
+}

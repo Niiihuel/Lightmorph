@@ -255,6 +255,9 @@ if(IPR_VULKAN)
             target_link_libraries(Vulkan${topic}Tests PRIVATE IPRVulkan IPRTestSupport)
             add_test(NAME Vulkan${topic}Tests COMMAND Vulkan${topic}Tests)
         endforeach()
+        # Not a test: it prints what frames cost, and a machine's load would make it fail at random.
+        add_executable(VulkanFrameBenchmark Tests/Benchmark/FrameBenchmark.cpp)
+        target_link_libraries(VulkanFrameBenchmark PRIVATE IPRVulkan)
         target_sources(VulkanEncodedContentTests PRIVATE
             "${IPR_VULKAN_TEST_SHADER_OUT}/EncodedContentTest.vert.inc"
             "${IPR_VULKAN_TEST_SHADER_OUT}/EncodedContentTest.frag.inc"

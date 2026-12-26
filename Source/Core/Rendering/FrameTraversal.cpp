@@ -443,7 +443,9 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
                 !composition.projected && !composition.deferredComposite && !composition.containsBackdrop &&
                 !scene_.failed(node) && !hasUnbuiltVibrantFilter(*layer) && !scene_.nodes()[node].hasImageShadow &&
                 !scene_.nodes()[node].hasMask && !dynamic_cast<const SDFLayer *>(layer.get()) &&
-                !subtreeHasExternalConsumer(node) && !hasExternalFilterInput(node)) {
+                !subtreeHasExternalConsumer(node) && !hasExternalFilterInput(node) &&
+                // A partial redraw leaves out other parts of each instance.
+                !(drawClip_ && culledIn(node))) {
                 const SharedOffscreenKey key{
                     layer.get(),
                     cacheState.revision,

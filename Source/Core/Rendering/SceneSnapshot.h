@@ -116,6 +116,8 @@ public:
     /// The bounds `node` was last prepared with, in the frame's pixels; empty for a node that
     /// draws nothing.
     PixelBounds frameBounds(NodeID node) const { return node < frameBounds_.size() ? frameBounds_[node] : PixelBounds{}; }
+    /// The frame pixels `rect` of `node`'s own space covers, with a pixel around them.
+    PixelBounds frameBounds(NodeID node, const Rect &rect) const;
 
     /// `IPR_SCENE_VERIFY=1`: compares the prepared node table, flags and geometry with a full walk
     /// of `root` into a scratch snapshot, calling `prepareContent` for every layer of it. Returns a
@@ -440,6 +442,20 @@ struct NodeChildren {
     uint64_t dependencyBuilds_ = 0;
     /// How each node was drawn in the last frame, as `routeSignature` packs it.
     std::vector<uint64_t> previousRoutes_;
+    /// The nodes this preparation computed again, when it kept the table.
+    std::vector<NodeID> recomputedNodeList_;
+    /// What the composition reads of each node's layer besides its flags, packed (`compositionInputs`).
+    std::vector<uint16_t> compositionInputs_;
+    /// This preparation changed nothing `updateConservativeComposition` reads, or nothing the culling
+    /// after it reads either: `nodes_` and the composition are the last frame's.
+    bool keepsConservativeComposition_ = false;
+    bool keepsCulling_ = false;
+    /// `nodes_` holds the flags the last `updateComposition` left.
+    bool compositionCurrent_ = false;
+    /// Corner masks were weighed against where the layers lie (`admitCornerMasks`).
+    bool compositionReadsGeometry_ = false;
+    bool compositionReadsMeshes_ = false;
+    double previousCullThreshold_ = 0;
     /// The last frame's node of each node, when this frame rebuilt the table (`noNode`: it is new).
     std::vector<NodeID> rematchedNodes_;
 
@@ -467,6 +483,11 @@ struct NodeChildren {
     size_t recomputedNodes_ = 0;
     std::vector<PixelBounds> frameBounds_;
     std::vector<ProjectionMatrix> frameTransforms_;
+    /// The frame pixels a change below a node spreads by: its ancestors' and its own filter and
+    /// shadow reach. A node's own reach is already in its drawn extent; its sublayers add it.
+    std::vector<double> sublayerSpreads_;
+    /// The meshed node a node is drawn in, itself included; none outside a mesh.
+    std::vector<NodeID> meshedAncestors_;
 
     struct BackdropDamage {
         NodeID node;
@@ -489,7 +510,10 @@ struct NodeChildren {
     bool wholeFrameInvalidated_ = false;
     PixelBounds frameExtent_;
     /// Recomputes every node's frame bounds from the node table and its geometry.
-    void updateFrameBounds(const Layer &root, double renderScale);
+    /// With `stale`, only of the nodes it marks and of what follows from them; every other node keeps its own.
+    void updateFrameBounds(const Layer &root, double renderScale, const std::vector<bool> *stale = nullptr);
+    /// One node's, after its ancestors'.
+    void updateFrameBounds(NodeID node, Point rootOrigin, double renderScale);
     /// The damage of a frame whose node table was rebuilt: the whole frame.
     void damageWholeFrame(const Layer &root, double renderScale);
     /// The damage of a frame prepared from the retained table: `changes` holds each node's change

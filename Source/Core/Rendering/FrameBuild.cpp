@@ -168,26 +168,25 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
     // How a rounded container clips its sublayers depends on which of them reach its corners
     // (`clipEntriesToRoundedBounds`): in a partial redraw one that does is drawn wherever it lies, or the
     // container's edge would change with the region drawn.
+    struct RoundedContainer {
+        NodeID end;
+        std::array<PixelBounds, 4> corners;
+    };
+    std::vector<RoundedContainer> roundedContainers;
     const auto reachesRoundedCorner = [&](NodeID node) {
-        for (NodeID above = nodes[node].parent; above != noNode && !culledNodes_[above]; above = nodes[above].parent) {
-            const auto clip = nodes[above].clipsRoundedBounds && context(above)
-                ? roundedClipOfLayer(*scene_.layers()[above], context(above)->mapping)
-                : std::nullopt;
-            for (size_t corner = 0; clip && corner < 4; ++corner) {
-                const Rect square = roundedClipCornerSquare(*clip, corner);
-                const double scale = context(above)->renderScale;
-                const PixelBounds pixels = exteriorOf(
-                    {square.origin.x * scale, square.origin.y * scale, square.size.width * scale, square.size.height * scale}
-                );
-                if (pixelBoundsIntersect(scene_.frameBounds(node), pixels.grownByAPixel())) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        const PixelBounds bounds = scene_.frameBounds(node);
+        return std::any_of(roundedContainers.begin(), roundedContainers.end(), [&](const RoundedContainer &container) {
+            return std::any_of(container.corners.begin(), container.corners.end(), [&](const PixelBounds &corner) {
+                return pixelBoundsIntersect(bounds, corner);
+            });
+        });
     };
     for (NodeID node = 0; node < count; ++node) {
         const NodeID parent = nodes[node].parent;
+        // The containers `node` lies in: a subtree's nodes follow its root.
+        while (!roundedContainers.empty() && roundedContainers.back().end <= node) {
+            roundedContainers.pop_back();
+        }
         const bool readByAnother = (node < composition.size() && composition[node].hasConsumers) || nodes[node].isMask;
         if (drawsWhole[node] || readByAnother || (parent != noNode && parent < count && drawsWhole[parent])) {
             drawsWhole[node] = true;
@@ -198,17 +197,17 @@ void FrameBuilder::cullNodesOutside(PixelBounds clip) {
             continue;
         }
         const auto &sceneNode = nodes[node];
+        if (const auto rounded = drawClip_ ? roundedClipOfLayer(*scene_.layers()[node], {}) : std::nullopt) {
+            RoundedContainer container{scene_.subtreeEnd(node), {}};
+            for (size_t corner = 0; corner < 4; ++corner) {
+                if (const Rect square = roundedClipCornerSquare(*rounded, corner); square.size.width > 0) {
+                    container.corners[corner] = scene_.frameBounds(node, square);
+                }
+            }
+            roundedContainers.push_back(container);
+        }
         drawsWhole[node] = sceneNode.hasFilters || sceneNode.hasImageShadow || sceneNode.meshed || sceneNode.replaysSource ||
                            (node < composition.size() && (composition[node].meshed || (!drawClip_ && composition[node].rastersOffscreen())));
-    }
-    if (drawClip_) {
-        // An instance that draws the raster of another one (`sharedOffscreenSource_`) needs that one's subtree.
-        for (NodeID node = 0; node < sharedOffscreenSource_.size(); ++node) {
-            if (const NodeID source = sharedOffscreenSource_[node]; source != noNode && !culledNodes_[node]) {
-                std::fill(culledNodes_.begin() + source, culledNodes_.begin() + scene_.subtreeEnd(source), false);
-            }
-        }
-        return;
     }
     // A source may be reached through an ancestor whose own frame bounds are empty.
     for (NodeID node = count; node-- > 0;) {
@@ -290,9 +289,40 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         }
     }
     retainedFrameValid_ = false;
-    // Window-independent resources are prepared in full for a partial redraw. A filter or a
-    // reusable raster may need inputs outside the damage rectangle.
-    if (!drawClip_ && extent == scene_.frameExtent()) {
+    if (drawClip_ && isEmptyPixelBounds(*drawClip_)) {
+        // Nothing changed: the retained target is presented as it is.
+        if (metrics) {
+            metrics->culledLayers = scene_.nodes().size();
+        }
+        retainedFrameValid_ = true;
+        retainedFrameGeneration_ = backend.frameTargetGeneration();
+        retainedFrameExtent_ = extent;
+        result.prepared = result.atlased = result.composited = result.analyzed;
+        result.redrewDamage = true;
+        result.target = retainedTarget;
+        if (recorder_) {
+            recorder_->setFrameTarget(retainedTarget);
+            recorder_->setPresentedSurface(drawable);
+        }
+        return result;
+    }
+    SurfaceRef damageSurface;
+    PixelBounds surfaceClip{};
+    if (drawClip_) {
+        surfaceClip = damageSurfaceClip(*drawClip_, extent, root.renderScale);
+        const uint64_t extentArea = uint64_t(std::max(0, extent.width)) * uint64_t(std::max(0, extent.height));
+        const uint64_t surfaceArea = uint64_t(std::max(0, surfaceClip.width)) * uint64_t(std::max(0, surfaceClip.height));
+        if (surfaceArea * 4 < extentArea * 3) {
+            damageSurface = backend.acquireFrameSurface(static_cast<size_t>(surfaceClip.width), static_cast<size_t>(surfaceClip.height));
+        }
+        if (!damageSurface) {
+            drawClip_.reset();
+        }
+    }
+    // Before anything is prepared for a node, so that a frame costs what it draws.
+    if (drawClip_) {
+        cullNodesOutside(surfaceClip);
+    } else if (extent == scene_.frameExtent()) {
         cullNodesOutside(extent);
     }
 
@@ -307,29 +337,6 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     updateAtlases(root, backend.contents());
     result.atlased = backend.clock();
 
-    SurfaceRef damageSurface;
-    PixelBounds surfaceClip{};
-    if (drawClip_ && !isEmptyPixelBounds(*drawClip_)) {
-        surfaceClip = damageSurfaceClip(*drawClip_, extent, root.renderScale);
-        const uint64_t extentArea = uint64_t(std::max(0, extent.width)) * uint64_t(std::max(0, extent.height));
-        const uint64_t surfaceArea = uint64_t(std::max(0, surfaceClip.width)) * uint64_t(std::max(0, surfaceClip.height));
-        if (extentArea > 0 && surfaceArea * 4 >= extentArea * 3) {
-            drawClip_.reset();
-        } else {
-            damageSurface = !isEmptyPixelBounds(surfaceClip)
-                ? backend.acquireFrameSurface(static_cast<size_t>(surfaceClip.width), static_cast<size_t>(surfaceClip.height))
-                : nullptr;
-            if (!damageSurface) {
-                drawClip_.reset();
-            }
-        }
-    }
-    if (drawClip_ && isEmptyPixelBounds(*drawClip_)) {
-        culledNodes_.assign(scene_.nodes().size(), true);
-    } else if (drawClip_) {
-        cullNodesOutside(surfaceClip);
-        pruneUnconsumedContexts();
-    }
     if (metrics) {
         metrics->damageDrawnPixels = drawClip_ ? uint64_t(std::max(0, drawClip_->width)) * uint64_t(std::max(0, drawClip_->height))
                                                : uint64_t(extent.width) * uint64_t(extent.height);
@@ -379,14 +386,6 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         // hold no surface of their own are left out (a backdrop group among them draws nothing).
         SurfaceRef target = retainedTarget;
         result.redrewDamage = drawClip_.has_value();
-        if (drawClip_ && isEmptyPixelBounds(*drawClip_)) {
-            // Nothing changed: the retained target is presented as it is.
-            retainedFrameValid_ = true;
-            retainedFrameGeneration_ = backend.frameTargetGeneration();
-            retainedFrameExtent_ = extent;
-            result.target = retainedTarget;
-            return result;
-        }
         if (drawClip_) {
             target = damageSurface;
             const double scale = root.renderScale;
