@@ -81,9 +81,11 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension, 
         const AtlasKind kind = atlasKindForContent(backend.requiresHighPrecisionTexture(content));
         const int index = static_cast<int>(kind);
         const ContentEncoding encoding = colorEncoding();
-        // A content that renders by region holds only what its draws read once it is too large for
-        // the shared atlas, up to any size its window fits the texture limit for.
-        const bool renderedByRegion = backend.rendersRegions(content);
+        // A content that renders by region holds only what its draws read once a side is too large for
+        // the shared atlas, up to any size its window fits the texture limit for. A smaller one is
+        // rendered whole, once, and not band by band as it scrolls into view.
+        const bool renderedByRegion = backend.rendersRegions(content) &&
+            std::max(contentSize.width, contentSize.height) > sharedMaxDimension / 2;
         const Rect extent = contentRasterExtent({contentSize.width, contentSize.height});
         const bool representable = extent.size.width >= 1 && extent.size.height >= 1 &&
             extent.size.width <= INT_MAX / 2 && extent.size.height <= INT_MAX / 2;
@@ -227,16 +229,29 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
     }
 
     // The new slot table, in request order: a kept slot carries its rect, validity and extent; a
-    // placed slot starts invalid until it is rendered; an unplaced slot has no rect.
+    // placed slot starts invalid until it is rendered; an unplaced slot has no rect. A slot that
+    // packing again only moves carries its pixels to its new rect.
     std::vector<AtlasSlot> slots;
     slots.reserve(requests.size());
     std::vector<bool> placed(requests.size(), false);
     for (const size_t index : placement.placed) {
         placed[index] = true;
     }
+    std::vector<size_t> rendered;
+    std::vector<std::pair<Rect, Rect>> moves;
+    for (const size_t index : placement.placed) {
+        const AtlasSlot *old = held[index];
+        if (placement.repacked && old && old->valid && old->width == requests[index].width && old->height == requests[index].height) {
+            moves.emplace_back(old->rect, placement.rects[index]);
+            placed[index] = false;
+        } else {
+            rendered.push_back(index);
+        }
+    }
     for (size_t index = 0; index < requests.size(); ++index) {
-        if (held[index] && !placed[index] && !placement.repacked) {
+        if (held[index] && !placed[index] && placement.rects[index].size.width > 0) {
             slots.push_back(*held[index]);
+            slots.back().rect = placement.rects[index];
         } else {
             slots.push_back({requests[index].width, requests[index].height, requests[index].contentSize,
                 placement.rects[index], false, requests[index].encoding});
@@ -312,11 +327,25 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
         }
         if (previous && !placement.repacked) {
             // Grown: kept slots keep their coordinates, so the previous atlas is copied to the origin.
-            backend.copyContentSurface(previous, atlasSurface);
+            const Rect whole{0, 0, static_cast<double>(currentSize), static_cast<double>(currentSize)};
+            moves.emplace_back(whole, whole);
+        }
+        if (!moves.empty()) {
+            std::vector<BlitStep> copies;
+            copies.reserve(moves.size());
+            for (const auto &[from, to] : moves) {
+                copies.push_back(BlitStep::copy(
+                    previous, static_cast<uint32_t>(from.origin.x), static_cast<uint32_t>(from.origin.y),
+                    static_cast<uint32_t>(from.size.width), static_cast<uint32_t>(from.size.height),
+                    atlasSurface, static_cast<uint32_t>(to.origin.x), static_cast<uint32_t>(to.origin.y)
+                ));
+            }
+            backend.copyContents(std::move(copies));
+            written_.insert(written_.end(), contents.begin(), contents.end());
         }
     }
-    renderAtlasItems(placement.placed, atlas, metrics, backend);
-    return placement.placed;
+    renderAtlasItems(rendered, atlas, metrics, backend);
+    return rendered;
 }
 
 size_t ContentAtlases::updateDedicatedSlots(
@@ -386,6 +415,9 @@ size_t ContentAtlases::updateDedicatedSlots(
             if (kept && !backend.moveWindowPixels(found->second.surface, slotSurface, found->second.window, window, *kept)) {
                 kept.reset();
             }
+        }
+        if (render) {
+            written_.push_back(content);
         }
         entry.window = window;
         entry.slot.width = request.width;
@@ -465,6 +497,7 @@ void ContentAtlases::renderAtlasItems(const std::vector<size_t> &itemIndices, Co
             metrics->atlasRasterPixels += (uint64_t)slot.width * (uint64_t)slot.height;
         }
         slot.valid = false;
+        written_.push_back(content);
         backend.rasterize(content, atlas->surface, slot.rect, std::nullopt, [this, atlas, itemIndex, content](bool rasterized) {
             atlas->slots[itemIndex].valid = rasterized;
             if (!rasterized) {

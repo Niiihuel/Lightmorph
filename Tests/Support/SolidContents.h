@@ -62,7 +62,7 @@ public:
     }
     lightmorph::rendering::SurfaceRef allocateContentSurface(lightmorph::rendering::AtlasKind, size_t, size_t) override { return nullptr; }
     void clearRects(const lightmorph::rendering::SurfaceRef &, const std::vector<lightmorph::Rect> &) override {}
-    void copyContentSurface(const lightmorph::rendering::SurfaceRef &, const lightmorph::rendering::SurfaceRef &) override {}
+    void copyContents(std::vector<lightmorph::rendering::BlitStep>) override {}
     bool moveWindowPixels(
         const lightmorph::rendering::SurfaceRef &,
         const lightmorph::rendering::SurfaceRef &,

@@ -1334,15 +1334,8 @@ public:
         }
     }
 
-    void copyContentSurface(const SurfaceRef &from, const SurfaceRef &to) override {
-        const Texture *source = texture(from);
-        const Texture *destination = texture(to);
-        if (!source || !destination) {
-            return;
-        }
-        const uint32_t width = std::min(source->width(), destination->width());
-        const uint32_t height = std::min(source->height(), destination->height());
-        renderer_.encoder_.appendBlit({BlitStep::copy(from, 0, 0, width, height, to, 0, 0)});
+    void copyContents(std::vector<BlitStep> copies) override {
+        renderer_.encoder_.appendBlit(std::move(copies));
     }
 
     bool moveWindowPixels(
@@ -1916,7 +1909,9 @@ void LayerRenderer::layerDidChange(Layer &changed, LayerChange change) {
     scene_.noteChange(changed, change);
     frameBuilder_.invalidatePreparedFilters(changed, change);
     if (change == LayerChange::Content && changed.content()) {
-        frameBuilder_.contentAtlases().noteDirty(rasterizerForContent(changed.content()));
+        if (const auto rasterizer = rasterizerForContent(changed.content()); !rasterizer || !rasterizer->rasterIsCurrent()) {
+            frameBuilder_.contentAtlases().noteDirty(rasterizer);
+        }
     }
 }
 

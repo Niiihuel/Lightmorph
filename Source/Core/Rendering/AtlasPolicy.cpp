@@ -24,7 +24,7 @@ int slotDimension(double extent, double maxDimension) {
 
 bool atlasAdmitsSlot(int width, int height, int sharedMaxDimension) {
     const int limit = sharedMaxDimension / 2;
-    return width > 0 && height > 0 && width <= limit && height <= limit;
+    return width > 0 && height > 0 && width <= limit && height <= limit && width * height <= limit * limit / 16;
 }
 
 int nextPowerOfTwo(int value) {
@@ -168,6 +168,7 @@ AtlasPlacement placeAtlasSlots(
     placement.rects.resize(requests.size());
     std::vector<size_t> kept;
     std::vector<Entry> pending;
+    double totalArea = 0;
     for (size_t index = 0; index < requests.size(); ++index) {
         const auto &request = requests[index];
         int area = 0;
@@ -175,6 +176,7 @@ AtlasPlacement placeAtlasSlots(
             placement.skipped.push_back(index);
             continue;
         }
+        totalArea += area;
         const AtlasSlot *slot = index < held.size() ? held[index] : nullptr;
         const bool keeps = slot && slot->width == request.width && slot->height == request.height &&
             slot->rect.size.width == request.width && slot->rect.size.height == request.height &&
@@ -189,6 +191,8 @@ AtlasPlacement placeAtlasSlots(
         }
     }
     std::stable_sort(pending.begin(), pending.end(), [](const Entry &lhs, const Entry &rhs) { return lhs.area > rhs.area; });
+    // Packing again gains room only from scattered free space.
+    const bool full = currentSize >= maxDimension && totalArea > 0.75 * currentSize * currentSize;
     for (int size = currentSize; size <= maxDimension; size <<= 1) {
         rbp::MaxRectsBinPack packer(size, size, false);
         for (const size_t index : kept) {
@@ -202,7 +206,7 @@ AtlasPlacement placeAtlasSlots(
         for (const auto &entry : pending) {
             const auto &request = requests[entry.index];
             const rbp::Rect rect = packer.Insert(request.width, request.height, rbp::MaxRectsBinPack::RectBestShortSideFit);
-            if (rect.height == 0) {
+            if (rect.height == 0 && !full) {
                 placedAll = false;
                 break;
             }
@@ -210,11 +214,11 @@ AtlasPlacement placeAtlasSlots(
         }
         if (placedAll) {
             placement.size = size;
-            placement.fits = true;
             for (size_t entry = 0; entry < pending.size(); ++entry) {
                 placement.rects[pending[entry].index] = rects[entry];
-                placement.placed.push_back(pending[entry].index);
+                (rects[entry].size.height > 0 ? placement.placed : placement.unplaced).push_back(pending[entry].index);
             }
+            placement.fits = placement.unplaced.empty();
             return placement;
         }
     }

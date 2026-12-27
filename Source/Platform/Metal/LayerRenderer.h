@@ -514,7 +514,7 @@ private:
         lightmorph::rendering::SurfaceRef allocateContentSurface(AtlasKind kind, size_t width, size_t height) override;
         void clearRects(const lightmorph::rendering::SurfaceRef &surface, const std::vector<lightmorph::Rect> &rects) override;
         bool overwritesFullAtlasSlot(const lightmorph::rendering::ContentHandle &content) const override;
-        void copyContentSurface(const lightmorph::rendering::SurfaceRef &from, const lightmorph::rendering::SurfaceRef &to) override;
+        void copyContents(std::vector<lightmorph::rendering::BlitStep> copies) override;
         bool moveWindowPixels(
             const lightmorph::rendering::SurfaceRef &from,
             const lightmorph::rendering::SurfaceRef &to,

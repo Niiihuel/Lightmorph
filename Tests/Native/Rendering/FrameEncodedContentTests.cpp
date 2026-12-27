@@ -135,7 +135,7 @@ public:
     }
     SurfaceRef allocateContentSurface(AtlasKind, size_t, size_t) override { return nullptr; }
     void clearRects(const SurfaceRef &, const std::vector<Rect> &) override {}
-    void copyContentSurface(const SurfaceRef &, const SurfaceRef &) override {}
+    void copyContents(std::vector<BlitStep>) override {}
     bool moveWindowPixels(const SurfaceRef &, const SurfaceRef &, const Rect &, const Rect &, const Rect &) override { return false; }
     void beginAtlasUpdate() override { calls->push_back("beginAtlasUpdate"); }
     void endAtlasUpdate() override { calls->push_back("endAtlasUpdate"); }

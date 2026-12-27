@@ -65,6 +65,12 @@ public:
         return false;
     }
 
+    /// Whether the last raster is what the content still draws: another layer that shows the same image
+    /// keeps it. False unless the rasterizer keeps account of it.
+    virtual bool rasterIsCurrent() const {
+        return false;
+    }
+
     /// Premultiplied top-down BGRA8 pixels of the whole raster or of `region`.
     virtual bool rasterizePixels(
         size_t width,

@@ -94,20 +94,20 @@ static const simd_float4 LightmorphMagenta = {1, 0, 1, 1};
     LightmorphLayer *root = [LightmorphLayer new];
     root.frame = CGRectMake(0, 0, 64, 64);
     const simd_float4 colors[5] = {LightmorphRed, LightmorphGreen, LightmorphBlue, LightmorphYellow, LightmorphMagenta};
-    for (int index = 0; index < 5; ++index) {
-        [root addSublayer:contentLayer(CGRectMake(index * 12, 0, 8, 8), CGSizeMake(2000, 2000), colors[index])];
+    for (int index = 0; index < 17; ++index) {
+        [root addSublayer:contentLayer(CGRectMake(index % 5 * 12, index / 5 * 10, 8, 8), CGSizeMake(1000, 1000), colors[index % 5])];
     }
     [root addSublayer:contentLayer(CGRectMake(0, 40, 8, 8), CGSizeMake(8, 8), LightmorphCyan)];
     LightmorphTestHarness *harness = [LightmorphTestHarness harnessWithLayer:root renderScale:1];
     [harness.renderer _setRecordsFrameMetrics:YES];
 
     LightmorphTestOutput *output = [harness render];
-    for (int index = 0; index < 5; ++index) {
-        LightmorphAssertPixel(output, (NSUInteger)(index * 12 + 4), 4, colors[index], 0.02f);
+    for (int index = 0; index < 17; ++index) {
+        LightmorphAssertPixel(output, (NSUInteger)(index % 5 * 12 + 4), (NSUInteger)(index / 5 * 10 + 4), colors[index % 5], 0.02f);
     }
     LightmorphAssertPixel(output, 4, 44, LightmorphCyan, 0.02f);
     const auto metrics = [harness.renderer _lastFrameMetrics];
-    XCTAssertEqual(metrics.dedicatedSlots, 1u, @"four 2000 px slots fill the 4096 px atlas; the fifth takes its own texture");
+    XCTAssertEqual(metrics.dedicatedSlots, 1u, @"sixteen 1000 px slots fill the 4096 px atlas; the last takes its own texture");
     XCTAssertLessThanOrEqual(metrics.atlasBytes, 4096u * 4096u * 4u + (1u << 20), @"the shared atlas stops at its limit");
 }
 

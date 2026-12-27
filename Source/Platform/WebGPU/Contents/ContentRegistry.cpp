@@ -123,9 +123,11 @@ public:
     LayerContent &model() const override { return content_; }
     bool rendersRegions() const override { return content_.rasterizesRegions(); }
     bool rendersOpaque() const override { return opaque_; }
+    bool rasterIsCurrent() const override { return rasterizedRevision_ == content_.revision(); }
 
     bool rasterizePixels(size_t width, size_t height, const std::optional<Rect> &region, std::vector<uint8_t> &pixels) override {
         opaque_ = false;
+        rasterizedRevision_.reset();
         if (width == 0 || height == 0 || !content_.source()) {
             return false;
         }
@@ -133,7 +135,11 @@ public:
             if (region->size.width != width || region->size.height != height) {
                 return false;
             }
-            return content_.copyRegionPixels(*region, pixels) && pixels.size() >= width * height * 4;
+            if (!content_.copyRegionPixels(*region, pixels) || pixels.size() < width * height * 4) {
+                return false;
+            }
+            rasterizedRevision_ = content_.revision();
+            return true;
         }
         if (!content_.copyPixels(width, height, pixels) || pixels.size() < width * height * 4) {
             return false;
@@ -143,12 +149,14 @@ public:
         for (size_t index = 3; opaque_ && index < pixels.size(); index += 4) {
             opaque_ = pixels[index] == 255;
         }
+        rasterizedRevision_ = content_.revision();
         return true;
     }
 
 private:
     lightmorph::ImageContent &content_;
     bool opaque_ = false;
+    std::optional<uint64_t> rasterizedRevision_;
 };
 
 } // namespace

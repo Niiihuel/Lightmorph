@@ -456,6 +456,64 @@ void testImageContentDrawsFromAtlasAndStandaloneMipmaps() {
     requireNoValidationIssues(baseline);
 }
 
+// Contents that come and go pack the atlas again: what stays is moved with its pixels, and is not drawn
+// into it again.
+void testContentsKeepTheirPixelsWhenTheAtlasIsPackedAgain() {
+    Fixture fixture;
+    const uint64_t baseline = fixture.device->validationIssueCount();
+    const auto picture = [&](Rect frame, double size) {
+        auto layer = Fixture::layer(frame);
+        layer->setContent(std::make_shared<ImageContent>(std::make_shared<QuadrantImage>(size)));
+        fixture.root->addSublayer(layer);
+        return layer;
+    };
+    std::vector<std::shared_ptr<Layer>> large;
+    for (int index = 0; index < 3; ++index) {
+        large.push_back(picture(Rect(0, 48, 500, 500), 500));
+    }
+    picture(Rect(0, 0, 20, 20), 20);
+    picture(Rect(24, 0, 36, 36), 36);
+    fixture.render();
+    for (const auto &layer : large) {
+        layer->removeFromSuperlayer();
+    }
+    const ReadbackContents contents = fixture.render();
+    const auto &metrics = fixture.renderer.frameMetrics();
+    CHECK_EQUAL(metrics.atlasRebuilds, 1u);
+    CHECK_EQUAL(metrics.atlasRasterAttempts, 0u);
+    for (const auto &[x, size] : {std::pair{0, 20}, std::pair{24, 36}}) {
+        CHECK(nearRGBA(contents, x, 0, {255, 0, 0, 255}));
+        CHECK(nearRGBA(contents, x + size - 1, 0, {0, 255, 0, 255}));
+        CHECK(nearRGBA(contents, x, size - 1, {0, 0, 255, 255}));
+        CHECK(nearRGBA(contents, x + size - 1, size - 1, {128, 128, 128, 128}));
+    }
+    requireNoValidationIssues(baseline);
+}
+
+// Layers that show one image share its place in the atlas, whenever they begin to.
+void testLayersShareTheRasterOfAnImage() {
+    Fixture fixture;
+    const uint64_t baseline = fixture.device->validationIssueCount();
+    const auto image = std::make_shared<ImageContent>(std::make_shared<QuadrantImage>(16));
+    const auto show = [&](Rect frame) {
+        auto layer = Fixture::layer(frame);
+        layer->setContent(image);
+        fixture.root->addSublayer(layer);
+    };
+    show(Rect(0, 0, 16, 16));
+    show(Rect(20, 0, 16, 16));
+    fixture.render();
+    CHECK_EQUAL(fixture.renderer.frameMetrics().atlasRasterAttempts, 1u);
+    show(Rect(40, 0, 16, 16));
+    const ReadbackContents contents = fixture.render();
+    CHECK_EQUAL(fixture.renderer.frameMetrics().atlasRasterAttempts, 0u);
+    for (const int x : {0, 20, 40}) {
+        CHECK(nearRGBA(contents, x + 2, 2, {255, 0, 0, 255}));
+        CHECK(nearRGBA(contents, x + 13, 13, {128, 128, 128, 128}));
+    }
+    requireNoValidationIssues(baseline);
+}
+
 // A transition between two images shows a content of its own type, which is an image too.
 void testInterpolatedImageIsDrawn() {
     Fixture fixture;
@@ -2073,6 +2131,8 @@ int main() {
         {"PunchoutShadowLeavesTheLayerArea", testPunchoutShadowLeavesTheLayerArea},
         {"RotatedLayerIsProjected", testRotatedLayerIsProjected},
         {"ImageContentDrawsFromAtlasAndStandaloneMipmaps", testImageContentDrawsFromAtlasAndStandaloneMipmaps},
+        {"ContentsKeepTheirPixelsWhenTheAtlasIsPackedAgain", testContentsKeepTheirPixelsWhenTheAtlasIsPackedAgain},
+        {"LayersShareTheRasterOfAnImage", testLayersShareTheRasterOfAnImage},
         {"InterpolatedImageIsDrawn", testInterpolatedImageIsDrawn},
         {"FilledPathStrokeAndTranslucentAtlas", testFilledPathStrokeAndTranslucentAtlas},
         {"CornerMaskClipsSublayers", testCornerMaskClipsSublayers},

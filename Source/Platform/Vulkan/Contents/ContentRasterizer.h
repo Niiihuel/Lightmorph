@@ -88,6 +88,12 @@ public:
         return false;
     }
 
+    /// Whether the last raster is what the content still draws: another layer that shows the same image
+    /// keeps it. False unless the rasterizer keeps account of it.
+    virtual bool rasterIsCurrent() const {
+        return false;
+    }
+
     virtual bool overwritesFullAtlasSlot() const {
         return false;
     }

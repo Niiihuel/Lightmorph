@@ -68,7 +68,12 @@ public:
         calls.push_back("clear " + std::to_string(rects.size()));
     }
     bool overwritesFullAtlasSlot(const ContentHandle &) const override { return overwritesFullSlot; }
-    void copyContentSurface(const SurfaceRef &, const SurfaceRef &) override { calls.push_back("copy"); }
+    void copyContents(std::vector<BlitStep> copies) override {
+        for (const BlitStep &copy : copies) {
+            CHECK(isValidBlitStep(copy));
+            calls.push_back("copy");
+        }
+    }
     bool moveWindowPixels(const SurfaceRef &, const SurfaceRef &, const Rect &, const Rect &, const Rect &) override {
         calls.push_back("move");
         return true;
@@ -168,16 +173,44 @@ void undrawnContentKeepsItsSlot() {
 void atlasGrowsKeepingItsSlots() {
     ContentAtlases atlases;
     RecordingContents backend;
-    const auto first = backend.make({600, 600});
+    const auto first = backend.make({300, 300});
     update(atlases, backend, {first});
     const size_t firstSize = atlases.atlas(AtlasKind::ColorLow).surface->description().allocatedWidth;
-    const auto second = backend.make({1000, 1000});
+    const auto second = backend.make({500, 500});
     update(atlases, backend, {first, second});
     const auto &atlas = atlases.atlas(AtlasKind::ColorLow);
     CHECK(atlas.surface->description().allocatedWidth > firstSize);
     CHECK(backend.count("copy") == 1 && backend.count("retire") == 1);
     CHECK(backend.count("rasterize") == 1);
     CHECK(sharedSlot(atlases, first)->valid && sharedSlot(atlases, second)->valid);
+}
+
+// Contents that no longer fill an atlas are packed again into a smaller one: the slots that stay move
+// there with their pixels, and only what is new or invalidated is rasterized. When that frame is not
+// submitted nothing was moved, so every slot is rasterized again.
+void packingAgainMovesTheSlots() {
+    ContentAtlases atlases;
+    RecordingContents backend;
+    const auto first = backend.make({100, 60});
+    const auto second = backend.make({50, 50});
+    const auto large = backend.make({500, 500});
+    update(atlases, backend, {large, first, second});
+    const auto &atlas = atlases.atlas(AtlasKind::ColorLow);
+    const size_t size = atlas.surface->description().allocatedWidth;
+    const Rect before = sharedSlot(atlases, first)->rect;
+    const auto added = backend.make({20, 20});
+    atlases.noteDirty(second);
+    update(atlases, backend, {first, second, added});
+    CHECK(atlas.surface->description().allocatedWidth < size);
+    CHECK(!(sharedSlot(atlases, first)->rect == before));
+    CHECK(backend.count("copy") == 2);
+    CHECK(backend.count("rasterize") == 2 && backend.count("rasterize 100x60") == 0);
+    for (const auto &content : {first, second, added}) {
+        CHECK(sharedSlot(atlases, content)->valid);
+    }
+    atlases.restoreFrameDirty();
+    update(atlases, backend, {first, second, added});
+    CHECK(backend.count("rasterize") == 3 && backend.count("copy") == 0);
 }
 
 // A content too large for the shared atlas takes a dedicated surface of its slot size; one that
@@ -187,6 +220,11 @@ void largeContentsTakeDedicatedSurfaces() {
     ContentAtlases atlases;
     RecordingContents backend;
     const auto whole = backend.make({5000, 100});
+    // One that a few of would fill the atlas is rendered whole, even if it renders by region.
+    const auto photograph = backend.make({1920, 1280}, true);
+    update(atlases, backend, {photograph});
+    CHECK(backend.count("rasterize 1920x1280") == 1 && backend.count("allocate") == 1);
+    CHECK(!sharedSlot(atlases, photograph));
     update(atlases, backend, {whole});
     const auto &atlas = atlases.atlas(AtlasKind::ColorLow);
     CHECK(atlas.dedicated.count(whole) == 1 && atlas.dedicated.at(whole).slot.valid);
@@ -266,6 +304,7 @@ int main() {
         {"sharedSlotIsKeptUntilInvalidated", sharedSlotIsKeptUntilInvalidated},
         {"undrawnContentKeepsItsSlot", undrawnContentKeepsItsSlot},
         {"atlasGrowsKeepingItsSlots", atlasGrowsKeepingItsSlots},
+        {"packingAgainMovesTheSlots", packingAgainMovesTheSlots},
         {"largeContentsTakeDedicatedSurfaces", largeContentsTakeDedicatedSurfaces},
         {"failedDedicatedAllocationRetries", failedDedicatedAllocationRetries},
         {"fullOverwriteSkipsReusedSlotClears", fullOverwriteSkipsReusedSlotClears},

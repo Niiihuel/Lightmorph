@@ -38,8 +38,9 @@ int nextPowerOfTwo(int value);
 inline constexpr int kSharedAtlasMaxDimension = 4096;
 
 /// True when a slot is packed into the shared atlas of side at most `sharedMaxDimension`: neither
-/// side exceeds half of it, so one content never takes more than a quarter of that atlas. Larger
-/// contents take a dedicated texture so they do not grow the shared atlas.
+/// side exceeds half of it, and one content never takes more than a sixty-fourth of that atlas.
+/// Larger contents take a dedicated texture: a few pictures would grow the atlas, whose largest
+/// texture alone can take a driver longer than a frame to allocate, and then fill it.
 bool atlasAdmitsSlot(int width, int height, int sharedMaxDimension);
 
 /// What a content asks of its atlas this frame.
@@ -128,7 +129,9 @@ struct AtlasPlacement {
 /// every other request is placed in the space the kept slots leave free. When they do not fit, the
 /// atlas doubles (kept slots keep their coordinates) up to `maxDimension`; when growth cannot hold
 /// them, or when every request would fit in a square a quarter of the current side, all requests
-/// are packed again as by `packAtlas`, which leaves the ones that do not fit unplaced.
+/// are packed again as by `packAtlas`, which leaves the ones that do not fit unplaced. An atlas of
+/// `maxDimension` that the requests nearly fill is not packed again, which would gain little room:
+/// its slots stay, and the requests that do not fit are unplaced.
 AtlasPlacement placeAtlasSlots(
     int currentSize,
     const std::vector<AtlasSlotRequest> &requests,

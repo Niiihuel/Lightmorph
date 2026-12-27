@@ -488,7 +488,11 @@ void LayerRenderer::layerDidChange(lightmorph::Layer &changed, lightmorph::Layer
     scene_.noteChange(changed, change);
     frameBuilder_.invalidatePreparedFilters(changed, change);
     if (change == lightmorph::LayerChange::Content && changed.content()) {
-        frameBuilder_.contentAtlases().noteDirty(rasterizerForContent(changed.content()));
+        // Another layer that shows the same image keeps its raster.
+        if (const auto rasterizer = rasterizerForContent(changed.content());
+            !rasterizer || !rasterizer->isImageContent() || !rasterizer->rasterIsCurrent()) {
+            frameBuilder_.contentAtlases().noteDirty(rasterizer);
+        }
     }
     if (change == lightmorph::LayerChange::Attachment) {
         // A subtree joined a tree, or a portal replaced its source: a content it reaches may hold
@@ -2749,11 +2753,11 @@ bool LayerRenderer::ContentExecution::overwritesFullAtlasSlot(const lightmorph::
     return content && rasterizer(content).rasterStaging() != RasterStaging::none;
 }
 
-void LayerRenderer::ContentExecution::copyContentSurface(const lightmorph::rendering::SurfaceRef &from, const lightmorph::rendering::SurfaceRef &to) {
-    id<MTLTexture> previousTexture = texture(from);
-    encodeCopyPass(context_->currentCommandBuffer, context_->frameMetrics.get(), previousTexture, MTLOriginMake(0, 0, 0),
-        MTLSizeMake(previousTexture.width, previousTexture.height, 1), texture(to), MTLOriginMake(0, 0, 0));
-    countBlitCopy(context_->frameMetrics.get(), MTLSizeMake(previousTexture.width, previousTexture.height, 1));
+void LayerRenderer::ContentExecution::copyContents(std::vector<lightmorph::rendering::BlitStep> copies) {
+    for (const auto &copy : copies) {
+        countBlitCopy(context_->frameMetrics.get(), MTLSizeMake(copy.width, copy.height, 1));
+    }
+    encodeBlitSteps(context_->currentCommandBuffer, context_->frameMetrics.get(), std::move(copies));
 }
 
 bool LayerRenderer::ContentExecution::moveWindowPixels(

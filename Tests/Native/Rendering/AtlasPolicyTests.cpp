@@ -48,11 +48,16 @@ void slotDimensions() {
     CHECK_EQUAL(nextPowerOfTwo(4096), 4096);
 }
 
-// The shared atlas takes slots up to half its limit on each side; larger ones take their own texture.
+// The shared atlas takes slots up to half its limit on each side and a sixty-fourth of its area; larger
+// ones take their own texture.
 void admission() {
     CHECK_EQUAL(kSharedAtlasMaxDimension, 4096);
     CHECK(atlasAdmitsSlot(1, 1, kSharedAtlasMaxDimension));
-    CHECK(atlasAdmitsSlot(2048, 2048, kSharedAtlasMaxDimension));
+    CHECK(atlasAdmitsSlot(512, 512, kSharedAtlasMaxDimension));
+    CHECK(atlasAdmitsSlot(2048, 128, kSharedAtlasMaxDimension));
+    // A photograph, and a small copy of it.
+    CHECK_FALSE(atlasAdmitsSlot(1920, 1280, kSharedAtlasMaxDimension));
+    CHECK_FALSE(atlasAdmitsSlot(720, 480, kSharedAtlasMaxDimension));
     CHECK_FALSE(atlasAdmitsSlot(2049, 16, kSharedAtlasMaxDimension));
     CHECK_FALSE(atlasAdmitsSlot(16, 2049, kSharedAtlasMaxDimension));
     // A large full-screen 3x mobile raster and a 3000-point tall list background.
@@ -243,15 +248,27 @@ void placementGrowsAndRepacks() {
     }
     checkDisjointInside(afterGrowth, grown);
 
-    // Growth cannot pass the dimension limit: everything is packed again at the limit, and the
-    // request that does not fit is unplaced while the other four are placed.
+    // Growth cannot pass the dimension limit, and an atlas this full gains nothing from packing it
+    // again: its slots stay, and the request that does not fit is unplaced.
     const auto limited = placeAtlasSlots(first.size, grown, held, 32);
     CHECK_FALSE(limited.fits);
-    CHECK(limited.repacked);
+    CHECK_FALSE(limited.repacked);
     CHECK_EQUAL(limited.size, 32);
-    CHECK_EQUAL(limited.placed.size(), 4u);
+    CHECK(limited.placed.empty());
     CHECK_EQUAL(limited.unplaced.size(), 1u);
+    CHECK_EQUAL(limited.unplaced[0], 4u);
+    for (size_t index = 0; index < 4; ++index) {
+        CHECK(limited.rects[index] == first.rects[index]);
+    }
     checkDisjointInside(limited, grown);
+
+    // At the limit, scattered free space is gathered by packing everything again.
+    const std::vector<AtlasSlotRequest> scattered = {{8, 8, {8, 8}}, {8, 8, {8, 8}}, {24, 24, {24, 24}}};
+    std::vector<AtlasSlot> scatteredSlots = {{8, 8, {8, 8}, {12, 12, 8, 8}, true}, {8, 8, {8, 8}, {24, 0, 8, 8}, true}};
+    const auto gathered = placeAtlasSlots(32, scattered, {&scatteredSlots[0], &scatteredSlots[1], nullptr}, 32);
+    CHECK(gathered.fits && gathered.repacked);
+    CHECK_EQUAL(gathered.placed.size(), 3u);
+    checkDisjointInside(gathered, scattered);
 
     // An atlas four times the side its requests need is packed again, smaller.
     std::vector<AtlasSlotRequest> small = {{16, 16, {16, 16}}};

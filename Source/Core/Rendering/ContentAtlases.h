@@ -7,6 +7,7 @@
 
 #include "Diagnostics/Diagnostics.h"
 #include "Rendering/AtlasPolicy.h"
+#include "Rendering/FrameDescription.h"
 #include "Rendering/PointerSet.h"
 #include "Rendering/RenderContext.h"
 #include "Rendering/RenderState.h"
@@ -91,8 +92,8 @@ public:
     /// Whether rasterizing `content` into a shared atlas slot overwrites every texel of its slot
     /// rect, so a reused slot needs no prior zero clear before immediate rasterization.
     virtual bool overwritesFullAtlasSlot(const ContentHandle &) const { return false; }
-    /// Copies all of `from` to the origin of `to`.
-    virtual void copyContentSurface(const SurfaceRef &from, const SurfaceRef &to) = 0;
+    /// Runs `copies` between content surfaces, in order.
+    virtual void copyContents(std::vector<BlitStep> copies) = 0;
     /// Moves the pixels of `kept`, held by `from` as the raster pixels of `fromWindow`, to where
     /// `to` holds them as `toWindow`'s; false when it cannot.
     virtual bool moveWindowPixels(const SurfaceRef &from, const SurfaceRef &to, const Rect &fromWindow, const Rect &toWindow, const Rect &kept) = 0;
@@ -136,11 +137,15 @@ public:
     void beginFrameDirty() {
         frameDirty_.clear();
         frameDirty_.swap(pendingDirty_);
+        written_.clear();
     }
-    /// The frame was not submitted: its invalidations are pending again.
+    /// The frame was not submitted: its invalidations are pending again, and so are the contents whose
+    /// pixels it would have written.
     void restoreFrameDirty() {
         pendingDirty_.merge(frameDirty_);
         frameDirty_.clear();
+        pendingDirty_.insert(written_.begin(), written_.end());
+        written_.clear();
     }
 
     // MARK: The frame's contents
@@ -192,6 +197,8 @@ private:
     ContentAtlasState atlases_[kAtlasKindCount]{};
     std::unordered_set<ContentHandle> pendingDirty_;
     std::unordered_set<ContentHandle> frameDirty_;
+    /// The contents whose pixels this frame rasterizes or copies.
+    std::vector<ContentHandle> written_;
     std::vector<ContentHandle> frameContents_;
     std::unordered_map<std::shared_ptr<Layer>, SurfaceRef> standaloneSurfaces_;
     PointerSet atlasContents_;

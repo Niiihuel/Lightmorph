@@ -173,7 +173,7 @@ private:
 
 @implementation LightmorphContentRegionTests
 
-/// The 680 point pattern stays in the shared atlas at 3x (2040 px); the viewport at offset 0 shows
+/// The 680 point pattern is rendered whole at 3x (2040 px); the viewport at offset 0 shows
 /// what every offset on a row boundary shows.
 - (NSData *)referenceWithFilters:(NSArray<id<LightmorphFilter>> *)filters {
     LightmorphLayer *viewport = nil;
@@ -182,7 +182,7 @@ private:
     LightmorphTestHarness *harness = [LightmorphTestHarness harnessWithLayer:root renderScale:3];
     [harness.renderer _setRecordsFrameMetrics:YES];
     NSData *pixels = [[[harness render] readback] copy];
-    XCTAssertEqual([harness.renderer _lastFrameMetrics].dedicatedSlots, 0u, @"the reference is not rendered by region");
+    XCTAssertGreaterThanOrEqual([harness.renderer _lastFrameMetrics].dedicatedSlotBytes, 300u * 2040u * 4u, @"the reference is not rendered by region");
     return pixels;
 }
 

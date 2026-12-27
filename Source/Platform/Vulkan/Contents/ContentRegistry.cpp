@@ -177,6 +177,10 @@ public:
         return opaque_;
     }
 
+    bool rasterIsCurrent() const override {
+        return rasterizedRevision_ == content_.revision();
+    }
+
     bool overwritesFullAtlasSlot() const override {
         return true;
     }
@@ -189,6 +193,7 @@ public:
     ) override {
         refreshRevision();
         opaque_ = false;
+        rasterizedRevision_.reset();
         if (width == 0 || height == 0 || !content_.source()) {
             return false;
         }
@@ -196,13 +201,21 @@ public:
             if (region->size.width != width || region->size.height != height) {
                 return false;
             }
-            return content_.copyRegionPixels(*region, pixels) && pixels.size() >= width * height * 4;
+            if (!content_.copyRegionPixels(*region, pixels) || pixels.size() < width * height * 4) {
+                return false;
+            }
+            rasterizedRevision_ = content_.revision();
+            return true;
         }
         const Size sourceSize = content_.source()->pixelSize();
         if (sourceSize.width <= 0 || sourceSize.height <= 0) {
             return false;
         }
-        return makeNativeBitmap(width, height, pixels);
+        if (!makeNativeBitmap(width, height, pixels)) {
+            return false;
+        }
+        rasterizedRevision_ = content_.revision();
+        return true;
     }
 
     rendering::SurfaceRef standaloneSurface(Size targetPixelSize, ContentContext &context) override {
@@ -335,6 +348,7 @@ private:
     lightmorph::ImageContent &content_;
     uint64_t revision_ = std::numeric_limits<uint64_t>::max();
     bool opaque_ = false;
+    std::optional<uint64_t> rasterizedRevision_;
     std::shared_ptr<Image> mipmappedImage_;
     rendering::SurfaceRef mipmappedSurface_;
 };

@@ -45,6 +45,9 @@ public:
     virtual bool rendersRegions() const { return false; }
     /// Whether its last raster was opaque at every pixel (`ContentBackend::rendersOpaque`).
     virtual bool rendersOpaque() const { return false; }
+    /// Whether the last raster is what the content still draws: another layer that shows the same image
+    /// keeps it. False unless the rasterizer keeps account of it.
+    virtual bool rasterIsCurrent() const { return false; }
     /// The content's raster on the host: `width` × `height` top-down, premultiplied BGRA8 pixels of
     /// the whole raster, or of `region` of it. False when the content has no host raster.
     virtual bool rasterizePixels(size_t width, size_t height, const std::optional<Rect> &region, std::vector<uint8_t> &pixels) {
