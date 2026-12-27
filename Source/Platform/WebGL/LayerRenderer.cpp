@@ -1901,8 +1901,18 @@ void LayerRenderer::prepareAsync(TextureFormat format, std::function<void(bool)>
     preparation.finish(std::move(completion));
 }
 
+void LayerRenderer::discardExpiredResources() {
+    std::erase_if(rasterizers_, [](const auto &entry) {
+        return entry.first.expired();
+    });
+    std::erase_if(filterPasses_, [](const auto &entry) {
+        return entry.first.expired();
+    });
+}
+
 void LayerRenderer::trimIdleResources() {
     device_->makeCurrent();
+    discardExpiredResources();
     videoFrames_.purge();
     pool_.purge();
 }
@@ -2225,12 +2235,7 @@ bool LayerRenderer::renderFrame() {
         return false;
     }
     const double frameStart = monotonicSeconds();
-    std::erase_if(rasterizers_, [](const auto &entry) {
-        return entry.first.expired();
-    });
-    std::erase_if(filterPasses_, [](const auto &entry) {
-        return entry.first.expired();
-    });
+    discardExpiredResources();
     const std::shared_ptr<Texture> drawableTexture = output_->acquireTexture();
     if (!drawableTexture) {
         frameGate_.report(DiagnosticLevel::Error, kCategory, "the output provided no texture; frame not drawn");

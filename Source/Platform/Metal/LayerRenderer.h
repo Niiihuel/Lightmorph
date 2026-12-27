@@ -215,9 +215,10 @@ public:
     /// Drops every transient resource between frames (pool, raster cache, decoded image
     /// textures and bitmaps) and requests a redraw. Hosts call it under memory pressure.
     void releaseTransientResources();
-    /// Frees the pooled textures of the frames before. The pool trims itself as frames are drawn, so the
-    /// host calls this once nothing has moved for a while. What shows stays, and no frame is drawn.
-    void trimIdleResources() { texturePool_->purge(); }
+    /// Frees the pooled textures of the frames before, and what was kept for contents that are gone since the
+    /// last one. The pool trims itself as frames are drawn, so the host calls this once nothing has moved for a
+    /// while. What shows stays, and no frame is drawn.
+    void trimIdleResources();
     /// The total over every resident resource; tests and measurements read and resize it.
     lightmorph::rendering::ResourceBudget &resourceBudget() { return resourceBudget_; }
 
@@ -308,6 +309,8 @@ private:
     // count against the automatic pool budget's envelope.
     uint64_t ownedSurfaceBytes() const;
     uint64_t shadowTextureBytes() const;
+    /// Lets go of what draws the contents and the filters that no longer exist. That of a video holds its decoder.
+    void discardExpiredResources();
     void rootLayerDidChange() override;
     void layerDidChange(lightmorph::Layer &layer, lightmorph::LayerChange change) override;
     bool renderFrame() override;

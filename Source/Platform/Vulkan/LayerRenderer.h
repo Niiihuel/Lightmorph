@@ -76,8 +76,9 @@ public:
 
     /// Releases pooled and transient resources between frames.
     void releaseTransientResources();
-    /// Frees the pooled textures of the frames before. The pool trims itself as frames are drawn, so the
-    /// host calls this once nothing has moved for a while. What shows stays, and no frame is drawn.
+    /// Frees the pooled textures of the frames before, and what was kept for contents that are gone since the
+    /// last one. The pool trims itself as frames are drawn, so the host calls this once nothing has moved for a
+    /// while. What shows stays, and no frame is drawn.
     void trimIdleResources();
 
     /// Synchronously reads back the most recently rendered logical output into `outRGBA` as RGBA8.
@@ -125,6 +126,8 @@ private:
     friend class ContentExecution;
     friend class ShadowExecution;
 
+    /// Lets go of what draws the contents and the filters that no longer exist. That of a video holds its decoder.
+    void discardExpiredResources();
     void rootLayerDidChange() override;
     void layerDidChange(Layer &layer, LayerChange change) override;
     bool renderFrame() override;

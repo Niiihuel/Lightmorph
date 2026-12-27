@@ -280,6 +280,16 @@ void testDecoderBuffersAreReadInPlace() {
         CHECK(shows(contents, 0, 31, kBlue));
         CHECK(shows(contents, 63, 31, kWhite));
     }
+    // One let go of after the last frame, as with its page, leaves its decoder's memory when the renderer rests.
+    auto source = sharedVideo(buffer, quartersVideo(VideoLayout::NV12, 64, 32));
+    const std::weak_ptr<VideoSource> kept = source;
+    fixture.show(std::move(source));
+    auto content = fixture.video->content();
+    fixture.video->setContent(nullptr);
+    fixture.render();
+    content.reset();
+    fixture.renderer.trimIdleResources();
+    CHECK(kept.expired());
     std::printf("read from a DMA buffer\n");
 }
 

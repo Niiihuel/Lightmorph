@@ -2514,7 +2514,17 @@ bool LayerRenderer::prepare(VkFormat format) {
     return usable;
 }
 
+void LayerRenderer::discardExpiredResources() {
+    std::erase_if(rasterizers_, [](const auto &entry) {
+        return entry.first.expired();
+    });
+    std::erase_if(filterPasses_, [](const auto &entry) {
+        return entry.first.expired();
+    });
+}
+
 void LayerRenderer::trimIdleResources() {
+    discardExpiredResources();
     pool_.purge();
     videoFrames_.purge();
     uploads_.purge();
@@ -3094,12 +3104,7 @@ bool LayerRenderer::renderFrame() {
         return true;
     }
 
-    std::erase_if(rasterizers_, [](const auto &entry) {
-        return entry.first.expired();
-    });
-    std::erase_if(filterPasses_, [](const auto &entry) {
-        return entry.first.expired();
-    });
+    discardExpiredResources();
 
     lastAcquireMS_ = 0.0;
     lastSubmitMS_ = 0.0;

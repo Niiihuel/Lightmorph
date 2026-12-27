@@ -1692,7 +1692,13 @@ void LayerRenderer::prepareAsync(WGPUTextureFormat format, std::function<void(bo
     preparation.finish(std::move(completion));
 }
 
+void LayerRenderer::discardExpiredResources() {
+    std::erase_if(rasterizers_, [](const auto &entry) { return entry.first.expired(); });
+    std::erase_if(filterPasses_, [](const auto &entry) { return entry.first.expired(); });
+}
+
 void LayerRenderer::trimIdleResources() {
+    discardExpiredResources();
     // The bind groups hold on to the textures they name.
     composites_.bindGroups().purge();
     cornerMasks_.bindGroups().purge();
@@ -2006,8 +2012,7 @@ bool LayerRenderer::renderFrame() {
         return false;
     }
     const double frameStart = monotonicSeconds();
-    std::erase_if(rasterizers_, [](const auto &entry) { return entry.first.expired(); });
-    std::erase_if(filterPasses_, [](const auto &entry) { return entry.first.expired(); });
+    discardExpiredResources();
     const std::shared_ptr<Texture> drawableTexture = output_->acquireTexture();
     if (!drawableTexture) {
         frameGate_.report(DiagnosticLevel::Error, kCategory, "the output provided no texture; frame not drawn");

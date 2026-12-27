@@ -81,8 +81,9 @@ public:
     /// The frame encoder's checks (usage defects and conflicts, failed operations).
     const FrameEncoder &frameEncoder() const { return encoder_; }
     /// Frames submitted since the renderer was created.
-    /// Frees the pooled textures of the frames before. The pool trims itself as frames are drawn, so the
-    /// host calls this once nothing has moved for a while. What shows stays, and no frame is drawn.
+    /// Frees the pooled textures of the frames before, and what was kept for contents that are gone since the
+    /// last one. The pool trims itself as frames are drawn, so the host calls this once nothing has moved for a
+    /// while. What shows stays, and no frame is drawn.
     void trimIdleResources();
 
     uint64_t submittedFrameCount() const { return submittedFrames_; }
@@ -106,6 +107,8 @@ private:
     friend class ContentExecution;
     friend class ShadowExecution;
 
+    /// Lets go of what draws the contents and the filters that no longer exist. That of a video holds its decoder.
+    void discardExpiredResources();
     void rootLayerDidChange() override;
     void layerDidChange(Layer &layer, LayerChange change) override;
     bool renderFrame() override;

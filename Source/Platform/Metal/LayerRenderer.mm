@@ -511,6 +511,16 @@ void LayerRenderer::layerDidChange(lightmorph::Layer &changed, lightmorph::Layer
     }
 }
 
+void LayerRenderer::discardExpiredResources() {
+    std::erase_if(filterImplementations_, [](const auto &entry) { return entry.first.expired(); });
+    std::erase_if(contentRasterizers_, [](const auto &entry) { return entry.first.expired(); });
+}
+
+void LayerRenderer::trimIdleResources() {
+    discardExpiredResources();
+    texturePool_->purge();
+}
+
 void LayerRenderer::rootLayerDidChange() {
     frameBuilder_.contentAtlases().clearDirty();
     frameBuilder_.contentAtlases().clear();
@@ -578,8 +588,7 @@ bool LayerRenderer::renderFrame() {
     if (!redrawsWholeFrame() && video_.presentNextPicture(scene_, this->renderScale())) {
         return true;
     }
-    std::erase_if(filterImplementations_, [](const auto &entry) { return entry.first.expired(); });
-    std::erase_if(contentRasterizers_, [](const auto &entry) { return entry.first.expired(); });
+    discardExpiredResources();
     const double frameStart = recordFrameMetrics_ ? CACurrentMediaTime() : 0;
     const CGFloat renderScale = this->renderScale() > 0 ? this->renderScale() : 1.0;
     const CGRect rootBounds = metal::rect(this->renderLayer()->bounds());
