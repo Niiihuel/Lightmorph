@@ -141,7 +141,8 @@ struct VideoSurface::State {
 
     /// What the surface was last given.
     PixelBounds place;
-    std::array<double, 4> source{};
+    /// Left, top, right and bottom, in the pixels of the picture.
+    std::array<wl_fixed_t, 4> source{};
     Colors colors;
     Buffer *shown = nullptr;
 
@@ -436,11 +437,13 @@ bool VideoSurface::show(const std::shared_ptr<const ImageSource> &video, Rect pi
     }
     const double across = frame->width / picture.size.width;
     const double down = frame->height / picture.size.height;
-    const std::array<double, 4> source{std::max(0.0, (seen.x - picture.origin.x) * across), std::max(0.0, (seen.y - picture.origin.y) * down),
-        std::min<double>(frame->width, seen.width * across), std::min<double>(frame->height, seen.height * down)};
+    // Each side is rounded by itself, for a compositor ends the connection over a part that leaves the buffer.
+    const auto side = [](double value, uint32_t size) { return wl_fixed_from_double(std::clamp<double>(value, 0, size)); };
+    const std::array source{side((seen.x - picture.origin.x) * across, frame->width), side((seen.y - picture.origin.y) * down, frame->height),
+        side((seen.x + seen.width - picture.origin.x) * across, frame->width),
+        side((seen.y + seen.height - picture.origin.y) * down, frame->height)};
     if (source != state.source) {
-        wp_viewport_set_source(state.viewport, wl_fixed_from_double(source[0]), wl_fixed_from_double(source[1]),
-            wl_fixed_from_double(source[2]), wl_fixed_from_double(source[3]));
+        wp_viewport_set_source(state.viewport, source[0], source[1], source[2] - source[0], source[3] - source[1]);
         state.source = source;
     }
     if (*colors != state.colors) {

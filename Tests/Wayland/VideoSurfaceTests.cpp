@@ -105,6 +105,16 @@ void testAPartOfAVideoIsSeen() {
     CHECK_NEAR(video->source[1], 180, 1.0 / 128);
     CHECK_NEAR(video->source[2], 1280, 1.0 / 128);
     CHECK_NEAR(video->source[3], 800, 1.0 / 128);
+
+    // Whatever the side it is cut at, the part never leaves the picture.
+    for (int step = 1; step < 200; ++step) {
+        const double width = 1920 + step * 1.37;
+        CHECK(window.surface->show(memory.picture(), {1920 - width, 60, width, 1080}, {0, 60, 1920, 1080}));
+        window.surface->present();
+        const auto cut = window.compositor.video();
+        require(cut.has_value(), "it shows");
+        CHECK(cut->source[0] + cut->source[2] <= 1920);
+    }
 }
 
 void testAPictureIsKeptUntilItIsGivenBack() {
