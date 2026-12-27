@@ -19,6 +19,7 @@
 #include "Rendering/RasterCache.h"
 #include "Rendering/SDFState.h"
 #include "Rendering/SurfaceCache.h"
+#include "Rendering/VideoPresenter.h"
 #include "Rendering/Shadow/ShadowCache.h"
 #include "Metal/Shadow/ShadowMaskTexture.h"
 #include "Rendering/ResourceBudget.h"
@@ -92,6 +93,9 @@ public:
     explicit LayerRenderer(id<MTLDevice> device, lightmorph::ThreadingMode mode = lightmorph::ThreadingMode::Synchronous);
     std::shared_ptr<RenderOutput> output() const { return output_; }
     void setOutput(std::shared_ptr<RenderOutput> output);
+    /// What shows the videos that nothing covers in the output's window. Their frames are not drawn, unless something
+    /// else changes with them. None, the default, draws them all.
+    void setVideoPresenter(std::shared_ptr<rendering::VideoPresenter> presenter);
     ~LayerRenderer() override;
     LayerRenderer(const LayerRenderer &) = delete;
     LayerRenderer &operator=(const LayerRenderer &) = delete;
@@ -330,6 +334,7 @@ private:
     void verifyAttachmentAccesses(lightmorph::FrameMetrics *metrics);
 
     std::shared_ptr<RenderOutput> output_;
+    lightmorph::rendering::VideoPresentation video_;
     id<MTLDevice> device_{};
     NSUInteger maxTextureDimension_ = 8192;
     std::shared_ptr<lightmorph::metal::TexturePool> texturePool_{};

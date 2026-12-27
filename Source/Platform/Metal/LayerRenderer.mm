@@ -244,6 +244,11 @@ void LayerRenderer::setOutput(std::shared_ptr<RenderOutput> output) {
     setNeedsRedraw();
 }
 
+void LayerRenderer::setVideoPresenter(std::shared_ptr<rendering::VideoPresenter> presenter) {
+    video_.setPresenter(std::move(presenter));
+    setNeedsRedraw();
+}
+
 void LayerRenderer::invalidateContents(const LayerRef &layer, bool keepsCurrentRasters) {
     std::vector<LayerRef> pending{layer};
     std::unordered_set<const lightmorph::Layer *> visited;
@@ -570,6 +575,9 @@ bool LayerRenderer::renderFrame() {
     if (!frameOutput) {
         return false;
     }
+    if (!redrawsWholeFrame() && video_.presentNextPicture(scene_, this->renderScale())) {
+        return true;
+    }
     std::erase_if(filterImplementations_, [](const auto &entry) { return entry.first.expired(); });
     std::erase_if(contentRasterizers_, [](const auto &entry) { return entry.first.expired(); });
     const double frameStart = recordFrameMetrics_ ? CACurrentMediaTime() : 0;
@@ -708,6 +716,7 @@ bool LayerRenderer::renderFrame() {
         }
         // Anything that throws before this point leaves no record: the handle cancels it.
         pending.commit();
+        video_.update(scene_, renderScale);
         ++metricsSequence_;
         submission = pending.submission();
         interval.setSubmission(submission);
