@@ -5,7 +5,6 @@
 
 #include "Vulkan/Surface.h"
 #include <algorithm>
-#include <limits>
 
 namespace lightmorph::vulkan {
 namespace {
@@ -45,10 +44,8 @@ std::optional<uint32_t> surfaceImageCount(const VkSurfaceCapabilitiesKHR &capabi
     if (!capabilities.minImageCount || (capabilities.maxImageCount && capabilities.maxImageCount < capabilities.minImageCount)) {
         return std::nullopt;
     }
-    auto count = capabilities.minImageCount;
-    if (count != std::numeric_limits<uint32_t>::max()) {
-        ++count;
-    }
+    // One shown, one waiting and one being drawn. A frame acquires a single image, which the minimum already allows for.
+    const auto count = std::max(capabilities.minImageCount, 3u);
     return capabilities.maxImageCount ? std::min(count, capabilities.maxImageCount) : count;
 }
 

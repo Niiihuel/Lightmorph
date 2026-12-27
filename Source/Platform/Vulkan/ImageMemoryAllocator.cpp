@@ -177,14 +177,12 @@ VkResult ImageMemoryAllocator::allocateFromMemoryTypes(
         if (!dedicated) {
             VkDeviceSize slabSize = requirements.size;
             if (requirements.size <= kMaxSuballocatedSize) {
-                bool hasExistingSlab = false;
+                // As much again as is shared already. The image of a window has a slab to itself and does not count.
+                VkDeviceSize shared = 0;
                 for (const Slab &slab : slabs_) {
-                    if (slab.memoryTypeIndex == typeIndex) {
-                        hasExistingSlab = true;
-                        break;
-                    }
+                    shared += slab.memoryTypeIndex == typeIndex && slab.shared ? slab.size : 0;
                 }
-                const VkDeviceSize baseSlabSize = hasExistingSlab ? kDefaultSlabSize : kInitialSlabSize;
+                const VkDeviceSize baseSlabSize = std::clamp(shared, kInitialSlabSize, kDefaultSlabSize);
                 slabSize = std::max(baseSlabSize, alignUp(requirements.size, kSlabSizeStep));
                 slabSize = std::min(slabSize, kDefaultSlabSize);
                 if (heapSize > 0) {
@@ -207,6 +205,7 @@ VkResult ImageMemoryAllocator::allocateFromMemoryTypes(
                 slab.memoryTypeIndex = typeIndex;
                 slab.memory = slabMemory;
                 slab.size = slabSize;
+                slab.shared = requirements.size <= kMaxSuballocatedSize;
                 slab.activeAllocations = 1;
                 if (slabSize > requirements.size) {
                     slab.freeRanges.push_back({requirements.size, slabSize - requirements.size});

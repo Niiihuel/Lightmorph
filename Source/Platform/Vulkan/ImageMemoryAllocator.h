@@ -61,6 +61,7 @@ private:
         uint32_t memoryTypeIndex = 0;
         VkDeviceMemory memory = VK_NULL_HANDLE;
         VkDeviceSize size = 0;
+        bool shared = false;
         size_t activeAllocations = 0;
         uint64_t lastFreedTick = 0;
         std::vector<FreeRange> freeRanges;

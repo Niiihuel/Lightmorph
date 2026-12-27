@@ -414,6 +414,31 @@ bool WindowOutput::recreateSwapchain() {
         return false;
     }
 
+    const VkPresentModeKHR mode = presentMode();
+    void *swapchainNext = nullptr;
+    #if defined( VK_EXT_swapchain_maintenance1 )
+    // Asked without a mode, the least count is that of the most demanding one: four images for FIFO, which needs three.
+    VkSwapchainPresentModesCreateInfoEXT onlyMode{VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODES_CREATE_INFO_EXT};
+    onlyMode.presentModeCount = 1;
+    onlyMode.pPresentModes = &mode;
+    if (device_.capabilities().supportsPresentationFences) {
+        const auto query = reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR>(
+            vkGetInstanceProcAddr(device_.instance(), "vkGetPhysicalDeviceSurfaceCapabilities2KHR")
+        );
+        VkSurfacePresentModeEXT asked{VK_STRUCTURE_TYPE_SURFACE_PRESENT_MODE_EXT};
+        asked.presentMode = mode;
+        VkPhysicalDeviceSurfaceInfo2KHR info{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR};
+        info.pNext = &asked;
+        info.surface = surface_;
+        VkSurfaceCapabilities2KHR answer{VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_KHR};
+        if (query && query(device_.physicalDevice(), &info, &answer) == VK_SUCCESS) {
+            capabilities.minImageCount = answer.surfaceCapabilities.minImageCount;
+            capabilities.maxImageCount = answer.surfaceCapabilities.maxImageCount;
+            swapchainNext = &onlyMode;
+        }
+    }
+    #endif
+
     uint32_t formatCount = 0;
     vkGetPhysicalDeviceSurfaceFormatsKHR(device_.physicalDevice(), surface_, &formatCount, nullptr);
     if (formatCount == 0) {
@@ -449,6 +474,7 @@ bool WindowOutput::recreateSwapchain() {
 
     VkSwapchainCreateInfoKHR createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+    createInfo.pNext = swapchainNext;
     createInfo.surface = surface_;
     createInfo.minImageCount = *chosenCount;
     createInfo.imageFormat = chosenFormat->format;
@@ -459,7 +485,7 @@ bool WindowOutput::recreateSwapchain() {
     createInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     createInfo.preTransform = capabilities.currentTransform;
     createInfo.compositeAlpha = surfaceCompositeAlpha(capabilities.supportedCompositeAlpha, opaque_);
-    createInfo.presentMode = presentMode();
+    createInfo.presentMode = mode;
     // The images keep what they show: a frame copies only what changed since (`staleRegion`).
     createInfo.clipped = VK_FALSE;
     createInfo.oldSwapchain = oldSwapchain;

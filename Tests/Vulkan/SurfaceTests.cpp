@@ -96,6 +96,12 @@ void unavailableSurfacesAreRejected() {
 void imageCountsRespectLimits() {
     auto value = capabilities();
     CHECK_EQUAL(*lightmorph::vulkan::surfaceImageCount(value), 3u);
+    // Each image more is a whole window of memory.
+    value.minImageCount = 3;
+    CHECK_EQUAL(*lightmorph::vulkan::surfaceImageCount(value), 3u);
+    value.minImageCount = 4;
+    CHECK_EQUAL(*lightmorph::vulkan::surfaceImageCount(value), 4u);
+    value.minImageCount = 2;
     value.maxImageCount = 2;
     CHECK_EQUAL(*lightmorph::vulkan::surfaceImageCount(value), 2u);
     value.maxImageCount = 0;
