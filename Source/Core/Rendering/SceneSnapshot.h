@@ -38,6 +38,14 @@ struct FrameMove {
     DamageRegion rest;
 };
 
+/// A video that nothing covers, whose picture a display can show by itself.
+struct DirectVideo {
+    NodeID node = noNode;
+    /// Where the whole picture is, and the part of it that is seen, in pixels of the frame.
+    PixelBounds picture;
+    PixelBounds seen;
+};
+
 // Frame-local layer identity and source declarations, with reusable composition.
 // Append in pre-order around content preparation; publish content availability in post-order.
 class SceneSnapshot {
@@ -128,6 +136,10 @@ public:
     /// The part of the damage that a copy of the last frame's pixels can draw, when enough layers moved
     /// together by whole pixels (FrameMove.cpp). Asked after `updateComposition`.
     std::optional<FrameMove> frameMove() const;
+
+    /// The video that is seen just as the display would show its picture there: upright, opaque, on whole pixels, and
+    /// with nothing over it or reading it (DirectVideo.cpp). Asked after `updateComposition`.
+    std::optional<DirectVideo> directVideo() const;
 
     /// Redraw the prepared scene, including captures, when a renderer-owned representation changes.
     void damagePreparedFrame();

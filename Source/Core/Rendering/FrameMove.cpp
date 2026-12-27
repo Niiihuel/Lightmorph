@@ -8,6 +8,7 @@
 // apart what a copy would get wrong: a layer that is not known to have moved with the group is drawn again.
 
 #include "Rendering/ContinuousCorner.h"
+#include "Rendering/FrameRects.h"
 #include "Rendering/RenderContentGeometry.h"
 #include "Rendering/SceneSnapshot.h"
 #include "Scene/ShapeLayer.h"
@@ -48,35 +49,6 @@ Shift shiftBetween(const ProjectionMatrix &from, const ProjectionMatrix &to) {
         }
     }
     return shift(to[6] - from[6], to[7] - from[7]);
-}
-
-/// `rect` in frame pixels, when its sides stay parallel to the frame's.
-std::optional<Rect> frameRect(const Rect &rect, const ProjectionMatrix &m) {
-    if (m[1] != 0 || m[2] != 0 || m[3] != 0 || m[5] != 0 || m[8] != 1 || !(m[0] > 0) || !(m[4] > 0)) {
-        return std::nullopt;
-    }
-    return Rect(m[0] * rect.origin.x + m[6], m[4] * rect.origin.y + m[7], m[0] * rect.size.width, m[4] * rect.size.height);
-}
-
-PixelBounds pixelsBetween(double left, double top, double right, double bottom, PixelBounds extent) {
-    left = std::clamp(left, double(extent.x), double(extent.x + extent.width));
-    right = std::clamp(right, left, double(extent.x + extent.width));
-    top = std::clamp(top, double(extent.y), double(extent.y + extent.height));
-    bottom = std::clamp(bottom, top, double(extent.y + extent.height));
-    return {int32_t(left), int32_t(top), int32_t(right - left), int32_t(bottom - top)};
-}
-
-/// The pixels `rect` covers whole.
-PixelBounds innerPixels(const Rect &rect, PixelBounds extent) {
-    constexpr double tolerance = 1e-6;
-    return pixelsBetween(std::ceil(rect.origin.x - tolerance), std::ceil(rect.origin.y - tolerance),
-        std::floor(rect.origin.x + rect.size.width + tolerance), std::floor(rect.origin.y + rect.size.height + tolerance), extent);
-}
-
-/// The pixels `rect` reaches, and one more for what antialiasing adds.
-PixelBounds outerPixels(const Rect &rect, PixelBounds extent) {
-    return pixelsBetween(std::floor(rect.origin.x) - 1, std::floor(rect.origin.y) - 1,
-        std::ceil(rect.origin.x + rect.size.width) + 1, std::ceil(rect.origin.y + rect.size.height) + 1, extent);
 }
 
 PixelBounds moved(PixelBounds rect, Shift by) {

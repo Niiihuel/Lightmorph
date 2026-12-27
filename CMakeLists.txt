@@ -45,6 +45,7 @@ add_library(LightmorphCore STATIC
     Source/Core/Rendering/DrawList.cpp
     Source/Core/Rendering/FrameBuild.cpp
     Source/Core/Rendering/FrameMove.cpp
+    Source/Core/Rendering/DirectVideo.cpp
     Source/Core/Rendering/FrameFilters.cpp
     Source/Core/Rendering/FrameRasterCache.cpp
     Source/Core/Rendering/FrameShadows.cpp
@@ -200,6 +201,7 @@ if(BUILD_TESTING)
     lightmorph_add_native_test(FilterBindingsTests Tests/Native/Rendering/FilterBindingsTests.cpp)
     lightmorph_add_native_test(FilterChainTests Tests/Native/Rendering/FilterChainTests.cpp)
     lightmorph_add_native_test(SceneIncrementalTests Tests/Native/Rendering/SceneIncrementalTests.cpp)
+    lightmorph_add_native_test(DirectVideoTests Tests/Native/Rendering/DirectVideoTests.cpp)
     lightmorph_add_native_test(PortalReplayTests Tests/Native/Rendering/PortalReplayTests.cpp)
     lightmorph_add_native_test(DamageTests Tests/Native/Rendering/DamageTests.cpp)
     lightmorph_add_native_test(SceneCommitTests Tests/Native/Rendering/SceneCommitTests.cpp)

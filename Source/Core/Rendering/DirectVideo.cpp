@@ -1,0 +1,116 @@
+//
+//  Created by niihuel on 2026/12/27.
+//  Copyright (c) 2026 niihuel. All rights reserved.
+//
+
+// A video that nothing covers need not be drawn: the display can take its picture from where the decoder left it.
+// `directVideo` finds it, and leaves out all that would show it otherwise than drawing does.
+
+#include "Rendering/FrameRects.h"
+#include "Rendering/RenderContentGeometry.h"
+#include "Rendering/SceneSnapshot.h"
+#include "Scene/ImageContent.h"
+
+namespace lightmorph::rendering {
+
+namespace {
+
+const VideoFrame *videoOf(const Layer &layer) {
+    const auto content = std::dynamic_pointer_cast<const ImageContent>(layer.content());
+    return content && content->source() ? content->source()->videoFrame() : nullptr;
+}
+
+/// `rect`, when its sides lie between pixels: one that crosses a pixel is drawn with a coverage that no display gives.
+std::optional<PixelBounds> wholePixels(const std::optional<Rect> &rect) {
+    constexpr double tolerance = 1.0 / 64;
+    const auto isWhole = [](double value) { return std::abs(value - std::round(value)) <= tolerance && std::abs(value) < 1e6; };
+    if (!rect || !isWhole(rect->origin.x) || !isWhole(rect->origin.y) || !isWhole(rect->size.width) || !isWhole(rect->size.height)) {
+        return std::nullopt;
+    }
+    return PixelBounds{int32_t(std::lround(rect->origin.x)), int32_t(std::lround(rect->origin.y)), int32_t(std::lround(rect->size.width)),
+        int32_t(std::lround(rect->size.height))};
+}
+
+} // namespace
+
+std::optional<DirectVideo> SceneSnapshot::directVideo() const {
+    const size_t count = nodes_.size();
+    if (recursivePortal_ || !outputUses_.empty() || composition_.nodes.size() != count || layers_.size() != count) {
+        return std::nullopt;
+    }
+    const auto isPlain = [&](NodeID node) {
+        const SceneNode &flags = nodes_[node];
+        const CompositionNode &entry = composition_.nodes[node];
+        return !flags.hasIndirectBackdropInput() && !flags.drawsVibrantCoverage && !flags.blendsSubtree && !flags.groupsBlending &&
+               !flags.drawsBackdropMesh && !flags.translucent && !entry.projected && !entry.meshed && !entry.hasConsumers;
+    };
+    const auto draws = [&](NodeID node) {
+        const SceneNode &flags = nodes_[node];
+        return flags.hasContent || flags.hasGradient || flags.hasShadow || flags.hasRasterizer || flags.hasIndirectBackdropInput();
+    };
+
+    // Of several videos, only one that is drawn last can be alone.
+    NodeID video = noNode;
+    for (NodeID node = count; node-- > 0 && video == noNode;) {
+        if (nodes_[node].hasContent && composition_.nodes[node].live && !failed_[node] && videoOf(*layers_[node])) {
+            video = node;
+        }
+    }
+    if (video == noNode || !drawsVisibly(video) || nodes_[video].hasShadow || nodes_[video].hasGradient) {
+        return std::nullopt;
+    }
+    const auto &content = geometry(video).contentRect;
+    const auto picture = content.kind == ProjectionBoundsKind::Finite ? wholePixels(frameRect(content.rect, frameTransforms_[video])) : std::nullopt;
+    if (!picture) {
+        return std::nullopt;
+    }
+    DirectVideo result{video, *picture, intersectedPixelBounds(*picture, frameExtent_)};
+    for (NodeID node = video; node != noNode; node = nodes_[node].parent) {
+        if (!isPlain(node)) {
+            return std::nullopt;
+        }
+        if (!nodes_[node].clipsToBounds) {
+            continue;
+        }
+        const auto clip = wholePixels(frameRect(layers_[node]->bounds(), frameTransforms_[node]));
+        if (!clip) {
+            return std::nullopt;
+        }
+        result.seen = intersectedPixelBounds(result.seen, *clip);
+    }
+    if (isEmptyPixelBounds(result.seen)) {
+        return std::nullopt;
+    }
+    for (NodeID node = video; node != noNode; node = nodes_[node].parent) {
+        const auto rounded = nodes_[node].clipsToBounds && layers_[node]->hasRoundedCorners() ? roundedClipOfLayer(*layers_[node], {}) : std::nullopt;
+        for (size_t corner = 0; rounded && corner < 4; ++corner) {
+            const auto square = frameRect(roundedClipCornerSquare(*rounded, corner), frameTransforms_[node]);
+            if (!square || (square->size.width > 0 && !isEmptyPixelBounds(intersectedPixelBounds(outerPixels(*square, frameExtent_), result.seen)))) {
+                return std::nullopt;
+            }
+        }
+    }
+    // shortcut: how far any blur is taken to read around its layer, in pixels; ask each capture for its own when a
+    // video beside a bar of glass has to stay direct.
+    constexpr int32_t blurReach = 256;
+    for (NodeID node = video + 1; node < count; ++node) {
+        if (!composition_.nodes[node].live || !draws(node)) {
+            continue;
+        }
+        // The frame's bounds have a pixel more around them, for the edges that are not on whole ones.
+        const auto &box = geometry(node).boundingBox;
+        const auto exact = isPlain(node) && !nodes_[node].hasShadow && box.kind == ProjectionBoundsKind::Finite
+                               ? wholePixels(frameRect(box.rect, frameTransforms_[node]))
+                               : std::nullopt;
+        PixelBounds above = exact.value_or(frameBounds_[node]);
+        if (nodes_[node].capturesBackdrop && !isEmptyPixelBounds(above)) {
+            above = {above.x - blurReach, above.y - blurReach, above.width + 2 * blurReach, above.height + 2 * blurReach};
+        }
+        if (!isEmptyPixelBounds(intersectedPixelBounds(above, result.seen))) {
+            return std::nullopt;
+        }
+    }
+    return result;
+}
+
+} // namespace lightmorph::rendering
