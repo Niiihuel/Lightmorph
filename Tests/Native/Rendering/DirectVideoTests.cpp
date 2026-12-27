@@ -7,6 +7,7 @@
 #include "Scene/BackdropLayer.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ImageContent.h"
+#include "Scene/LayerOutput.h"
 #include "Scene/VideoFrame.h"
 #include <cstdlib>
 #include <functional>
@@ -38,12 +39,29 @@ struct Picture final : ImageSource {
     bool isVideo;
 };
 
-std::shared_ptr<Layer> makeLayer(Rect frame, bool isVideo = false) {
+std::shared_ptr<Layer> makeLayer(Rect frame, bool isVideo = false);
+
+/// A layer that shows what `source` does.
+std::shared_ptr<Layer> makeCopy(const std::shared_ptr<Layer> &source, Rect frame) {
+    auto layer = makeLayer(frame);
+    layer->setContent(std::make_shared<LayerOutputContent>(std::make_shared<LayerOutput>(source)));
+    return layer;
+}
+
+std::shared_ptr<Layer> makeLayer(Rect frame, bool isVideo) {
     auto layer = std::make_shared<Layer>();
     layer->setBounds({0, 0, frame.size.width, frame.size.height});
     layer->setPosition({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
     layer->setContent(std::make_shared<ImageContent>(std::make_shared<Picture>(isVideo)));
     return layer;
+}
+
+std::shared_ptr<BackdropLayer> makeGlass(Rect frame) {
+    auto glass = std::make_shared<BackdropLayer>();
+    glass->setBounds({0, 0, frame.size.width, frame.size.height});
+    glass->setPosition({frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2});
+    glass->setFilters({blur()});
+    return glass;
 }
 
 /// A video of 100 x 50 points at (20, 30) in a page, which a window of 200 x 200 shows at two pixels a point.
@@ -67,7 +85,10 @@ struct Scene {
             2
         );
         snapshot.updateComposition(0);
-        return snapshot.directVideo();
+        snapshot.updateBackdrops(0, {0, 0, 400, 400}, 2, nullptr);
+        const auto direct = snapshot.directVideo();
+        snapshot.finishBackdropUpdate();
+        return direct;
     }
 };
 
@@ -88,6 +109,19 @@ void whatIsBesideLeavesItDirect() {
     clear->setOpacity(0);
     scene.root->addSublayer(clear);
     require(scene.direct().has_value(), "a layer that is clear covers nothing");
+    // As a group of glass, or a segmented control, has elsewhere in most windows.
+    const auto other = makeLayer({0, 120, 40, 40});
+    scene.page->addSublayer(other);
+    scene.page->addSublayer(makeCopy(other, {100, 120, 40, 40}));
+    require(scene.direct().has_value(), "a layer that shows another one leaves the video alone");
+    // The shapes of a glass, which only its filters read.
+    const auto field = makeLayer({100, 60, 40, 40});
+    field->setCompositesInParent(false);
+    scene.page->addSublayer(field);
+    require(scene.direct().has_value(), "a layer that is not drawn by itself covers nothing");
+    // A bar beside it, whose blur takes the edge of its own capture for what is past it.
+    scene.page->addSublayer(makeGlass({140, 30, 40, 40}));
+    require(scene.direct().has_value(), "glass that does not read the video leaves it alone");
 }
 
 void aClipShowsAPartOfIt() {
@@ -138,11 +172,17 @@ void whatChangesItIsDrawn() {
         {"round corners", [](Scene &s) { s.video->setClipToBounds(true); s.video->setCornerRadius(8); }},
         {"half a pixel", [](Scene &s) { s.video->setPosition({70.25, 55}); }},
         {"a filter", [](Scene &s) { s.video->setFilters({blur()}); }},
-        {"glass close to it", [](Scene &s) {
-             auto glass = std::make_shared<BackdropLayer>();
-             glass->setBounds({0, 0, 40, 40});
-             glass->setPosition({160, 55});
-             glass->setFilters({blur()});
+        {"a layer that shows it", [](Scene &s) { s.page->addSublayer(makeCopy(s.video, {0, 120, 100, 50})); }},
+        {"a layer that shows its page", [](Scene &s) { s.root->addSublayer(makeCopy(s.page, {0, 120, 50, 50})); }},
+        {"a copy of another over it", [](Scene &s) {
+             const auto other = makeLayer({0, 120, 40, 40});
+             s.page->addSublayer(other);
+             s.page->addSublayer(makeCopy(other, {40, 40, 40, 40}));
+         }},
+        {"glass over it", [](Scene &s) { s.page->addSublayer(makeGlass({100, 60, 40, 40})); }},
+        {"glass that reads it from beside it", [](Scene &s) {
+             const auto glass = makeGlass({140, 30, 40, 40});
+             glass->setMarginWidth(21);
              s.page->addSublayer(glass);
          }},
     };

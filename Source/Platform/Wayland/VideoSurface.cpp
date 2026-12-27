@@ -124,6 +124,10 @@ struct VideoSurface::State {
     zwp_linux_dmabuf_v1 *dmabuf = nullptr;
     wp_color_representation_manager_v1 *colorManager = nullptr;
 
+    /// Sway repeats the pixels of what it enlarges, unless its user asks for another filter (`scale_filter`). No
+    /// protocol tells, but it gives this variable to the apps it starts.
+    const bool enlargesInBlocks = std::getenv("SWAYSOCK") != nullptr;
+
     /// What the compositor can show.
     std::vector<std::pair<uint32_t, uint64_t>> table;
     std::set<std::pair<uint32_t, uint64_t>> formats;
@@ -408,6 +412,9 @@ bool VideoSurface::show(const std::shared_ptr<const ImageSource> &video, Rect pi
     if (!layout || !colors || layout == state.refused || !state.formats.contains({layout->format, layout->modifier}) ||
         !state.colorRanges.contains({colors->coefficients, colors->range}) ||
         frame->width > 2 * picture.size.width + 1 || frame->height > 2 * picture.size.height + 1) {
+        return false;
+    }
+    if (state.enlargesInBlocks && (picture.size.width > frame->width || picture.size.height > frame->height)) {
         return false;
     }
     const auto x = units(seen.x, state.width, state.pixelWidth);

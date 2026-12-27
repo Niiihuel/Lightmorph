@@ -171,6 +171,15 @@ void testWhatWouldLookOtherwiseIsLeft() {
     CHECK(window.show(picture));
 }
 
+void testSwayEnlargesNoVideo() {
+    setenv("SWAYSOCK", "/run/sway.sock", 1);
+    Window window;
+    unsetenv("SWAYSOCK");
+    const Memory memory;
+    CHECK(!window.surface->show(memory.picture(), {0, 0, 1922, 1080}, {0, 0, 1920, 1080}));
+    CHECK(window.show(memory.picture()));
+}
+
 void testACompositorThatCannotIsAskedOnce() {
     CHECK(Window({.knowsColors = false}).surface == nullptr);
     Window window({.takesBuffers = false});
@@ -200,11 +209,13 @@ void testAFrameIsDueForEitherSurface() {
 } // namespace
 
 int main() {
+    unsetenv("SWAYSOCK");
     return runTests({
         {"AVideoShowsWithTheWindow", testAVideoShowsWithTheWindow},
         {"APartOfAVideoIsSeen", testAPartOfAVideoIsSeen},
         {"APictureIsKeptUntilItIsGivenBack", testAPictureIsKeptUntilItIsGivenBack},
         {"WhatWouldLookOtherwiseIsLeft", testWhatWouldLookOtherwiseIsLeft},
+        {"SwayEnlargesNoVideo", testSwayEnlargesNoVideo},
         {"ACompositorThatCannotIsAskedOnce", testACompositorThatCannotIsAskedOnce},
         {"AFrameIsDueForEitherSurface", testAFrameIsDueForEitherSurface},
     });

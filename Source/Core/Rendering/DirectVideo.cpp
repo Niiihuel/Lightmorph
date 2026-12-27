@@ -6,6 +6,7 @@
 // A video that nothing covers need not be drawn: the display can take its picture from where the decoder left it.
 // `directVideo` finds it, and leaves out all that would show it otherwise than drawing does.
 
+#include "Rendering/BackdropCapture.h"
 #include "Rendering/FrameRects.h"
 #include "Rendering/RenderContentGeometry.h"
 #include "Rendering/SceneSnapshot.h"
@@ -35,7 +36,8 @@ std::optional<PixelBounds> wholePixels(const std::optional<Rect> &rect) {
 
 std::optional<DirectVideo> SceneSnapshot::directVideo() const {
     const size_t count = nodes_.size();
-    if (recursivePortal_ || !outputUses_.empty() || composition_.nodes.size() != count || layers_.size() != count) {
+    // What shows the output of another layer is a node like any other here, and the layer it shows has consumers.
+    if (recursivePortal_ || composition_.nodes.size() != count || layers_.size() != count) {
         return std::nullopt;
     }
     const auto isPlain = [&](NodeID node) {
@@ -48,6 +50,15 @@ std::optional<DirectVideo> SceneSnapshot::directVideo() const {
         const SceneNode &flags = nodes_[node];
         return flags.hasContent || flags.hasGradient || flags.hasShadow || flags.hasRasterizer || flags.hasIndirectBackdropInput();
     };
+    // What only others read, as the shapes of a glass, shows nothing of its own: they do, in their bounds.
+    const auto isShown = [&](NodeID node) {
+        for (; node != noNode; node = nodes_[node].parent) {
+            if (!(opacity(node) > 0) || (node != 0 && !compositesInParent(node))) {
+                return false;
+            }
+        }
+        return true;
+    };
 
     // Of several videos, only one that is drawn last can be alone.
     NodeID video = noNode;
@@ -56,7 +67,7 @@ std::optional<DirectVideo> SceneSnapshot::directVideo() const {
             video = node;
         }
     }
-    if (video == noNode || !drawsVisibly(video) || nodes_[video].hasShadow || nodes_[video].hasGradient) {
+    if (video == noNode || !isShown(video) || nodes_[video].hasShadow || nodes_[video].hasGradient) {
         return std::nullopt;
     }
     const auto &content = geometry(video).contentRect;
@@ -89,11 +100,8 @@ std::optional<DirectVideo> SceneSnapshot::directVideo() const {
             }
         }
     }
-    // shortcut: how far any blur is taken to read around its layer, in pixels; ask each capture for its own when a
-    // video beside a bar of glass has to stay direct.
-    constexpr int32_t blurReach = 256;
     for (NodeID node = video + 1; node < count; ++node) {
-        if (!composition_.nodes[node].live || !draws(node)) {
+        if (!composition_.nodes[node].live || !draws(node) || !isShown(node)) {
             continue;
         }
         // The frame's bounds have a pixel more around them, for the edges that are not on whole ones.
@@ -103,7 +111,14 @@ std::optional<DirectVideo> SceneSnapshot::directVideo() const {
                                : std::nullopt;
         PixelBounds above = exact.value_or(frameBounds_[node]);
         if (nodes_[node].capturesBackdrop && !isEmptyPixelBounds(above)) {
-            above = {above.x - blurReach, above.y - blurReach, above.width + 2 * blurReach, above.height + 2 * blurReach};
+            // It also shows what its capture reads around it, which it takes from what is drawn.
+            const auto &state = backdropState(node);
+            if (!state) {
+                return std::nullopt;
+            }
+            const int32_t reach = backdropSamplingOutset(std::clamp(state->group->scale(), 0.01f, 1.0f));
+            const PixelBounds read = state->rootBounds;
+            above = unitedPixelBounds(above, {read.x - reach, read.y - reach, read.width + 2 * reach, read.height + 2 * reach});
         }
         if (!isEmptyPixelBounds(intersectedPixelBounds(above, result.seen))) {
             return std::nullopt;
