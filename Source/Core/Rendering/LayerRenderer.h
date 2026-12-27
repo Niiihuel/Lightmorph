@@ -85,6 +85,8 @@ protected:
     void requestRedraw();
     // False leaves the redraw pending, for example when no output is attached.
     virtual bool renderFrame() = 0;
+    /// Whether the frame starting now was asked for with `setNeedsRedraw`.
+    bool redrawsWholeFrame() const { return redrawsWholeFrame_; }
     /// The update time of the frame starting now: the one `setUpdateTime` gave, which is consumed,
     /// or `clock`, the platform's monotonic clock in seconds.
     double takeUpdateTime(double clock) {

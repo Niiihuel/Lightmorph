@@ -98,6 +98,15 @@ SOFTWARE.
 
 ---
 
+## Wayland protocols
+
+- **Location:** `Source/Platform/Wayland/Protocols`
+- **Upstream:** https://gitlab.freedesktop.org/wayland/wayland-protocols
+- **Version:** 1.50
+- **Copyright and license:** each file starts with its own: the MIT License, by its authors
+
+---
+
 ## MaxRects Bin Packing
 
 - **Location:** `Source/Core/MaxRects`

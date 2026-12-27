@@ -42,7 +42,7 @@ struct FrameMove {
 struct DirectVideo {
     NodeID node = noNode;
     /// Where the whole picture is, and the part of it that is seen, in pixels of the frame.
-    PixelBounds picture;
+    Rect picture;
     PixelBounds seen;
 };
 
@@ -140,6 +140,8 @@ public:
     /// The video that is seen just as the display would show its picture there: upright, opaque, on whole pixels, and
     /// with nothing over it or reading it (DirectVideo.cpp). Asked after `updateComposition`.
     std::optional<DirectVideo> directVideo() const;
+    /// Whether nothing has changed since the last frame but the content of `layer`.
+    bool changesOnlyContent(const Layer &layer) const;
 
     /// Redraw the prepared scene, including captures, when a renderer-owned representation changes.
     void damagePreparedFrame();

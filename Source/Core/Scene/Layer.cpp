@@ -5,6 +5,7 @@
 
 #include "Scene/Layer.h"
 #include "Scene/Filter.h"
+#include "Scene/ImageContent.h"
 #include "Scene/LayerContent.h"
 #include "Scene/MeshTransform.h"
 #include "Scene/ShapeContent.h"
@@ -142,6 +143,14 @@ void Layer::updateBackgroundLayerGeometry() {
     }
 }
 
+/// Whether both are pictures of a video that take the same place, so that only what is in it changes.
+static bool followsInVideo(const std::shared_ptr<LayerContent> &content, const std::shared_ptr<LayerContent> &next) {
+    const auto last = std::dynamic_pointer_cast<ImageContent>(content);
+    const auto image = std::dynamic_pointer_cast<ImageContent>(next);
+    return last && image && last->source() && image->source() && last->source()->videoFrame() && image->source()->videoFrame() &&
+           last->scale() == image->scale() && last->source()->pixelSize() == image->source()->pixelSize();
+}
+
 void Layer::setContent(std::shared_ptr<LayerContent> content) {
     if (hasIntrinsicContent()) {
         if (content && content != content_) {
@@ -152,6 +161,7 @@ void Layer::setContent(std::shared_ptr<LayerContent> content) {
     if (content_ == content) {
         return;
     }
+    const bool isNextPicture = followsInVideo(content_, content);
     if (content_) {
         content_->removeLayer(this);
     }
@@ -160,7 +170,9 @@ void Layer::setContent(std::shared_ptr<LayerContent> content) {
         content_->addLayer(shared_from_this());
     }
     setNeedsContentUpdate();
-    setNeedsRedraw();
+    if (!isNextPicture) {
+        setNeedsRedraw();
+    }
 }
 
 void Layer::initializeIntrinsicContent(std::shared_ptr<LayerContent> content) {

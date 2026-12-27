@@ -717,6 +717,13 @@ void SceneSnapshot::noteChange(const Layer &changed, LayerChange change) {
     pendingChanges_[&changed] |= changeBit(change);
 }
 
+bool SceneSnapshot::changesOnlyContent(const Layer &layer) const {
+    return !rebuildPending_ && !wholeFrameInvalidated_ && std::ranges::all_of(pendingChanges_, [&](const auto &change) {
+        const uint8_t drawn = change.second & uint8_t(~changeBit(LayerChange::Update));
+        return drawn == 0 || (change.first == &layer && drawn == changeBit(LayerChange::Content));
+    });
+}
+
 std::span<const NodeID> SceneSnapshot::instances(const Layer &layer) const {
     const auto found = instances_.find(&layer);
     if (found == instances_.end() || found->second.table != table_) {

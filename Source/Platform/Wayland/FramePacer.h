@@ -42,6 +42,9 @@ public:
     FramePacer(const FramePacer &) = delete;
     FramePacer &operator=(const FramePacer &) = delete;
 
+    /// Where its answers arrive: they are taken while it waits.
+    wl_event_queue *queue() const { return queue_; }
+
     /// Whether a frame is due, without waiting.
     bool isReady() { return wait(std::chrono::milliseconds::zero()); }
 
@@ -63,24 +66,38 @@ public:
 
     /// Asks to be told when the frame after the next presentation is due.
     void beginFrame() {
-        static constexpr wl_callback_listener kListener{[](void *data, wl_callback *, uint32_t) {
-            static_cast<FramePacer *>(data)->reset();
-        }};
         reset();
         begun_ = Clock::now();
-        pending_ = wl_surface_frame(surface_);
-        wl_callback_add_listener(pending_, &kListener, this);
+        ask(pending_, surface_);
+    }
+
+    /// The frame that began is also due when it is for `surface`, one of `queue` that is over the pacer's: a
+    /// compositor sends nothing to the one of them that is not seen. Before `surface` is committed.
+    void follow(wl_surface *surface) {
+        if (pending_ && !pendingOver_) {
+            ask(pendingOver_, surface);
+        }
     }
 
     /// Forgets the last frame: one that was not presented, or a surface that is mapped again.
     void reset() {
-        if (pending_) {
-            wl_callback_destroy(pending_);
-            pending_ = nullptr;
+        for (wl_callback **pending : {&pending_, &pendingOver_}) {
+            if (*pending) {
+                wl_callback_destroy(*pending);
+                *pending = nullptr;
+            }
         }
     }
 
 private:
+    void ask(wl_callback *&pending, wl_surface *surface) {
+        static constexpr wl_callback_listener kListener{[](void *data, wl_callback *, uint32_t) {
+            static_cast<FramePacer *>(data)->reset();
+        }};
+        pending = wl_surface_frame(surface);
+        wl_callback_add_listener(pending, &kListener, this);
+    }
+
     /// Dispatches what has arrived for the pacer, after waiting for it up to `timeout` milliseconds.
     bool readEvents(int timeout) {
         if (wl_display_prepare_read_queue(display_, queue_) != 0) {
@@ -101,6 +118,7 @@ private:
     /// The host's surface, whose callbacks go to the pacer's queue.
     wl_surface *surface_;
     wl_callback *pending_ = nullptr;
+    wl_callback *pendingOver_ = nullptr;
     Clock::time_point begun_;
 };
 

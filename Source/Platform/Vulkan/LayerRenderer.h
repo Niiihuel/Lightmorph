@@ -9,6 +9,7 @@
 #include "Rendering/FrameMetrics.h"
 #include "Rendering/LayerRenderer.h"
 #include "Rendering/SceneSnapshot.h"
+#include "Rendering/VideoPresenter.h"
 #include "Vulkan/BackdropCopy.h"
 #include "Vulkan/BackdropLuma.h"
 #include "Vulkan/Composite.h"
@@ -63,6 +64,11 @@ public:
 
     const std::shared_ptr<RenderOutput> &output() const { return output_; }
     void setOutput(std::shared_ptr<RenderOutput> output);
+    /// What shows the videos that nothing covers in the output's window. Their frames are not drawn, unless something
+    /// else changes with them. None, the default, draws them all.
+    void setVideoPresenter(std::shared_ptr<rendering::VideoPresenter> presenter);
+    /// How many frames were only a video's, and were not drawn.
+    uint64_t videoOnlyFrames() const { return videoOnlyFrames_; }
     Size pixelSize() const;
 
     /// Pre-creates composite pipelines for `format` and its intermediate format before the first frame.
@@ -122,6 +128,8 @@ private:
     void rootLayerDidChange() override;
     void layerDidChange(Layer &layer, LayerChange change) override;
     bool renderFrame() override;
+    void updateVideoPresenter();
+    bool presentVideoOnly();
     void finishFrame();
     void restoreUnsubmittedFrame();
 
@@ -151,6 +159,13 @@ private:
 
     std::shared_ptr<Device> device_;
     std::shared_ptr<RenderOutput> output_;
+    std::shared_ptr<rendering::VideoPresenter> videoPresenter_;
+    /// The layer whose video `videoPresenter_` shows, since the last frame that was drawn, and where.
+    std::weak_ptr<Layer> shownVideo_;
+    Rect shownPicture_;
+    rendering::PixelBounds shownPart_;
+    Size shownSize_;
+    uint64_t videoOnlyFrames_ = 0;
     TexturePool pool_;
     SurfaceTable surfaces_;
     DescriptorArena descriptors_;

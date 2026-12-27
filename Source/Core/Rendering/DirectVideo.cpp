@@ -60,27 +60,26 @@ std::optional<DirectVideo> SceneSnapshot::directVideo() const {
         return std::nullopt;
     }
     const auto &content = geometry(video).contentRect;
-    const auto picture = content.kind == ProjectionBoundsKind::Finite ? wholePixels(frameRect(content.rect, frameTransforms_[video])) : std::nullopt;
+    const auto picture = content.kind == ProjectionBoundsKind::Finite ? frameRect(content.rect, frameTransforms_[video]) : std::nullopt;
     if (!picture) {
         return std::nullopt;
     }
-    DirectVideo result{video, *picture, intersectedPixelBounds(*picture, frameExtent_)};
+    // The sides that are cut off can be anywhere.
+    std::optional<Rect> part = intersection(*picture, {double(frameExtent_.x), double(frameExtent_.y), double(frameExtent_.width), double(frameExtent_.height)});
     for (NodeID node = video; node != noNode; node = nodes_[node].parent) {
         if (!isPlain(node)) {
             return std::nullopt;
         }
-        if (!nodes_[node].clipsToBounds) {
-            continue;
+        if (nodes_[node].clipsToBounds) {
+            const auto clip = frameRect(layers_[node]->bounds(), frameTransforms_[node]);
+            part = clip && part ? intersection(*part, *clip) : std::nullopt;
         }
-        const auto clip = wholePixels(frameRect(layers_[node]->bounds(), frameTransforms_[node]));
-        if (!clip) {
-            return std::nullopt;
-        }
-        result.seen = intersectedPixelBounds(result.seen, *clip);
     }
-    if (isEmptyPixelBounds(result.seen)) {
+    const auto seen = wholePixels(part);
+    if (!seen || isEmptyPixelBounds(*seen)) {
         return std::nullopt;
     }
+    const DirectVideo result{video, *picture, *seen};
     for (NodeID node = video; node != noNode; node = nodes_[node].parent) {
         const auto rounded = nodes_[node].clipsToBounds && layers_[node]->hasRoundedCorners() ? roundedClipOfLayer(*layers_[node], {}) : std::nullopt;
         for (size_t corner = 0; rounded && corner < 4; ++corner) {

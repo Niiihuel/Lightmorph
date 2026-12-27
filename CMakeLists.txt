@@ -230,6 +230,9 @@ if(ANDROID)
 endif()
 if(LIGHTMORPH_VULKAN)
     add_subdirectory(Source/Platform/Vulkan)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        add_subdirectory(Source/Platform/Wayland)
+    endif()
     if(BUILD_TESTING)
         find_program(LIGHTMORPH_GLSLC NAMES glslc HINTS
             "${ANDROID_NDK}/shader-tools/${ANDROID_HOST_TAG}"
@@ -270,14 +273,14 @@ if(LIGHTMORPH_VULKAN)
             target_link_libraries(Vulkan${topic}Tests PRIVATE LightmorphVulkan LightmorphTestSupport ${CMAKE_DL_LIBS})
             add_test(NAME Vulkan${topic}Tests COMMAND Vulkan${topic}Tests)
         endforeach()
-        # `Wayland/FramePacer.h` is a header alone: only a host that includes it needs wayland-client.
-        find_library(LIGHTMORPH_WAYLAND_CLIENT wayland-client)
         find_library(LIGHTMORPH_WAYLAND_SERVER wayland-server)
-        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND LIGHTMORPH_WAYLAND_CLIENT AND LIGHTMORPH_WAYLAND_SERVER)
-            add_executable(WaylandFramePacerTests Tests/Wayland/FramePacerTests.cpp)
-            target_link_libraries(WaylandFramePacerTests PRIVATE
-                LightmorphVulkan LightmorphTestSupport ${LIGHTMORPH_WAYLAND_CLIENT} ${LIGHTMORPH_WAYLAND_SERVER})
-            add_test(NAME WaylandFramePacerTests COMMAND WaylandFramePacerTests)
+        if(TARGET LightmorphWayland AND LIGHTMORPH_WAYLAND_SERVER)
+            foreach(topic FramePacer)
+                add_executable(Wayland${topic}Tests Tests/Wayland/${topic}Tests.cpp)
+                target_link_libraries(Wayland${topic}Tests PRIVATE
+                    LightmorphVulkan LightmorphWayland LightmorphTestSupport ${LIGHTMORPH_WAYLAND_SERVER})
+                add_test(NAME Wayland${topic}Tests COMMAND Wayland${topic}Tests)
+            endforeach()
         endif()
         # Not a test: it prints what frames cost, and a machine's load would make it fail at random.
         add_executable(VulkanFrameBenchmark Tests/Benchmark/FrameBenchmark.cpp)

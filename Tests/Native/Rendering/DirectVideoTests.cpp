@@ -73,7 +73,7 @@ struct Scene {
 
 void aVideoAloneIsDirect() {
     const auto direct = Scene().direct();
-    require(direct && direct->picture == PixelBounds{40, 60, 200, 100} && direct->seen == direct->picture, "a video with nothing over it is direct");
+    require(direct && direct->picture == Rect{40, 60, 200, 100} && direct->seen == PixelBounds{40, 60, 200, 100}, "a video with nothing over it is direct");
 
     Scene without;
     without.video->setContent(std::make_shared<ImageContent>(std::make_shared<Picture>(false)));
@@ -95,7 +95,36 @@ void aClipShowsAPartOfIt() {
     scene.page->setClipToBounds(true);
     scene.video->setPosition({70, 5});
     const auto direct = scene.direct();
-    require(direct && direct->picture == PixelBounds{40, -40, 200, 100} && direct->seen == PixelBounds{40, 0, 200, 60}, "a page that scrolled shows the rest");
+    require(direct && direct->picture == Rect{40, -40, 200, 100} && direct->seen == PixelBounds{40, 0, 200, 60}, "a page that scrolled shows the rest");
+    // A picture that fills a view of another shape, whose sides past it are not on whole pixels.
+    scene.page->setBounds({30, 0, 80, 200});
+    scene.page->setPosition({70, 100});
+    scene.video->setBounds({0, 0, 100.3, 50});
+    const auto filling = scene.direct();
+    require(filling && filling->seen == PixelBounds{60, 0, 160, 60}, "only the sides that are seen are on whole pixels");
+}
+
+void theNextPictureChangesOnlyTheContent() {
+    Scene scene;
+    SceneSnapshot snapshot;
+    scene.root->addRenderingObserver(&snapshot, [&](Layer &changed, LayerChange change) { snapshot.noteChange(changed, change); });
+    snapshot.beginIncrementalFrame();
+    snapshot.prepareLayersIncrementally(
+        scene.root,
+        [](const auto &layer, NodeID) { return ProjectionBounds{ProjectionBoundsKind::Finite, layer->bounds()}; },
+        [](const auto &, const auto &) {},
+        2
+    );
+    snapshot.updateComposition(0);
+    snapshot.releaseFrame();
+    require(snapshot.changesOnlyContent(*scene.video), "nothing has changed");
+    scene.video->setContent(std::make_shared<ImageContent>(std::make_shared<Picture>(true)));
+    scene.page->requestUpdate();
+    require(snapshot.changesOnlyContent(*scene.video), "a picture of the same size changes nothing else");
+    require(!snapshot.changesOnlyContent(*scene.page), "the content is not of another layer");
+    scene.page->setOpacity(0.9);
+    require(!snapshot.changesOnlyContent(*scene.video), "another layer has changed");
+    scene.root->removeRenderingObserver(&snapshot);
 }
 
 void whatChangesItIsDrawn() {
@@ -131,6 +160,7 @@ int main() {
         aVideoAloneIsDirect();
         whatIsBesideLeavesItDirect();
         aClipShowsAPartOfIt();
+        theNextPictureChangesOnlyTheContent();
         whatChangesItIsDrawn();
         std::cout << "Direct video tests passed\n";
         return EXIT_SUCCESS;
