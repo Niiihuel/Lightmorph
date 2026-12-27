@@ -7,6 +7,9 @@
 
 #include "Vulkan/Device.h"
 #include <vulkan/vulkan.h>
+#if defined(__ANDROID__)
+#include <vulkan/vulkan_android.h>
+#endif
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -54,6 +57,19 @@ public:
     /// this device cannot read it: the buffer of another, or a layout it does not know.
     static std::shared_ptr<Image>
     importBuffer(Device &device, const VideoPlane &plane, std::shared_ptr<const void> keep);
+
+    #if defined(__ANDROID__)
+    /// Makes an image over a hardware buffer, whose format only `conversion` can read, and which `keep` holds while
+    /// the GPU does. `properties` is what the device says of the buffer.
+    static std::shared_ptr<Image> importHardwareBuffer(
+        Device &device,
+        AHardwareBuffer *buffer,
+        const VkAndroidHardwareBufferPropertiesANDROID &properties,
+        uint64_t externalFormat,
+        VkSamplerYcbcrConversion conversion,
+        std::shared_ptr<const void> keep
+    );
+    #endif
 
     /// Creates a subset `VkImageView` over `[0, mipLevelCount)` sharing `source->root()`'s identity.
     static std::shared_ptr<Image> leadingLevels(const std::shared_ptr<Image> &source, uint32_t mipLevelCount);

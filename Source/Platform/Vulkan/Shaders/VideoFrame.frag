@@ -30,14 +30,15 @@ vec2 inside(vec2 place, vec2 end, vec2 size) {
 }
 
 vec3 stored(vec2 place) {
+    vec3 color = texture(first, inside(place, extent, vec2(textureSize(first, 0)))).rgb;
     if (textures < 1.5) {
-        return texture(first, place).rgb;
+        return color;
     }
-    float luma = texture(first, inside(place, extent, vec2(textureSize(first, 0)))).r;
-    vec2 color = place * colorScale + vec2(colorOffset, 0.0);
-    color = inside(color, extent * colorScale, vec2(textureSize(second, 0)));
-    return textures < 2.5 ? vec3(luma, texture(second, color).rg)
-                          : vec3(luma, texture(second, color).r, texture(third, color).r);
+    float luma = color.r;
+    vec2 at = place * colorScale + vec2(colorOffset, 0.0);
+    at = inside(at, extent * colorScale, vec2(textureSize(second, 0)));
+    return textures < 2.5 ? vec3(luma, texture(second, at).rg)
+                          : vec3(luma, texture(second, at).r, texture(third, at).r);
 }
 
 // SMPTE ST 2084, between its values and light, of which 1 is 10000 candelas per square meter.

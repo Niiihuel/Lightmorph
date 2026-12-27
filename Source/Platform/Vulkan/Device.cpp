@@ -566,6 +566,26 @@ bool Device::initialize(const Options &options) {
     }
     #endif
 
+    #if defined(__ANDROID__)
+    VkPhysicalDeviceSamplerYcbcrConversionFeatures conversionFeatures{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES
+    };
+    if (getFeatures2 && application.apiVersion >= VK_API_VERSION_1_1 && properties.apiVersion >= VK_API_VERSION_1_1 &&
+        hasExtension(deviceExtensions, VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME) &&
+        hasExtension(deviceExtensions, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)) {
+        VkPhysicalDeviceFeatures2KHR features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR};
+        features2.pNext = &conversionFeatures;
+        getFeatures2(physicalDevice_, &features2);
+        if (conversionFeatures.samplerYcbcrConversion == VK_TRUE) {
+            capabilities_.importsHardwareBuffers = true;
+            enabledDeviceExtensions.push_back(VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME);
+            enabledDeviceExtensions.push_back(VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME);
+            conversionFeatures.pNext = devicePNext;
+            devicePNext = &conversionFeatures;
+        }
+    }
+    #endif
+
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
     queueInfo.queueFamilyIndex = queueFamilyIndex_;

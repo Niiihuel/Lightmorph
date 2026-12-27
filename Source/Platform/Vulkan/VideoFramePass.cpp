@@ -28,6 +28,15 @@ const uint32_t kVideoFrameFragSpv[] =
 constexpr uint32_t kTextureCount = 3;
 constexpr VkImageUsageFlags kCopyUsage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 
+void destroyConversion(VkDevice device, VkSamplerYcbcrConversion conversion) {
+    const auto destroy = reinterpret_cast<PFN_vkDestroySamplerYcbcrConversion>(
+        vkGetDeviceProcAddr(device, "vkDestroySamplerYcbcrConversion")
+    );
+    if (destroy) {
+        destroy(device, conversion, nullptr);
+    }
+}
+
 } // namespace
 
 struct VideoConversion {
@@ -41,7 +50,7 @@ struct VideoConversion {
         vkDestroyDescriptorSetLayout(device, setLayout, nullptr);
         if (conversion != VK_NULL_HANDLE) {
             vkDestroySampler(device, sampler, nullptr);
-            vkDestroySamplerYcbcrConversion(device, conversion, nullptr);
+            destroyConversion(device, conversion);
         }
     }
 
@@ -220,8 +229,12 @@ VideoFramePass::open(const VideoFrame &frame, std::shared_ptr<const void> keep, 
             info.xChromaOffset = format.suggestedXChromaOffset;
             info.yChromaOffset = format.suggestedYChromaOffset;
             info.chromaFilter = filter;
+            // The library of Android 8 has no 1.1.
+            const auto create = reinterpret_cast<PFN_vkCreateSamplerYcbcrConversion>(
+                vkGetDeviceProcAddr(device_.device(), "vkCreateSamplerYcbcrConversion")
+            );
             VkSamplerYcbcrConversion made = VK_NULL_HANDLE;
-            if (vkCreateSamplerYcbcrConversion(device_.device(), &info, nullptr, &made) != VK_SUCCESS) {
+            if (!create || create(device_.device(), &info, nullptr, &made) != VK_SUCCESS) {
                 return std::nullopt;
             }
             VkSamplerYcbcrConversionInfo use{VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_INFO};
@@ -233,20 +246,19 @@ VideoFramePass::open(const VideoFrame &frame, std::shared_ptr<const void> keep, 
                 VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
             VkSampler sampler = VK_NULL_HANDLE;
             if (vkCreateSampler(device_.device(), &samplerInfo, nullptr, &sampler) != VK_SUCCESS) {
-                vkDestroySamplerYcbcrConversion(device_.device(), made, nullptr);
+                destroyConversion(device_.device(), made);
                 return std::nullopt;
             }
             conversion = makeConversion(sampler);
             if (!conversion) {
                 vkDestroySampler(device_.device(), sampler, nullptr);
-                vkDestroySamplerYcbcrConversion(device_.device(), made, nullptr);
+                destroyConversion(device_.device(), made);
                 return std::nullopt;
             }
             conversion->conversion = made;
         }
         const auto image = Image::importHardwareBuffer(
-            device_, buffer, format.externalFormat, properties.allocationSize, properties.memoryTypeBits,
-            conversion->conversion, std::move(keep)
+            device_, buffer, properties, format.externalFormat, conversion->conversion, std::move(keep)
         );
         if (!image) {
             return std::nullopt;

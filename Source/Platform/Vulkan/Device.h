@@ -50,6 +50,8 @@ struct DeviceCapabilities {
     bool compressionLosesBlocks = false;
     /// Images can be made over the DMA buffers of other devices and programs, such as a video decoder's.
     bool importsDMABuffers = false;
+    /// Images can be made over Android's hardware buffers.
+    bool importsHardwareBuffers = false;
     std::unordered_map<uint32_t, VkFormatFeatureFlags> optimalFormatFeatures;
 
     VkFormatFeatureFlags optimalFeatures(VkFormat format) const;

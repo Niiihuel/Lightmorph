@@ -9,7 +9,9 @@
 #include "Scene/VideoFrame.h"
 #include <algorithm>
 #include <bit>
-#if defined(__linux__) && !defined(__ANDROID__)
+#if defined(__ANDROID__)
+#include <android/hardware_buffer.h>
+#elif defined(__linux__)
 #include <fcntl.h>
 #include <unistd.h>
 #endif
@@ -20,8 +22,16 @@ namespace {
 
 constexpr const char *kCategory = "VulkanImage";
 
-VkImageView createView(VkDevice device, VkImage image, VkFormat format, uint32_t baseLevel, uint32_t levelCount) {
+VkImageView createView(
+    VkDevice device,
+    VkImage image,
+    VkFormat format,
+    uint32_t baseLevel,
+    uint32_t levelCount,
+    const void *next = nullptr
+) {
     VkImageViewCreateInfo viewInfo{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    viewInfo.pNext = next;
     viewInfo.image = image;
     viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
     viewInfo.format = format;
@@ -310,6 +320,80 @@ Image::importBuffer(Device &device, const VideoPlane &plane, std::shared_ptr<con
 #else
 std::shared_ptr<Image> Image::importBuffer(Device &, const VideoPlane &, std::shared_ptr<const void>) {
     return nullptr;
+}
+#endif
+
+#if defined(__ANDROID__)
+std::shared_ptr<Image> Image::importHardwareBuffer(
+    Device &device,
+    AHardwareBuffer *buffer,
+    const VkAndroidHardwareBufferPropertiesANDROID &properties,
+    uint64_t externalFormat,
+    VkSamplerYcbcrConversion conversion,
+    std::shared_ptr<const void> keep
+) {
+    AHardwareBuffer_Desc size{};
+    AHardwareBuffer_describe(buffer, &size);
+    if (properties.memoryTypeBits == 0 || size.layers != 1) {
+        return nullptr;
+    }
+    Descriptor descriptor;
+    descriptor.width = size.width;
+    descriptor.height = size.height;
+    descriptor.format = VK_FORMAT_UNDEFINED;
+    descriptor.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
+
+    VkExternalFormatANDROID format{VK_STRUCTURE_TYPE_EXTERNAL_FORMAT_ANDROID};
+    format.externalFormat = externalFormat;
+    VkExternalMemoryImageCreateInfo external{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
+    external.pNext = &format;
+    external.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
+    VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    imageInfo.pNext = &external;
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = VK_FORMAT_UNDEFINED;
+    imageInfo.extent = {size.width, size.height, 1};
+    imageInfo.mipLevels = 1;
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imageInfo.usage = descriptor.usage;
+    imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+    // Its destructor puts back whatever of it was made.
+    std::shared_ptr<Image> result(new Image(device, descriptor));
+    if (vkCreateImage(device.device(), &imageInfo, nullptr, &result->image_) != VK_SUCCESS) {
+        return nullptr;
+    }
+    result->ownsImage_ = true;
+    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
+    dedicated.image = result->image_;
+    VkImportAndroidHardwareBufferInfoANDROID importInfo{VK_STRUCTURE_TYPE_IMPORT_ANDROID_HARDWARE_BUFFER_INFO_ANDROID};
+    importInfo.pNext = &dedicated;
+    importInfo.buffer = buffer;
+    VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    allocation.pNext = &importInfo;
+    allocation.allocationSize = properties.allocationSize;
+    allocation.memoryTypeIndex = static_cast<uint32_t>(std::countr_zero(properties.memoryTypeBits));
+    if (vkAllocateMemory(device.device(), &allocation, nullptr, &result->importedMemory_) != VK_SUCCESS ||
+        vkBindImageMemory(device.device(), result->image_, result->importedMemory_, 0) != VK_SUCCESS) {
+        return nullptr;
+    }
+    VkSamplerYcbcrConversionInfo use{VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_INFO};
+    use.conversion = conversion;
+    result->view_ = createView(device.device(), result->image_, VK_FORMAT_UNDEFINED, 0, 1, &use);
+    if (result->view_ == VK_NULL_HANDLE) {
+        return nullptr;
+    }
+    result->ownsView_ = true;
+    result->mipViews_.push_back(result->view_);
+    MipState state;
+    state.layout = VK_IMAGE_LAYOUT_GENERAL;
+    state.owner = VK_QUEUE_FAMILY_FOREIGN_EXT;
+    result->mipStates_.push_back(state);
+    result->imported_ = std::move(keep);
+    return result;
 }
 #endif
 
