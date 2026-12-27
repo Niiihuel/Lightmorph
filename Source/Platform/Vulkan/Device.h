@@ -151,6 +151,10 @@ public:
     /// Reclaims completed submissions and runs their deferred cleanups.
     void pollCompletedSubmissions();
 
+    /// A sync file that signals once all that was submitted until now is done, which its caller closes; -1 where the
+    /// driver gives none. Only on Android, whose compositor waits for them.
+    int completionFence();
+
     /// Waits for all in-flight submissions and device queues, then runs all deferred cleanups.
     bool waitUntilIdle();
 
@@ -237,6 +241,7 @@ private:
     std::vector<InFlightSubmission> inFlight_;
     std::vector<VkCommandBuffer> freeCommandBuffers_;
     std::vector<VkFence> freeFences_;
+    PFN_vkGetFenceFdKHR getFenceFd_ = nullptr;
     std::vector<std::pair<uint32_t, VkQueryPool>> freeTimestampPools_;
     uint64_t retiredInFlightBytes_ = 0;
     bool pollingSubmissions_ = false;

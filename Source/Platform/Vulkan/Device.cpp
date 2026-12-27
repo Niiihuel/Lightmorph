@@ -586,6 +586,14 @@ bool Device::initialize(const Options &options) {
     }
     #endif
 
+    #if defined(__ANDROID__)
+    const bool exportsFences = hasExtension(deviceExtensions, VK_KHR_EXTERNAL_FENCE_FD_EXTENSION_NAME) &&
+                               properties.apiVersion >= VK_API_VERSION_1_1 && application.apiVersion >= VK_API_VERSION_1_1;
+    if (exportsFences) {
+        enabledDeviceExtensions.push_back(VK_KHR_EXTERNAL_FENCE_FD_EXTENSION_NAME);
+    }
+    #endif
+
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
     queueInfo.queueFamilyIndex = queueFamilyIndex_;
@@ -605,6 +613,11 @@ bool Device::initialize(const Options &options) {
         return false;
     }
     vkGetDeviceQueue(device_, queueFamilyIndex_, 0, &queue_);
+    #if defined(__ANDROID__)
+    if (exportsFences) {
+        getFenceFd_ = reinterpret_cast<PFN_vkGetFenceFdKHR>(vkGetDeviceProcAddr(device_, "vkGetFenceFdKHR"));
+    }
+    #endif
     imageMemory_.initialize(device_, memoryProperties_);
     #if defined(__linux__) && !defined(__ANDROID__)
     if (capabilities_.importsDMABuffers && hasExtension(deviceExtensions, VK_EXT_PHYSICAL_DEVICE_DRM_EXTENSION_NAME)) {
@@ -954,6 +967,31 @@ void Device::retire(std::function<void()> cleanup, uint64_t bytes) {
         return;
     }
     cleanup();
+}
+
+int Device::completionFence() {
+    int file = -1;
+    #if defined(__ANDROID__)
+    VkExportFenceCreateInfo exported{VK_STRUCTURE_TYPE_EXPORT_FENCE_CREATE_INFO};
+    exported.handleTypes = VK_EXTERNAL_FENCE_HANDLE_TYPE_SYNC_FD_BIT;
+    VkFenceCreateInfo fenceInfo{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, &exported};
+    VkFence fence = VK_NULL_HANDLE;
+    if (!getFenceFd_ || vkCreateFence(device_, &fenceInfo, nullptr, &fence) != VK_SUCCESS) {
+        return -1;
+    }
+    if (noting(vkQueueSubmit(queue_, 0, nullptr, fence)) == VK_SUCCESS) {
+        VkFenceGetFdInfoKHR info{VK_STRUCTURE_TYPE_FENCE_GET_FD_INFO_KHR};
+        info.fence = fence;
+        info.handleType = VK_EXTERNAL_FENCE_HANDLE_TYPE_SYNC_FD_BIT;
+        // It takes the signal out of the fence, which nothing uses from here on.
+        if (noting(getFenceFd_(device_, &info, &file)) != VK_SUCCESS) {
+            file = -1;
+            vkWaitForFences(device_, 1, &fence, VK_TRUE, UINT64_MAX);
+        }
+    }
+    retire([device = device_, fence] { vkDestroyFence(device, fence, nullptr); });
+    #endif
+    return file;
 }
 
 void Device::pollCompletedSubmissions() {

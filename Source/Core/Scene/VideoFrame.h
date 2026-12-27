@@ -57,6 +57,8 @@ struct VideoFrame {
     /// A picture of the platform's own: a `CVPixelBufferRef` on Apple's systems and an `AHardwareBuffer *` on
     /// Android. One that stores more than what is seen has a single plane, which only tells the whole size.
     void *native = nullptr;
+    /// How Android says that a `native` picture stores its colors (`ADataSpace`); 0 when it does not.
+    int32_t dataSpace = 0;
     /// In a browser, the element or the frame that plays it: its place in `globalThis.lightmorphVideos`, or -1.
     int element = -1;
 };
