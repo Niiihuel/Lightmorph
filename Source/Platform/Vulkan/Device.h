@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Vulkan/ImageMemoryAllocator.h"
+#include "Vulkan/VideoDecoding.h"
 #include <vulkan/vulkan.h>
 #include <atomic>
 #include <cstdint>
@@ -82,6 +83,9 @@ public:
         VkSemaphore waitSemaphore = VK_NULL_HANDLE;
         VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
         VkSemaphore signalSemaphore = VK_NULL_HANDLE;
+        /// What they wait for and signal when they are timeline semaphores; 0 for the others.
+        uint64_t waitValue = 0;
+        uint64_t signalValue = 0;
         bool waitForCompletion = false;
     };
 
@@ -139,11 +143,18 @@ public:
     void discardCommands(VkCommandBuffer commandBuffer);
 
     /// Executes `record` synchronously on the queue and waits for its fence.
-    bool submitImmediate(const std::function<void(VkCommandBuffer)> &record) { return submitApart(record, true); }
+    bool submitImmediate(const std::function<void(VkCommandBuffer)> &record) {
+        SubmissionOptions options;
+        options.waitForCompletion = true;
+        return submitApart(record, options);
+    }
 
     /// Submits `record` ahead of the frame being recorded and does not wait: the barriers it ends with cover
     /// what is submitted later. What it hands to `retire` lives until the GPU is done with it.
-    bool submitAhead(const std::function<void(VkCommandBuffer)> &record) { return submitApart(record, false); }
+    bool submitAhead(const std::function<void(VkCommandBuffer)> &record) { return submitApart(record, {}); }
+    bool submitAhead(const std::function<void(VkCommandBuffer)> &record, const SubmissionOptions &options) {
+        return submitApart(record, options);
+    }
 
     /// Defers `cleanup` until the active or most recent GPU submission completes.
     void retire(std::function<void()> cleanup, uint64_t bytes = 0);
@@ -155,7 +166,7 @@ public:
     /// driver gives none. Only on Android, whose compositor waits for them.
     int completionFence();
 
-    /// Waits for all in-flight submissions and device queues, then runs all deferred cleanups.
+    /// Waits for all in-flight submissions and the renderer's queue, then runs all deferred cleanups.
     bool waitUntilIdle();
 
     uint64_t retiredInFlightBytes() const { return retiredInFlightBytes_; }
@@ -202,7 +213,7 @@ private:
     Device() = default;
     bool initialize(const Options &options);
     bool createSamplers();
-    bool submitApart(const std::function<void(VkCommandBuffer)> &record, bool waits);
+    bool submitApart(const std::function<void(VkCommandBuffer)> &record, const SubmissionOptions &options);
     void loadPipelineCache(const std::filesystem::path &directory);
     void runCleanups(std::vector<StagedCleanup> &cleanups);
 
@@ -215,6 +226,10 @@ private:
 
     bool enablesValidation_ = false;
     VkInstance instance_ = VK_NULL_HANDLE;
+    /// What destroys the instance, and the device before it, once a decoder of videos does not use them either.
+    std::shared_ptr<const void> instanceOwner_;
+    std::shared_ptr<const void> deviceOwner_;
+    std::shared_ptr<const VideoDecodingDevice> videoDecoding_;
     VkDebugUtilsMessengerEXT messenger_ = VK_NULL_HANDLE;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     VkDevice device_ = VK_NULL_HANDLE;

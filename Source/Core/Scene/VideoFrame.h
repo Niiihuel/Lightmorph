@@ -38,7 +38,7 @@ struct VideoPlane {
 /// is seen at, and its pixels never pass through the host as red, green and blue. The image source that gives
 /// it (`ImageSource::videoFrame`) keeps it alive while something reads it.
 struct VideoFrame {
-    /// Luma and the color differences, together or apart. None for a `native` picture.
+    /// Luma and the color differences, together or apart. None for a `native` picture, except Vulkan's.
     std::array<VideoPlane, 3> planes;
     size_t planeCount = 0;
     /// The part of the planes that is seen, from their first pixel, in pixels of luma.
@@ -56,6 +56,7 @@ struct VideoFrame {
     bool colorAtLeft = true;
     /// A picture of the platform's own: a `CVPixelBufferRef` on Apple's systems and an `AHardwareBuffer *` on
     /// Android. One that stores more than what is seen has a single plane, which only tells the whole size.
+    /// On Linux and Windows a `vulkan::DecodedPicture *`, whose planes tell their sizes and nothing else.
     void *native = nullptr;
     /// How Android says that a `native` picture stores its colors (`ADataSpace`); 0 when it does not.
     int32_t dataSpace = 0;

@@ -44,7 +44,7 @@ python3 Scripts/Android/run-native-tests.py .build/android-arm64-debug \
   --adb "$ANDROID_HOME/platform-tools/adb" --serial DEVICE_SERIAL
 ```
 
-Elsewhere the backend builds with `-DLIGHTMORPH_VULKAN=ON` against the system's Vulkan headers, loader, and `glslc`, or the Vulkan SDK's. The host creates its window's `VkSurfaceKHR`: it passes the window system's extensions in `Device::Options::surfaceInstanceExtensions` and the surface to `WindowOutput::attachSurface`. The GPU suites run from the build tree:
+Elsewhere the backend builds with `-DLIGHTMORPH_VULKAN=ON` against the system's Vulkan headers, loader, and `glslc`, or the Vulkan SDK's. The host creates its window's `VkSurfaceKHR`: it passes the window system's extensions in `Device::Options::surfaceInstanceExtensions` and the surface to `WindowOutput::attachSurface`. Where the graphics card decodes videos, `Device` also asks for queues for that, and `Vulkan/VideoDecoding.h` hands the device to a decoder such as FFmpeg's, whose pictures a `VideoFrame` then gives back as a `DecodedPicture`. The GPU suites run from the build tree:
 
 ```sh
 cmake -S . -B build/vulkan -DLIGHTMORPH_VULKAN=ON -DBUILD_TESTING=ON

@@ -28,8 +28,8 @@ struct VideoConversion;
 
 /// A frame of a video on the graphics card.
 struct VideoPicture {
-    /// The planes as textures: those the decoder wrote, or copies of the ones it left in the memory of the host,
-    /// which the first draw makes.
+    /// The planes as textures: those the decoder wrote, or copies that the first draw makes of the ones it left in the
+    /// memory of the host or in an image that it goes on using.
     std::vector<rendering::SurfaceRef> planes;
     std::shared_ptr<const VideoConversion> conversion;
     /// The last draw, for as long as it is the size asked for.
@@ -77,6 +77,7 @@ private:
     std::shared_ptr<Image>
     texture(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, FrameMetrics *metrics);
     bool copyPlanes(VideoPicture &picture, const VideoFrame &frame, ContentContext &context);
+    bool copyDecoded(VideoPicture &picture, const VideoFrame &frame, ContentContext &context);
     bool record(
         const rendering::SurfaceRef &target,
         uint32_t width,

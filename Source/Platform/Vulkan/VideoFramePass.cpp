@@ -6,6 +6,7 @@
 #include "Vulkan/VideoFramePass.h"
 #include "Vulkan/Image.h"
 #include "Vulkan/PixelFormat.h"
+#include "Vulkan/VideoDecoding.h"
 #include <algorithm>
 
 #if defined(__ANDROID__)
@@ -153,6 +154,72 @@ bool VideoFramePass::copyPlanes(VideoPicture &picture, const VideoFrame &frame, 
     return true;
 }
 
+bool VideoFramePass::copyDecoded(VideoPicture &picture, const VideoFrame &frame, ContentContext &context) {
+    std::vector<std::shared_ptr<Image>> textures;
+    std::vector<rendering::SurfaceRef> planes;
+    for (size_t index = 0; index < frame.planeCount; ++index) {
+        const VideoPlane &plane = frame.planes[index];
+        textures.push_back(
+            texture(plane.width, plane.height, videoPlaneFormat(plane), kCopyUsage, context.frameMetrics)
+        );
+        if (!textures.back()) {
+            return false;
+        }
+        planes.push_back(context.surfaces.surface(textures.back()));
+    }
+    bool copied = false;
+    static_cast<const DecodedPicture *>(frame.native)->access([&](DecodedPicture::State &state) {
+        Device::SubmissionOptions options;
+        options.waitSemaphore = options.signalSemaphore = state.semaphore;
+        options.waitStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        options.waitValue = state.value;
+        options.signalValue = state.value + 1;
+        copied = device_.submitAhead(
+            [&](VkCommandBuffer cmd) {
+                VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+                barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+                barrier.oldLayout = state.layout;
+                barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+                barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                barrier.image = state.image;
+                barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+                vkCmdPipelineBarrier(
+                    cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
+                    &barrier
+                );
+                for (size_t index = 0; index < textures.size(); ++index) {
+                    Image &target = *textures[index];
+                    FrameEncoder::transitionImageLevels(
+                        cmd, target, 0, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                        VK_ACCESS_TRANSFER_WRITE_BIT, false
+                    );
+                    VkImageCopy region{};
+                    region.srcSubresource = {VkImageAspectFlags(VK_IMAGE_ASPECT_PLANE_0_BIT) << index, 0, 0, 1};
+                    region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+                    region.extent = {target.width(), target.height(), 1};
+                    vkCmdCopyImage(
+                        cmd, state.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target.image(),
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region
+                    );
+                    FrameEncoder::transitionImageLevels(
+                        cmd, target, 0, 1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT, true
+                    );
+                }
+            },
+            options
+        );
+        if (copied) {
+            state.layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+            state.value = options.signalValue;
+        }
+    });
+    if (copied) {
+        picture.planes = std::move(planes);
+    }
+    return copied;
+}
+
 rendering::SurfaceRef VideoFramePass::draw(
     VideoPicture &picture,
     const VideoFrame &frame,
@@ -165,7 +232,8 @@ rendering::SurfaceRef VideoFramePass::draw(
     if (picture.drawn && picture.width == width && picture.height == height) {
         return picture.drawn;
     }
-    if (picture.planes.empty() && !copyPlanes(picture, frame, context)) {
+    if (picture.planes.empty() &&
+        !(frame.native ? copyDecoded(picture, frame, context) : copyPlanes(picture, frame, context))) {
         return nullptr;
     }
     const DeviceCapabilities &capabilities = device_.capabilities();
@@ -267,7 +335,10 @@ VideoFramePass::open(const VideoFrame &frame, std::shared_ptr<const void> keep, 
         result.planes.push_back(surfaces.surface(image));
         return result;
         #else
-        return std::nullopt;
+        // Another device's stays where it is.
+        if (static_cast<const DecodedPicture *>(frame.native)->device() != device_.device()) {
+            return std::nullopt;
+        }
         #endif
     }
     if (frame.planeCount < 2 || frame.planeCount > kTextureCount) {
@@ -281,7 +352,7 @@ VideoFramePass::open(const VideoFrame &frame, std::shared_ptr<const void> keep, 
     }
     for (size_t index = 0; index < frame.planeCount; ++index) {
         const VideoPlane &plane = frame.planes[index];
-        if (plane.pixels) {
+        if (plane.pixels || frame.native) {
             const VkFormat format = videoPlaneFormat(plane);
             if (!device_.capabilities().supportsFormat(format, kCopyUsage) ||
                 !device_.capabilities().supportsLinearFiltering(format)) {

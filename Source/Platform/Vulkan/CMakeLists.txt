@@ -137,6 +137,7 @@ add_library(LightmorphVulkan STATIC
     "${CMAKE_CURRENT_LIST_DIR}/MeshDraw.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/CornerMask.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/BackdropCopy.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/VideoDecoding.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/VideoFramePass.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/BackdropLuma.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/SDF/SDFFieldPass.cpp"

@@ -175,7 +175,8 @@ Device::~Device() {
             commandPool_ = VK_NULL_HANDLE;
         }
         imageMemory_.destroy();
-        vkDestroyDevice(device_, nullptr);
+        videoDecoding_.reset();
+        deviceOwner_.reset();
         device_ = VK_NULL_HANDLE;
     }
     if (messenger_ != VK_NULL_HANDLE && instance_ != VK_NULL_HANDLE) {
@@ -187,10 +188,8 @@ Device::~Device() {
         }
         messenger_ = VK_NULL_HANDLE;
     }
-    if (instance_ != VK_NULL_HANDLE) {
-        vkDestroyInstance(instance_, nullptr);
-        instance_ = VK_NULL_HANDLE;
-    }
+    instanceOwner_.reset();
+    instance_ = VK_NULL_HANDLE;
 }
 
 bool Device::initialize(const Options &options) {
@@ -206,7 +205,13 @@ bool Device::initialize(const Options &options) {
     if (enumerateVersion) {
         uint32_t version = VK_API_VERSION_1_0;
         if (enumerateVersion(&version) == VK_SUCCESS) {
-            application.apiVersion = std::min(version, uint32_t(VK_API_VERSION_1_1));
+            #if defined(__ANDROID__)
+            const uint32_t newest = VK_API_VERSION_1_1;
+            #else
+            // What decoders of videos ask for.
+            const uint32_t newest = VK_API_VERSION_1_3;
+            #endif
+            application.apiVersion = std::min(version, newest);
         }
     }
 
@@ -329,6 +334,9 @@ bool Device::initialize(const Options &options) {
         LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateInstance failed");
         return false;
     }
+    instanceOwner_ = std::shared_ptr<const void>(instance_, [instance = instance_](const void *) {
+        vkDestroyInstance(instance, nullptr);
+    });
 
     if (enablesValidation_) {
         const auto createMessenger = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
@@ -594,15 +602,53 @@ bool Device::initialize(const Options &options) {
     }
     #endif
 
-    const float priority = 1.0f;
-    VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
-    queueInfo.queueFamilyIndex = queueFamilyIndex_;
-    queueInfo.queueCount = 1;
-    queueInfo.pQueuePriorities = &priority;
+    std::shared_ptr<VideoDecodingDevice> decoding;
+    if (application.apiVersion >= VK_API_VERSION_1_3 && properties.apiVersion >= VK_API_VERSION_1_3) {
+        decoding = supportedVideoDecoding(physicalDevice_, queueFamilyIndex_, deviceExtensions);
+    }
+    VkBaseOutStructure *lastDecodingFeatures = nullptr;
+    if (decoding) {
+        #if defined(_WIN32)
+        // Wine shares with others the memory of FFmpeg's pictures, which asks for it with nobody to share it with, and
+        // crashes without this. FFmpeg is not told of it, and shares nothing.
+        if (hasExtension(deviceExtensions, "VK_KHR_external_memory_win32")) {
+            enabledDeviceExtensions.push_back("VK_KHR_external_memory_win32");
+        }
+        #endif
+        enabledDeviceExtensions.insert(
+            enabledDeviceExtensions.end(), decoding->extensions.begin(), decoding->extensions.end()
+        );
+        lastDecodingFeatures = static_cast<VkBaseOutStructure *>(decoding->features.pNext);
+        while (lastDecodingFeatures->pNext) {
+            lastDecodingFeatures = lastDecodingFeatures->pNext;
+        }
+        lastDecodingFeatures->pNext = static_cast<VkBaseOutStructure *>(devicePNext);
+        devicePNext = decoding->features.pNext;
+        decoding->features.features = enabledFeatures;
+    }
+
+    std::vector<VideoDecodingDevice::Queues> queues{{queueFamilyIndex_, 1}};
+    if (decoding) {
+        queues.push_back(decoding->computing);
+        queues.push_back(decoding->decoding);
+    }
+    uint32_t mostQueues = 1;
+    for (const auto &family : queues) {
+        mostQueues = std::max(mostQueues, family.count);
+    }
+    const std::vector<float> priorities(mostQueues, 1.0f);
+    std::vector<VkDeviceQueueCreateInfo> queueInfos;
+    for (const auto &family : queues) {
+        VkDeviceQueueCreateInfo info{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+        info.queueFamilyIndex = family.family;
+        info.queueCount = family.count;
+        info.pQueuePriorities = priorities.data();
+        queueInfos.push_back(info);
+    }
 
     VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
-    deviceInfo.queueCreateInfoCount = 1;
-    deviceInfo.pQueueCreateInfos = &queueInfo;
+    deviceInfo.queueCreateInfoCount = static_cast<uint32_t>(queueInfos.size());
+    deviceInfo.pQueueCreateInfos = queueInfos.data();
     deviceInfo.enabledExtensionCount = static_cast<uint32_t>(enabledDeviceExtensions.size());
     deviceInfo.ppEnabledExtensionNames = enabledDeviceExtensions.data();
     deviceInfo.pEnabledFeatures = &enabledFeatures;
@@ -612,6 +658,20 @@ bool Device::initialize(const Options &options) {
         LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateDevice failed");
         return false;
     }
+    deviceOwner_ = std::shared_ptr<const void>(
+        device_, [device = device_, instance = instanceOwner_](const void *) mutable {
+            vkDestroyDevice(device, nullptr);
+            instance.reset();
+        }
+    );
+    if (decoding) {
+        lastDecodingFeatures->pNext = nullptr;
+        decoding->instance = instance_;
+        decoding->device = device_;
+        decoding->owner = deviceOwner_;
+        videoDecoding_ = std::move(decoding);
+    }
+    setVideoDecodingVulkanDevice(videoDecoding_);
     vkGetDeviceQueue(device_, queueFamilyIndex_, 0, &queue_);
     #if defined(__ANDROID__)
     if (exportsFences) {
@@ -858,6 +918,14 @@ uint64_t Device::submitCommands(
         submitInfo.signalSemaphoreCount = 1;
         submitInfo.pSignalSemaphores = &options.signalSemaphore;
     }
+    VkTimelineSemaphoreSubmitInfo values{VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
+    if (options.waitValue > 0 || options.signalValue > 0) {
+        values.waitSemaphoreValueCount = submitInfo.waitSemaphoreCount;
+        values.pWaitSemaphoreValues = &options.waitValue;
+        values.signalSemaphoreValueCount = submitInfo.signalSemaphoreCount;
+        values.pSignalSemaphoreValues = &options.signalValue;
+        submitInfo.pNext = &values;
+    }
 
     const VkResult submitResult = noting(vkQueueSubmit(queue_, 1, &submitInfo, fence));
     if (outResult) {
@@ -921,7 +989,7 @@ void Device::discardCommands(VkCommandBuffer commandBuffer) {
     }
 }
 
-bool Device::submitApart(const std::function<void(VkCommandBuffer)> &record, bool waits) {
+bool Device::submitApart(const std::function<void(VkCommandBuffer)> &record, const SubmissionOptions &options) {
     // Save active recording state so static uploads do not clobber an active frame buffer.
     VkCommandBuffer savedActive = activeCommandBuffer_;
     std::vector<StagedCleanup> savedCleanups = std::move(activeCleanups_);
@@ -935,8 +1003,6 @@ bool Device::submitApart(const std::function<void(VkCommandBuffer)> &record, boo
         return false;
     }
     record(cmd);
-    SubmissionOptions options;
-    options.waitForCompletion = waits;
     VkResult result = VK_SUCCESS;
     const uint64_t serial = submitCommands(cmd, options, &result);
 
@@ -1045,7 +1111,8 @@ bool Device::waitUntilIdle() {
     if (device_ == VK_NULL_HANDLE) {
         return true;
     }
-    const VkResult result = noting(vkDeviceWaitIdle(device_));
+    // Only its own: a decoder of videos can be giving work to the others.
+    const VkResult result = noting(vkQueueWaitIdle(queue_));
     while (!inFlight_.empty() || !activeCleanups_.empty()) {
         std::vector<InFlightSubmission> completed = std::move(inFlight_);
         inFlight_.clear();
