@@ -536,6 +536,14 @@ struct OpacityPairUniforms {
     float transparentAmount;
 };
 
+/// Where the texels of a video's picture come from (`lightmorph::VideoFrameDraw`).
+struct VideoFrameUniforms {
+    Float2 origin;
+    Float2 across;
+    Float2 down;
+    Float2 samples;
+};
+
 struct ChromaticAberrationUniforms {
     InputRegion input;
     /// The input surface's bounds in the pass's pixels (minX, minY, maxX, maxY).

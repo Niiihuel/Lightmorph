@@ -16,6 +16,8 @@ public:
     RasterStaging rasterStaging() const override { return RasterStaging::upload; }
     bool rasterize(const StagingTarget &target, const std::optional<lightmorph::Rect> &region, RenderContext &context) override;
     id<MTLTexture> standaloneTexture(CGSize targetPixelSize, RenderContext &context) override;
+    bool takesVideoFrame(id<MTLDevice> device) override;
+    rendering::SurfaceRef drawVideoFrame(uint32_t &width, uint32_t &height, RenderContext &context) override;
     void releaseTransientResources() override;
     void discardUnrenderedTextures() override;
     uint64_t retainedTextureBytes() const override;
@@ -30,6 +32,9 @@ private:
     static bool upload(const std::vector<uint8_t> &pixels, const StagingTarget &target);
     lightmorph::ImageContent &content_;
     std::vector<std::pair<id<MTLDevice>, id<MTLTexture>>> mipmappedTextures_;
+    /// The memory of the source's video frame as a texture, and the content's revision it is of.
+    id<MTLTexture> videoTexture_ = nil;
+    std::optional<uint64_t> videoRevision_;
     /// Whether the last whole-image rasterization had alpha 255 in every pixel; a region
     /// rasterization clears it.
     bool opaque_ = false;

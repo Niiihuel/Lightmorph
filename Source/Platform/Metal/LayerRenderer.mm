@@ -2696,6 +2696,22 @@ bool LayerRenderer::ContentExecution::rendersOpaque(const lightmorph::rendering:
     return rasterizer(content).rendersOpaque();
 }
 
+bool LayerRenderer::ContentExecution::takesVideoFrame(const lightmorph::rendering::ContentHandle &content) {
+    return rasterizer(content).takesVideoFrame(renderer_.device_);
+}
+
+lightmorph::rendering::SurfaceRef LayerRenderer::ContentExecution::drawVideoFrame(
+    const lightmorph::rendering::ContentHandle &content,
+    uint32_t &width,
+    uint32_t &height
+) {
+    if (!context_) {
+        return nullptr;
+    }
+    const PassAttributionScope attribution(RenderPassReason::content);
+    return rasterizer(content).drawVideoFrame(width, height, *context_);
+}
+
 lightmorph::rendering::SurfaceRef LayerRenderer::ContentExecution::standaloneSurface(
     const lightmorph::rendering::ContentHandle &content,
     lightmorph::Size targetPixelSize,

@@ -55,6 +55,8 @@ let package = Package(
                 .define("LIGHTMORPH_DEBUG", to: "1", .when(configuration: .debug)),
             ],
             linkerSettings: [
+                .linkedFramework("CoreVideo"),
+                .linkedFramework("IOSurface"),
                 .linkedFramework("Metal"),
                 .linkedFramework("QuartzCore"),
             ]

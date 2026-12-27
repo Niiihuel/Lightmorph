@@ -107,6 +107,7 @@ static NSString *const meshDrawFragment = @"meshDrawFragment";
 static NSString *const layerShadowMeshVertex = @"layerShadowMeshVertex";
 static NSString *const layerShadowMeshCompositeFragment = @"layerShadowMeshCompositeFragment";
 static NSString *const layerShadowCompositeFragment = @"layerShadowCompositeFragment";
+static NSString *const videoFrameFragment = @"videoFrameFragment";
 } // namespace shaderFunction
 
 inline std::string description(NSError *error) {

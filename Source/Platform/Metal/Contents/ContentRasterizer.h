@@ -105,6 +105,11 @@ public:
     }
     virtual lightmorph::ContentEncoding encoding(double scale, id<MTLDevice> device) { return lightmorph::colorEncoding(); }
     virtual id<MTLTexture> standaloneTexture(CGSize targetPixelSize, RenderContext &context) { return nil; }
+    /// Whether the content is a frame of a video that `device` can read where its decoder left it
+    /// (`rendering::ContentBackend::takesVideoFrame`).
+    virtual bool takesVideoFrame(id<MTLDevice> device) { return false; }
+    /// The surface of that frame (`rendering::ContentBackend::drawVideoFrame`).
+    virtual rendering::SurfaceRef drawVideoFrame(uint32_t &width, uint32_t &height, RenderContext &context) { return nullptr; }
     virtual bool isImageContent() const { return model().isImageContent(); }
     /// Whether every texel of the last rasterization in the atlas or a dedicated texture has alpha 1,
     /// so a composite of it at opacity 1 may skip blending. False unless the rasterizer has

@@ -508,6 +508,8 @@ private:
         bool rendersRegions(const lightmorph::rendering::ContentHandle &content) override;
         lightmorph::RenderState preparationState(const lightmorph::rendering::ContentHandle &content) override;
         bool rendersOpaque(const lightmorph::rendering::ContentHandle &content) override;
+        bool takesVideoFrame(const lightmorph::rendering::ContentHandle &content) override;
+        lightmorph::rendering::SurfaceRef drawVideoFrame(const lightmorph::rendering::ContentHandle &content, uint32_t &width, uint32_t &height) override;
         lightmorph::rendering::SurfaceRef standaloneSurface(const lightmorph::rendering::ContentHandle &content, lightmorph::Size targetPixelSize, const lightmorph::RenderContext &context) override;
         lightmorph::rendering::SurfaceRef acquireContentSurface(size_t width, size_t height, lightmorph::PixelFormat format) override;
         bool drawEncodedContent(const lightmorph::rendering::ContentHandle &content, const lightmorph::rendering::EncodedContentDraw &draw) override;

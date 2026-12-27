@@ -4,6 +4,12 @@
 //
 
 #include "Metal/Contents/ImageContent.h"
+#import <CoreVideo/CoreVideo.h>
+#import <IOSurface/IOSurfaceRef.h>
+#include "Metal/Filters/FilterPassEncoding.h"
+#include "Metal/ShaderResources.h"
+#include "Metal/Shaders/ShaderTypes.h"
+#include "Scene/VideoFrame.h"
 #include <cmath>
 #include <algorithm>
 
@@ -129,6 +135,70 @@ id<MTLTexture> ImageContent::standaloneTexture(CGSize targetPixelSize, RenderCon
 
     mipmappedTextures_.push_back({device, mipTexture});
     return mipTexture;
+}
+
+bool ImageContent::takesVideoFrame(id<MTLDevice> device) {
+    const VideoFrame *frame = content_.source() ? content_.source()->videoFrame() : nullptr;
+    if (videoRevision_ == content_.revision()) {
+        return videoTexture_ != nil;
+    }
+    videoRevision_ = content_.revision();
+    videoTexture_ = nil;
+    const auto buffer = frame ? static_cast<CVPixelBufferRef>(frame->native) : nullptr;
+    IOSurfaceRef surface = buffer ? CVPixelBufferGetIOSurface(buffer) : nullptr;
+    // shortcut: only pictures that are already in red, green and blue. Reading the planes of the decoder saves
+    // the system converting them, and needs the shader of the Vulkan backend.
+    if (surface && CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA) {
+        MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                                                                              width:frame->width
+                                                                                             height:frame->height
+                                                                                          mipmapped:NO];
+        descriptor.usage = MTLTextureUsageShaderRead;
+        videoTexture_ = [device newTextureWithDescriptor:descriptor iosurface:surface plane:0];
+    }
+    return videoTexture_ != nil;
+}
+
+rendering::SurfaceRef ImageContent::drawVideoFrame(uint32_t &width, uint32_t &height, RenderContext &context) {
+    if (!takesVideoFrame(context.device) || !context.currentCommandBuffer) {
+        return nullptr;
+    }
+    // The decoder writes another picture there once nothing holds this one.
+    const std::shared_ptr<const ImageSource> source = content_.source();
+    [context.currentCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer>) {
+      (void)source;
+    }];
+    const VideoFrame &frame = *source->videoFrame();
+    const VideoFrameDraw draw = videoFrameDraw(frame, width, height);
+    if (frame.turns == 0 && width == frame.width && height == frame.height) {
+        return context.surface(videoTexture_);
+    }
+    ShaderResources *resources = context.shaderResources.get();
+    id<MTLRenderPipelineState> pipeline =
+        resources ? resources->fullScreenPipeline(shaderFunction::videoFrameFragment, MTLPixelFormatBGRA8Unorm) : nil;
+    const rendering::SurfaceRef target = pipeline
+        ? context.acquireSurface(
+              width, height, MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead, {.exactDimensions = true}
+          )
+        : nullptr;
+    if (!target) {
+        return nullptr;
+    }
+    shader::VideoFrameUniforms uniforms;
+    uniforms.origin = simd_make_float2(draw.origin[0], draw.origin[1]);
+    uniforms.across = simd_make_float2(draw.across[0], draw.across[1]);
+    uniforms.down = simd_make_float2(draw.down[0], draw.down[1]);
+    uniforms.samples = simd_make_float2(draw.samples[0], draw.samples[1]);
+    encodeFullScreenPass(
+        {.pipeline = pipeline,
+         .target = texture(target),
+         .textures = {videoTexture_},
+         .sampler = resources->sampler(false),
+         .uniforms = &uniforms,
+         .uniformsLength = sizeof(uniforms)},
+        context.fullScreenQuadBuffer, context.currentCommandBuffer, context.frameMetrics.get()
+    );
+    return target;
 }
 
 void ImageContent::releaseTransientResources() {
