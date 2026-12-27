@@ -86,5 +86,6 @@ void registerFrameEncoderTests(std::vector<NamedSuiteCase> &cases);
 void registerDeclarationAuditTests(std::vector<NamedSuiteCase> &cases);
 void registerRendererTests(std::vector<NamedSuiteCase> &cases);
 void registerEncodedContentTests(std::vector<NamedSuiteCase> &cases);
+void registerVideoFrameTests(std::vector<NamedSuiteCase> &cases);
 
 } // namespace lightmorphtest

@@ -9,7 +9,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(lightmorph_webgl_shader_embedder "${PROJECT_SOURCE_DIR}/Scripts/embed-shaders.py")
 set(lightmorph_webgl_shader_inputs "")
 set(lightmorph_webgl_shader_pairs "")
-foreach(shader Common RoundedClipCoverage Sampling AnalyticImage ColorOperation Composite ShadowComposite CompositeColorMatrix CompositeGradient CompositeMask SDFElement SDFEffect CompositeSDFEffect SDFField Projection MeshDraw CornerMask Filters Blur BackdropCopy BackdropLuma VariableBlur Glass Mipmap)
+foreach(shader Common RoundedClipCoverage Sampling AnalyticImage ColorOperation Composite ShadowComposite CompositeColorMatrix CompositeGradient CompositeMask SDFElement SDFEffect CompositeSDFEffect SDFField Projection MeshDraw CornerMask Filters Blur BackdropCopy BackdropLuma VariableBlur Glass Mipmap VideoFrame)
     set(path "${CMAKE_CURRENT_SOURCE_DIR}/Shaders/${shader}.glsl")
     list(APPEND lightmorph_webgl_shader_inputs "${path}")
     list(APPEND lightmorph_webgl_shader_pairs "k${shader}Shader=${path}")
@@ -40,6 +40,7 @@ add_library(LightmorphWebGL STATIC
     RenderOutput.cpp
     Readback.cpp
     MipmapGenerator.cpp
+    VideoFramePass.cpp
     FrameEncoder.cpp
     Composite.cpp
     Projection.cpp

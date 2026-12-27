@@ -34,6 +34,8 @@ public:
 
     /// A new texture, or null when the format or size cannot be allocated (reported).
     static std::shared_ptr<Texture> create(const Descriptor &descriptor);
+    /// A texture that `uploadElement` gives its storage, which browsers fill fastest that way.
+    static std::shared_ptr<Texture> createForElement(uint32_t width, uint32_t height);
     /// The canvas's drawing buffer, framebuffer 0, at `width` × `height`: a render target and copy
     /// destination that cannot be sampled.
     static std::shared_ptr<Texture> defaultFramebuffer(uint32_t width, uint32_t height, TextureFormat format);
@@ -73,6 +75,9 @@ public:
     void upload(uint32_t level, uint32_t x, uint32_t y, uint32_t width, uint32_t height, const void *bytes);
     /// Writes BGRA8 bytes into a region of level 0 of an RGBA8 texture now, swizzled.
     void uploadBGRA8(uint32_t x, uint32_t y, uint32_t width, uint32_t height, const uint8_t *bytes);
+    /// Copies what an element of the page shows, at its place in `globalThis.lightmorphVideos`, into a texture
+    /// that was made for one of its size. False when the browser does not give it.
+    bool uploadElement(int element);
     /// Records a read or write of this texture's root storage when pass declaration auditing is active.
     void recordRead() const;
     void recordWrite() const;

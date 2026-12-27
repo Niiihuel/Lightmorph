@@ -1236,6 +1236,18 @@ public:
         return rasterizer(content).rendersOpaque();
     }
 
+    bool takesVideoFrame(const ContentHandle &content) override {
+        ContentRasterizer &video = rasterizer(content);
+        VideoPicture *picture = video.videoPicture();
+        return picture && renderer_.videoFrames_.takes(*picture, *video.videoFrame());
+    }
+
+    SurfaceRef drawVideoFrame(const ContentHandle &content, uint32_t &width, uint32_t &height) override {
+        ContentRasterizer &video = rasterizer(content);
+        VideoPicture *picture = video.videoPicture();
+        return picture ? renderer_.videoFrames_.draw(*picture, *video.videoFrame(), width, height) : nullptr;
+    }
+
     bool providesStandaloneSurfaces() const override {
         return false;
     }
@@ -1810,6 +1822,7 @@ LayerRenderer::LayerRenderer(std::shared_ptr<Device> device)
       composites_(*device_),
       projections_(*device_),
       meshes_(*device_),
+      videoFrames_(encoder_, surfaces_),
       cornerMasks_(*device_),
       filters_(*device_),
       blurs_(*device_),
@@ -1866,6 +1879,7 @@ void LayerRenderer::prepareAsync(TextureFormat format, std::function<void(bool)>
     composites_.prepareAsync(preparation);
     cornerMasks_.prepareAsync(preparation);
     encoder_.mipmaps().prepareAsync(preparation);
+    videoFrames_.prepareAsync(preparation);
     projections_.prepareAsync(preparation);
     meshes_.prepareAsync(preparation);
     backdropCopies_.prepareAsync(preparation);
@@ -1889,6 +1903,7 @@ void LayerRenderer::prepareAsync(TextureFormat format, std::function<void(bool)>
 
 void LayerRenderer::trimIdleResources() {
     device_->makeCurrent();
+    videoFrames_.purge();
     pool_.purge();
 }
 
@@ -1901,6 +1916,7 @@ void LayerRenderer::rootLayerDidChange() {
     frameBuilder_.rasterCache().clear();
     frameBuilder_.sdfStates().clear();
     frameBuilder_.sdfSurfaceCache().clear();
+    videoFrames_.purge();
     pool_.purge();
     rasterizers_.clear();
 }
@@ -1979,6 +1995,7 @@ uint64_t LayerRenderer::ownedSurfaceBytes() {
     uint64_t bytes = frameTargetTexture_ ? frameTargetTexture_->allocatedBytes() : 0;
     bytes += frameBuilder_.rasterCache().bytes();
     bytes += frameBuilder_.sdfSurfaceCache().bytes();
+    bytes += videoFrames_.bytes();
     return bytes;
 }
 
@@ -2317,6 +2334,7 @@ void LayerRenderer::finishFrame() {
     frameBuilder_.releaseBackdropBuffers();
     scene_.finishBackdropUpdate();
     scene_.releaseFrame();
+    videoFrames_.endFrame();
     pool_.setFrameMetrics(nullptr);
     const uint64_t frameBytes = frameTargetTexture_ ? frameTargetTexture_->allocatedBytes() : 0;
     const TexturePool::EndFrameStatistics cleanup =

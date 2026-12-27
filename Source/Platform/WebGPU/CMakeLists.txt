@@ -10,7 +10,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(lightmorph_webgpu_shader_embedder "${PROJECT_SOURCE_DIR}/Scripts/embed-shaders.py")
 set(lightmorph_webgpu_shader_inputs "")
 set(lightmorph_webgpu_shader_pairs "")
-foreach(shader RoundedClipCoverage Sampling AnalyticImage ColorOperation Composite ShadowComposite CompositeColorMatrix CompositeGradient CompositeMask Projection MeshDraw CornerMask Filters Blur BackdropCopy BackdropLuma VariableBlur SDFElement Glass SDFEffect SDFField CompositeSDFEffect PathField Mipmap)
+foreach(shader RoundedClipCoverage Sampling AnalyticImage ColorOperation Composite ShadowComposite CompositeColorMatrix CompositeGradient CompositeMask Projection MeshDraw CornerMask Filters Blur BackdropCopy BackdropLuma VariableBlur SDFElement Glass SDFEffect SDFField CompositeSDFEffect PathField Mipmap VideoFrame)
     set(path "${CMAKE_CURRENT_SOURCE_DIR}/Shaders/${shader}.wgsl")
     list(APPEND lightmorph_webgpu_shader_inputs "${path}")
     list(APPEND lightmorph_webgpu_shader_pairs "k${shader}Shader=${path}")
@@ -51,6 +51,7 @@ add_library(LightmorphWebGPU STATIC
     TexturePool.cpp
     SurfaceTable.cpp
     MipmapGenerator.cpp
+    VideoFramePass.cpp
     FrameEncoder.cpp
     Readback.cpp
     RenderOutput.cpp

@@ -153,8 +153,23 @@ public:
         return true;
     }
 
+    const VideoFrame *videoFrame() const override {
+        const VideoFrame *frame = content_.source() ? content_.source()->videoFrame() : nullptr;
+        return frame && frame->element >= 0 ? frame : nullptr;
+    }
+
+    VideoPicture *videoPicture() override {
+        if (pictureRevision_ != content_.revision()) {
+            pictureRevision_ = content_.revision();
+            picture_ = {};
+        }
+        return videoFrame() ? &picture_ : nullptr;
+    }
+
 private:
     lightmorph::ImageContent &content_;
+    VideoPicture picture_;
+    std::optional<uint64_t> pictureRevision_;
     bool opaque_ = false;
     std::optional<uint64_t> rasterizedRevision_;
 };

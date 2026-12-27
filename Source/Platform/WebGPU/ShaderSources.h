@@ -34,5 +34,6 @@ extern const char *const kSDFFieldShader;
 extern const char *const kCompositeSDFEffectShader;
 extern const char *const kPathFieldShader;
 extern const char *const kMipmapShader;
+extern const char *const kVideoFrameShader;
 
 } // namespace lightmorph::webgpu

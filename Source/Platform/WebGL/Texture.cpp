@@ -6,8 +6,27 @@
 #include "WebGL/Texture.h"
 #include "Diagnostics/Diagnostics.h"
 #include "WebGL/StateCache.h"
+#include <emscripten/em_js.h>
 #include <algorithm>
 #include <atomic>
+
+// clang-format off
+EM_JS_DEPS(lightmorph_webgl_video, "$GL");
+
+// Copies what a video shows to the texture bound to the active unit. 0 when the browser does not give it.
+EM_JS(int, lightmorph_webgl_copy_video, (int index), {
+    var element = (globalThis["lightmorphVideos"] || [])[index];
+    if (!element) {
+        return 0;
+    }
+    try {
+        GLctx.texImage2D(GLctx.TEXTURE_2D, 0, GLctx.RGBA8, GLctx.RGBA, GLctx.UNSIGNED_BYTE, element);
+        return 1;
+    } catch (error) {
+        return 0;
+    }
+});
+// clang-format on
 
 namespace lightmorph::webgl {
 
@@ -96,6 +115,25 @@ std::shared_ptr<Texture> Texture::create(const Descriptor &descriptor) {
     result->maxLevel_ = 1000;
     result->framebuffers_.assign(descriptor.mipLevelCount, 0);
     return result;
+}
+
+std::shared_ptr<Texture> Texture::createForElement(uint32_t width, uint32_t height) {
+    std::shared_ptr<Texture> result(new Texture());
+    glGenTextures(1, &result->texture_);
+    if (!result->texture_) {
+        return nullptr;
+    }
+    result->width_ = width;
+    result->height_ = height;
+    result->format_ = TextureFormat::RGBA8;
+    result->usage_ = kTextureUsageSampled | kTextureUsageCopyDestination;
+    return result;
+}
+
+bool Texture::uploadElement(int element) {
+    recordWrite();
+    bindForUpload(texture_);
+    return lightmorph_webgl_copy_video(element) != 0;
 }
 
 std::shared_ptr<Texture> Texture::defaultFramebuffer(uint32_t width, uint32_t height, TextureFormat format) {

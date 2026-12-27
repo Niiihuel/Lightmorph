@@ -28,6 +28,7 @@
 #include "WebGL/SurfaceTable.h"
 #include "WebGL/TexturePool.h"
 #include "WebGL/UploadArena.h"
+#include "WebGL/VideoFramePass.h"
 #include <functional>
 #include <map>
 #include <memory>
@@ -176,6 +177,7 @@ private:
     CompositePrograms composites_;
     ProjectionPrograms projections_;
     MeshPrograms meshes_;
+    VideoFramePass videoFrames_;
     CornerMaskPrograms cornerMasks_;
     FilterPrograms filters_;
     BlurPrograms blurs_;

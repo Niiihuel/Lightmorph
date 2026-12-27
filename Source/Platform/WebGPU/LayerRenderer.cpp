@@ -1059,6 +1059,18 @@ public:
     RenderState preparationState(const ContentHandle &content) override { return rasterizer(content).preparationState(); }
     bool rendersOpaque(const ContentHandle &content) override { return rasterizer(content).rendersOpaque(); }
 
+    bool takesVideoFrame(const ContentHandle &content) override {
+        ContentRasterizer &video = rasterizer(content);
+        VideoPicture *picture = video.videoPicture();
+        return picture && renderer_.videoFrames_.takes(*picture, *video.videoFrame());
+    }
+
+    SurfaceRef drawVideoFrame(const ContentHandle &content, uint32_t &width, uint32_t &height) override {
+        ContentRasterizer &video = rasterizer(content);
+        VideoPicture *picture = video.videoPicture();
+        return picture ? renderer_.videoFrames_.draw(*picture, *video.videoFrame(), width, height) : nullptr;
+    }
+
     bool providesStandaloneSurfaces() const override { return false; }
 
     SurfaceRef standaloneSurface(const ContentHandle &, Size, const RenderContext &) override { return nullptr; }
@@ -1580,6 +1592,7 @@ LayerRenderer::LayerRenderer(std::shared_ptr<Device> device)
       composites_(device_->device()),
       projections_(device_->device()),
       meshes_(device_->device()),
+      videoFrames_(device_->device(), device_->queue(), encoder_, surfaces_),
       cornerMasks_(device_->device()),
       filters_(device_->device()),
       blurs_(device_->device()),
@@ -1664,6 +1677,7 @@ void LayerRenderer::prepareAsync(WGPUTextureFormat format, std::function<void(bo
     }
 
     backdropLuma_.prepareAsync(preparation);
+    videoFrames_.prepareAsync(preparation);
     pathFields_.prepareAsync(WGPUTextureFormat_BGRA8Unorm, preparation);
     pathFields_.prepareAsync(WGPUTextureFormat_RGBA16Float, preparation);
     if (capabilities.unorm16Formats) {
@@ -1690,6 +1704,7 @@ void LayerRenderer::trimIdleResources() {
     glass_.bindGroups().purge();
     sdfFields_.bindGroups().purge();
     encoder_.mipmaps().bindGroups().purge();
+    videoFrames_.purge();
     pool_.purge();
 }
 
@@ -1774,6 +1789,7 @@ uint64_t LayerRenderer::ownedSurfaceBytes() {
     uint64_t bytes = frameTargetTexture_ ? frameTargetTexture_->allocatedBytes() : 0;
     bytes += frameBuilder_.rasterCache().bytes();
     bytes += frameBuilder_.sdfSurfaceCache().bytes();
+    bytes += videoFrames_.bytes();
     return bytes;
 }
 
@@ -2095,6 +2111,7 @@ void LayerRenderer::finishFrame() {
     frameBuilder_.releaseBackdropBuffers();
     scene_.finishBackdropUpdate();
     scene_.releaseFrame();
+    videoFrames_.endFrame();
     composites_.bindGroups().endFrame();
     cornerMasks_.bindGroups().endFrame();
     filters_.bindGroups().endFrame();

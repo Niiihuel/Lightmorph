@@ -7,6 +7,7 @@
 
 #include "Path/PathSegmentCache.h"
 #include "Scene/LayerContent.h"
+#include "WebGPU/VideoFramePass.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -45,6 +46,10 @@ public:
     virtual bool rendersRegions() const { return false; }
     /// Whether its last raster was opaque at every pixel (`ContentBackend::rendersOpaque`).
     virtual bool rendersOpaque() const { return false; }
+    /// The picture of the frame of a video the content is (`ContentBackend::takesVideoFrame`), or null.
+    virtual VideoPicture *videoPicture() { return nullptr; }
+    /// That frame.
+    virtual const VideoFrame *videoFrame() const { return nullptr; }
     /// Whether the last raster is what the content still draws: another layer that shows the same image
     /// keeps it. False unless the rasterizer keeps account of it.
     virtual bool rasterIsCurrent() const { return false; }

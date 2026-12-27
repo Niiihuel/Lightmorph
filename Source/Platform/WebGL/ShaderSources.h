@@ -33,5 +33,6 @@ extern const char *const kBackdropLumaShader;
 extern const char *const kVariableBlurShader;
 extern const char *const kGlassShader;
 extern const char *const kMipmapShader;
+extern const char *const kVideoFrameShader;
 
 } // namespace lightmorph::webgl

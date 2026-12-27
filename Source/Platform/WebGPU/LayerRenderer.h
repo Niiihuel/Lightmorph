@@ -29,6 +29,7 @@
 #include "WebGPU/SurfaceTable.h"
 #include "WebGPU/TexturePool.h"
 #include "WebGPU/UploadArena.h"
+#include "WebGPU/VideoFramePass.h"
 #include <functional>
 #include <map>
 #include <memory>
@@ -156,6 +157,7 @@ private:
     CompositePipelines composites_;
     ProjectionPipelines projections_;
     MeshPipelines meshes_;
+    VideoFramePass videoFrames_;
     CornerMaskPipelines cornerMasks_;
     FilterPipelines filters_;
     BlurPipelines blurs_;

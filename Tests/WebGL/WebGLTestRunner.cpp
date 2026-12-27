@@ -180,6 +180,7 @@ int main() {
     lightmorphtest::registerDeclarationAuditTests(cases);
     lightmorphtest::registerRendererTests(cases);
     lightmorphtest::registerEncodedContentTests(cases);
+    lightmorphtest::registerVideoFrameTests(cases);
 
     for (const lightmorphtest::NamedSuiteCase &test : cases) {
         beginTest(test.suite, test.name);

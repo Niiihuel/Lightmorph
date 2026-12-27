@@ -340,6 +340,7 @@ if(LIGHTMORPH_WEBGL)
             Tests/WebGL/DeclarationAuditTests.cpp
             Tests/WebGL/RendererTests.cpp
             Tests/WebGL/EncodedContentTests.cpp
+            Tests/WebGL/VideoFrameTests.cpp
         )
         target_link_libraries(LightmorphWebGLTests PRIVATE LightmorphWebGL LightmorphTestSupport)
         set_target_properties(LightmorphWebGLTests PROPERTIES SUFFIX ".html" CXX_EXTENSIONS OFF)
