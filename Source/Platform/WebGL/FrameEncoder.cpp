@@ -202,6 +202,9 @@ void blitRegion(
     const GLint dx0 = static_cast<GLint>(destinationX);
     const GLint dx1 = static_cast<GLint>(destinationX + width);
     if (destination.isDefaultFramebuffer()) {
+        // WebKit loses this binding when it shows a frame, while the cache and the context's own state still
+        // have it: the copy would fail.
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, source.framebuffer(0));
         // The drawing buffer is bottom-up: Lightmorph's row y is its row height − 1 − y.
         const GLint top = static_cast<GLint>(destination.height()) - static_cast<GLint>(destinationY);
         glBlitFramebuffer(x0, y0, x1, y1, dx0, top, dx1, top - static_cast<GLint>(height), GL_COLOR_BUFFER_BIT, GL_NEAREST);

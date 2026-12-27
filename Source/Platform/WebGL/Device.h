@@ -51,12 +51,15 @@ struct DeviceCapabilities {
 
 /// How the host asks for its context (`emscripten_webgl_create_context`'s attributes). Lightmorph draws into
 /// a frame target of its own and copies it to the canvas once per frame, so the drawing buffer needs no
-/// depth, stencil, antialiasing or preservation.
+/// depth, stencil or antialiasing.
 struct ContextOptions {
     /// The canvas's alpha: false when the canvas is opaque over the page.
     bool alpha = true;
     /// Prefer a high-performance GPU on systems with two.
     bool highPerformance = true;
+    /// Keep the canvas's drawing buffer after it is shown. WebKit can show it again, already cleared, while no
+    /// frame is drawn. Elsewhere it may only cost a copy.
+    bool preservesDrawingBuffer = false;
 };
 
 /// A WebGL 2 context a renderer executes on. WebGL 1 is not supported: a browser without WebGL 2 gets

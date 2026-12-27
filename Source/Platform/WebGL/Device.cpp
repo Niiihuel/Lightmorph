@@ -54,7 +54,7 @@ std::unique_ptr<Device> Device::create(const char *selector, ContextOptions opti
     attributes.antialias = false;
     attributes.depth = false;
     attributes.stencil = false;
-    attributes.preserveDrawingBuffer = false;
+    attributes.preserveDrawingBuffer = options.preservesDrawingBuffer;
     attributes.powerPreference = options.highPerformance ? EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE : EM_WEBGL_POWER_PREFERENCE_DEFAULT;
     // Extensions are enabled one by one (`readCapabilities`), so the context carries only those it uses.
     attributes.enableExtensionsByDefault = false;
