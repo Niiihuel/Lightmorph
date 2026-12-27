@@ -6,7 +6,7 @@
 // Frames of videos on Metal, read from the pixel buffers their decoder wrote.
 
 #import "PlatformTests/LightmorphTestSupport.h"
-#import <CoreVideo/CoreVideo.h>
+#include <CoreVideo/CoreVideo.h>
 #include "Metal/LayerRenderer.h"
 #include "Scene/ImageContent.h"
 #include "Support/VideoFrames.h"

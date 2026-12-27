@@ -4,8 +4,8 @@
 //
 
 #include "Metal/Contents/ImageContent.h"
-#import <CoreVideo/CoreVideo.h>
-#import <IOSurface/IOSurfaceRef.h>
+#include <CoreVideo/CoreVideo.h>
+#include <IOSurface/IOSurfaceRef.h>
 #include "Metal/Filters/FilterPassEncoding.h"
 #include "Metal/ShaderResources.h"
 #include "Metal/Shaders/ShaderTypes.h"
