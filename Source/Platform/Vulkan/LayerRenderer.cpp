@@ -1840,6 +1840,18 @@ public:
         );
     }
 
+    bool takesVideoFrame(const ContentHandle &content) override {
+        ContentContext context = renderer_.contentContext();
+        return rasterizer(content).takesVideoFrame(renderer_.videoFrames_, context);
+    }
+
+    SurfaceRef drawVideoFrame(const ContentHandle &content, uint32_t &width, uint32_t &height) override {
+        ContentContext context = renderer_.contentContext();
+        return rasterizer(content).drawVideoFrame(
+            renderer_.videoFrames_, width, height, renderer_.descriptors_, context
+        );
+    }
+
     void retireSurface(const SurfaceRef &) override {}
 
     void traceAtlasRefresh(
@@ -2389,6 +2401,7 @@ LayerRenderer::LayerRenderer(std::shared_ptr<Device> device)
       filters_(*device_, encoder_),
       blurs_(*device_, encoder_),
       backdropCopies_(*device_, encoder_),
+      videoFrames_(*device_, encoder_),
       backdropLuma_(*device_),
       variableBlurs_(*device_, encoder_),
       glass_(*device_, encoder_),
@@ -2497,6 +2510,7 @@ bool LayerRenderer::prepare(VkFormat format) {
 
 void LayerRenderer::trimIdleResources() {
     pool_.purge();
+    videoFrames_.purge();
     uploads_.purge();
     scratch_.purge();
     // The images are destroyed with the submissions that used them, and leave their memory empty.
@@ -2507,6 +2521,7 @@ void LayerRenderer::trimIdleResources() {
 void LayerRenderer::releaseTransientResources() {
     frameBuilder_.discardBackdropBuffers();
     pool_.purge();
+    videoFrames_.purge();
     frameTarget_.reset();
     frameTargetImage_.reset();
     ++frameTargetGeneration_;
@@ -2552,6 +2567,7 @@ void LayerRenderer::rootLayerDidChange() {
     frameBuilder_.sdfSurfaceCache().clear();
     pool_.purge();
     rasterizers_.clear();
+    videoFrames_.purge();
 }
 
 void LayerRenderer::layerDidChange(Layer &changed, LayerChange change) {
@@ -2960,6 +2976,7 @@ uint64_t LayerRenderer::ownedSurfaceBytes() {
             }
         }
     }
+    total += videoFrames_.bytes();
     total += frameBuilder_.rasterCache().bytes();
     total += frameBuilder_.sdfSurfaceCache().bytes();
     for (const auto &[content, entry] : rasterizers_) {
@@ -3365,6 +3382,7 @@ bool LayerRenderer::renderFrame() {
 
     descriptors_.endFrame();
     uploads_.endFrame();
+    videoFrames_.endFrame();
     scratch_.endFrame();
     finishFrame();
 

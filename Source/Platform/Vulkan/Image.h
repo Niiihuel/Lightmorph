@@ -11,6 +11,10 @@
 #include <memory>
 #include <vector>
 
+namespace lightmorph {
+struct VideoPlane;
+} // namespace lightmorph
+
 namespace lightmorph::vulkan {
 
 /// Owns or views a 2D `VkImage`, tracking per-mip layouts and retiring native handles via `Device`.
@@ -31,6 +35,8 @@ public:
         VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
         VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
         VkAccessFlags access = 0;
+        /// The queues outside of Vulkan that have what it holds, until the first barrier takes it from them.
+        uint32_t owner = VK_QUEUE_FAMILY_IGNORED;
     };
 
     static std::shared_ptr<Image> create(Device &device, const Descriptor &descriptor);
@@ -43,6 +49,11 @@ public:
         const Descriptor &descriptor,
         VkImageLayout initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
     );
+
+    /// Makes an image over a plane of a DMA buffer, which `keep` holds open while the GPU reads it. Null when
+    /// this device cannot read it: the buffer of another, or a layout it does not know.
+    static std::shared_ptr<Image>
+    importBuffer(Device &device, const VideoPlane &plane, std::shared_ptr<const void> keep);
 
     /// Creates a subset `VkImageView` over `[0, mipLevelCount)` sharing `source->root()`'s identity.
     static std::shared_ptr<Image> leadingLevels(const std::shared_ptr<Image> &source, uint32_t mipLevelCount);
@@ -63,6 +74,9 @@ public:
 
     Image *root() { return root_; }
     const Image *root() const { return root_; }
+
+    /// The queues that draw with it.
+    uint32_t queueFamily() const { return device_->queueFamilyIndex(); }
 
     uint32_t width() const { return descriptor_.width; }
     uint32_t height() const { return descriptor_.height; }
@@ -100,6 +114,9 @@ private:
     bool ownsImage_ = false;
     bool ownsView_ = false;
     std::shared_ptr<Image> parent_;
+    /// What an imported image is made of.
+    VkDeviceMemory importedMemory_ = VK_NULL_HANDLE;
+    std::shared_ptr<const void> imported_;
     Image *root_ = nullptr;
 };
 

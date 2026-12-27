@@ -102,6 +102,7 @@ add_library(LightmorphCore STATIC
     Source/Core/Scene/LayerContent.cpp
     Source/Core/Scene/EncodedContent.cpp
     Source/Core/Scene/InterpolatedContent.cpp
+    Source/Core/Scene/VideoFrame.cpp
     Source/Core/Path/Path.cpp
     Source/Core/Path/PathGeometry.cpp
     Source/Core/Path/PathStroke.cpp
@@ -165,6 +166,7 @@ if(BUILD_TESTING)
     lightmorph_add_native_test(BackdropCaptureTests Tests/Native/Rendering/BackdropCaptureTests.cpp)
     lightmorph_add_native_test(SDFFieldTests Tests/Native/Scene/SDFFieldTests.cpp)
     lightmorph_add_native_test(InterpolatedContentTests Tests/Native/Scene/InterpolatedContentTests.cpp)
+    lightmorph_add_native_test(VideoFrameTests Tests/Native/Scene/VideoFrameTests.cpp)
     lightmorph_add_native_test(MeshTransformTests Tests/Native/Scene/MeshTransformTests.cpp)
     lightmorph_add_native_test(MeshSubdivisionTests Tests/Native/Scene/MeshSubdivisionTests.cpp)
     lightmorph_add_native_test(SceneCompositionTests Tests/Native/Rendering/SceneCompositionTests.cpp)
@@ -252,7 +254,7 @@ if(LIGHTMORPH_VULKAN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/Tests/VulkanGPU/Shaders/EncodedContentTest.frag"
             VERBATIM
         )
-        set(LIGHTMORPH_VULKAN_TEST_TOPICS Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent Damage)
+        set(LIGHTMORPH_VULKAN_TEST_TOPICS Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent VideoFrame Damage)
         if(NOT ANDROID)
             # Its windows are headless surfaces, and Android's output takes an ANativeWindow.
             list(APPEND LIGHTMORPH_VULKAN_TEST_TOPICS Window)

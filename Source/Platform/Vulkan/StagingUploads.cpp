@@ -7,6 +7,7 @@
 #include "Vulkan/FrameEncoder.h"
 #include "Vulkan/SurfaceTable.h"
 #include <algorithm>
+#include <cstring>
 
 namespace lightmorph::vulkan {
 
@@ -22,19 +23,29 @@ std::optional<StagingUploads::StagedCopy> StagingUploads::stage(
     const rendering::SurfaceRef &destination,
     uint32_t destinationX,
     uint32_t destinationY,
-    uint32_t mipLevel
+    uint32_t mipLevel,
+    size_t bytesPerRow
 ) {
     if (!bytes || width == 0 || height == 0 || texelBytes == 0 || !destination) {
         return std::nullopt;
     }
-    const size_t byteCount = size_t(width) * size_t(height) * size_t(texelBytes);
+    const size_t packedRow = size_t(width) * size_t(texelBytes);
+    const size_t byteCount = packedRow * size_t(height);
+    const bool packed = bytesPerRow == 0 || bytesPerRow == packedRow;
     const size_t alignment = std::max<size_t>(
         device_.capabilities().optimalBufferCopyOffsetAlignment,
         std::max<size_t>(4, texelBytes)
     );
-    const BufferAllocation slice = arena_.allocate(bytes, byteCount, alignment);
-    if (!slice) {
+    const BufferAllocation slice = arena_.allocate(packed ? bytes : nullptr, byteCount, alignment);
+    if (!slice || (!packed && !slice.mapped)) {
         return std::nullopt;
+    }
+    for (size_t row = 0; !packed && row < height; ++row) {
+        std::memcpy(
+            static_cast<uint8_t *>(slice.mapped) + row * packedRow,
+            static_cast<const uint8_t *>(bytes) + row * bytesPerRow,
+            packedRow
+        );
     }
     StagedCopy copy;
     copy.buffer = slice;

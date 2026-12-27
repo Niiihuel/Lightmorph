@@ -5,6 +5,7 @@
 
 #include "Vulkan/Device.h"
 #include "Diagnostics/Diagnostics.h"
+#include "Scene/VideoFrame.h"
 #include "Vulkan/Enumeration.h"
 #include <algorithm>
 #include <array>
@@ -24,9 +25,11 @@ namespace {
 
 constexpr const char *kCategory = "VulkanDevice";
 
-constexpr std::array<VkFormat, 10> kQueriedFormats = {
+constexpr std::array<VkFormat, 12> kQueriedFormats = {
     VK_FORMAT_R8_UNORM,
+    VK_FORMAT_R8G8_UNORM,
     VK_FORMAT_R16_UNORM,
+    VK_FORMAT_R16G16_UNORM,
     VK_FORMAT_R16G16_SFLOAT,
     VK_FORMAT_R32_SFLOAT,
     VK_FORMAT_B8G8R8A8_UNORM,
@@ -544,6 +547,25 @@ bool Device::initialize(const Options &options) {
     }
     #endif
 
+    #if defined(__linux__) && !defined(__ANDROID__)
+    // With the version 1.1 come the extensions these are made over.
+    const std::array<const char *, 4> bufferExtensions = {
+        VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
+        VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME,
+        VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME,
+        VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME,
+    };
+    if (application.apiVersion >= VK_API_VERSION_1_1 && properties.apiVersion >= VK_API_VERSION_1_1 &&
+        hasExtension(deviceExtensions, VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME) &&
+        std::all_of(bufferExtensions.begin(), bufferExtensions.end(), [&](const char *name) {
+            return hasExtension(deviceExtensions, name);
+        })) {
+        capabilities_.importsDMABuffers = true;
+        enabledDeviceExtensions.push_back(VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
+        enabledDeviceExtensions.insert(enabledDeviceExtensions.end(), bufferExtensions.begin(), bufferExtensions.end());
+    }
+    #endif
+
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
     queueInfo.queueFamilyIndex = queueFamilyIndex_;
@@ -564,6 +586,17 @@ bool Device::initialize(const Options &options) {
     }
     vkGetDeviceQueue(device_, queueFamilyIndex_, 0, &queue_);
     imageMemory_.initialize(device_, memoryProperties_);
+    #if defined(__linux__) && !defined(__ANDROID__)
+    if (capabilities_.importsDMABuffers && hasExtension(deviceExtensions, VK_EXT_PHYSICAL_DEVICE_DRM_EXTENSION_NAME)) {
+        VkPhysicalDeviceDrmPropertiesEXT node{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT};
+        VkPhysicalDeviceProperties2 properties2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+        properties2.pNext = &node;
+        vkGetPhysicalDeviceProperties2(physicalDevice_, &properties2);
+        if (node.hasRender) {
+            setVideoDecodingDevice("/dev/dri/renderD" + std::to_string(node.renderMinor));
+        }
+    }
+    #endif
 
     VkCommandPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT | VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;

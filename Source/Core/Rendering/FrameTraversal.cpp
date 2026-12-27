@@ -946,6 +946,9 @@ std::shared_ptr<RenderContent> FrameBuilder::ownContentForLayer(size_t node, con
             atlasRect = {0, 0, double(encodedSurface->width) / double(description.allocatedWidth),
                 double(encodedSurface->height) / double(description.allocatedHeight)};
             sampleRect = atlasRect;
+            if (encodedSurface->opaque) {
+                opaqueSurface = surface->id();
+            }
         }
     }
 

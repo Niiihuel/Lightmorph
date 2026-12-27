@@ -36,8 +36,8 @@ public:
 
     StagingUploads(Device &device, UploadArena &arena);
 
-    /// Copies `bytes` (`width * height * texelBytes` tightly packed) into `arena_` and returns a
-    /// `StagedCopy` ready for `recordCopies`.
+    /// Copies `bytes` (`width * height * texelBytes`, tightly packed unless `bytesPerRow` says how far apart the
+    /// rows are) into `arena_` and returns a `StagedCopy` ready for `recordCopies`.
     std::optional<StagedCopy> stage(
         const void *bytes,
         uint32_t width,
@@ -46,7 +46,8 @@ public:
         const rendering::SurfaceRef &destination,
         uint32_t destinationX = 0,
         uint32_t destinationY = 0,
-        uint32_t mipLevel = 0
+        uint32_t mipLevel = 0,
+        size_t bytesPerRow = 0
     );
 
     /// Records one native blit operation on `encoder` copying `copies` into their destinations.

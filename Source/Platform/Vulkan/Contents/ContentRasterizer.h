@@ -22,6 +22,8 @@
 
 namespace lightmorph::vulkan {
 
+class VideoFramePass;
+
 /// Prepared path segments and premultiplied fill/stroke colors for `PathFieldRasterizer`.
 struct PathFieldInput {
     std::shared_ptr<const path::PathSegmentCacheEntry> segments;
@@ -122,6 +124,29 @@ public:
     /// Optional standalone surface (for example a mipmapped image texture or external GPU texture).
     virtual rendering::SurfaceRef standaloneSurface(Size targetPixelSize, ContentContext &context) {
         (void)targetPixelSize;
+        (void)context;
+        return nullptr;
+    }
+
+    /// Whether the content is a frame of a video that `videos` can read (`ContentBackend::takesVideoFrame`).
+    virtual bool takesVideoFrame(VideoFramePass &videos, ContentContext &context) {
+        (void)videos;
+        (void)context;
+        return false;
+    }
+
+    /// The surface of that frame (`ContentBackend::drawVideoFrame`).
+    virtual rendering::SurfaceRef drawVideoFrame(
+        VideoFramePass &videos,
+        uint32_t &width,
+        uint32_t &height,
+        DescriptorArena &descriptors,
+        ContentContext &context
+    ) {
+        (void)videos;
+        (void)width;
+        (void)height;
+        (void)descriptors;
         (void)context;
         return nullptr;
     }

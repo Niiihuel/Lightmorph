@@ -12,6 +12,7 @@
 #include "Scene/ShapeLayer.h"
 #include "Vulkan/Contents/EncodedContent.h"
 #include "Vulkan/PixelFormat.h"
+#include "Vulkan/VideoFramePass.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -312,14 +313,46 @@ public:
         return mipmappedSurface_;
     }
 
+    bool takesVideoFrame(VideoFramePass &videos, ContentContext &context) override {
+        const VideoFrame *frame = content_.source() ? content_.source()->videoFrame() : nullptr;
+        if (!frame) {
+            return false;
+        }
+        refreshRevision();
+        if (!picture_ && !refusedPicture_) {
+            picture_ = videos.open(*frame, content_.source(), context.surfaces);
+            refusedPicture_ = !picture_;
+        }
+        return picture_.has_value();
+    }
+
+    rendering::SurfaceRef drawVideoFrame(
+        VideoFramePass &videos,
+        uint32_t &width,
+        uint32_t &height,
+        DescriptorArena &descriptors,
+        ContentContext &context
+    ) override {
+        if (!takesVideoFrame(videos, context)) {
+            return nullptr;
+        }
+        const auto surface = videos.draw(
+            *picture_, *content_.source()->videoFrame(), width, height, descriptors, context
+        );
+        content_.setPreparationState(surface ? RenderState::Ready : RenderState::Failed);
+        return surface;
+    }
+
     void releaseTransientResources() override {
         mipmappedSurface_.reset();
         mipmappedImage_.reset();
+        picture_.reset();
     }
 
     void discardUnrenderedTextures() override {
         mipmappedSurface_.reset();
         mipmappedImage_.reset();
+        picture_.reset();
     }
 
     uint64_t retainedTextureBytes() const override {
@@ -331,6 +364,8 @@ private:
         if (revision_ != content_.revision()) {
             mipmappedSurface_.reset();
             mipmappedImage_.reset();
+            picture_.reset();
+            refusedPicture_ = false;
             revision_ = content_.revision();
         }
     }
@@ -349,6 +384,9 @@ private:
     uint64_t revision_ = std::numeric_limits<uint64_t>::max();
     bool opaque_ = false;
     std::optional<uint64_t> rasterizedRevision_;
+    std::optional<VideoPicture> picture_;
+    /// This device could not read the frame.
+    bool refusedPicture_ = false;
     std::shared_ptr<Image> mipmappedImage_;
     rendering::SurfaceRef mipmappedSurface_;
 };

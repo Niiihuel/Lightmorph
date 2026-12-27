@@ -11,6 +11,10 @@
 #include <cstdint>
 #include <optional>
 
+namespace lightmorph {
+struct VideoPlane;
+} // namespace lightmorph
+
 namespace lightmorph::vulkan {
 
 /// Maps `lightmorph::PixelFormat` to `VkFormat`, returning `VK_FORMAT_UNDEFINED` when `capabilities` does
@@ -42,6 +46,9 @@ VkImageUsageFlags imageUsageFlags(
     VkFormat format,
     const DeviceCapabilities &capabilities
 );
+
+/// The format of a texture that holds `plane` of a video's frame.
+VkFormat videoPlaneFormat(const VideoPlane &plane);
 
 /// Maximum mipmap chain length for `width` x `height`.
 uint32_t mipLevelCountForSize(uint32_t width, uint32_t height);

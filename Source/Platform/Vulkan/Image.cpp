@@ -4,8 +4,15 @@
 //
 
 #include "Vulkan/Image.h"
+#include "Vulkan/PixelFormat.h"
 #include "Diagnostics/Diagnostics.h"
+#include "Scene/VideoFrame.h"
 #include <algorithm>
+#include <bit>
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace lightmorph::vulkan {
 
@@ -170,6 +177,142 @@ std::shared_ptr<Image> Image::wrapExternal(
     return result;
 }
 
+#if defined(__linux__) && !defined(__ANDROID__)
+std::shared_ptr<Image>
+Image::importBuffer(Device &device, const VideoPlane &plane, std::shared_ptr<const void> keep) {
+    Descriptor descriptor;
+    descriptor.width = plane.width;
+    descriptor.height = plane.height;
+    descriptor.format = videoPlaneFormat(plane);
+    descriptor.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
+    if (!device.capabilities().importsDMABuffers || plane.buffer < 0 || descriptor.format == VK_FORMAT_UNDEFINED) {
+        return nullptr;
+    }
+
+    // What the driver can make of the layout, before asking it for the image.
+    VkPhysicalDeviceImageDrmFormatModifierInfoEXT modifierInfo{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT
+    };
+    modifierInfo.drmFormatModifier = plane.modifier;
+    modifierInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    VkPhysicalDeviceExternalImageFormatInfo externalInfo{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO
+    };
+    externalInfo.pNext = &modifierInfo;
+    externalInfo.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+    VkPhysicalDeviceImageFormatInfo2 formatInfo{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2};
+    formatInfo.pNext = &externalInfo;
+    formatInfo.format = descriptor.format;
+    formatInfo.type = VK_IMAGE_TYPE_2D;
+    formatInfo.tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
+    formatInfo.usage = descriptor.usage;
+    VkExternalImageFormatProperties externalProperties{VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
+    VkImageFormatProperties2 formatProperties{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
+    formatProperties.pNext = &externalProperties;
+    if (vkGetPhysicalDeviceImageFormatProperties2(device.physicalDevice(), &formatInfo, &formatProperties) !=
+            VK_SUCCESS ||
+        !(externalProperties.externalMemoryProperties.externalMemoryFeatures &
+          VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) ||
+        formatProperties.imageFormatProperties.maxExtent.width < plane.width ||
+        formatProperties.imageFormatProperties.maxExtent.height < plane.height) {
+        return nullptr;
+    }
+
+    VkSubresourceLayout layout{};
+    layout.offset = plane.offset;
+    layout.rowPitch = plane.bytesPerRow;
+    VkImageDrmFormatModifierExplicitCreateInfoEXT layoutInfo{
+        VK_STRUCTURE_TYPE_IMAGE_DRM_FORMAT_MODIFIER_EXPLICIT_CREATE_INFO_EXT
+    };
+    layoutInfo.drmFormatModifier = plane.modifier;
+    layoutInfo.drmFormatModifierPlaneCount = 1;
+    layoutInfo.pPlaneLayouts = &layout;
+    VkExternalMemoryImageCreateInfo external{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
+    external.pNext = &layoutInfo;
+    external.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+    VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    imageInfo.pNext = &external;
+    imageInfo.imageType = VK_IMAGE_TYPE_2D;
+    imageInfo.format = descriptor.format;
+    imageInfo.extent = {plane.width, plane.height, 1};
+    imageInfo.mipLevels = 1;
+    imageInfo.arrayLayers = 1;
+    imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imageInfo.tiling = VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT;
+    imageInfo.usage = descriptor.usage;
+    imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+    // Its destructor puts back whatever of it was made.
+    std::shared_ptr<Image> result(new Image(device, descriptor));
+    if (vkCreateImage(device.device(), &imageInfo, nullptr, &result->image_) != VK_SUCCESS) {
+        return nullptr;
+    }
+    result->ownsImage_ = true;
+
+    const auto fileProperties = reinterpret_cast<PFN_vkGetMemoryFdPropertiesKHR>(
+        vkGetDeviceProcAddr(device.device(), "vkGetMemoryFdPropertiesKHR")
+    );
+    VkMemoryFdPropertiesKHR file{VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR};
+    VkMemoryRequirements requirements{};
+    vkGetImageMemoryRequirements(device.device(), result->image_, &requirements);
+    if (!fileProperties ||
+        fileProperties(device.device(), VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, plane.buffer, &file) !=
+            VK_SUCCESS) {
+        return nullptr;
+    }
+    const uint32_t types = requirements.memoryTypeBits & file.memoryTypeBits;
+    if (types == 0) {
+        return nullptr;
+    }
+    // The whole buffer: NVIDIA's driver tells the size of the plane without what comes before it, and memory of
+    // that size leaves its end out, which the GPU then faults on.
+    const off_t bufferSize = lseek(plane.buffer, 0, SEEK_END);
+    if (bufferSize <= 0 || static_cast<VkDeviceSize>(bufferSize) < requirements.size ||
+        static_cast<VkDeviceSize>(bufferSize) <= plane.offset) {
+        return nullptr;
+    }
+    // Vulkan takes the file it is given, and the frame needs its own.
+    const int copy = fcntl(plane.buffer, F_DUPFD_CLOEXEC, 0);
+    if (copy < 0) {
+        return nullptr;
+    }
+    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
+    dedicated.image = result->image_;
+    VkImportMemoryFdInfoKHR importInfo{VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR};
+    importInfo.pNext = &dedicated;
+    importInfo.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
+    importInfo.fd = copy;
+    VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    allocation.pNext = &importInfo;
+    allocation.allocationSize = static_cast<VkDeviceSize>(bufferSize);
+    allocation.memoryTypeIndex = static_cast<uint32_t>(std::countr_zero(types));
+    if (vkAllocateMemory(device.device(), &allocation, nullptr, &result->importedMemory_) != VK_SUCCESS) {
+        close(copy);
+        return nullptr;
+    }
+    if (vkBindImageMemory(device.device(), result->image_, result->importedMemory_, 0) != VK_SUCCESS) {
+        return nullptr;
+    }
+    result->view_ = createView(device.device(), result->image_, descriptor.format, 0, 1);
+    if (result->view_ == VK_NULL_HANDLE) {
+        return nullptr;
+    }
+    result->ownsView_ = true;
+    result->mipViews_.push_back(result->view_);
+    MipState state;
+    state.layout = VK_IMAGE_LAYOUT_GENERAL;
+    state.owner = VK_QUEUE_FAMILY_FOREIGN_EXT;
+    result->mipStates_.push_back(state);
+    result->imported_ = std::move(keep);
+    return result;
+}
+#else
+std::shared_ptr<Image> Image::importBuffer(Device &, const VideoPlane &, std::shared_ptr<const void>) {
+    return nullptr;
+}
+#endif
+
 std::shared_ptr<Image> Image::leadingLevels(const std::shared_ptr<Image> &source, uint32_t mipLevelCount) {
     if (!source || mipLevelCount == 0 || mipLevelCount > source->mipLevelCount()) {
         return nullptr;
@@ -227,6 +370,7 @@ Image::~Image() {
     const ImageMemoryAllocation memoryAllocation = ownsImage ? memoryAllocation_ : ImageMemoryAllocation{};
     ImageMemoryAllocator *allocator = ownsImage ? &device_->imageMemory() : nullptr;
     std::shared_ptr<Image> parent = std::move(parent_);
+    const VkDeviceMemory importedMemory = importedMemory_;
     const uint64_t bytes = ownsImage ? allocatedBytes_ : 0;
 
     device_->retire(
@@ -239,6 +383,8 @@ Image::~Image() {
          vkImage,
          memoryAllocation,
          allocator,
+         importedMemory,
+         imported = std::move(imported_),
          parent = std::move(parent)]() mutable {
             for (VkFramebuffer fb : framebuffers) {
                 vkDestroyFramebuffer(vkDevice, fb, nullptr);
@@ -263,6 +409,10 @@ Image::~Image() {
             if (allocator && memoryAllocation.valid()) {
                 allocator->free(memoryAllocation);
             }
+            if (importedMemory != VK_NULL_HANDLE) {
+                vkFreeMemory(vkDevice, importedMemory, nullptr);
+            }
+            imported.reset();
             parent.reset();
         },
         bytes

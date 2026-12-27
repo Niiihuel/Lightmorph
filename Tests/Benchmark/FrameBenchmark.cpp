@@ -218,9 +218,9 @@ void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, in
 }
 
 /// A frame of a video: every pixel is another one each time.
-class VideoFrame final : public ImageSource {
+class VideoPictureSource final : public ImageSource {
 public:
-    VideoFrame(size_t width, size_t height, uint8_t shade) : width_(width), height_(height), shade_(shade) {}
+    VideoPictureSource(size_t width, size_t height, uint8_t shade) : width_(width), height_(height), shade_(shade) {}
     Size pixelSize() const override { return {static_cast<double>(width_), static_cast<double>(height_)}; }
     bool isOpaque() const override { return true; }
     bool rasterize(size_t width, size_t height, Size, std::vector<uint8_t> &pixels) const override {
@@ -418,7 +418,7 @@ int main(int argc, char **argv) {
             window.root->addSublayer(video);
             return [video](int frame) {
                 video->setContent(std::make_shared<ImageContent>(
-                    std::make_shared<VideoFrame>(1280, 720, static_cast<uint8_t>(frame))));
+                    std::make_shared<VideoPictureSource>(1280, 720, static_cast<uint8_t>(frame))));
             };
         });
     }

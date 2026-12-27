@@ -422,7 +422,8 @@ void collectImageLevelBarriers(
         uint32_t runEnd = level + 1;
         while (runEnd < endLevel) {
             const Image::MipState next = img.mipState(runEnd);
-            if (next.layout != current.layout || next.stage != current.stage || next.access != current.access) {
+            if (next.layout != current.layout || next.stage != current.stage || next.access != current.access ||
+                next.owner != current.owner) {
                 break;
             }
             ++runEnd;
@@ -444,8 +445,9 @@ void collectImageLevelBarriers(
         barrier.dstAccessMask = dstAccess;
         barrier.oldLayout = oldLayout;
         barrier.newLayout = newLayout;
-        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.srcQueueFamilyIndex = current.owner;
+        barrier.dstQueueFamilyIndex =
+            current.owner == VK_QUEUE_FAMILY_IGNORED ? VK_QUEUE_FAMILY_IGNORED : img.queueFamily();
         barrier.image = img.image();
         barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         barrier.subresourceRange.baseMipLevel = level;

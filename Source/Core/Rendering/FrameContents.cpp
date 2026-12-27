@@ -52,6 +52,10 @@ ProjectionBounds FrameBuilder::prepareContent(
         const Size boundsSize = contentForBounds ? backend.preparedSize(contentForBounds, renderScale) : Size{0, 0};
         rect = layer->contentBounds(boundsSize, renderScale);
         prepared.content = content;
+        if (backend.takesVideoFrame(content)) {
+            prepared.encoded = prepared.video = true;
+            return projectionBoundsForRect(rect);
+        }
         if (solidFillsEnabled_) {
             if (const auto color = backend.prepareSolidFill(content)) {
                 // Drawn from its color: no atlas slot and no raster.
@@ -109,6 +113,10 @@ void FrameBuilder::prepareStandaloneResources(size_t node, RenderContext &contex
     if (const auto encoded = std::dynamic_pointer_cast<const EncodedContent>(layer->content())) {
         if (!isNullRect(contentRect) && content != nullptr) {
             prepareEncodedContent(layer, encoded, content, context.renderScale, backend);
+        }
+    } else if (instance < preparedContents_.size() && preparedContents_[instance].video) {
+        if (!isNullRect(contentRect) && content != nullptr) {
+            prepareVideoFrame(layer, content, contentRect.size, context.renderScale, backend);
         }
     } else if (!isNullRect(contentRect) && !solidFill(instance) &&
         content != nullptr && (!backend.isImageContent(content) || mipmapsImage)) {
@@ -182,6 +190,29 @@ void FrameBuilder::prepareEncodedContent(
         surface.colorMatrixDraw = std::make_shared<const ColorMatrixDraw>(colorMatrixFunction(*matrix, false, ColorMatrixMode::Premultiplied));
     }
     encodedContents_[layer.get()] = std::move(surface);
+}
+
+void FrameBuilder::prepareVideoFrame(
+    const std::shared_ptr<Layer> &layer,
+    const ContentHandle &content,
+    Size size,
+    double renderScale,
+    ContentBackend &backend
+) {
+    auto &standalone = contentAtlases_.standaloneSurfaces();
+    if (standalone.contains(layer)) {
+        return;
+    }
+    const auto pixels = [&](double points) {
+        return static_cast<uint32_t>(std::clamp(std::ceil(points * renderScale - 1e-6), 1.0, double(maximumTextureDimension_)));
+    };
+    uint32_t width = pixels(size.width);
+    uint32_t height = pixels(size.height);
+    const AttributionScope attribution(recorder_, RenderPassReason::content, layer.get());
+    if (const SurfaceRef surface = backend.drawVideoFrame(content, width, height)) {
+        standalone[layer] = surface;
+        encodedContents_[layer.get()] = {surface, width, height, nullptr, true};
+    }
 }
 
 void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBackend &backend) {

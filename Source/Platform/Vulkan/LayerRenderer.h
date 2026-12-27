@@ -30,6 +30,7 @@
 #include "Vulkan/SurfaceTable.h"
 #include "Vulkan/TexturePool.h"
 #include "Vulkan/UploadArena.h"
+#include "Vulkan/VideoFramePass.h"
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -162,6 +163,7 @@ private:
     FilterPipelines filters_;
     BlurPipelines blurs_;
     BackdropCopyPipelines backdropCopies_;
+    VideoFramePass videoFrames_;
     BackdropLumaPipelines backdropLuma_;
     VariableBlurPipelines variableBlurs_;
     GlassPipelines glass_;

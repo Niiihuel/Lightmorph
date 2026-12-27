@@ -46,6 +46,7 @@ endfunction()
 
 lightmorph_compile_vulkan_shader(Mipmap.vert.inc Mipmap.vert)
 lightmorph_compile_vulkan_shader(Mipmap.frag.inc Mipmap.frag)
+lightmorph_compile_vulkan_shader(VideoFrame.frag.inc VideoFrame.frag)
 lightmorph_compile_vulkan_shader(PresentRotate.vert.inc PresentRotate.vert)
 lightmorph_compile_vulkan_shader(PresentRotate.frag.inc PresentRotate.frag)
 lightmorph_compile_vulkan_shader(Composite.vert.inc Composite.vert)
@@ -136,6 +137,7 @@ add_library(LightmorphVulkan STATIC
     "${CMAKE_CURRENT_LIST_DIR}/MeshDraw.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/CornerMask.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/BackdropCopy.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/VideoFramePass.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/BackdropLuma.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/SDF/SDFFieldPass.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Filters/FilterPipelines.cpp"

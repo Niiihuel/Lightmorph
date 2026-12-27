@@ -48,6 +48,8 @@ struct DeviceCapabilities {
     /// frames (RADV on the Radeon 780M, Mesa 26.3): large pooled textures go without it.
     /// shortcut: only the chip it was measured on, add others when they are seen to lose blocks.
     bool compressionLosesBlocks = false;
+    /// Images can be made over the DMA buffers of other devices and programs, such as a video decoder's.
+    bool importsDMABuffers = false;
     std::unordered_map<uint32_t, VkFormatFeatureFlags> optimalFormatFeatures;
 
     VkFormatFeatureFlags optimalFeatures(VkFormat format) const;

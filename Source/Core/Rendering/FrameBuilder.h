@@ -1757,6 +1757,8 @@ private:
         uint32_t width = 0;
         uint32_t height = 0;
         std::shared_ptr<const ColorMatrixDraw> colorMatrixDraw;
+        /// Every texel drawn has alpha 1.
+        bool opaque = false;
     };
     std::unordered_map<const Layer *, EncodedContentSurface> encodedContents_;
     DiagnosticGate encodedContentGate_;
@@ -2020,6 +2022,15 @@ private:
         const std::shared_ptr<Layer> &layer,
         const std::shared_ptr<const EncodedContent> &content,
         const ContentHandle &handle,
+        double renderScale,
+        ContentBackend &backend
+    );
+    /// The same for the frame of a video that `layer` shows at `size`, in points
+    /// (`ContentBackend::drawVideoFrame`).
+    void prepareVideoFrame(
+        const std::shared_ptr<Layer> &layer,
+        const ContentHandle &content,
+        Size size,
         double renderScale,
         ContentBackend &backend
     );

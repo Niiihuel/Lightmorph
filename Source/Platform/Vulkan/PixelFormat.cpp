@@ -4,6 +4,7 @@
 //
 
 #include "Vulkan/PixelFormat.h"
+#include "Scene/VideoFrame.h"
 #include <algorithm>
 #include <bit>
 
@@ -128,11 +129,13 @@ uint32_t bytesPerPixel(VkFormat format) {
     switch (format) {
         case VK_FORMAT_R8_UNORM:
             return 1;
+        case VK_FORMAT_R8G8_UNORM:
         case VK_FORMAT_R16_UNORM:
             return 2;
         case VK_FORMAT_B8G8R8A8_UNORM:
         case VK_FORMAT_R8G8B8A8_UNORM:
         case VK_FORMAT_A2B10G10R10_UNORM_PACK32:
+        case VK_FORMAT_R16G16_UNORM:
         case VK_FORMAT_R16G16_SFLOAT:
         case VK_FORMAT_R32_SFLOAT:
             return 4;
@@ -182,6 +185,15 @@ VkImageUsageFlags imageUsageFlags(
         flags |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     }
     return flags;
+}
+
+VkFormat videoPlaneFormat(const VideoPlane &plane) {
+    if (plane.bytesPerComponent > 2 || plane.components < 1 || plane.components > 2) {
+        return VK_FORMAT_UNDEFINED;
+    }
+    return plane.bytesPerComponent == 2
+        ? plane.components == 2 ? VK_FORMAT_R16G16_UNORM : VK_FORMAT_R16_UNORM
+        : plane.components == 2 ? VK_FORMAT_R8G8_UNORM : VK_FORMAT_R8_UNORM;
 }
 
 uint32_t mipLevelCountForSize(uint32_t width, uint32_t height) {

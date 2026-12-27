@@ -7,6 +7,7 @@
 #include "Scene/LayerContent.h"
 
 namespace lightmorph {
+struct VideoFrame;
 
 // Immutable image input. Rasterization writes top-down, premultiplied BGRA8 pixels.
 // The image covers contentSize pixels; ImageContent supplies edge replication for padding.
@@ -29,6 +30,10 @@ public:
     /// rasterized pixels before drawing them without blending (an image drawn at a fractional size
     /// leaves partly covered edges); false, the default, skips that check.
     virtual bool isOpaque() const { return false; }
+    /// The frame of a video the image is, for a backend that can draw it from where its decoder left it; null,
+    /// the default, for every other image. It must stay as it is while the source lives, and the source can
+    /// still be rasterized: a backend that cannot take the frame does that.
+    virtual const VideoFrame *videoFrame() const { return nullptr; }
 };
 
 /// Replaces an owning-thread-only image source with a snapshot of its pixels.

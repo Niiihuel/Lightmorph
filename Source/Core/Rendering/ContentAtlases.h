@@ -39,6 +39,8 @@ struct PreparedContent {
     ContentHandle content;
     bool rastered = false;
     bool encoded = false;
+    /// A frame of a video, which `drawVideoFrame` makes a surface of; `encoded` too.
+    bool video = false;
     uint8_t edgeMask = 0;
     ContentFilter minification = ContentFilter::Linear;
     ContentFilter magnification = ContentFilter::Linear;
@@ -84,6 +86,17 @@ public:
     /// result, attributed to the recorder's current attribution. False, with nothing recorded, when the
     /// backend cannot run it (no encoder registered for the content); the content then fails visibly.
     virtual bool drawEncodedContent(const ContentHandle &content, const EncodedContentDraw &draw) = 0;
+    /// Whether the content is a frame of a video (`ImageSource::videoFrame`) that the backend draws from where
+    /// its decoder left it, now that it has looked at it: any other image is rasterized.
+    virtual bool takesVideoFrame(const ContentHandle &) { return false; }
+    /// Records what makes a surface of the frame, upright, in red, green and blue, for a target of `width` x
+    /// `height` texels: they become those of the surface, from its first texel, that hold it. Null when it
+    /// cannot; the content then fails visibly.
+    virtual SurfaceRef drawVideoFrame(const ContentHandle &, uint32_t &width, uint32_t &height) {
+        (void)width;
+        (void)height;
+        return nullptr;
+    }
     /// A new surface of `kind` and `width` × `height` texels, outside the frame pool and cleared;
     /// null when it cannot be allocated.
     virtual SurfaceRef allocateContentSurface(AtlasKind kind, size_t width, size_t height) = 0;
