@@ -10,6 +10,7 @@
 #include "Rendering/FrameRects.h"
 #include "Rendering/RenderContentGeometry.h"
 #include "Rendering/SceneSnapshot.h"
+#include "Rendering/VideoPresenter.h"
 #include "Scene/ImageContent.h"
 
 namespace lightmorph::rendering {
@@ -125,6 +126,47 @@ std::optional<DirectVideo> SceneSnapshot::directVideo() const {
         }
     }
     return result;
+}
+
+void VideoPresentation::setPresenter(std::shared_ptr<VideoPresenter> presenter) {
+    if (presenter_) {
+        presenter_->hide();
+    }
+    presenter_ = std::move(presenter);
+    shown_.reset();
+}
+
+void VideoPresentation::update(const SceneSnapshot &scene, double renderScale) {
+    if (!presenter_) {
+        return;
+    }
+    shown_.reset();
+    if (const auto direct = scene.directVideo()) {
+        const auto &layer = scene.layers()[direct->node];
+        const auto content = std::static_pointer_cast<ImageContent>(layer->content());
+        if (presenter_->show(content->source(), direct->picture, direct->seen)) {
+            shown_ = layer;
+            picture_ = direct->picture;
+            part_ = direct->seen;
+            size_ = content->contentSize(renderScale);
+        }
+    }
+    if (shown_.expired()) {
+        presenter_->hide();
+    }
+}
+
+bool VideoPresentation::presentNextPicture(const SceneSnapshot &scene, double renderScale) {
+    const auto layer = shown_.lock();
+    if (!layer || !scene.changesOnlyContent(*layer) || !videoOf(*layer)) {
+        return false;
+    }
+    const auto content = std::static_pointer_cast<ImageContent>(layer->content());
+    if (content->contentSize(renderScale) != size_ || !presenter_->show(content->source(), picture_, part_)) {
+        return false;
+    }
+    presenter_->present();
+    return true;
 }
 
 } // namespace lightmorph::rendering

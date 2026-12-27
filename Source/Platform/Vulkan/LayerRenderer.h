@@ -128,8 +128,6 @@ private:
     void rootLayerDidChange() override;
     void layerDidChange(Layer &layer, LayerChange change) override;
     bool renderFrame() override;
-    void updateVideoPresenter();
-    bool presentVideoOnly();
     void finishFrame();
     void restoreUnsubmittedFrame();
 
@@ -159,12 +157,7 @@ private:
 
     std::shared_ptr<Device> device_;
     std::shared_ptr<RenderOutput> output_;
-    std::shared_ptr<rendering::VideoPresenter> videoPresenter_;
-    /// The layer whose video `videoPresenter_` shows, since the last frame that was drawn, and where.
-    std::weak_ptr<Layer> shownVideo_;
-    Rect shownPicture_;
-    rendering::PixelBounds shownPart_;
-    Size shownSize_;
+    rendering::VideoPresentation video_;
     uint64_t videoOnlyFrames_ = 0;
     TexturePool pool_;
     SurfaceTable surfaces_;

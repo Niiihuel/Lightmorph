@@ -2462,52 +2462,8 @@ void LayerRenderer::setOutput(std::shared_ptr<RenderOutput> output) {
 }
 
 void LayerRenderer::setVideoPresenter(std::shared_ptr<rendering::VideoPresenter> presenter) {
-    if (videoPresenter_) {
-        videoPresenter_->hide();
-    }
-    videoPresenter_ = std::move(presenter);
-    shownVideo_.reset();
+    video_.setPresenter(std::move(presenter));
     setNeedsRedraw();
-}
-
-/// Shows apart the video that nothing covers in the frame just built. It is drawn below too, so that the picture is
-/// there when something comes over it.
-void LayerRenderer::updateVideoPresenter() {
-    if (!videoPresenter_) {
-        return;
-    }
-    shownVideo_.reset();
-    if (const auto direct = scene_.directVideo()) {
-        const auto &layer = scene_.layers()[direct->node];
-        const auto content = std::static_pointer_cast<ImageContent>(layer->content());
-        if (videoPresenter_->show(content->source(), direct->picture, direct->seen)) {
-            shownVideo_ = layer;
-            shownPicture_ = direct->picture;
-            shownPart_ = direct->seen;
-            shownSize_ = content->contentSize(renderScale());
-        }
-    }
-    if (shownVideo_.expired()) {
-        videoPresenter_->hide();
-    }
-}
-
-/// Gives the presenter the video's new picture, when nothing else has changed. The changes stay for the next frame that
-/// is drawn.
-bool LayerRenderer::presentVideoOnly() {
-    const auto layer = shownVideo_.lock();
-    if (!layer || redrawsWholeFrame() || !scene_.changesOnlyContent(*layer)) {
-        return false;
-    }
-    const auto content = std::dynamic_pointer_cast<ImageContent>(layer->content());
-    if (!content || !content->source() || !content->source()->videoFrame() ||
-        content->contentSize(renderScale()) != shownSize_ ||
-        !videoPresenter_->show(content->source(), shownPicture_, shownPart_)) {
-        return false;
-    }
-    videoPresenter_->present();
-    ++videoOnlyFrames_;
-    return true;
 }
 
 Size LayerRenderer::pixelSize() const {
@@ -3133,7 +3089,8 @@ bool LayerRenderer::renderFrame() {
 
     const double frameStart = monotonicSeconds();
     device_->pollCompletedSubmissions();
-    if (presentVideoOnly()) {
+    if (!redrawsWholeFrame() && video_.presentNextPicture(scene_, renderScale())) {
+        ++videoOnlyFrames_;
         return true;
     }
 
@@ -3359,7 +3316,7 @@ bool LayerRenderer::renderFrame() {
             lastSubmitMS_ = (submitEnd - submitStart) * 1000.0;
             if (serial != 0 && submitResult == VK_SUCCESS) {
                 backdropLuma_.submitPending(*device_, frameLumaMeasurements_);
-                updateVideoPresenter();
+                video_.update(scene_, renderScale());
                 const double presentStart = monotonicSeconds();
                 submitted = output_->present();
                 lastPresentMS_ = (monotonicSeconds() - presentStart) * 1000.0;
