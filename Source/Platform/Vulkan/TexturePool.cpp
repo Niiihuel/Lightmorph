@@ -30,7 +30,7 @@ TexturePoolKey imageKey(const Image &image) {
 
 VkImageUsageFlags creationUsage(VkFormat format, TextureUsage usage, const DeviceCapabilities &capabilities) {
     VkImageUsageFlags result = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if (capabilities.supportsRasterizationOrderColorAttachmentAccess) {
+    if (capabilities.readsOwnAttachment()) {
         result |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
     }
     if ((static_cast<uint8_t>(usage) & static_cast<uint8_t>(TextureUsage::ShaderWrite)) != 0) {

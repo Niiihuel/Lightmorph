@@ -45,7 +45,11 @@ struct DrawTarget {
     RenderPassMode passMode = RenderPassMode::standard;
     VkImageView colorInputView = VK_NULL_HANDLE;
     VkImageView auxiliaryInputView = VK_NULL_HANDLE;
+    OwnReads ownReads = OwnReads::none;
 };
+
+/// Goes before a draw that reads what the pass has drawn so far.
+void waitForOwnWrites(VkCommandBuffer cmd, const DrawTarget &target);
 
 using RenderDraw = std::function<void(VkCommandBuffer, const DrawTarget &, AuditRecord *)>;
 using NativeBlit = std::function<void(VkCommandBuffer, AuditRecord *)>;

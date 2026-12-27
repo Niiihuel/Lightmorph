@@ -87,7 +87,7 @@ public:
         for (uint32_t kind = 0; kind < kKindCount; ++kind) {
             pipeline(static_cast<Kind>(kind), format);
         }
-        if (device_.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+        if (device_.capabilities().readsOwnAttachment()) {
             vibrantCompositePipeline(format, RenderPassMode::programmableBlend);
             if (device_.capabilities().supportsIndependentBlend) {
                 vibrantCompositePipeline(format, RenderPassMode::cornerMaskAttachment);

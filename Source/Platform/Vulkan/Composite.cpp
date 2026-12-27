@@ -96,7 +96,8 @@ void fillColorBlendState(
     VkPipelineColorBlendStateCreateInfo &colorBlend,
     VkPipelineColorBlendAttachmentState (&attachments)[2],
     const VkPipelineColorBlendAttachmentState &primary,
-    RenderPassMode passMode
+    RenderPassMode passMode,
+    OwnReads ownReads
 ) {
     attachments[0] = primary;
     attachments[1] = {};
@@ -104,7 +105,7 @@ void fillColorBlendState(
     attachments[1].colorWriteMask = 0;
     colorBlend = {};
     colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    if (passMode != RenderPassMode::standard) {
+    if (passMode != RenderPassMode::standard && ownReads == OwnReads::ordered) {
         #if defined( VK_EXT_rasterization_order_attachment_access )
         colorBlend.flags = VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
         #endif
@@ -436,7 +437,7 @@ bool CompositePipelines::prepare(VkFormat format) {
         return false;
     }
     std::vector<RenderPassMode> passModes{RenderPassMode::standard};
-    if (device_.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+    if (device_.capabilities().readsOwnAttachment()) {
         passModes.push_back(RenderPassMode::programmableBlend);
         if (device_.capabilities().supportsIndependentBlend) {
             passModes.push_back(RenderPassMode::cornerMaskAttachment);
@@ -589,7 +590,7 @@ VkPipeline CompositePipelines::pipeline(
 
     VkPipelineColorBlendAttachmentState blendAttachments[2]{};
     VkPipelineColorBlendStateCreateInfo colorBlend{};
-    fillColorBlendState(colorBlend, blendAttachments, compositeBlendAttachment(mode, opaque), passMode);
+    fillColorBlendState(colorBlend, blendAttachments, compositeBlendAttachment(mode, opaque), passMode, device_.capabilities().ownReads);
 
     const VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamicState{};
@@ -718,7 +719,7 @@ VkPipeline CompositePipelines::shadowPipeline(
 
     VkPipelineColorBlendAttachmentState blendAttachments[2]{};
     VkPipelineColorBlendStateCreateInfo colorBlend{};
-    fillColorBlendState(colorBlend, blendAttachments, compositeBlendAttachment(mode, false), passMode);
+    fillColorBlendState(colorBlend, blendAttachments, compositeBlendAttachment(mode, false), passMode, device_.capabilities().ownReads);
 
     const VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamicState{};
@@ -814,7 +815,7 @@ VkPipeline CompositePipelines::createExtendedPipeline(
 
     VkPipelineColorBlendAttachmentState blendAttachments[2]{};
     VkPipelineColorBlendStateCreateInfo colorBlend{};
-    fillColorBlendState(colorBlend, blendAttachments, compositeBlendAttachment(mode, false), passMode);
+    fillColorBlendState(colorBlend, blendAttachments, compositeBlendAttachment(mode, false), passMode, device_.capabilities().ownReads);
 
     const VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamicState{};
@@ -1013,7 +1014,7 @@ VkPipeline CompositePipelines::sdfEffectPipeline(
 
     VkPipelineColorBlendAttachmentState blendAttachments[2]{};
     VkPipelineColorBlendStateCreateInfo colorBlend{};
-    fillColorBlendState(colorBlend, blendAttachments, compositeBlendAttachment(mode, false), passMode);
+    fillColorBlendState(colorBlend, blendAttachments, compositeBlendAttachment(mode, false), passMode, device_.capabilities().ownReads);
 
     const VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamicState{};

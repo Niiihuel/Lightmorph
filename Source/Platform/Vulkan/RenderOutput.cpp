@@ -57,7 +57,7 @@ OffscreenOutput::OffscreenOutput(
         VK_IMAGE_USAGE_SAMPLED_BIT |
         VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
         VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    if (device.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+    if (device.capabilities().readsOwnAttachment()) {
         descriptor.usage |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
     }
     descriptor.mipLevelCount = 1;
@@ -457,7 +457,7 @@ bool WindowOutput::recreateSwapchain() {
 
     VkImageUsageFlags imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     if ((capabilities.supportedUsageFlags & VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT) != 0 &&
-        device_.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+        device_.capabilities().readsOwnAttachment()) {
         imageUsage |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
     }
     if ((capabilities.supportedUsageFlags & VK_IMAGE_USAGE_SAMPLED_BIT) != 0) {

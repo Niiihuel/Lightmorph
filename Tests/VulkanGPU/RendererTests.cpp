@@ -602,12 +602,12 @@ void testCornerMaskClipsSublayers() {
     CHECK(nearRGBA(contents, 4, 32, {255, 255, 255, 255}));
     CHECK(nearRGBA(contents, 32, 60, {255, 255, 255, 255}));
     // On programmable-blending GPUs, the aliased corner-mask attachment handles the container
-    // inside the single unbroken pass without splitting; without programmable blending, Vulkan
+    // inside the single unbroken pass, which the copy to the output follows; without programmable blending, Vulkan
     // clips per entry in-pass when only one child crosses the curved corners.
-    if (fixture.device->capabilities().supportsRasterizationOrderColorAttachmentAccess &&
+    if (fixture.device->capabilities().readsOwnAttachment() &&
         fixture.device->capabilities().supportsIndependentBlend) {
         CHECK_EQUAL(fixture.renderer.cornerMaskCount(), 1u);
-        CHECK_EQUAL(fixture.renderer.frameEncoder().lastSchedule().passes, 1u);
+        CHECK_EQUAL(fixture.renderer.frameEncoder().lastSchedule().passes, 2u);
     } else {
         CHECK_EQUAL(fixture.renderer.cornerMaskCount(), 0u);
     }
@@ -815,7 +815,7 @@ void testBackdropCapturesAndVibrancy() {
             const ReadbackContents contents = fixture.render();
             CHECK(nearRGBA(contents, 32, 32, {205, 205, 205, 255}));
             CHECK(nearRGBA(contents, 4, 4, {252, 252, 252, 255}));
-            if (!nested && fixture.device->capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+            if (!nested && fixture.device->capabilities().readsOwnAttachment()) {
                 CHECK_GREATER_EQUAL(fixture.renderer.frameMetrics().inPlaceBackdropStages, 1u);
             }
             if (nested) {
@@ -953,10 +953,10 @@ void testAllSDFFieldVariants() {
         const auto inside = contents.rgba(20, 20);
         CHECK(inside[0] != 51 || inside[1] != 51 || inside[2] != 51);
         if ((kind == 1 || kind == 2) &&
-            fixture.device->capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+            fixture.device->capabilities().readsOwnAttachment()) {
             // Single-pass programmable SDF blending executes all elements in one field pass
-            // followed by the final composite pass.
-            CHECK_LESS_EQUAL(fixture.renderer.frameEncoder().lastSchedule().passes, 2u);
+            // followed by the final composite pass and the copy to the output.
+            CHECK_LESS_EQUAL(fixture.renderer.frameEncoder().lastSchedule().passes, 3u);
         }
         requireNoValidationIssues(baseline);
     }

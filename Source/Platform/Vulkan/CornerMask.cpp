@@ -306,7 +306,7 @@ VkPipeline CornerMaskPipelines::pipeline(Kind kind, VkFormat format, RenderPassM
 
     VkPipelineColorBlendStateCreateInfo colorBlend{};
     colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    if (passMode != RenderPassMode::standard) {
+    if (passMode != RenderPassMode::standard && device_.capabilities().ownReads == OwnReads::ordered) {
         #if defined( VK_EXT_rasterization_order_attachment_access )
         colorBlend.flags = VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
         #endif
@@ -350,14 +350,14 @@ bool CornerMaskPipelines::hasPipelines(VkFormat format) {
 }
 
 bool CornerMaskPipelines::hasAliasedPipelines(VkFormat format) {
-    return device_.capabilities().supportsRasterizationOrderColorAttachmentAccess &&
+    return device_.capabilities().readsOwnAttachment() &&
         pipeline(Kind::copy, format, RenderPassMode::cornerMaskAttachment) != VK_NULL_HANDLE &&
         pipeline(Kind::attachmentRestore, format, RenderPassMode::cornerMaskAttachment) != VK_NULL_HANDLE;
 }
 
 bool CornerMaskPipelines::hasPackedPipelines(VkFormat format, rendering::CornerMaskRestore restore) {
     if (restore == rendering::CornerMaskRestore::texture) {
-        return device_.capabilities().supportsRasterizationOrderColorAttachmentAccess &&
+        return device_.capabilities().readsOwnAttachment() &&
             pipeline(Kind::save, format) != VK_NULL_HANDLE &&
             pipeline(Kind::textureRestore, format, RenderPassMode::programmableBlend) != VK_NULL_HANDLE;
     }
@@ -520,6 +520,7 @@ bool CornerMaskPipelines::recordCopy(
             if (set == VK_NULL_HANDLE) {
                 return;
             }
+            waitForOwnWrites(cmd, target);
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, copyPipe);
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeLayout, 0, 1, &set, 0, nullptr);
             const VkDeviceSize vbOffset = vertexData.offset;
@@ -595,6 +596,7 @@ bool CornerMaskPipelines::recordRestore(
                 if (set == VK_NULL_HANDLE) {
                     return;
                 }
+                waitForOwnWrites(cmd, target);
                 vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, restorePipe);
                 vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeLayout, 0, 1, &set, 0, nullptr);
                 const VkDeviceSize vbOffset = vertexData.offset;
@@ -682,6 +684,7 @@ bool CornerMaskPipelines::recordRestore(
                 VkRect2D clipRect{};
                 clipRect.offset = {static_cast<int32_t>(clip[0]), static_cast<int32_t>(clip[1])};
                 clipRect.extent = {clip[2], clip[3]};
+                waitForOwnWrites(cmd, target);
                 vkCmdSetScissor(cmd, 0, 1, &clipRect);
                 vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, state);
                 vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeLayout, 0, 1, &set, 0, nullptr);

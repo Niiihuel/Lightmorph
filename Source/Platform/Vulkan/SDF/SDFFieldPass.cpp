@@ -277,7 +277,7 @@ VkPipeline SDFFieldPipelines::elementPipeline(ElementFragment kind) {
 
     VkPipelineColorBlendStateCreateInfo colorBlend{};
     colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    if (programmablePass) {
+    if (programmablePass && device_.capabilities().ownReads == OwnReads::ordered) {
         #if defined( VK_EXT_rasterization_order_attachment_access )
         colorBlend.flags = VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
         #endif
@@ -439,7 +439,7 @@ bool SDFFieldPipelines::drawField(
     }
 
     const bool useProgrammableBlend = anyReads &&
-        device_.capabilities().supportsRasterizationOrderColorAttachmentAccess &&
+        device_.capabilities().readsOwnAttachment() &&
         (targetImage->usage() & VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT) != 0;
 
     struct ElementDraw {
@@ -539,16 +539,20 @@ bool SDFFieldPipelines::drawField(
             const VkPipeline pipeline = item.pipeline;
             const VkPipelineLayout pipelineLayout = item.pipelineLayout;
             const uint32_t count = item.counts[box];
+            const bool readsOwn = item.reads && useProgrammableBlend;
             encoder.addDraw(
                 operation,
                 useProgrammableBlend ? std::initializer_list<SurfaceRef>{} : std::initializer_list<SurfaceRef>{copy},
-                [pipeline, pipelineLayout, set, count, scissorWidth, scissorHeight, copyRoot](
+                [pipeline, pipelineLayout, set, count, scissorWidth, scissorHeight, copyRoot, readsOwn](
                     VkCommandBuffer cmd,
-                    const DrawTarget &,
+                    const DrawTarget &target,
                     AuditRecord *audit
                 ) {
                     if (audit && copyRoot) {
                         audit->reads.push_back(copyRoot);
+                    }
+                    if (readsOwn) {
+                        waitForOwnWrites(cmd, target);
                     }
                     VkRect2D scissor{{0, 0}, {scissorWidth, scissorHeight}};
                     vkCmdSetScissor(cmd, 0, 1, &scissor);

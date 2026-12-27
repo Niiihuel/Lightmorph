@@ -329,7 +329,7 @@ VkPipeline FilterPipelines::pipeline(Kind kind, VkFormat format) {
 
 VkPipeline FilterPipelines::vibrantCompositePipeline(VkFormat format, RenderPassMode passMode) {
     if (format == VK_FORMAT_UNDEFINED ||
-        !device_.capabilities().supportsRasterizationOrderColorAttachmentAccess ||
+        !device_.capabilities().readsOwnAttachment() ||
         !ensureInitialized()) {
         return VK_NULL_HANDLE;
     }
@@ -392,7 +392,9 @@ VkPipeline FilterPipelines::vibrantCompositePipeline(VkFormat format, RenderPass
     VkPipelineColorBlendStateCreateInfo colorBlend{};
     colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
     #if defined( VK_EXT_rasterization_order_attachment_access )
-    colorBlend.flags = VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
+    if (device_.capabilities().ownReads == OwnReads::ordered) {
+        colorBlend.flags = VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
+    }
     #endif
     colorBlend.attachmentCount = passMode == RenderPassMode::cornerMaskAttachment ? 2u : 1u;
     colorBlend.pAttachments = colorAttachments;
@@ -521,6 +523,7 @@ bool FilterPipelines::recordVibrantComposite(
                 {static_cast<int32_t>(scissorRect[0]), static_cast<int32_t>(scissorRect[1])},
                 {scissorRect[2], scissorRect[3]},
             };
+            waitForOwnWrites(cmd, target);
             vkCmdSetViewport(cmd, 0, 1, &vp);
             vkCmdSetScissor(cmd, 0, 1, &sc);
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, state);

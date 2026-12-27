@@ -23,6 +23,13 @@ constexpr VkAccessFlags kWriteAccessMask =
     VK_ACCESS_SHADER_WRITE_BIT |
     VK_ACCESS_TRANSFER_WRITE_BIT;
 
+// What a draw that reads its own attachment waits for, and what waits.
+constexpr VkPipelineStageFlags kOwnStages =
+    VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+constexpr VkAccessFlags kOwnWrites = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+constexpr VkAccessFlags kOwnAccesses =
+    VK_ACCESS_INPUT_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+
 VkClearValue clearColorValue(const rendering::ClearColor &clear) {
     VkClearValue value{};
     value.color.float32[0] = static_cast<float>(clear.red);
@@ -57,6 +64,16 @@ VkImageUsageFlags requiredImageUsage(ResourceUsage usage) {
     return flags;
 }
 
+void waitForOwnWrites(VkCommandBuffer cmd, const DrawTarget &target) {
+    if (target.ownReads != OwnReads::barriers) {
+        return;
+    }
+    const VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr, kOwnWrites, kOwnAccesses};
+    vkCmdPipelineBarrier(
+        cmd, kOwnStages, kOwnStages, VK_DEPENDENCY_BY_REGION_BIT, 1, &barrier, 0, nullptr, 0, nullptr
+    );
+}
+
 FrameEncoder::FrameEncoder(Device &device, SurfaceTable &surfaces, DescriptorArena &descriptors)
     : device_(device),
       surfaces_(surfaces),
@@ -87,7 +104,7 @@ VkRenderPass FrameEncoder::renderPass(
     VkAttachmentStoreOp storeOp,
     RenderPassMode mode
 ) {
-    if (mode != RenderPassMode::standard && !device_.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+    if (mode != RenderPassMode::standard && !device_.capabilities().readsOwnAttachment()) {
         return VK_NULL_HANDLE;
     }
     const RenderPassKey key{format, loadOp, storeOp, mode};
@@ -136,9 +153,15 @@ VkRenderPass FrameEncoder::renderPass(
     subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
     subpass.colorAttachmentCount = dualAttachment ? 2u : 1u;
     subpass.pColorAttachments = colorRefs;
+    const VkSubpassDependency ownWrites{
+        0, 0, kOwnStages, kOwnStages, kOwnWrites, kOwnAccesses, VK_DEPENDENCY_BY_REGION_BIT
+    };
+    const bool ordered = device_.capabilities().ownReads == OwnReads::ordered;
     if (programmable) {
         #if defined( VK_EXT_rasterization_order_attachment_access )
-        subpass.flags = VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_COLOR_ACCESS_BIT_EXT;
+        if (ordered) {
+            subpass.flags = VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_COLOR_ACCESS_BIT_EXT;
+        }
         #endif
         subpass.inputAttachmentCount = dualAttachment ? 2u : 1u;
         subpass.pInputAttachments = inputRefs;
@@ -150,6 +173,10 @@ VkRenderPass FrameEncoder::renderPass(
     info.pAttachments = attachments;
     info.subpassCount = 1;
     info.pSubpasses = &subpass;
+    if (programmable && !ordered) {
+        info.dependencyCount = 1;
+        info.pDependencies = &ownWrites;
+    }
 
     VkRenderPass created = VK_NULL_HANDLE;
     if (vkCreateRenderPass(device_.device(), &info, nullptr, &created) != VK_SUCCESS) {
@@ -1026,6 +1053,7 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
         passMode,
         programmable ? view : VK_NULL_HANDLE,
         auxiliary ? auxiliary->mipView(0) : VK_NULL_HANDLE,
+        device_.capabilities().ownReads,
     };
     for (size_t index = pass.firstOperation; index < pass.endOperation; ++index) {
         for (const RenderDraw &draw : bodies_[index].draws) {

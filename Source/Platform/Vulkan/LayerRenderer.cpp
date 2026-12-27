@@ -914,7 +914,7 @@ public:
 
 private:
     bool targetSupportsProgrammableBlend() const {
-        if (!renderer_.device_->capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+        if (!renderer_.device_->capabilities().readsOwnAttachment()) {
             return false;
         }
         const Image *target = image(target_);
@@ -2122,7 +2122,7 @@ public:
     }
 
     bool supportsProgrammableBlending() const override {
-        return renderer_.device_->capabilities().supportsRasterizationOrderColorAttachmentAccess;
+        return renderer_.device_->capabilities().readsOwnAttachment();
     }
 
     SurfaceRef createGradientColorMapSurface(
@@ -2489,7 +2489,7 @@ bool LayerRenderer::prepare(VkFormat format) {
                 projections_.pipeline(targetFormat);
                 meshes_.pipeline(targetFormat);
                 cornerMasks_.hasPipelines(targetFormat);
-                if (device_->capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+                if (device_->capabilities().readsOwnAttachment()) {
                     if (device_->capabilities().supportsIndependentBlend) {
                         cornerMasks_.hasAliasedPipelines(targetFormat);
                     }

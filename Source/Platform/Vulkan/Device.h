@@ -22,6 +22,16 @@
 
 namespace lightmorph::vulkan {
 
+/// How a pass reads the pixels that it has drawn so far.
+enum class OwnReads : uint8_t {
+    /// It does not: the pass ends, and the next one samples them.
+    none,
+    /// After a barrier inside the pass.
+    barriers,
+    /// In the order of the draws, which the driver promises (`VK_EXT_rasterization_order_attachment_access`).
+    ordered,
+};
+
 /// Native limits and per-format optimal-tiling feature bits queried from `VkPhysicalDevice`.
 struct DeviceCapabilities {
     uint32_t maxTextureDimension2D = 0;
@@ -40,7 +50,7 @@ struct DeviceCapabilities {
     bool supportsSurfaceMaintenance = false;
     bool supportsPresentationFences = false;
     bool supportsIncrementalPresent = false;
-    bool supportsRasterizationOrderColorAttachmentAccess = false;
+    OwnReads ownReads = OwnReads::none;
     bool supportsLazilyAllocatedMemory = false;
     /// The driver clears an attachment with a draw shaded at 2 x 2, which loses texels while an earlier
     /// pass still shades (RADV on RDNA 3, seen up to Mesa 26.3): a pass that clears waits for it.
@@ -54,6 +64,10 @@ struct DeviceCapabilities {
     /// Images can be made over Android's hardware buffers.
     bool importsHardwareBuffers = false;
     std::unordered_map<uint32_t, VkFormatFeatureFlags> optimalFormatFeatures;
+
+    bool readsOwnAttachment() const {
+        return ownReads != OwnReads::none;
+    }
 
     VkFormatFeatureFlags optimalFeatures(VkFormat format) const;
     bool supportsFormat(VkFormat format, VkImageUsageFlags usage, bool blendedAttachment = false) const;

@@ -166,7 +166,7 @@ VkImageUsageFlags imageUsageFlags(
     }
     if ((static_cast<uint8_t>(usage) & static_cast<uint8_t>(TextureUsage::RenderTarget)) != 0) {
         flags |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-        if (capabilities.supportsRasterizationOrderColorAttachmentAccess) {
+        if (capabilities.readsOwnAttachment()) {
             flags |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
         }
     }

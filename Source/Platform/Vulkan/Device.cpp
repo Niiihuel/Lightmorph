@@ -8,6 +8,7 @@
 #include "Scene/VideoFrame.h"
 #include "Vulkan/Enumeration.h"
 #include <algorithm>
+#include <cstdlib>
 #include <array>
 #include <cstring>
 #include <fstream>
@@ -547,13 +548,28 @@ bool Device::initialize(const Options &options) {
         if (rasterOrderFeatures.rasterizationOrderColorAttachmentAccess == VK_TRUE) {
             rasterOrderFeatures.rasterizationOrderDepthAttachmentAccess = VK_FALSE;
             rasterOrderFeatures.rasterizationOrderStencilAttachmentAccess = VK_FALSE;
-            capabilities_.supportsRasterizationOrderColorAttachmentAccess = true;
+            capabilities_.ownReads = OwnReads::ordered;
             enabledDeviceExtensions.push_back(VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME);
             rasterOrderFeatures.pNext = devicePNext;
             devicePNext = &rasterOrderFeatures;
         }
     }
     #endif
+
+    // What the driver offers is above. What it is trusted with is here.
+    constexpr uint32_t kQualcomm = 0x5143;
+    if (properties.vendorID == kQualcomm && capabilities_.ownReads == OwnReads::ordered) {
+        // Its draws read what was there before the pass drew (Adreno 830): masked corners showed what they cover.
+        capabilities_.ownReads = OwnReads::barriers;
+    }
+    if (const char *value = std::getenv("LIGHTMORPH_OWN_READS")) {
+        const std::string_view name(value);
+        if (name == "none") {
+            capabilities_.ownReads = OwnReads::none;
+        } else if (name == "barriers") {
+            capabilities_.ownReads = OwnReads::barriers;
+        }
+    }
 
     #if defined(__linux__) && !defined(__ANDROID__)
     // With the version 1.1 come the extensions these are made over.

@@ -35,7 +35,7 @@ public:
 
     void prepare(VkFormat format) {
         elementPipeline(ElementFragment::write);
-        if (device_.capabilities().supportsRasterizationOrderColorAttachmentAccess) {
+        if (device_.capabilities().readsOwnAttachment()) {
             elementPipeline(ElementFragment::writeInput);
             elementPipeline(ElementFragment::unionInput);
             elementPipeline(ElementFragment::subtractionInput);
