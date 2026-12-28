@@ -20,6 +20,7 @@
 #include "Vulkan/Device.h"
 #include "Vulkan/LayerRenderer.h"
 #include "Vulkan/RenderOutput.h"
+#include "Vulkan/RenderThread.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -33,6 +34,7 @@
 #include <new>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 #if defined(__linux__)
 #include <linux/perf_event.h>
@@ -344,6 +346,30 @@ std::shared_ptr<Layer> addPanel(Layer &root) {
     return panel;
 }
 
+/// What a frame of "scroll" takes from the thread that owns the layers, when another one draws it.
+void measureRenderThread(const std::shared_ptr<vulkan::Device> &device, int frames) {
+    const auto output = std::make_shared<vulkan::OffscreenOutput>(*device, 1920, 1080);
+    vulkan::RenderThread thread(device, [&](vulkan::LayerRenderer &renderer) { renderer.setOutput(output); });
+    const auto root = box(Rect(0, 0, 1920, 1080), {0.95, 0.95, 0.97, 1});
+    const auto content = std::make_shared<Layer>();
+    content->setFrame(root->bounds());
+    addRows(*content, 240);
+    root->addSublayer(content);
+    thread.setLayer(root);
+    std::vector<double> commits;
+    for (int frame = 0; frame < frames; ++frame) {
+        content->setPosition(Point(960, 540 - frame % 100));
+        const double start = milliseconds();
+        thread.commitIfNeeded();
+        commits.push_back(milliseconds() - start);
+        while (thread.renderedFrames() <= static_cast<uint64_t>(frame)) {
+            std::this_thread::sleep_for(std::chrono::microseconds(100));
+        }
+    }
+    std::printf("thread  owner %6.3f p95 %6.3f | first %6.3f | drawn %llu of %d\n", median(commits), median(commits, 0.95),
+                commits.front(), static_cast<unsigned long long>(thread.renderedFrames()), frames);
+}
+
 /// Windows that open and close: what each leaves behind.
 void measureReopening(const std::shared_ptr<vulkan::Device> &device, int count) {
     double settled = 0;
@@ -423,6 +449,9 @@ int main(int argc, char **argv) {
             window.root->addSublayer(content);
             return [content](int frame) { content->setPosition(Point(960, 540 - frame % 100)); };
         });
+    }
+    if (runs("thread")) {
+        measureRenderThread(device, frames);
     }
     // The same faster, by an even number of pixels: its round corners keep their pixels too.
     if (runs("glide")) {

@@ -259,7 +259,7 @@ if(LIGHTMORPH_VULKAN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/Tests/VulkanGPU/Shaders/EncodedContentTest.frag"
             VERBATIM
         )
-        set(LIGHTMORPH_VULKAN_TEST_TOPICS Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent VideoFrame Damage)
+        set(LIGHTMORPH_VULKAN_TEST_TOPICS Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent VideoFrame Damage RenderThread)
         if(NOT ANDROID)
             # Its windows are headless surfaces, and Android's output takes an ANativeWindow.
             list(APPEND LIGHTMORPH_VULKAN_TEST_TOPICS Window)

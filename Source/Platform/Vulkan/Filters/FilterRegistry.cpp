@@ -5,6 +5,7 @@
 
 #include "Vulkan/Filters/FilterRegistry.h"
 #include "Rendering/FilterNode.h"
+#include "Vulkan/FrozenInput.h"
 #include <array>
 #include <cstddef>
 #include <mutex>
@@ -186,6 +187,7 @@ void registerFilterPassFactory(FilterPassFactory factory) {
     if (!factory.matches || !factory.create) {
         return;
     }
+    checkFactoryRegistration(factory.frozenInput, "filter pass");
     std::lock_guard<std::mutex> lock(registryMutex());
     registeredFactories().push_back(factory);
 }
@@ -203,7 +205,7 @@ bool registeredFilterPassFactoriesAcceptFrozenInput() {
 std::unique_ptr<FilterPass> filterPassForFilter(const lightmorph::Filter &filter) {
     std::lock_guard<std::mutex> lock(registryMutex());
     for (const FilterPassFactory &factory : registeredFactories()) {
-        if (factory.matches(filter)) {
+        if (factory.matches(filter) && (factory.frozenInput || !requiresFrozenInput())) {
             return factory.create(filter);
         }
     }

@@ -37,6 +37,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace lightmorph::vulkan {
@@ -52,7 +53,7 @@ class ShadowExecution;
 /// Executes frames built by `rendering::FrameBuilder` against Vulkan.
 class LayerRenderer final : public lightmorph::LayerRenderer {
 public:
-    explicit LayerRenderer(std::shared_ptr<Device> device);
+    explicit LayerRenderer(std::shared_ptr<Device> device, ThreadingMode mode = ThreadingMode::Synchronous);
     ~LayerRenderer() override;
 
     LayerRenderer(const LayerRenderer &) = delete;
@@ -70,6 +71,10 @@ public:
     /// How many frames were only a video's, and were not drawn.
     uint64_t videoOnlyFrames() const { return videoOnlyFrames_; }
     Size pixelSize() const;
+
+    /// Waits, for a tenth of a second at most, until the output has an image for the next frame, which that frame then
+    /// takes at once. False when it has none yet (`OutputStatus::Busy`).
+    bool waitForOutput();
 
     /// Pre-creates composite pipelines for `format` and its intermediate format before the first frame.
     bool prepare(VkFormat format);
@@ -92,6 +97,12 @@ public:
         if (device_) {
             device_->pollCompletedSubmissions();
         }
+    }
+
+    /// `ThreadingMode::RenderThread`: the backdrops' measurements that the graphics card has finished since the last
+    /// call, to run on the owning thread. Other renderers run them themselves.
+    std::vector<std::function<void()>> takeCompletedLumaNotifications() {
+        return std::exchange(*completedLumaNotifications_, {});
     }
 
     const FrameEncoder &frameEncoder() const { return encoder_; }
@@ -180,6 +191,9 @@ private:
     GlassPipelines glass_;
     SDFFieldPipelines sdfFields_;
     std::vector<PendingBackdropLumaMeasurement> frameLumaMeasurements_;
+    /// Shared with the submissions, whose completions fill it.
+    std::shared_ptr<std::vector<std::function<void()>>> completedLumaNotifications_ =
+        std::make_shared<std::vector<std::function<void()>>>();
 
     std::map<std::weak_ptr<Filter>, std::unique_ptr<FilterPass>, std::owner_less<std::weak_ptr<Filter>>> filterPasses_;
     UploadArena uploads_;
@@ -226,6 +240,8 @@ private:
     bool recordsGPUTimestamps_ = false;
     std::function<void(const FrameMetrics &)> completedFrameMetricsHandler_;
     double lastAcquireMS_ = 0.0;
+    /// What `waitForOutput` has waited for the next frame.
+    double awaitedOutputMS_ = 0.0;
     double lastSubmitMS_ = 0.0;
     double lastPresentMS_ = 0.0;
     FrameMetrics lastFrameMetrics_{};

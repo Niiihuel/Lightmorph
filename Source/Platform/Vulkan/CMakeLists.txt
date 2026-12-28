@@ -150,13 +150,15 @@ add_library(LightmorphVulkan STATIC
     "${CMAKE_CURRENT_LIST_DIR}/Contents/EncodedContent.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Contents/ContentRegistry.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/LayerRenderer.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/RenderThread.cpp"
     ${LIGHTMORPH_VULKAN_GENERATED_SHADERS}
 )
 target_include_directories(LightmorphVulkan
     PUBLIC "${LIGHTMORPH_VULKAN_PLATFORM_ROOT}"
     PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
 )
-target_link_libraries(LightmorphVulkan PUBLIC LightmorphCore LightmorphVulkanResources)
+find_package(Threads REQUIRED)
+target_link_libraries(LightmorphVulkan PUBLIC LightmorphCore LightmorphVulkanResources Threads::Threads)
 if(ANDROID)
     target_link_libraries(LightmorphVulkan PRIVATE android)
     target_compile_definitions(LightmorphVulkan PRIVATE VK_USE_PLATFORM_ANDROID_KHR=1)

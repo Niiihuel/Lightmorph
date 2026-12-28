@@ -11,6 +11,7 @@
 #include "Scene/ShapeContent.h"
 #include "Scene/ShapeLayer.h"
 #include "Vulkan/Contents/EncodedContent.h"
+#include "Vulkan/FrozenInput.h"
 #include "Vulkan/PixelFormat.h"
 #include "Vulkan/VideoFramePass.h"
 #include <algorithm>
@@ -455,8 +456,9 @@ std::shared_ptr<ContentRasterizer> rasterizerForContent(const std::shared_ptr<li
         std::lock_guard<std::mutex> lock(registered.mutex);
         factories = registered.factories;
     }
+    const bool frozenOnly = requiresFrozenInput();
     for (const ContentRasterizerFactory &factory : factories) {
-        if (factory.matches(*content)) {
+        if (factory.matches(*content) && (factory.frozenInput || !frozenOnly)) {
             return factory.create(content);
         }
     }
@@ -471,6 +473,7 @@ void registerContentRasterizerFactory(ContentRasterizerFactory factory) {
     if (!factory.matches || !factory.create) {
         return;
     }
+    checkFactoryRegistration(factory.frozenInput, "content rasterizer");
     RegisteredFactories &registered = registeredFactories();
     std::lock_guard<std::mutex> lock(registered.mutex);
     registered.factories.push_back(factory);

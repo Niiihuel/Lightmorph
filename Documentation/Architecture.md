@@ -18,7 +18,7 @@ Lightmorph does not implement an implicit animation engine or presentation tree.
 All Objective-C/Swift and C++ layer mutations happen on the owning main thread. `LayerRenderer` supports two threading modes:
 
 - **Main-thread rendering**: `FrameBuilder` inspects the live layer tree directly on the owning thread and encodes the GPU frame inline.
-- **Dedicated render thread**: On commit, the owning thread publishes an immutable `SceneCommit` delta carrying changed layer state, immutable image pixels, and copyable filter/content snapshots. A background render thread applies commits to its render-side scene and encodes frames asynchronously without blocking input or layout.
+- **Dedicated render thread**: On commit, the owning thread publishes an immutable `SceneCommit` delta carrying changed layer state, immutable image pixels, and copyable filter/content snapshots. A background render thread applies commits to its render-side scene and encodes frames asynchronously without blocking input or layout. `metal::RenderThread` and `vulkan::RenderThread` share one contract: the thread owns the renderer, its output and the device; commits that it has not taken yet are merged; and what it learns (preparation states, measured backdrops) goes back to the owning thread through `processNotifications`. Vulkan's waits for the window's image before it takes the commit, so a frame always shows the newest one.
 
 Custom contents or filters that cannot produce an immutable snapshot stay confined to main-thread rendering.
 

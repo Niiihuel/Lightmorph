@@ -18,8 +18,8 @@ namespace lightmorph {
 enum class ThreadingMode {
     /// The owning thread renders, from the model or from the commits it builds and applies at once.
     Synchronous,
-    /// A render thread renders from the commits the owning thread posts (`metal::RenderThread`);
-    /// the renderer never sees the model.
+    /// A render thread renders from the commits the owning thread posts (`metal::RenderThread`,
+    /// `vulkan::RenderThread`); the renderer never sees the model.
     RenderThread,
 };
 

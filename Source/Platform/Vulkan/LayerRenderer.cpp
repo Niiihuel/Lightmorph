@@ -838,6 +838,12 @@ public:
         const PixelBounds &region,
         rendering::BackdropMeasureCompletion completion
     ) override {
+        if (renderer_.threadingMode() == ThreadingMode::RenderThread) {
+            completion = [notifications = renderer_.completedLumaNotifications_,
+                          completion = std::move(completion)](const std::array<float, 4> &sums) {
+                notifications->push_back([completion, sums] { completion(sums); });
+            };
+        }
         endPass();
         renderer_.backdropLuma_.record(
             renderer_.encoder_,
@@ -2403,8 +2409,8 @@ private:
 
 // MARK: - LayerRenderer
 
-LayerRenderer::LayerRenderer(std::shared_ptr<Device> device)
-    : lightmorph::LayerRenderer(ThreadingMode::Synchronous),
+LayerRenderer::LayerRenderer(std::shared_ptr<Device> device, ThreadingMode mode)
+    : lightmorph::LayerRenderer(mode),
       device_(std::move(device)),
       pool_(*device_),
       descriptors_(*device_),
@@ -2478,6 +2484,13 @@ void LayerRenderer::setOutput(std::shared_ptr<RenderOutput> output) {
 void LayerRenderer::setVideoPresenter(std::shared_ptr<rendering::VideoPresenter> presenter) {
     video_.setPresenter(std::move(presenter));
     setNeedsRedraw();
+}
+
+bool LayerRenderer::waitForOutput() {
+    const double start = monotonicSeconds();
+    const bool isReady = !output_ || output_->acquireDrawable() || output_->status() != OutputStatus::Busy;
+    awaitedOutputMS_ += (monotonicSeconds() - start) * 1000.0;
+    return isReady;
 }
 
 Size LayerRenderer::pixelSize() const {
@@ -3131,7 +3144,7 @@ bool LayerRenderer::renderFrame() {
     lastPresentMS_ = 0.0;
     const double acquireStart = monotonicSeconds();
     const std::shared_ptr<Image> physicalDrawable = output_->acquireDrawable();
-    lastAcquireMS_ = (monotonicSeconds() - acquireStart) * 1000.0;
+    lastAcquireMS_ = (monotonicSeconds() - acquireStart) * 1000.0 + std::exchange(awaitedOutputMS_, 0.0);
     if (!physicalDrawable) {
         // A window that is not shown has no image to give.
         if (output_->status() != OutputStatus::Busy) {
