@@ -837,6 +837,12 @@ void projectionReadsAndMinification() {
     plain->frame = {50, 0, 10, 10};
     const Rect bounds = projectionCaptureBounds({plain, barrier});
     CHECK(bounds == (Rect{8, 0, 52, 32}));
+    // A glass backdrop reads no further than its capture limit, however wide its margin.
+    group->margin = 750;
+    group->captureLimit = projectionBoundsForRect({5, 5, 30, 30});
+    CHECK(projectionCaptureBounds({plain, barrier}) == (Rect{5, 0, 55, 35}));
+    group->margin = 2;
+    group->captureLimit = {ProjectionBoundsKind::Empty, {}};
 
     CaptureTarget capture;
     capture.pixelSize = {100, 100};

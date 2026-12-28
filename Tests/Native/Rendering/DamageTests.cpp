@@ -125,6 +125,13 @@ void regionUnitesWhatIsClose() {
     region.add({0, 100, 100, 20});
     region.coalesce(2);
     require(region.rects().size() == 2 && region.covers({0, 0, 100, 120}), "above the count, the closest ones are united");
+    DamageRegion apart;
+    apart.add({0, 0, 100, 20});
+    apart.add({0, 30, 100, 20});
+    apart.coalesce(8, 999);
+    require(apart.rects().size() == 2, "rectangles stay apart when uniting them covers more than it is worth");
+    apart.coalesce(8, 1000);
+    require(apart.rects().size() == 1 && apart.covers({0, 0, 100, 50}), "and are united when it does not");
     DamageRegion empty;
     empty.coalesce(0);
     require(empty.isEmpty() && !empty.covers({0, 0, 1, 1}), "an empty region stays empty");
