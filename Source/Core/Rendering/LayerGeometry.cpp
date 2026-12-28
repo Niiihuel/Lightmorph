@@ -254,7 +254,8 @@ std::optional<Rect> opticalOutputRegion(const Layer &layer, double scale, const 
     }
     const auto *glass = dynamic_cast<const GlassBackgroundFilter *>(layer.filters()[0].get());
     if (!glass || !layer.capturesBackdrop() || glass->visualization() != GlassVisualization::None ||
-        layer.content() || layer.sublayers().size() != 1 || glass->shape() != layer.sublayers()[0]) {
+        layer.content() || layer.sublayers().size() > 1 ||
+        (layer.sublayers().size() == 1 && glass->shape() != layer.sublayers()[0])) {
         return std::nullopt;
     }
     const std::shared_ptr<SDFLayer> shape = glass->shape();
@@ -263,8 +264,10 @@ std::optional<Rect> opticalOutputRegion(const Layer &layer, double scale, const 
     }
     Point origin = shape->layoutOrigin();
     if (shape->superlayer() != &layer) {
-        const auto sourceOrigin = originInScope(*shape, scopeRoot);
-        const auto consumerOrigin = originInScope(layer, scopeRoot);
+        // Siblings share whatever transforms their superlayers have.
+        const Layer *scope = &layer != scopeRoot && shape->superlayer() == layer.superlayer() ? layer.superlayer() : scopeRoot;
+        const auto sourceOrigin = originInScope(*shape, scope);
+        const auto consumerOrigin = originInScope(layer, scope);
         if (!sourceOrigin || !consumerOrigin) {
             return std::nullopt;
         }

@@ -204,19 +204,21 @@ bool SceneSnapshot::appliesRoundedClipAfterContents(NodeID node) const {
 namespace {
 
 /// A field referenced by one of `layer`'s filters is consumed as filter input rather than composited
-/// as layer content, so its domain does not extend the layer.
+/// as layer content, so its domain does not extend the layer. Neither does that of a field `layer` does
+/// not draw and another of its sublayers reads: it shows through that sublayer, within its bounds.
 bool isFilterField(const Layer &layer, const Layer &child) {
     if (!dynamic_cast<const SDFLayer *>(&child)) {
         return false;
     }
-    for (const auto &filter : layer.filters()) {
-        for (const auto &source : filter->sourceLayers()) {
-            if (source.get() == &child) {
-                return true;
-            }
-        }
-    }
-    return false;
+    const auto reads = [&](const Layer &reader) {
+        return std::ranges::any_of(reader.filters(), [&](const auto &filter) {
+            const auto &sources = filter->sourceLayers();
+            return std::ranges::any_of(sources, [&](const auto &source) { return source.get() == &child; });
+        });
+    };
+    return reads(layer) || (!child.compositesInParent() && std::ranges::any_of(layer.sublayers(), [&](const auto &sibling) {
+        return reads(*sibling);
+    }));
 }
 
 } // namespace

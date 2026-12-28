@@ -666,6 +666,45 @@ void glassRegionFollowsItsShapeField() {
     require(after.size.width < before.size.width, "the panel's output region shrinks with its shape's field");
 }
 
+void glassBesideItsShapeIsBoundedByIt() {
+    Scene scene;
+    auto group = makeLayer({0, 0, 200, 200}, {100, 100}, false);
+    group->setTransform(Transform3D::scale(0.5, 0.5, 1));
+    auto shape = std::make_shared<SDFLayer>();
+    shape->setBounds({0, 0, 200, 200});
+    shape->setPosition({100, 100});
+    shape->setEffect(SDFOutputEffect{});
+    shape->setGaussianRadius(20);
+    shape->setCompositesInParent(false);
+    auto element = std::make_shared<SDFElementLayer>();
+    element->setFrame({80, 80, 40, 40});
+    shape->addSublayer(element);
+    // What the field covers around its elements.
+    shape->addSublayer(makeLayer({0, 0, 200, 200}, {100, 100}));
+    auto panel = std::make_shared<BackdropLayer>();
+    panel->setBounds({0, 0, 40, 40});
+    panel->setPosition({100, 100});
+    panel->setMarginWidth(70);
+    auto glass = std::make_shared<GlassBackgroundFilter>();
+    glass->setShape(shape);
+    glass->setDropShadow({.opacity = 0, .radius = 0});
+    panel->setFilters({glass});
+    group->addSublayer(shape);
+    group->addSublayer(panel);
+    scene.root->addSublayer(group);
+    scene.frame();
+    const auto region = [&](const auto &layer) { return scene.snapshot.geometry(scene.node(layer)).boundingBox.rect; };
+    require(region(panel).size.width < 110, "the margin a glass reads around its shape is not drawn");
+    require(region(group).size.width == region(panel).size.width, "a field read by its sibling does not extend their superlayer");
+    element->setFrame({60, 60, 80, 80});
+    require(scene.frame(), "an element geometry change reuses the table");
+    require(region(panel).size.width > 110 && region(group).size.width == region(panel).size.width,
+        "the glass and its superlayer follow the shape");
+    shape->setCompositesInParent(true);
+    scene.frame();
+    require(region(group).size.width > region(panel).size.width, "a field that draws extends its superlayer");
+}
+
 void subtreeEndsFollowPreOrder() {
     Scene scene;
     auto container = makeLayer({0, 0, 40, 40}, {20, 20}, false);
@@ -722,6 +761,7 @@ int main(int argc, char **argv) {
         hiddenConsumer();
         releasedLayersRebuild();
         glassRegionFollowsItsShapeField();
+        glassBesideItsShapeIsBoundedByIt();
         subtreeEndsFollowPreOrder();
         unreportedChangeFailsVerification();
         std::cout << "Scene incremental tests passed\n";
