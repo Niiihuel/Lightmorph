@@ -65,6 +65,12 @@ std::optional<std::array<uint32_t, 4>> blurredFieldPixels(
     };
 }
 
+// How many target pixels a texel of a blurred field spans. The field bends over no less than its blur, so
+// bilinear reads of texels h pixels wide stray h² / (8 σ) pixels from it: kept under a twentieth of one.
+uint32_t blurredFieldReduction(double sigma) {
+    return sigma >= 48 ? 4 : (sigma >= 12 ? 2 : 1);
+}
+
 } // namespace
 
 void FrameBuilder::prepareSDFStates(const Size &drawablePixelSize, double renderScale, FrameBuildBackend &backend) {
@@ -374,14 +380,32 @@ std::shared_ptr<RenderContent> FrameBuilder::renderSDFLayer(size_t node, const R
             (uint32_t)(size_t)(maxY - minY)};
     } else {
         const int border = !isOutput && !(model.gaussianRadius() > 0) ? kSDFEffectInputPadding : 0;
+        // A layer output and a field drawn as content read its pixels one to one.
+        const uint32_t reduction = execution.readsReducedFields() && !publishesOutput && (!isOutput || readByFilter)
+            ? blurredFieldReduction(
+                  model.gaussianRadius() * context.renderScale *
+                  std::min(std::fabs(context.mapping.scaleX), std::fabs(context.mapping.scaleY))
+              )
+            : 1;
         RenderContext inputContext = context;
-        inputContext.mapping = context.mapping.offsetBy({border / context.renderScale, border / context.renderScale});
-        inputContext.drawablePixelSize = {(double)width + 2 * border, (double)height + 2 * border};
-        inputContext.targetSize = {
-            inputContext.drawablePixelSize.width / context.renderScale, inputContext.drawablePixelSize.height / context.renderScale
+        inputContext.renderScale = context.renderScale / reduction;
+        const double scale = inputContext.renderScale;
+        inputContext.mapping = context.mapping.offsetBy({border / scale, border / scale});
+        inputContext.drawablePixelSize = {
+            std::ceil((double)width / reduction) + 2 * border, std::ceil((double)height / reduction) + 2 * border
         };
-        const auto anchor = context.targetPixelGridAnchor();
-        const double scale = context.renderScale;
+        inputContext.targetSize = {inputContext.drawablePixelSize.width / scale, inputContext.drawablePixelSize.height / scale};
+        const auto fieldWidth = static_cast<uint32_t>(inputContext.drawablePixelSize.width);
+        const auto fieldHeight = static_cast<uint32_t>(inputContext.drawablePixelSize.height);
+        const auto anchor = inputContext.targetPixelGridAnchor();
+        // The target pixels a rectangle of the field's covers.
+        const auto targetPixels = [&](const std::array<uint32_t, 4> &pixels) {
+            const uint32_t x = std::min(pixels[0] * reduction, width);
+            const uint32_t y = std::min(pixels[1] * reduction, height);
+            return std::array<uint32_t, 4>{
+                x, y, std::min(pixels[2] * reduction, width - x), std::min(pixels[3] * reduction, height - y)
+            };
+        };
         const double absScaleX = std::fabs(inputContext.mapping.scaleX);
         const double absScaleY = std::fabs(inputContext.mapping.scaleY);
         const double sigmaX = model.gaussianRadius() * scale * absScaleX;
@@ -393,14 +417,14 @@ std::shared_ptr<RenderContent> FrameBuilder::renderSDFLayer(size_t node, const R
         const PixelBounds sourceGlobalBounds{
             anchor[0] - border,
             anchor[1] - border,
-            static_cast<int32_t>(width + 2 * border),
-            static_cast<int32_t>(height + 2 * border),
+            static_cast<int32_t>(fieldWidth),
+            static_cast<int32_t>(fieldHeight),
         };
         std::optional<std::array<uint32_t, 4>> requestedPixels;
         if (model.gaussianRadius() > 0) {
             requestedPixels = blurredFieldPixels(*field, model.gaussianRadius(), inputContext);
         } else {
-            requestedPixels = std::array<uint32_t, 4>{0, 0, width + 2 * border, height + 2 * border};
+            requestedPixels = std::array<uint32_t, 4>{0, 0, fieldWidth, fieldHeight};
         }
 
         std::vector<FrameSDFFieldElement> fieldElements;
@@ -571,11 +595,11 @@ std::shared_ptr<RenderContent> FrameBuilder::renderSDFLayer(size_t node, const R
                     reusedField->renderedExtent.height / allocatedHeight,
                 };
             }
-            scissor = border ? std::array<uint32_t, 4>{0, 0, width, height} : *requestedPixels;
+            scissor = border ? std::array<uint32_t, 4>{0, 0, width, height} : targetPixels(*requestedPixels);
         } else {
             SurfaceRef surface = drawFieldSurface(*field, model, inputContext, execution);
             // The surface's pixels the field covers (x, y, width, height).
-            std::array<uint32_t, 4> pixels{0, 0, width + 2 * border, height + 2 * border};
+            std::array<uint32_t, 4> pixels{0, 0, fieldWidth, fieldHeight};
             if (surface && model.gaussianRadius() > 0) {
                 SurfaceRef blurred = blurredField(surface, *field, model.gaussianRadius(), inputContext, pixels, execution);
                 execution.releaseSurface(surface);
@@ -630,7 +654,7 @@ std::shared_ptr<RenderContent> FrameBuilder::renderSDFLayer(size_t node, const R
                 frameSDFFieldCache_.push_back(std::move(cached));
             }
             // Clip the effect quad to the field surface pixels unless a border extends it.
-            scissor = border ? std::array<uint32_t, 4>{0, 0, width, height} : pixels;
+            scissor = border ? std::array<uint32_t, 4>{0, 0, width, height} : targetPixels(pixels);
         }
     }
     if (std::holds_alternative<SDFOutputEffect>(model.effect())) {

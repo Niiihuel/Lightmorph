@@ -54,6 +54,11 @@ struct SDFFieldRead {
     int32_t inlined = 0;
     /// Zero when the reader has no field: every texel reads (0, 0, 0, 0).
     int32_t present = 0;
+
+    /// Whether the field has fewer texels than the pixels it covers: its reads fall between them.
+    bool reduced() const {
+        return present && !inlined && atlasRectPx[2] - atlasRectPx[0] < 0.75f * (frameMax[0] - frameMin[0]);
+    }
 };
 
 /// `content` read as a field at `renderScale`; not present for a content that is not a ready, non-empty

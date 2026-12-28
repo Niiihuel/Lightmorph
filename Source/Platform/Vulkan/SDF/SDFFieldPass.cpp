@@ -669,12 +669,8 @@ SurfaceRef SDFFieldPipelines::drawEffect(
         return nullptr;
     }
     const void *fieldRoot = fieldImage ? fieldImage->root() : nullptr;
-    const VkSampler nearestSampler = device_.sampler(
-        VK_FILTER_NEAREST,
-        VK_FILTER_NEAREST,
-        VK_SAMPLER_MIPMAP_MODE_NEAREST,
-        true
-    );
+    const VkFilter fieldFilter = draws.field.reduced() ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+    const VkSampler fieldSampler = device_.sampler(fieldFilter, fieldFilter, VK_SAMPLER_MIPMAP_MODE_NEAREST, true);
 
     struct EffectDraw {
         VkPipeline pipeline = VK_NULL_HANDLE;
@@ -697,7 +693,7 @@ SurfaceRef SDFFieldPipelines::drawEffect(
         item.set = context.descriptors.allocate(
             effectLayout_,
             {
-                DescriptorBinding::combinedImageSampler(0, fieldView, nearestSampler),
+                DescriptorBinding::combinedImageSampler(0, fieldView, fieldSampler),
                 DescriptorBinding::storageBuffer(1, uniforms),
             }
         );

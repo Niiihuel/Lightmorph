@@ -1239,6 +1239,10 @@ public:
         return {};
     }
 
+    bool readsReducedFields() const override {
+        return renderer_.device_->capabilities().supportsLinearFiltering(VK_FORMAT_R16G16B16A16_SFLOAT);
+    }
+
     SurfaceRef drawVariableBlur(const VariableBlurDraw &draw) override {
         BlurContext context = renderer_.blurContext();
         std::string failure;

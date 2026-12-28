@@ -169,6 +169,8 @@ public:
     /// The blur forms and limits the backend executes (`createBlurPassSequence`'s capabilities). A
     /// backend without image blocks reports the render form, the general pipeline.
     virtual BlurCapabilities blurCapabilities() const = 0;
+    /// Whether what reads a field filters its texels, and so may read one with fewer than its target has pixels.
+    virtual bool readsReducedFields() const { return false; }
     /// Copies the input region to a pooled surface, with transparent padding around it.
     /// Its first texel maps to the origin of bounds in target pixels.
     virtual SurfaceRef prepareBlurSource(const RenderContent &input, const PixelBounds &bounds) = 0;

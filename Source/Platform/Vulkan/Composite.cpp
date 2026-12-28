@@ -1409,12 +1409,8 @@ PreparedCompositeRun prepareCompositeRun(
                 storageOffsetAlignment
             );
             bool encoded = static_cast<bool>(sizeData);
-            const VkSampler nearestSampler = pipelines.sampler(
-                ContentFilter::Nearest,
-                ContentFilter::Nearest,
-                false,
-                sampledFormat
-            );
+            const auto fieldFilter = effect->draws->field.reduced() ? ContentFilter::Linear : ContentFilter::Nearest;
+            const VkSampler fieldSampler = pipelines.sampler(fieldFilter, fieldFilter, false, sampledFormat);
             for (size_t index = 0; encoded && index < effectDraws.size(); ++index) {
                 const SDFEffectOperationData &operation = operations[index];
                 const BufferAllocation uniformData = uploads.allocate(
@@ -1430,7 +1426,7 @@ PreparedCompositeRun prepareCompositeRun(
                 effectDraws[index].source = descriptors.allocate(
                     pipelines.sdfEffectLayout(operation.kind),
                     {
-                        DescriptorBinding::combinedImageSampler(0, view, nearestSampler),
+                        DescriptorBinding::combinedImageSampler(0, view, fieldSampler),
                         DescriptorBinding::storageBuffer(1, uniformData),
                         DescriptorBinding::storageBuffer(2, sizeData),
                     }

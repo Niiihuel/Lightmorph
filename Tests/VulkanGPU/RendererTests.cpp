@@ -962,6 +962,31 @@ void testAllSDFFieldVariants() {
     }
 }
 
+// A field blurred this much has a fourth of its target's texels a side, and the edge it draws stays in its pixel.
+void testWidelyBlurredFieldKeepsItsEdges() {
+    Fixture fixture(512, 512);
+    const uint64_t baseline = fixture.device->validationIssueCount();
+    fixture.root->setBackgroundColor({0.2, 0.2, 0.2, 1});
+    auto field = std::make_shared<SDFLayer>();
+    field->setFrame(Rect(0, 0, 512, 512));
+    field->setGaussianRadius(48);
+    field->addSublayer(sdfElement(Rect(97, 97, 318, 318), 8));
+    fixture.root->addSublayer(field);
+    const ReadbackContents contents = fixture.render();
+    // What shows the field paints its outside with all the blue, and its inside with half of it, which cards round
+    // either way.
+    const auto half = [](int blue) { return blue == 127 || blue == 128; };
+    for (uint32_t along = 248; along < 264; ++along) {
+        for (const auto &[outside, inside] : {std::pair{96u, 97u}, std::pair{415u, 414u}}) {
+            CHECK_EQUAL(contents.rgba(outside, along)[2], 255);
+            CHECK(half(contents.rgba(inside, along)[2]));
+            CHECK_EQUAL(contents.rgba(along, outside)[2], 255);
+            CHECK(half(contents.rgba(along, inside)[2]));
+        }
+    }
+    requireNoValidationIssues(baseline);
+}
+
 // What a layer does to its drawn pixels, it does to an SDF effect's, not to the field the effect reads: the same as
 // a plain layer around the field.
 void testSDFEffectsAreShadowedBlendedAndMasked() {
@@ -2149,6 +2174,7 @@ int main() {
         {"VariableBlurAndImageShadow", testVariableBlurAndImageShadow},
         {"GlassBackgroundAndForeground", testGlassBackgroundAndForeground},
         {"AllSDFFieldVariants", testAllSDFFieldVariants},
+        {"WidelyBlurredFieldKeepsItsEdges", testWidelyBlurredFieldKeepsItsEdges},
         {"SDFEffectsAreShadowedBlendedAndMasked", testSDFEffectsAreShadowedBlendedAndMasked},
         {"PicturesDoNotDependOnPooledTextures", testPicturesDoNotDependOnPooledTextures},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
