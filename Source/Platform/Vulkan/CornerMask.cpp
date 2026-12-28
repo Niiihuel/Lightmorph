@@ -460,6 +460,22 @@ bool CornerMaskPipelines::recordSave(
     return true;
 }
 
+namespace {
+
+/// The output's pixels under a corner mask's quads.
+rendering::PixelBounds drawnBounds(const rendering::CornerMaskDraw &draw, const rendering::FrameOperation &operation) {
+    ClipBounds covered;
+    for (const rendering::CornerMaskVertex &vertex : draw.vertices) {
+        covered.add(
+            vertex.position[0] * draw.projection[0] + draw.projection[2],
+            -(vertex.position[1] * draw.projection[1] + draw.projection[3])
+        );
+    }
+    return covered.pixels(operation.outputWidth, operation.outputHeight);
+}
+
+} // namespace
+
 bool CornerMaskPipelines::recordCopy(
     FrameEncoder &encoder,
     size_t operation,
@@ -527,7 +543,8 @@ bool CornerMaskPipelines::recordCopy(
             vkCmdBindVertexBuffers(cmd, 0, 1, &vertexData.buffer, &vbOffset);
             vkCmdBindIndexBuffer(cmd, indexData.buffer, indexData.offset, VK_INDEX_TYPE_UINT16);
             vkCmdDrawIndexed(cmd, indexCount, 1, 0, 0, 0);
-        }
+        },
+        drawnBounds(draw, encoder.frameRecorder().operation(operation))
     );
     return true;
 }
@@ -603,7 +620,8 @@ bool CornerMaskPipelines::recordRestore(
                 vkCmdBindVertexBuffers(cmd, 0, 1, &vertexData.buffer, &vbOffset);
                 vkCmdBindIndexBuffer(cmd, indexData.buffer, indexData.offset, VK_INDEX_TYPE_UINT16);
                 vkCmdDrawIndexed(cmd, indexCount, 1, 0, 0, 0);
-            }
+            },
+            drawnBounds(draw, encoder.frameRecorder().operation(operation))
         );
         return true;
     }
@@ -697,7 +715,8 @@ bool CornerMaskPipelines::recordRestore(
                 wholeRect.offset = {static_cast<int32_t>(whole[0]), static_cast<int32_t>(whole[1])};
                 wholeRect.extent = {std::max(whole[2], 1u), std::max(whole[3], 1u)};
                 vkCmdSetScissor(cmd, 0, 1, &wholeRect);
-            }
+            },
+            drawnBounds(draw, encoder.frameRecorder().operation(operation))
         );
         return true;
     }
@@ -769,7 +788,8 @@ bool CornerMaskPipelines::recordRestore(
             wholeRect.offset = {static_cast<int32_t>(whole[0]), static_cast<int32_t>(whole[1])};
             wholeRect.extent = {std::max(whole[2], 1u), std::max(whole[3], 1u)};
             vkCmdSetScissor(cmd, 0, 1, &wholeRect);
-        }
+        },
+        drawnBounds(draw, encoder.frameRecorder().operation(operation))
     );
     return true;
 }

@@ -212,6 +212,8 @@ private:
 struct PreparedCompositeRun {
     RenderDraw draw;
     std::vector<rendering::SurfaceRef> reads;
+    /// What the run covers.
+    ClipBounds covered;
     uint32_t unsupportedBatches = 0;
 };
 

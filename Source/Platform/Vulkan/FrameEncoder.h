@@ -8,6 +8,7 @@
 #include "Rendering/FrameDescription.h"
 #include "Rendering/FrameSchedule.h"
 #include "Rendering/GaussianBlurRender.h"
+#include "Rendering/SurfaceCache.h"
 #include "Vulkan/DescriptorArena.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/MipmapGenerator.h"
@@ -17,6 +18,7 @@
 #include <functional>
 #include <initializer_list>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -50,6 +52,20 @@ struct DrawTarget {
 
 /// Goes before a draw that reads what the pass has drawn so far.
 void waitForOwnWrites(VkCommandBuffer cmd, const DrawTarget &target);
+
+/// Gathers what a draw covers, in clip space with y pointing down.
+class ClipBounds {
+public:
+    void add(double x, double y);
+    /// The pixels of a target of this size that hold what was added, and one more around for the rounding.
+    rendering::PixelBounds pixels(uint32_t width, uint32_t height) const;
+
+private:
+    double minX_ = 1;
+    double minY_ = 1;
+    double maxX_ = -1;
+    double maxY_ = -1;
+};
 
 using RenderDraw = std::function<void(VkCommandBuffer, const DrawTarget &, AuditRecord *)>;
 using NativeBlit = std::function<void(VkCommandBuffer, AuditRecord *)>;
@@ -119,16 +135,28 @@ public:
     void markUsesProgrammableBlend(size_t operation);
     void markUsesCornerMaskAttachment(size_t operation);
 
-    void addDraw(size_t operation, std::span<const rendering::SurfaceRef> reads, RenderDraw draw);
-    void addDraw(size_t operation, std::initializer_list<rendering::SurfaceRef> reads, RenderDraw draw) {
-        addDraw(operation, std::span<const rendering::SurfaceRef>(reads.begin(), reads.size()), std::move(draw));
+    /// `drawn` holds every pixel of the output that the draw can change; without it, that is all of them.
+    void addDraw(
+        size_t operation,
+        std::span<const rendering::SurfaceRef> reads,
+        RenderDraw draw,
+        std::optional<rendering::PixelBounds> drawn = std::nullopt
+    );
+    void addDraw(
+        size_t operation,
+        std::initializer_list<rendering::SurfaceRef> reads,
+        RenderDraw draw,
+        std::optional<rendering::PixelBounds> drawn = std::nullopt
+    ) {
+        addDraw(operation, std::span<const rendering::SurfaceRef>(reads.begin(), reads.size()), std::move(draw), drawn);
     }
 
     void addCompositeRun(
         size_t operation,
         const rendering::CompositeRun &run,
         std::span<const rendering::SurfaceRef> reads,
-        RenderDraw draw
+        RenderDraw draw,
+        std::optional<rendering::PixelBounds> drawn = std::nullopt
     );
 
     void endDraw(size_t operation);
@@ -238,6 +266,8 @@ public:
 private:
     struct OperationBody {
         std::vector<RenderDraw> draws;
+        /// The pixels that `draws` can change, or none when one of them does not say.
+        std::optional<rendering::PixelBounds> drawn = rendering::PixelBounds{};
         std::vector<ComputeDispatch> dispatches;
         NativeBlit blit;
         std::function<void()> accessRecord;

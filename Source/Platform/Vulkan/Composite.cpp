@@ -1775,6 +1775,11 @@ PreparedCompositeRun prepareCompositeRun(
         }
     }
 
+    for (const CompositeInstanceData &instance : instances) {
+        prepared.covered.add(instance.positionRect[0], -instance.positionRect[1]);
+        prepared.covered.add(instance.positionRect[2], -instance.positionRect[3]);
+    }
+
     if (!instances.empty()) {
         draw->instances = uploads.allocate(
             instances.data(),

@@ -6,6 +6,7 @@
 #include "Vulkan/FrameEncoder.h"
 #include "Diagnostics/Diagnostics.h"
 #include <algorithm>
+#include <cmath>
 
 namespace lightmorph::vulkan {
 
@@ -252,10 +253,59 @@ void FrameEncoder::markUsesCornerMaskAttachment(size_t operation) {
     }
 }
 
+void ClipBounds::add(double x, double y) {
+    x = std::clamp(x, -1.0, 1.0);
+    y = std::clamp(y, -1.0, 1.0);
+    minX_ = std::min(minX_, x);
+    minY_ = std::min(minY_, y);
+    maxX_ = std::max(maxX_, x);
+    maxY_ = std::max(maxY_, y);
+}
+
+rendering::PixelBounds ClipBounds::pixels(uint32_t width, uint32_t height) const {
+    if (!(maxX_ > minX_) || !(maxY_ > minY_)) {
+        return {};
+    }
+    const int32_t left = static_cast<int32_t>(std::floor((minX_ + 1) / 2 * width)) - 1;
+    const int32_t top = static_cast<int32_t>(std::floor((minY_ + 1) / 2 * height)) - 1;
+    const int32_t right = static_cast<int32_t>(std::ceil((maxX_ + 1) / 2 * width)) + 1;
+    const int32_t bottom = static_cast<int32_t>(std::ceil((maxY_ + 1) / 2 * height)) + 1;
+    return {left, top, right - left, bottom - top};
+}
+
+namespace {
+
+/// The bounds that hold both, or none when either is unknown.
+std::optional<rendering::PixelBounds> unitedBounds(
+    const std::optional<rendering::PixelBounds> &a,
+    const std::optional<rendering::PixelBounds> &b
+) {
+    if (!a || !b) {
+        return std::nullopt;
+    }
+    if (a->width <= 0 || a->height <= 0) {
+        return b;
+    }
+    if (b->width <= 0 || b->height <= 0) {
+        return a;
+    }
+    const int32_t x = std::min(a->x, b->x);
+    const int32_t y = std::min(a->y, b->y);
+    return rendering::PixelBounds{
+        x,
+        y,
+        std::max(a->x + a->width, b->x + b->width) - x,
+        std::max(a->y + a->height, b->y + b->height) - y,
+    };
+}
+
+} // namespace
+
 void FrameEncoder::addDraw(
     size_t operation,
     std::span<const rendering::SurfaceRef> reads,
-    RenderDraw draw
+    RenderDraw draw,
+    std::optional<rendering::PixelBounds> drawn
 ) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
@@ -268,6 +318,7 @@ void FrameEncoder::addDraw(
         }
     }
     bodies_[operation].draws.push_back(std::move(draw));
+    bodies_[operation].drawn = unitedBounds(bodies_[operation].drawn, drawn);
     frame_.appendNativeDrawStep(operation);
 }
 
@@ -275,7 +326,8 @@ void FrameEncoder::addCompositeRun(
     size_t operation,
     const rendering::CompositeRun &run,
     std::span<const rendering::SurfaceRef> reads,
-    RenderDraw draw
+    RenderDraw draw,
+    std::optional<rendering::PixelBounds> drawn
 ) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
@@ -293,6 +345,7 @@ void FrameEncoder::addCompositeRun(
         }
     }
     bodies_[operation].draws.push_back(std::move(draw));
+    bodies_[operation].drawn = unitedBounds(bodies_[operation].drawn, drawn);
     frame_.appendCompositeRun(operation, run);
 }
 
@@ -836,6 +889,26 @@ void FrameEncoder::encodePass(const ScheduledPass &pass) {
     }
 }
 
+namespace {
+
+/// The tiles of `granularity` that hold `bounds`, within `limit`; one tile when nothing is drawn.
+VkRect2D granularArea(const rendering::PixelBounds &bounds, VkExtent2D granularity, VkExtent2D limit) {
+    const auto span = [](int32_t start, int32_t length, uint32_t step, uint32_t end) {
+        step = std::max(step, 1u);
+        const auto clamped = [end](int64_t value) {
+            return static_cast<uint32_t>(std::clamp<int64_t>(value, 0, end));
+        };
+        const uint32_t first = std::min(clamped(start), end - 1) / step * step;
+        const uint32_t last = std::max(clamped(int64_t{start} + std::max(length, 0)), first + 1);
+        return std::pair(first, std::min((last + step - 1) / step * step, end) - first);
+    };
+    const auto [x, width] = span(bounds.x, bounds.width, granularity.width, limit.width);
+    const auto [y, height] = span(bounds.y, bounds.height, granularity.height, limit.height);
+    return {{static_cast<int32_t>(x), static_cast<int32_t>(y)}, {width, height}};
+}
+
+} // namespace
+
 void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode, AuditRecord *audit) {
     const FrameOperation &operation = frame_.operation(pass.firstOperation);
     Image *output = image(operation.output);
@@ -1017,8 +1090,19 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
     beginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     beginInfo.renderPass = vkPass;
     beginInfo.framebuffer = framebuffer;
-    beginInfo.renderArea.offset = {0, 0};
-    beginInfo.renderArea.extent = {renderAreaWidth, renderAreaHeight};
+    beginInfo.renderArea = {{0, 0}, {renderAreaWidth, renderAreaHeight}};
+    if (loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) {
+        // A GPU that draws in tiles loads and stores all of the area, however little a resumed pass draws.
+        std::optional<rendering::PixelBounds> drawn = rendering::PixelBounds{};
+        for (size_t index = pass.firstOperation; index < pass.endOperation; ++index) {
+            drawn = unitedBounds(drawn, bodies_[index].drawn);
+        }
+        if (drawn) {
+            VkExtent2D granularity{};
+            vkGetRenderAreaGranularity(device_.device(), vkPass, &granularity);
+            beginInfo.renderArea = granularArea(*drawn, granularity, beginInfo.renderArea.extent);
+        }
+    }
     if (loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR) {
         if (device_.capabilities().clearsWaitForShading) {
             vkCmdPipelineBarrier(

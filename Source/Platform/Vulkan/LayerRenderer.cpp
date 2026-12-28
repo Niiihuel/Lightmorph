@@ -202,7 +202,12 @@ public:
         if (prepared.unsupportedBatches) {
             renderer_.reportEffectFailure("a composite run", "unsupported batch configuration");
         }
-        encoder.addCompositeRun(*open_, run, prepared.reads, std::move(prepared.draw));
+        const Image &target = *image(target_);
+        const PixelBounds drawn = prepared.covered.pixels(
+            std::min(run.scissorWidth, target.width()),
+            std::min(run.scissorHeight, target.height())
+        );
+        encoder.addCompositeRun(*open_, run, prepared.reads, std::move(prepared.draw), drawn);
     }
 
     void endPass() override {

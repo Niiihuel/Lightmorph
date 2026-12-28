@@ -541,6 +541,12 @@ bool FilterPipelines::recordVibrantComposite(
             VkRect2D fullScissor{{0, 0}, {target.width, target.height}};
             vkCmdSetViewport(cmd, 0, 1, &fullViewport);
             vkCmdSetScissor(cmd, 0, 1, &fullScissor);
+        },
+        rendering::PixelBounds{
+            static_cast<int32_t>(scissorRect[0]),
+            static_cast<int32_t>(scissorRect[1]),
+            static_cast<int32_t>(scissorRect[2]),
+            static_cast<int32_t>(scissorRect[3]),
         }
     );
     return true;
