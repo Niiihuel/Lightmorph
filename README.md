@@ -14,6 +14,9 @@
 
 </div>
 
+> [!WARNING]
+> **Lightmorph is not stable until version 1.0.0.** It is under active development: until then any commit may change or remove parts of the API, and change how things are drawn, without a period of deprecation. Stay on one commit, as [Morphglass](https://github.com/Niiihuel/Morphglass) does, and try the next one before moving to it.
+
 **Lightmorph** is a **Core Animation-style** cross-platform C++20 layer-tree rendering engine, bringing Core Animation's retained layer model, compositing semantics, filters, backdrops, portals, and shadows to **iOS, macOS, Android, Linux, and the Web**.
 
 It draws every view of [Morphglass](https://github.com/Niiihuel/Morphglass), and works as well on its own in any GPU-rendered application:
