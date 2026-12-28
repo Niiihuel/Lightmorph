@@ -4,6 +4,7 @@
 //
 
 #include "Path/PathValidity.h"
+#include "Path/Int128.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,7 +20,7 @@ namespace {
 using Clipper2Lib::Path64;
 using Clipper2Lib::Paths64;
 using Clipper2Lib::Point64;
-using i128 = __int128;
+using i128 = Int128;
 
 /// An edge in doubled coordinates, so that midpoints are integers.
 struct Edge {

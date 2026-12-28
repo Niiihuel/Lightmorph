@@ -4,6 +4,7 @@
 //
 
 #include "Path/PathTopology.h"
+#include "Path/Int128.h"
 
 #include <algorithm>
 #include <cmath>
@@ -133,8 +134,8 @@ Clipper2Lib::Path64 simpleOutline(const std::vector<Vec2> &polygon, const Quanti
             if (others[next].x > point.x) {
                 const Point64 &a = others[next - 1];
                 const Point64 &b = others[next];
-                const __int128 cross =
-                    (__int128)(b.x - a.x) * (point.y - a.y) - (__int128)(b.y - a.y) * (point.x - a.x);
+                const Int128 cross =
+                    (Int128)(b.x - a.x) * (point.y - a.y) - (Int128)(b.y - a.y) * (point.x - a.x);
                 if (!agrees(sign * ((cross < 0) - (cross > 0)))) {
                     return {};
                 }

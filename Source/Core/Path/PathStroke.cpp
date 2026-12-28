@@ -4,6 +4,7 @@
 //
 
 #include "Path/PathStroke.h"
+#include "Path/Int128.h"
 
 #include <algorithm>
 #include <cmath>
@@ -85,7 +86,7 @@ void pushPositive(std::vector<std::vector<Vec2>> &out, std::vector<Vec2> poly) {
 bool boundedFoldHull(Clipper2Lib::Path64 &polygon, double gridBudget) {
     using Clipper2Lib::Point64;
     auto orientation = [](Point64 a, Point64 b, Point64 c) {
-        return (__int128)(b.x - a.x) * (c.y - a.y) - (__int128)(b.y - a.y) * (c.x - a.x);
+        return (Int128)(b.x - a.x) * (c.y - a.y) - (Int128)(b.y - a.y) * (c.x - a.x);
     };
     auto points = polygon;
     std::sort(points.begin(), points.end(), [](Point64 a, Point64 b) {
@@ -168,11 +169,11 @@ bool canonicalizePieces(std::vector<std::vector<Vec2>> &pieces, const Quantizer 
         if (polygon.empty()) {
             continue;
         }
-        __int128 area = 0;
+        Int128 area = 0;
         for (size_t i = 0; i < polygon.size(); ++i) {
             const auto &a = polygon[i];
             const auto &b = polygon[(i + 1) % polygon.size()];
-            area += (__int128)a.x * b.y - (__int128)a.y * b.x;
+            area += (Int128)a.x * b.y - (Int128)a.y * b.x;
         }
         if (area < 0) {
             std::reverse(polygon.begin(), polygon.end());
@@ -188,7 +189,7 @@ bool canonicalizePieces(std::vector<std::vector<Vec2>> &pieces, const Quantizer 
                 }
             }
             for (const auto &v : polygon) {
-                if ((__int128)(b.x - a.x) * (v.y - a.y) != (__int128)(b.y - a.y) * (v.x - a.x)) {
+                if ((Int128)(b.x - a.x) * (v.y - a.y) != (Int128)(b.y - a.y) * (v.x - a.x)) {
                     return false;
                 }
             }
