@@ -8,12 +8,12 @@
 #include "Rendering/GlassDraw.h"
 #include "Vulkan/Filters/BlurPassEncoder.h"
 #include "Vulkan/Filters/VariableBlur.h"
+#include "Vulkan/PipelinePreparation.h"
 #include <vulkan/vulkan.h>
 #include <array>
 #include <cstdint>
 #include <span>
 #include <string>
-#include <unordered_map>
 
 namespace lightmorph::vulkan {
 
@@ -26,11 +26,11 @@ public:
     GlassPipelines(const GlassPipelines &) = delete;
     GlassPipelines &operator=(const GlassPipelines &) = delete;
 
-    void prepare(VkFormat format) {
-        pipeline(Kind::background, format);
-        pipeline(Kind::backgroundSDF, format);
-        pipeline(Kind::foreground, format);
-        pipeline(Kind::foregroundSDF, format);
+    void prepare(VkFormat format, PipelineJobs &jobs) {
+        ensureInitialized();
+        for (const Kind kind : {Kind::background, Kind::backgroundSDF, Kind::foreground, Kind::foregroundSDF}) {
+            jobs.add(kind == Kind::background || kind == Kind::backgroundSDF, [=, this] { pipeline(kind, format); });
+        }
     }
 
     rendering::SurfaceRef drawBackground(
@@ -62,6 +62,7 @@ private:
 
     bool ensureInitialized();
     VkPipeline pipeline(Kind kind, VkFormat format);
+    VkPipeline makePipeline(Kind kind, VkFormat format);
 
     rendering::SurfaceRef record(
         BlurContext &context,
@@ -81,7 +82,7 @@ private:
     std::array<ShaderModule, 4> fragments_;
     VkDescriptorSetLayout layout_ = VK_NULL_HANDLE;
     VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> pipelines_;
+    PipelineTable pipelines_{device_.device()};
 };
 
 } // namespace lightmorph::vulkan

@@ -10,12 +10,12 @@
 #include "Vulkan/DescriptorArena.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/FrameEncoder.h"
+#include "Vulkan/PipelinePreparation.h"
 #include "Vulkan/ShaderModule.h"
 #include "Vulkan/UploadArena.h"
 #include <vulkan/vulkan.h>
 #include <array>
 #include <cstdint>
-#include <unordered_map>
 
 namespace lightmorph::vulkan {
 
@@ -47,6 +47,11 @@ public:
     MeshPipelines(const MeshPipelines &) = delete;
     MeshPipelines &operator=(const MeshPipelines &) = delete;
 
+    void prepare(VkFormat format, PipelineJobs &jobs) {
+        ensureInitialized();
+        jobs.add(false, [=, this] { pipeline(format); });
+    }
+
     VkPipeline pipeline(VkFormat format);
 
     bool record(
@@ -61,6 +66,7 @@ public:
 
 private:
     bool ensureInitialized();
+    VkPipeline makePipeline(VkFormat format);
 
     Device &device_;
     FrameEncoder &encoder_;
@@ -69,7 +75,7 @@ private:
     ShaderModule fragment_;
     VkDescriptorSetLayout bindingLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint32_t, VkPipeline> pipelines_;
+    PipelineTable pipelines_{device_.device()};
 };
 
 } // namespace lightmorph::vulkan

@@ -7,12 +7,12 @@
 
 #include "Rendering/SDFDraw.h"
 #include "Vulkan/Filters/BlurPassEncoder.h"
+#include "Vulkan/PipelinePreparation.h"
 #include "Vulkan/ShaderModule.h"
 #include <vulkan/vulkan.h>
 #include <array>
 #include <cstdint>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace lightmorph::vulkan {
@@ -33,19 +33,23 @@ public:
     SDFFieldPipelines(const SDFFieldPipelines &) = delete;
     SDFFieldPipelines &operator=(const SDFFieldPipelines &) = delete;
 
-    void prepare(VkFormat format) {
-        elementPipeline(ElementFragment::write);
+    void prepare(VkFormat format, PipelineJobs &jobs) {
+        ensureInitialized();
+        jobs.add(true, [this] { elementPipeline(ElementFragment::write); });
         if (device_.capabilities().readsOwnAttachment()) {
-            elementPipeline(ElementFragment::writeInput);
-            elementPipeline(ElementFragment::unionInput);
-            elementPipeline(ElementFragment::subtractionInput);
+            jobs.add(true, [this] { elementPipeline(ElementFragment::unionInput); });
+            jobs.add(false, [this] { elementPipeline(ElementFragment::writeInput); });
+            jobs.add(false, [this] { elementPipeline(ElementFragment::subtractionInput); });
         } else {
-            elementPipeline(ElementFragment::unionTexture);
-            elementPipeline(ElementFragment::subtractionTexture);
+            jobs.add(true, [this] { elementPipeline(ElementFragment::unionTexture); });
+            jobs.add(false, [this] { elementPipeline(ElementFragment::subtractionTexture); });
         }
+        // An effect that another one draws over.
+        jobs.add(false, [this] { effectPipeline(0, VK_FORMAT_R16G16B16A16_SFLOAT, false); });
         for (uint32_t kind = 0; kind < 4; ++kind) {
-            effectPipeline(kind, format, false);
-            effectPipeline(kind, format, true);
+            for (const bool blends : {false, true}) {
+                jobs.add(false, [=, this] { effectPipeline(kind, format, blends); });
+            }
         }
     }
 
@@ -80,6 +84,8 @@ private:
     bool ensureInitialized();
     VkPipeline elementPipeline(ElementFragment fragment);
     VkPipeline effectPipeline(uint32_t kind, VkFormat format, bool blends);
+    VkPipeline makeElementPipeline(ElementFragment fragment);
+    VkPipeline makeEffectPipeline(uint32_t kind, VkFormat format, bool blends);
 
     Device &device_;
     FrameEncoder &encoder_;
@@ -99,7 +105,7 @@ private:
     VkPipelineLayout readPipelineLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout inputPipelineLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout effectPipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> pipelines_;
+    PipelineTable pipelines_{device_.device()};
 };
 
 } // namespace lightmorph::vulkan

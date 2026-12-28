@@ -44,8 +44,8 @@ public:
     /// runs `configure` with it before any frame: set the output and the metrics handler there.
     /// Returns once the renderer exists.
     RenderThread(std::shared_ptr<Device> device, std::function<void(LayerRenderer &)> configure, Hooks hooks = {});
-    /// Waits for the render thread to finish the frame it is encoding and those the graphics card draws, and to
-    /// destroy the renderer.
+    /// Suspends the render thread, and waits for it to finish the frame it is encoding and those the graphics card
+    /// draws, and to destroy the renderer.
     ~RenderThread();
     RenderThread(const RenderThread &) = delete;
     RenderThread &operator=(const RenderThread &) = delete;
@@ -70,7 +70,8 @@ public:
     /// `perform`, and waits until the task is done: for a window that is about to go away.
     void performAndWait(std::function<void(LayerRenderer &)> task);
     /// While suspended the render thread applies commits, runs tasks and completes frames but
-    /// encodes none: a host without a window, or that is hidden. It draws a frame when suspension ends.
+    /// encodes none: a host without a window, or that is hidden. It draws a frame when suspension ends. The frame being
+    /// drawn is left at the next pipeline that has to be compiled for it, which on a first launch can be many.
     void setSuspended(bool suspended);
     /// Invoked on the render thread after it posted something for `processNotifications`; the
     /// host hops to the owning thread and calls it.
@@ -105,7 +106,8 @@ private:
         bool finished = false;
         /// The thread has nothing left to do: neither a frame it owes nor one the graphics card is drawing.
         bool idle = false;
-        bool suspended = false;
+        /// Written with the mutex, and read without it by a frame that lacks a pipeline.
+        std::atomic<bool> suspended{false};
         /// Suspension began or ended, which the thread has not seen yet. A window that comes back shows nothing.
         bool suspensionChanged = false;
         std::atomic<uint64_t> appliedVersion{0};

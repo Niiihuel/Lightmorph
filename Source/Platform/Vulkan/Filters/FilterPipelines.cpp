@@ -114,16 +114,8 @@ FilterPipelines::FilterPipelines(Device &device, FrameEncoder &encoder)
 
 FilterPipelines::~FilterPipelines() {
     VkDevice vkDevice = device_.device();
-    for (auto &[_, handle] : vibrantCompositePipelines_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
-    for (auto &[_, handle] : pipelines_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
+    vibrantCompositePipelines_.clear();
+    pipelines_.clear();
     if (vibrantCompositePipelineLayout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(vkDevice, vibrantCompositePipelineLayout_, nullptr);
     }
@@ -243,10 +235,11 @@ VkPipeline FilterPipelines::pipeline(Kind kind, VkFormat format) {
         return VK_NULL_HANDLE;
     }
     const uint64_t key = (static_cast<uint64_t>(format) << 8) | index;
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
+    return pipelines_.find(key, [&] { return makePipeline(kind, format); });
+}
+
+VkPipeline FilterPipelines::makePipeline(Kind kind, VkFormat format) {
+    const uint32_t index = static_cast<uint32_t>(kind);
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
@@ -323,7 +316,6 @@ VkPipeline FilterPipelines::pipeline(Kind kind, VkFormat format) {
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    pipelines_.emplace(key, created);
     return created;
 }
 
@@ -337,10 +329,10 @@ VkPipeline FilterPipelines::vibrantCompositePipeline(VkFormat format, RenderPass
         passMode = RenderPassMode::programmableBlend;
     }
     const uint64_t key = (static_cast<uint64_t>(passMode) << 48) | static_cast<uint64_t>(format);
-    const auto found = vibrantCompositePipelines_.find(key);
-    if (found != vibrantCompositePipelines_.end()) {
-        return found->second;
-    }
+    return vibrantCompositePipelines_.find(key, [&] { return makeVibrantCompositePipeline(format, passMode); });
+}
+
+VkPipeline FilterPipelines::makeVibrantCompositePipeline(VkFormat format, RenderPassMode passMode) {
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format, passMode);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
@@ -425,7 +417,6 @@ VkPipeline FilterPipelines::vibrantCompositePipeline(VkFormat format, RenderPass
         VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    vibrantCompositePipelines_.emplace(key, created);
     return created;
 }
 

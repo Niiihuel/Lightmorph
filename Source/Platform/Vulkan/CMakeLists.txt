@@ -133,6 +133,7 @@ add_library(LightmorphVulkan STATIC
     "${CMAKE_CURRENT_LIST_DIR}/RenderOutput.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Composite.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/PathField.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/PipelinePreparation.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Projection.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/MeshDraw.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/CornerMask.cpp"

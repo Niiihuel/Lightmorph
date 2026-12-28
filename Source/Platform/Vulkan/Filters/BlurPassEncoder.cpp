@@ -857,11 +857,7 @@ BlurPipelines::BlurPipelines(Device &device, FrameEncoder &encoder)
 
 BlurPipelines::~BlurPipelines() {
     VkDevice vkDevice = device_.device();
-    for (auto &[_, handle] : pipelines_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
+    pipelines_.clear();
     if (sourcePipelineLayout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(vkDevice, sourcePipelineLayout_, nullptr);
     }
@@ -940,10 +936,10 @@ VkPipeline BlurPipelines::pipeline(uint32_t fragmentIndex, VkFormat format, bool
     const uint64_t key = (static_cast<uint64_t>(format) << 16) |
         (static_cast<uint64_t>(sourceOver ? 1u : 0u) << 8) |
         (fragmentIndex & 0xFFu);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
+    return pipelines_.find(key, [&] { return makePipeline(fragmentIndex, format, sourceOver); });
+}
+
+VkPipeline BlurPipelines::makePipeline(uint32_t fragmentIndex, VkFormat format, bool sourceOver) {
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
@@ -960,7 +956,7 @@ VkPipeline BlurPipelines::pipeline(uint32_t fragmentIndex, VkFormat format, bool
     specInfo.dataSize = sizeof(uint32_t);
     specInfo.pData = &fragmentIndex;
 
-    VkPipeline created = createBlurGraphicsPipeline(
+    return createBlurGraphicsPipeline(
         device_.device(),
         device_.pipelineCache(),
         renderPass,
@@ -971,11 +967,6 @@ VkPipeline BlurPipelines::pipeline(uint32_t fragmentIndex, VkFormat format, bool
         sourceOver,
         VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST
     );
-    if (created == VK_NULL_HANDLE) {
-        return VK_NULL_HANDLE;
-    }
-    pipelines_.emplace(key, created);
-    return created;
 }
 
 VkPipeline BlurPipelines::sourcePipeline(VkFormat format) {
@@ -985,15 +976,15 @@ VkPipeline BlurPipelines::sourcePipeline(VkFormat format) {
         return VK_NULL_HANDLE;
     }
     const uint64_t key = (uint64_t{1} << 48) | static_cast<uint64_t>(format);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
+    return pipelines_.find(key, [&] { return makeSourcePipeline(format); });
+}
+
+VkPipeline BlurPipelines::makeSourcePipeline(VkFormat format) {
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
     }
-    VkPipeline created = createBlurGraphicsPipeline(
+    return createBlurGraphicsPipeline(
         device_.device(),
         device_.pipelineCache(),
         renderPass,
@@ -1004,11 +995,6 @@ VkPipeline BlurPipelines::sourcePipeline(VkFormat format) {
         false,
         VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP
     );
-    if (created == VK_NULL_HANDLE) {
-        return VK_NULL_HANDLE;
-    }
-    pipelines_.emplace(key, created);
-    return created;
 }
 
 SurfaceRef prepareBlurSource(

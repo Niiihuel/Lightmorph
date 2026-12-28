@@ -76,7 +76,8 @@ public:
     /// takes at once. False when it has none yet (`OutputStatus::Busy`).
     bool waitForOutput();
 
-    /// Pre-creates composite pipelines for `format` and its intermediate format before the first frame.
+    /// Starts to make the pipelines that draw into `format`, on threads of its own, and returns at once. A frame drawn
+    /// meanwhile makes or waits for those that it uses, and no other. Whether `format` can be drawn into.
     bool prepare(VkFormat format);
 
     /// Releases pooled and transient resources between frames.
@@ -155,7 +156,8 @@ private:
     rendering::SurfaceRef errorSurface();
     rendering::SurfaceRef transparentSurface();
     rendering::SurfaceRef zeroTile(VkFormat format);
-    VkFormat intermediateFormat() const;
+    VkFormat intermediateFormat() const { return intermediateFormat(destinationFormat_); }
+    VkFormat intermediateFormat(VkFormat destination) const;
 
     std::optional<rendering::FilterOutput> applyFilter(
         const std::shared_ptr<Filter> &filter,
@@ -200,6 +202,7 @@ private:
     StagingUploads staging_;
     UploadArena scratch_;
     PathFieldRasterizer pathFields_;
+    std::unique_ptr<PipelinePreparation> preparation_;
 
     std::map<uint32_t, rendering::SurfaceRef> zeroTiles_;
     rendering::SceneSnapshot scene_;

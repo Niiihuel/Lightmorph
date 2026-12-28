@@ -132,16 +132,8 @@ VariableBlurPipelines::VariableBlurPipelines(Device &device, FrameEncoder &encod
 
 VariableBlurPipelines::~VariableBlurPipelines() {
     VkDevice vkDevice = device_.device();
-    for (auto &[_, handle] : kernels_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
-    for (auto &[_, handle] : draws_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
+    kernels_.clear();
+    draws_.clear();
     if (drawPipelineLayout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(vkDevice, drawPipelineLayout_, nullptr);
     }
@@ -241,11 +233,10 @@ VkPipeline VariableBlurPipelines::kernelPipeline(Kernel kind, VkFormat storageFo
         return VK_NULL_HANDLE;
     }
     const uint64_t key = (static_cast<uint64_t>(storageFormat) << 8) | static_cast<uint64_t>(kind);
-    const auto found = kernels_.find(key);
-    if (found != kernels_.end()) {
-        return found->second;
-    }
+    return kernels_.find(key, [&] { return makeKernelPipeline(kind, storageFormat); });
+}
 
+VkPipeline VariableBlurPipelines::makeKernelPipeline(Kernel kind, VkFormat storageFormat) {
     const bool float16 = storageFormat == VK_FORMAT_R16G16B16A16_SFLOAT;
     VkShaderModule module = VK_NULL_HANDLE;
     switch (kind) {
@@ -272,7 +263,6 @@ VkPipeline VariableBlurPipelines::kernelPipeline(Kernel kind, VkFormat storageFo
     if (vkCreateComputePipelines(device_.device(), device_.pipelineCache(), 1, &createInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    kernels_.emplace(key, created);
     return created;
 }
 
@@ -282,11 +272,10 @@ VkPipeline VariableBlurPipelines::drawPipeline(VkFormat format) {
         !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false)) {
         return VK_NULL_HANDLE;
     }
-    const uint64_t key = static_cast<uint64_t>(format);
-    const auto found = draws_.find(key);
-    if (found != draws_.end()) {
-        return found->second;
-    }
+    return draws_.find(static_cast<uint64_t>(format), [&] { return makeDrawPipeline(format); });
+}
+
+VkPipeline VariableBlurPipelines::makeDrawPipeline(VkFormat format) {
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
@@ -363,7 +352,6 @@ VkPipeline VariableBlurPipelines::drawPipeline(VkFormat format) {
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    draws_.emplace(key, created);
     return created;
 }
 

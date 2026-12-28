@@ -135,11 +135,7 @@ SDFFieldPipelines::SDFFieldPipelines(Device &device, FrameEncoder &encoder)
 
 SDFFieldPipelines::~SDFFieldPipelines() {
     VkDevice vkDevice = device_.device();
-    for (auto &[key, pipeline] : pipelines_) {
-        if (pipeline != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, pipeline, nullptr);
-        }
-    }
+    pipelines_.clear();
     for (VkPipelineLayout layout : {writePipelineLayout_, readPipelineLayout_, inputPipelineLayout_, effectPipelineLayout_}) {
         if (layout != VK_NULL_HANDLE) {
             vkDestroyPipelineLayout(vkDevice, layout, nullptr);
@@ -200,10 +196,10 @@ bool SDFFieldPipelines::ensureInitialized() {
 
 VkPipeline SDFFieldPipelines::elementPipeline(ElementFragment kind) {
     const uint64_t key = (uint64_t{1} << 40) | static_cast<uint64_t>(kind);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
+    return pipelines_.find(key, [&] { return makeElementPipeline(kind); });
+}
+
+VkPipeline SDFFieldPipelines::makeElementPipeline(ElementFragment kind) {
     if (!ensureInitialized() ||
         !device_.capabilities().supportsFormat(VK_FORMAT_R16G16B16A16_SFLOAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) {
         return VK_NULL_HANDLE;
@@ -312,16 +308,15 @@ VkPipeline SDFFieldPipelines::elementPipeline(ElementFragment kind) {
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    pipelines_.emplace(key, created);
     return created;
 }
 
 VkPipeline SDFFieldPipelines::effectPipeline(uint32_t kind, VkFormat format, bool blends) {
     const uint64_t key = (static_cast<uint64_t>(format) << 8) | (static_cast<uint64_t>(kind) << 1) | (blends ? 1 : 0);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
+    return pipelines_.find(key, [&] { return makeEffectPipeline(kind, format, blends); });
+}
+
+VkPipeline SDFFieldPipelines::makeEffectPipeline(uint32_t kind, VkFormat format, bool blends) {
     if (!ensureInitialized() || kind >= 4 || format == VK_FORMAT_UNDEFINED ||
         !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, blends)) {
         return VK_NULL_HANDLE;
@@ -407,7 +402,6 @@ VkPipeline SDFFieldPipelines::effectPipeline(uint32_t kind, VkFormat format, boo
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    pipelines_.emplace(key, created);
     return created;
 }
 

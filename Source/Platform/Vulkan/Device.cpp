@@ -766,6 +766,7 @@ void Device::loadPipelineCache(const std::filesystem::path &directory) {
 }
 
 void Device::storePipelineCache() {
+    const std::lock_guard lock(pipelineStoreMutex_);
     size_t size = 0;
     if (pipelineCachePath_.empty() || pipelineCache_ == VK_NULL_HANDLE ||
         vkGetPipelineCacheData(device_, pipelineCache_, &size, nullptr) != VK_SUCCESS ||
@@ -773,7 +774,9 @@ void Device::storePipelineCache() {
         return;
     }
     std::vector<uint8_t> data(size);
-    if (vkGetPipelineCacheData(device_, pipelineCache_, &size, data.data()) != VK_SUCCESS) {
+    // Pipelines that other threads add meanwhile make it incomplete, and what it gives is good all the same.
+    const VkResult result = vkGetPipelineCacheData(device_, pipelineCache_, &size, data.data());
+    if (result != VK_SUCCESS && result != VK_INCOMPLETE) {
         return;
     }
     data.resize(size);

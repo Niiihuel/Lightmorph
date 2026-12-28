@@ -10,6 +10,7 @@
 #include "Vulkan/DescriptorArena.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/FrameEncoder.h"
+#include "Vulkan/PipelinePreparation.h"
 #include "Vulkan/ShaderModule.h"
 #include "Vulkan/UploadArena.h"
 #include <vulkan/vulkan.h>
@@ -17,7 +18,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <unordered_map>
 
 namespace lightmorph::vulkan {
 
@@ -83,14 +83,17 @@ public:
 
     bool hasPipeline(Kind kind, VkFormat format) { return pipeline(kind, format) != VK_NULL_HANDLE; }
 
-    void prepare(VkFormat format) {
+    void prepare(VkFormat format, PipelineJobs &jobs) {
+        ensureInitialized();
+        const bool blendsInShader = device_.capabilities().readsOwnAttachment();
         for (uint32_t kind = 0; kind < kKindCount; ++kind) {
-            pipeline(static_cast<Kind>(kind), format);
+            const bool isFirst = static_cast<Kind>(kind) == Kind::vibrantColorMatrix && !blendsInShader;
+            jobs.add(isFirst, [=, this] { pipeline(static_cast<Kind>(kind), format); });
         }
-        if (device_.capabilities().readsOwnAttachment()) {
-            vibrantCompositePipeline(format, RenderPassMode::programmableBlend);
+        if (blendsInShader) {
+            jobs.add(true, [=, this] { vibrantCompositePipeline(format, RenderPassMode::programmableBlend); });
             if (device_.capabilities().supportsIndependentBlend) {
-                vibrantCompositePipeline(format, RenderPassMode::cornerMaskAttachment);
+                jobs.add(false, [=, this] { vibrantCompositePipeline(format, RenderPassMode::cornerMaskAttachment); });
             }
         }
     }
@@ -135,6 +138,8 @@ private:
     bool ensureInitialized();
     VkPipeline pipeline(Kind kind, VkFormat format);
     VkPipeline vibrantCompositePipeline(VkFormat format, RenderPassMode passMode);
+    VkPipeline makePipeline(Kind kind, VkFormat format);
+    VkPipeline makeVibrantCompositePipeline(VkFormat format, RenderPassMode passMode);
 
     Device &device_;
     FrameEncoder &encoder_;
@@ -146,8 +151,8 @@ private:
     VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout vibrantCompositeLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout vibrantCompositePipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> pipelines_;
-    std::unordered_map<uint64_t, VkPipeline> vibrantCompositePipelines_;
+    PipelineTable pipelines_{device_.device()};
+    PipelineTable vibrantCompositePipelines_{device_.device()};
 };
 
 } // namespace lightmorph::vulkan

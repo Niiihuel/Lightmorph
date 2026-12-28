@@ -8,6 +8,7 @@
 #include "Vulkan/Contents/ContentRegistry.h"
 #include "Vulkan/Filters/FilterRegistry.h"
 #include "Vulkan/FrozenInput.h"
+#include "Vulkan/PipelinePreparation.h"
 
 #include <algorithm>
 #include <chrono>
@@ -90,6 +91,7 @@ RenderThread::~RenderThread() {
     {
         std::lock_guard lock(state_->mutex);
         state_->stopping = true;
+        state_->suspended = true;
         state_->notificationHandler = nullptr;
     }
     state_->condition.notify_all();
@@ -180,7 +182,7 @@ void RenderThread::performAndWait(std::function<void(LayerRenderer &)> task) {
 void RenderThread::setSuspended(bool suspended) {
     {
         std::lock_guard lock(state_->mutex);
-        if (std::exchange(state_->suspended, suspended) == suspended) {
+        if (state_->suspended.exchange(suspended) == suspended) {
             return;
         }
         state_->suspensionChanged = true;
@@ -302,7 +304,10 @@ void RenderThread::run(
                 if (hooks.drawing && renderer->needsRedraw()) {
                     hooks.drawing(*renderer);
                 }
-                guarded("a frame", [&] { rendered = renderer->renderIfNeeded(); });
+                guarded("a frame", [&] {
+                    const PipelineInterruption interruption(state->suspended);
+                    rendered = renderer->renderIfNeeded();
+                });
                 if (rendered) {
                     ++state->renderedFrames;
                     if (hooks.rendered) {

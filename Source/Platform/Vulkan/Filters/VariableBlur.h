@@ -9,11 +9,11 @@
 #include "Rendering/VariableBlurRender.h"
 #include "Vulkan/Filters/BlurPassEncoder.h"
 #include "Vulkan/Filters/FilterPipelines.h"
+#include "Vulkan/PipelinePreparation.h"
 #include <vulkan/vulkan.h>
 #include <array>
 #include <optional>
 #include <string>
-#include <unordered_map>
 
 namespace lightmorph::vulkan {
 
@@ -37,14 +37,15 @@ public:
 
     static VkFormat chainFormat(VkFormat destinationFormat, const DeviceCapabilities &capabilities);
 
-    void prepare(VkFormat format) {
+    void prepare(VkFormat format, PipelineJobs &jobs) {
+        ensureInitialized();
         const VkFormat chain = chainFormat(format, device_.capabilities());
         if (chain != VK_FORMAT_UNDEFINED) {
-            kernelPipeline(Kernel::copy, chain);
-            kernelPipeline(Kernel::mirrorCopy, chain);
-            kernelPipeline(Kernel::downsample, chain);
+            for (const Kernel kernel : {Kernel::mirrorCopy, Kernel::downsample, Kernel::copy}) {
+                jobs.add(kernel != Kernel::copy, [=, this] { kernelPipeline(kernel, chain); });
+            }
         }
-        drawPipeline(format);
+        jobs.add(false, [=, this] { drawPipeline(format); });
     }
 
     std::optional<rendering::BackdropChain> buildChain(
@@ -74,6 +75,8 @@ private:
     bool ensureInitialized();
     VkPipeline kernelPipeline(Kernel kind, VkFormat storageFormat);
     VkPipeline drawPipeline(VkFormat format);
+    VkPipeline makeKernelPipeline(Kernel kind, VkFormat storageFormat);
+    VkPipeline makeDrawPipeline(VkFormat format);
 
     Device &device_;
     FrameEncoder &encoder_;
@@ -90,8 +93,8 @@ private:
     VkPipelineLayout kernelPipelineLayout_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout drawLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout drawPipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> kernels_;
-    std::unordered_map<uint64_t, VkPipeline> draws_;
+    PipelineTable kernels_{device_.device()};
+    PipelineTable draws_{device_.device()};
 };
 
 } // namespace lightmorph::vulkan

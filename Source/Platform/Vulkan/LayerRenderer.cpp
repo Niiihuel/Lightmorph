@@ -25,7 +25,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
-#include <future>
 
 namespace lightmorph::vulkan {
 
@@ -2467,6 +2466,7 @@ LayerRenderer::LayerRenderer(std::shared_ptr<Device> device, ThreadingMode mode)
 }
 
 LayerRenderer::~LayerRenderer() {
+    preparation_.reset();
     if (device_) {
         device_->waitUntilIdle();
     }
@@ -2502,42 +2502,31 @@ Size LayerRenderer::pixelSize() const {
 }
 
 bool LayerRenderer::prepare(VkFormat format) {
-    // With an empty driver cache compiling is most of the first launch, so the groups, which share only
-    // the encoder's render passes, compile at once.
-    auto prepareFormat = [&](VkFormat targetFormat) -> bool {
-        const auto prepare = [targetFormat](auto &pipelines) {
-            return std::async(std::launch::async, [&pipelines, targetFormat] { pipelines.prepare(targetFormat); });
-        };
-        const std::future<void> groups[] = {
-            prepare(blurs_), prepare(sdfFields_), prepare(glass_), prepare(filters_), prepare(variableBlurs_),
-            std::async(std::launch::async, [this, targetFormat] {
-                backdropLuma_.prepare();
-                backdropCopies_.prepare(targetFormat);
-                projections_.pipeline(targetFormat);
-                meshes_.pipeline(targetFormat);
-                cornerMasks_.hasPipelines(targetFormat);
-                if (device_->capabilities().readsOwnAttachment()) {
-                    if (device_->capabilities().supportsIndependentBlend) {
-                        cornerMasks_.hasAliasedPipelines(targetFormat);
-                    }
-                    cornerMasks_.hasPackedPipelines(targetFormat, CornerMaskRestore::texture);
-                }
-            }),
-        };
-        // The futures wait for their groups when they go away.
-        return composites_.prepare(targetFormat);
+    preparation_.reset();
+    PipelineJobs jobs;
+    // The slowest to compile go first, for the first frame to find them made.
+    const auto prepareTarget = [&](VkFormat target) {
+        glass_.prepare(target, jobs);
+        variableBlurs_.prepare(target, jobs);
+        sdfFields_.prepare(target, jobs);
+        const bool usable = composites_.prepare(target, jobs);
+        projections_.prepare(target, jobs);
+        filters_.prepare(target, jobs);
+        backdropCopies_.prepare(target, jobs);
+        cornerMasks_.prepare(target, jobs);
+        meshes_.prepare(target, jobs);
+        return usable;
     };
-    const bool prepared = prepareFormat(format);
-    const VkFormat intermediate = imageFormat(
-        intermediatePixelFormat(destinationPrecision(format)),
-        device_->capabilities()
+    const VkFormat intermediate = intermediateFormat(format);
+    const bool usable = prepareTarget(intermediate) && (intermediate == format || prepareTarget(format));
+    // Whatever the output's, the blurs draw into an engine's own format.
+    blurs_.prepare(
+        imageFormat(intermediatePixelFormat(destinationPrecision(format)), device_->capabilities()),
+        jobs
     );
-    const bool usable = prepared && (
-        intermediate == VK_FORMAT_UNDEFINED ||
-        intermediate == format ||
-        prepareFormat(intermediate)
-    );
-    device_->storePipelineCache();
+    pathFields_.prepare(intermediate, jobs);
+    backdropLuma_.prepare(jobs);
+    preparation_ = std::make_unique<PipelinePreparation>(std::move(jobs), [this] { device_->storePipelineCache(); });
     return usable;
 }
 
@@ -2559,6 +2548,8 @@ void LayerRenderer::trimIdleResources() {
     // The images are destroyed with the submissions that used them, and leave their memory empty.
     device_->pollCompletedSubmissions();
     device_->imageMemory().trimEmptySlabs();
+    // What was compiled after the preparation: a system that ends the application tells nobody.
+    device_->storePipelineCache();
 }
 
 void LayerRenderer::releaseTransientResources() {
@@ -2661,14 +2652,14 @@ void LayerRenderer::drawContents(const DrawListRequest &request, const RenderCon
     frameBuilder_.drawList(request, execution);
 }
 
-VkFormat LayerRenderer::intermediateFormat() const {
+VkFormat LayerRenderer::intermediateFormat(VkFormat destination) const {
     const VkImageUsageFlags baseUsage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if (isUnorm8Format(destinationFormat_) &&
-        device_->capabilities().supportsFormat(destinationFormat_, baseUsage, true)) {
-        return destinationFormat_;
+    if (isUnorm8Format(destination) &&
+        device_->capabilities().supportsFormat(destination, baseUsage, true)) {
+        return destination;
     }
     return imageFormat(
-        intermediatePixelFormat(destinationPrecision(destinationFormat_)),
+        intermediatePixelFormat(destinationPrecision(destination)),
         device_->capabilities()
     );
 }
@@ -2979,6 +2970,9 @@ ContentContext LayerRenderer::contentContext() {
 }
 
 void LayerRenderer::reportEffectFailure(const char *effect, const std::string &failure) {
+    if (PipelineInterruption::leftOneOut()) {
+        return;
+    }
     if (effectFailures_.insert(std::string(effect) + ": " + failure).second) {
         LIGHTMORPH_REPORT_ERROR(kCategory, effect, " could not be drawn: ", failure);
     }
@@ -3326,7 +3320,7 @@ bool LayerRenderer::renderFrame() {
     }
 
     const double encodeStart = monotonicSeconds();
-    const bool encodedAll = encoder_.encodeAll("at the frame's end");
+    const bool encodedAll = encoder_.encodeAll("at the frame's end") && !PipelineInterruption::leftOneOut();
     bool submitted = false;
     if (encodedAll) {
         const bool directSwapchainPresent = output_->presentsToSwapchain() && !preRotates;
@@ -3426,6 +3420,9 @@ bool LayerRenderer::renderFrame() {
         timestampPool = VK_NULL_HANDLE;
     }
 
+    if (submitted && preparation_) {
+        preparation_->makeRest();
+    }
     if (!submitted) {
         output_->cancelAcquire();
         restoreUnsubmittedFrame();

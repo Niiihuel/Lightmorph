@@ -10,6 +10,7 @@
 #include "Vulkan/Device.h"
 #include "Vulkan/FrameEncoder.h"
 #include "Vulkan/MappedBuffer.h"
+#include "Vulkan/PipelinePreparation.h"
 #include "Vulkan/ShaderModule.h"
 #include "Vulkan/UploadArena.h"
 #include <vulkan/vulkan.h>
@@ -35,7 +36,12 @@ public:
     BackdropLumaPipelines(const BackdropLumaPipelines &) = delete;
     BackdropLumaPipelines &operator=(const BackdropLumaPipelines &) = delete;
 
-    void prepare() { ensureInitialized(); }
+    void prepare(PipelineJobs &jobs) {
+        ensureInitialized();
+        for (const bool sums : {false, true}) {
+            jobs.add(false, [=, this] { pipeline(sums); });
+        }
+    }
 
     void record(
         FrameEncoder &encoder,
@@ -69,6 +75,7 @@ private:
     };
 
     bool ensureInitialized();
+    VkPipeline pipeline(bool sums);
     std::shared_ptr<MappedBuffer> acquireResultBuffer();
 
     Device &device_;
@@ -79,8 +86,7 @@ private:
     VkDescriptorSetLayout sumLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout averagePipelineLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout sumPipelineLayout_ = VK_NULL_HANDLE;
-    VkPipeline averagePipeline_ = VK_NULL_HANDLE;
-    VkPipeline sumPipeline_ = VK_NULL_HANDLE;
+    PipelineTable pipelines_{device_.device()};
     std::shared_ptr<ReadbackPool> readbackPool_ = std::make_shared<ReadbackPool>();
 };
 

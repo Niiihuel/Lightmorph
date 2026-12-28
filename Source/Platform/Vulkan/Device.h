@@ -126,7 +126,7 @@ public:
     VkQueue queue() const { return queue_; }
     uint32_t queueFamilyIndex() const { return queueFamilyIndex_; }
     VkPipelineCache pipelineCache() const { return pipelineCache_; }
-    /// Writes the pipelines compiled since the last time to `Options::pipelineCacheDirectory`.
+    /// Writes the pipelines compiled since the last time to `Options::pipelineCacheDirectory`. Any thread.
     void storePipelineCache();
     const VkPhysicalDeviceMemoryProperties &memoryProperties() const { return memoryProperties_; }
     const DeviceCapabilities &capabilities() const { return capabilities_; }
@@ -262,6 +262,7 @@ private:
     VkCommandPool commandPool_ = VK_NULL_HANDLE;
     VkPipelineCache pipelineCache_ = VK_NULL_HANDLE;
     std::filesystem::path pipelineCachePath_;
+    std::mutex pipelineStoreMutex_;
     size_t storedPipelineBytes_ = 0;
     VkPhysicalDeviceMemoryProperties memoryProperties_{};
     DeviceCapabilities capabilities_{};

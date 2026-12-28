@@ -307,6 +307,22 @@ void testTheWindowCanGoAwayWhileItIsDrawn() {
     window.join();
 }
 
+/// The same with no pipeline made yet, as on a first launch: the frame does not go on to make them all.
+void testAFrameIsLeftForTheWindowToGoAway() {
+    Fixture fixture;
+    fixture.output->setHolds(true);
+    fixture.thread.commitIfNeeded();
+    fixture.output->waitForAttempts(1);
+    fixture.thread.setSuspended(true);
+    fixture.output->setHolds(false);
+    fixture.thread.waitUntilIdle();
+    CHECK_EQUAL(fixture.thread.renderedFrames(), 0u);
+    fixture.thread.setSuspended(false);
+    fixture.thread.waitUntilIdle();
+    CHECK_EQUAL(fixture.thread.renderedFrames(), 1u);
+    CHECK(fixture.output->pixels() == drawnSynchronously(fixture.scene.root));
+}
+
 void testTasksKeepTheirOrderAndTheirFailures() {
     std::vector<std::string> errors;
     const ScopedDiagnosticSink sink([&](const Diagnostic &diagnostic) { errors.emplace_back(diagnostic.message); });
@@ -422,6 +438,7 @@ int main() {
         {"ABusyWindowIsTriedAgain", testABusyWindowIsTriedAgain},
         {"SuspendedThreadAppliesCommitsWithoutDrawing", testSuspendedThreadAppliesCommitsWithoutDrawing},
         {"TheWindowCanGoAwayWhileItIsDrawn", testTheWindowCanGoAwayWhileItIsDrawn},
+        {"AFrameIsLeftForTheWindowToGoAway", testAFrameIsLeftForTheWindowToGoAway},
         {"TasksKeepTheirOrderAndTheirFailures", testTasksKeepTheirOrderAndTheirFailures},
         {"HooksSurroundTheThread", testHooksSurroundTheThread},
         {"MeasuredBackdropsReachTheOwningThread", testMeasuredBackdropsReachTheOwningThread},

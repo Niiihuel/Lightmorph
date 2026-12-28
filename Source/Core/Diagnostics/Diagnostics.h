@@ -38,6 +38,8 @@ using DiagnosticSink = std::function<void(const Diagnostic &)>;
 void setDiagnosticSink(DiagnosticSink sink);
 DiagnosticSink diagnosticSink();
 void reportDiagnostic(DiagnosticLevel level, const char *category, std::string_view message);
+/// Whether what this thread reports is dropped: a frame that is given up fails without anything being wrong.
+void setSilencesDiagnosticsOfThread(bool silences);
 /// Writes one line of an opt-in trace switch (`LIGHTMORPH_ATLAS_TRACE`, `LIGHTMORPH_GROUP_TRACE`, `LIGHTMORPH_CAPTURE`,
 /// `LIGHTMORPH_SCENE_VERIFY`) to standard error, unchanged and in every configuration, for the scripts that
 /// parse those lines. Diagnostics go through `reportDiagnostic`.

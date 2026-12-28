@@ -9,6 +9,7 @@
 #include "Vulkan/DescriptorArena.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/FrameEncoder.h"
+#include "Vulkan/PipelinePreparation.h"
 #include "Vulkan/ShaderModule.h"
 #include "Vulkan/StagingUploads.h"
 #include "Vulkan/UploadArena.h"
@@ -42,6 +43,11 @@ public:
     PathFieldRasterizer(const PathFieldRasterizer &) = delete;
     PathFieldRasterizer &operator=(const PathFieldRasterizer &) = delete;
 
+    void prepare(VkFormat format, PipelineJobs &jobs) {
+        ensureInitialized();
+        jobs.add(true, [=, this] { pipeline(format); });
+    }
+
     static bool supportsFormat(VkFormat format);
 
     /// Records the dispatch. The caller records the copy, together with those of the other contents: between
@@ -62,13 +68,14 @@ public:
 private:
     bool ensureInitialized();
     VkPipeline pipeline(VkFormat format);
+    VkPipeline makePipeline(uint32_t formatConstant);
 
     Device &device_;
     bool initialized_ = false;
     ShaderModule shader_;
     VkDescriptorSetLayout layout_ = VK_NULL_HANDLE;
     VkPipelineLayout pipelineLayout_ = VK_NULL_HANDLE;
-    std::array<VkPipeline, 4> pipelines_{};
+    PipelineTable pipelines_{device_.device()};
 };
 
 } // namespace lightmorph::vulkan

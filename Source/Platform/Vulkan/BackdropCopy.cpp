@@ -55,11 +55,7 @@ BackdropCopyPipelines::BackdropCopyPipelines(Device &device, FrameEncoder &encod
 
 BackdropCopyPipelines::~BackdropCopyPipelines() {
     VkDevice vkDevice = device_.device();
-    for (auto &[_, handle] : pipelines_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
+    pipelines_.clear();
     if (pipelineLayout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(vkDevice, pipelineLayout_, nullptr);
     }
@@ -111,12 +107,12 @@ VkPipeline BackdropCopyPipelines::pipeline(rendering::BackdropDownsampleMode mod
     if (format == VK_FORMAT_UNDEFINED || !ensureInitialized()) {
         return VK_NULL_HANDLE;
     }
+    const uint64_t key = (static_cast<uint64_t>(format) << 8) | (static_cast<uint64_t>(mode) & 0xffu);
+    return pipelines_.find(key, [&] { return makePipeline(mode, format); });
+}
+
+VkPipeline BackdropCopyPipelines::makePipeline(rendering::BackdropDownsampleMode mode, VkFormat format) {
     const uint32_t modeConstant = static_cast<uint32_t>(mode);
-    const uint64_t key = (static_cast<uint64_t>(format) << 8) | static_cast<uint64_t>(modeConstant & 0xffu);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
@@ -205,7 +201,6 @@ VkPipeline BackdropCopyPipelines::pipeline(rendering::BackdropDownsampleMode mod
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    pipelines_.emplace(key, created);
     return created;
 }
 

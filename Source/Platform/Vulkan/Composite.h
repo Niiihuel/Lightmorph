@@ -10,15 +10,14 @@
 #include "Vulkan/Device.h"
 #include "Vulkan/FrameEncoder.h"
 #include "Vulkan/Image.h"
+#include "Vulkan/PipelinePreparation.h"
 #include "Vulkan/ShaderModule.h"
 #include "Vulkan/UploadArena.h"
 #include <vulkan/vulkan.h>
 #include <array>
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <span>
-#include <unordered_map>
 #include <vector>
 
 namespace lightmorph::vulkan {
@@ -82,7 +81,8 @@ public:
     CompositePipelines(const CompositePipelines &) = delete;
     CompositePipelines &operator=(const CompositePipelines &) = delete;
 
-    bool prepare(VkFormat format);
+    /// Adds what draws into `format` to `jobs`. Whether it can be drawn into.
+    bool prepare(VkFormat format, PipelineJobs &jobs);
 
     VkPipeline pipeline(
         VkFormat format,
@@ -153,6 +153,17 @@ public:
 
 private:
     bool ensureInitialized();
+    VkPipeline makePipeline(
+        VkFormat format,
+        CompositingMode mode,
+        rendering::CompositeVariant variant,
+        bool solid,
+        bool opaque,
+        bool usesMipmap,
+        RenderPassMode passMode
+    );
+    VkPipeline makeShadowPipeline(VkFormat format, CompositingMode mode, bool mesh, RenderPassMode passMode);
+    VkPipeline makeSDFEffectPipeline(VkFormat format, CompositingMode mode, uint32_t kind, RenderPassMode passMode);
     VkPipeline createExtendedPipeline(
         VkFormat format,
         CompositingMode mode,
@@ -180,30 +191,29 @@ private:
     VkDescriptorSetLayout sourceLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     /// `prepare` fills the map from several threads.
-    std::mutex pipelineMutex_;
-    std::unordered_map<uint64_t, VkPipeline> pipelines_;
+    PipelineTable pipelines_{device_.device()};
 
     VkDescriptorSetLayout shadowSourceLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout shadowPipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> shadowPipelines_;
+    PipelineTable shadowPipelines_{device_.device()};
     VkSampler gaussianSampler_ = VK_NULL_HANDLE;
     VkSampler repeatingSampler_ = VK_NULL_HANDLE;
 
     VkDescriptorSetLayout colorMatrixSourceLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout colorMatrixPipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> colorMatrixPipelines_;
+    PipelineTable colorMatrixPipelines_{device_.device()};
 
     VkDescriptorSetLayout gradientSourceLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout gradientPipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> gradientPipelines_;
+    PipelineTable gradientPipelines_{device_.device()};
 
     VkDescriptorSetLayout maskSourceLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout maskPipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> maskPipelines_;
+    PipelineTable maskPipelines_{device_.device()};
 
     std::array<VkDescriptorSetLayout, 4> sdfEffectSourceLayouts_{};
     std::array<VkPipelineLayout, 4> sdfEffectPipelineLayouts_{};
-    std::unordered_map<uint64_t, VkPipeline> sdfEffectPipelines_;
+    PipelineTable sdfEffectPipelines_{device_.device()};
 
     std::shared_ptr<Image> transparent_;
     std::shared_ptr<Image> gradientNoise_;

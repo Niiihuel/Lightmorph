@@ -45,12 +45,7 @@ BackdropLumaPipelines::BackdropLumaPipelines(Device &device)
 
 BackdropLumaPipelines::~BackdropLumaPipelines() {
     VkDevice vkDevice = device_.device();
-    if (averagePipeline_ != VK_NULL_HANDLE) {
-        vkDestroyPipeline(vkDevice, averagePipeline_, nullptr);
-    }
-    if (sumPipeline_ != VK_NULL_HANDLE) {
-        vkDestroyPipeline(vkDevice, sumPipeline_, nullptr);
-    }
+    pipelines_.clear();
     if (averagePipelineLayout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(vkDevice, averagePipelineLayout_, nullptr);
     }
@@ -67,7 +62,7 @@ BackdropLumaPipelines::~BackdropLumaPipelines() {
 
 bool BackdropLumaPipelines::ensureInitialized() {
     if (initialized_) {
-        return averagePipeline_ != VK_NULL_HANDLE && sumPipeline_ != VK_NULL_HANDLE;
+        return averagePipelineLayout_ != VK_NULL_HANDLE && sumPipelineLayout_ != VK_NULL_HANDLE;
     }
     initialized_ = true;
 
@@ -138,29 +133,22 @@ bool BackdropLumaPipelines::ensureInitialized() {
         return false;
     }
 
-    VkComputePipelineCreateInfo averagePipeInfo{};
-    averagePipeInfo.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
-    averagePipeInfo.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    averagePipeInfo.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-    averagePipeInfo.stage.module = averageShader_.handle();
-    averagePipeInfo.stage.pName = "main";
-    averagePipeInfo.layout = averagePipelineLayout_;
-    if (vkCreateComputePipelines(vkDevice, device_.pipelineCache(), 1, &averagePipeInfo, nullptr, &averagePipeline_) != VK_SUCCESS) {
-        return false;
-    }
-
-    VkComputePipelineCreateInfo sumPipeInfo{};
-    sumPipeInfo.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
-    sumPipeInfo.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    sumPipeInfo.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-    sumPipeInfo.stage.module = sumShader_.handle();
-    sumPipeInfo.stage.pName = "main";
-    sumPipeInfo.layout = sumPipelineLayout_;
-    if (vkCreateComputePipelines(vkDevice, device_.pipelineCache(), 1, &sumPipeInfo, nullptr, &sumPipeline_) != VK_SUCCESS) {
-        return false;
-    }
-
     return true;
+}
+
+VkPipeline BackdropLumaPipelines::pipeline(bool sums) {
+    return pipelines_.find(sums ? 1 : 0, [&] {
+        VkComputePipelineCreateInfo info{};
+        info.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
+        info.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+        info.stage.module = (sums ? sumShader_ : averageShader_).handle();
+        info.stage.pName = "main";
+        info.layout = sums ? sumPipelineLayout_ : averagePipelineLayout_;
+        VkPipeline created = VK_NULL_HANDLE;
+        vkCreateComputePipelines(device_.device(), device_.pipelineCache(), 1, &info, nullptr, &created);
+        return created;
+    });
 }
 
 std::shared_ptr<MappedBuffer> BackdropLumaPipelines::acquireResultBuffer() {
@@ -203,6 +191,12 @@ void BackdropLumaPipelines::record(
         sourceImage->height()
     );
     if (boundsX <= originX || boundsY <= originY) {
+        return;
+    }
+
+    const VkPipeline avgPipe = pipeline(false);
+    const VkPipeline sumPipe = pipeline(true);
+    if (avgPipe == VK_NULL_HANDLE || sumPipe == VK_NULL_HANDLE) {
         return;
     }
 
@@ -255,8 +249,6 @@ void BackdropLumaPipelines::record(
         return;
     }
 
-    VkPipeline avgPipe = averagePipeline_;
-    VkPipeline sumPipe = sumPipeline_;
     VkPipelineLayout avgLayout = averagePipelineLayout_;
     VkPipelineLayout sLayout = sumPipelineLayout_;
     const void *sourceRoot = sourceImage->root();

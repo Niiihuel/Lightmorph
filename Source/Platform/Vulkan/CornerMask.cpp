@@ -83,11 +83,7 @@ CornerMaskPipelines::CornerMaskPipelines(Device &device, FrameEncoder &encoder)
 
 CornerMaskPipelines::~CornerMaskPipelines() {
     VkDevice vkDevice = device_.device();
-    for (auto &[_, handle] : pipelines_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
+    pipelines_.clear();
     for (VkPipelineLayout layout : {
              textureRestorePipelineLayout_,
              attachmentRestorePipelineLayout_,
@@ -161,7 +157,6 @@ bool CornerMaskPipelines::ensureInitialized() {
 }
 
 VkPipeline CornerMaskPipelines::pipeline(Kind kind, VkFormat format, RenderPassMode passMode) {
-    const bool save = kind == Kind::save;
     const bool blends = kind == Kind::multiply || kind == Kind::add;
     if (format == VK_FORMAT_UNDEFINED ||
         !ensureInitialized() ||
@@ -177,11 +172,11 @@ VkPipeline CornerMaskPipelines::pipeline(Kind kind, VkFormat format, RenderPassM
     const uint64_t key = (static_cast<uint64_t>(passMode) << 48) |
         (static_cast<uint64_t>(format) << 8) |
         static_cast<uint64_t>(kind);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
+    return pipelines_.find(key, [&] { return makePipeline(kind, format, passMode); });
+}
 
+VkPipeline CornerMaskPipelines::makePipeline(Kind kind, VkFormat format, RenderPassMode passMode) {
+    const bool save = kind == Kind::save;
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format, passMode);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
@@ -339,8 +334,25 @@ VkPipeline CornerMaskPipelines::pipeline(Kind kind, VkFormat format, RenderPassM
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    pipelines_.emplace(key, created);
     return created;
+}
+
+void CornerMaskPipelines::prepare(VkFormat format, PipelineJobs &jobs) {
+    ensureInitialized();
+    const bool blendsInShader = device_.capabilities().readsOwnAttachment();
+    for (const Kind kind : {Kind::save, Kind::multiply, Kind::add}) {
+        jobs.add(!blendsInShader, [=, this] { pipeline(kind, format); });
+    }
+    if (blendsInShader) {
+        jobs.add(false, [=, this] { pipeline(Kind::textureRestore, format, RenderPassMode::programmableBlend); });
+        if (device_.capabilities().supportsIndependentBlend) {
+            for (const Kind kind : {Kind::copy, Kind::attachmentRestore, Kind::textureRestore}) {
+                jobs.add(kind != Kind::textureRestore, [=, this] {
+                    pipeline(kind, format, RenderPassMode::cornerMaskAttachment);
+                });
+            }
+        }
+    }
 }
 
 bool CornerMaskPipelines::hasPipelines(VkFormat format) {

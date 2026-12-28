@@ -48,12 +48,7 @@ PathFieldRasterizer::PathFieldRasterizer(Device &device)
 
 PathFieldRasterizer::~PathFieldRasterizer() {
     VkDevice vkDevice = device_.device();
-    for (VkPipeline &handle : pipelines_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-            handle = VK_NULL_HANDLE;
-        }
-    }
+    pipelines_.clear();
     if (pipelineLayout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(vkDevice, pipelineLayout_, nullptr);
     }
@@ -104,12 +99,10 @@ VkPipeline PathFieldRasterizer::pipeline(VkFormat format) {
     if (output < 0 || !ensureInitialized()) {
         return VK_NULL_HANDLE;
     }
-    VkPipeline &slot = pipelines_[static_cast<size_t>(output)];
-    if (slot != VK_NULL_HANDLE) {
-        return slot;
-    }
+    return pipelines_.find(static_cast<uint64_t>(output), [&] { return makePipeline(static_cast<uint32_t>(output)); });
+}
 
-    const uint32_t formatConstant = static_cast<uint32_t>(output);
+VkPipeline PathFieldRasterizer::makePipeline(uint32_t formatConstant) {
     VkSpecializationMapEntry mapEntry{};
     mapEntry.constantID = 0;
     mapEntry.offset = 0;
@@ -130,10 +123,11 @@ VkPipeline PathFieldRasterizer::pipeline(VkFormat format) {
     createInfo.stage.pSpecializationInfo = &specInfo;
     createInfo.layout = pipelineLayout_;
 
-    if (vkCreateComputePipelines(device_.device(), device_.pipelineCache(), 1, &createInfo, nullptr, &slot) != VK_SUCCESS) {
-        slot = VK_NULL_HANDLE;
+    VkPipeline created = VK_NULL_HANDLE;
+    if (vkCreateComputePipelines(device_.device(), device_.pipelineCache(), 1, &createInfo, nullptr, &created) != VK_SUCCESS) {
+        return VK_NULL_HANDLE;
     }
-    return slot;
+    return created;
 }
 
 std::optional<StagingUploads::StagedCopy> PathFieldRasterizer::record(

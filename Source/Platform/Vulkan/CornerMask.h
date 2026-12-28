@@ -9,12 +9,12 @@
 #include "Vulkan/DescriptorArena.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/FrameEncoder.h"
+#include "Vulkan/PipelinePreparation.h"
 #include "Vulkan/ShaderModule.h"
 #include "Vulkan/UploadArena.h"
 #include <vulkan/vulkan.h>
 #include <array>
 #include <cstdint>
-#include <unordered_map>
 #include <vector>
 
 namespace lightmorph::vulkan {
@@ -37,6 +37,7 @@ public:
     CornerMaskPipelines(const CornerMaskPipelines &) = delete;
     CornerMaskPipelines &operator=(const CornerMaskPipelines &) = delete;
 
+    void prepare(VkFormat format, PipelineJobs &jobs);
     bool hasPipelines(VkFormat format);
     bool hasAliasedPipelines(VkFormat format);
     bool hasPackedPipelines(VkFormat format, rendering::CornerMaskRestore restore);
@@ -83,6 +84,7 @@ private:
 
     bool ensureInitialized();
     VkPipeline pipeline(Kind kind, VkFormat format, RenderPassMode passMode = RenderPassMode::standard);
+    VkPipeline makePipeline(Kind kind, VkFormat format, RenderPassMode passMode);
 
     Device &device_;
     FrameEncoder &encoder_;
@@ -105,7 +107,7 @@ private:
     VkPipelineLayout copyPipelineLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout attachmentRestorePipelineLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout textureRestorePipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> pipelines_;
+    PipelineTable pipelines_{device_.device()};
 };
 
 } // namespace lightmorph::vulkan

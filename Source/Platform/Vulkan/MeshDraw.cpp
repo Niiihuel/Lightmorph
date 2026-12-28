@@ -31,11 +31,7 @@ MeshPipelines::MeshPipelines(Device &device, FrameEncoder &encoder)
 
 MeshPipelines::~MeshPipelines() {
     VkDevice vkDevice = device_.device();
-    for (auto &[_, handle] : pipelines_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
+    pipelines_.clear();
     if (layout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(vkDevice, layout_, nullptr);
     }
@@ -90,11 +86,10 @@ VkPipeline MeshPipelines::pipeline(VkFormat format) {
     if (!device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, true)) {
         return VK_NULL_HANDLE;
     }
-    const uint32_t key = static_cast<uint32_t>(format);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
+    return pipelines_.find(static_cast<uint64_t>(format), [&] { return makePipeline(format); });
+}
+
+VkPipeline MeshPipelines::makePipeline(VkFormat format) {
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
@@ -177,7 +172,6 @@ VkPipeline MeshPipelines::pipeline(VkFormat format) {
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    pipelines_.emplace(key, created);
     return created;
 }
 

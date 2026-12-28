@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <future>
 #include <memory>
 #include <span>
 
@@ -269,20 +268,12 @@ CompositePipelines::CompositePipelines(Device &device, FrameEncoder &encoder)
 
 CompositePipelines::~CompositePipelines() {
     VkDevice vkDevice = device_.device();
-    const auto destroyPipelines = [&](auto &map) {
-        for (auto &[key, handle] : map) {
-            if (handle != VK_NULL_HANDLE) {
-                vkDestroyPipeline(vkDevice, handle, nullptr);
-            }
-        }
-        map.clear();
-    };
-    destroyPipelines(pipelines_);
-    destroyPipelines(shadowPipelines_);
-    destroyPipelines(colorMatrixPipelines_);
-    destroyPipelines(gradientPipelines_);
-    destroyPipelines(maskPipelines_);
-    destroyPipelines(sdfEffectPipelines_);
+    pipelines_.clear();
+    shadowPipelines_.clear();
+    colorMatrixPipelines_.clear();
+    gradientPipelines_.clear();
+    maskPipelines_.clear();
+    sdfEffectPipelines_.clear();
 
     if (gaussianSampler_ != VK_NULL_HANDLE) {
         vkDestroySampler(vkDevice, gaussianSampler_, nullptr);
@@ -432,8 +423,9 @@ bool CompositePipelines::ensureInitialized() {
     return true;
 }
 
-bool CompositePipelines::prepare(VkFormat format) {
-    if (!ensureInitialized()) {
+bool CompositePipelines::prepare(VkFormat format, PipelineJobs &jobs) {
+    if (!ensureInitialized() ||
+        !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, true)) {
         return false;
     }
     std::vector<RenderPassMode> passModes{RenderPassMode::standard};
@@ -443,55 +435,51 @@ bool CompositePipelines::prepare(VkFormat format) {
             passModes.push_back(RenderPassMode::cornerMaskAttachment);
         }
     }
-    bool prepared = true;
+    const auto add = [&](
+        bool isFirst,
+        RenderPassMode passMode,
+        CompositingMode mode,
+        CompositeVariant variant,
+        bool solid,
+        bool opaque = false,
+        bool mipmapped = false
+    ) {
+        jobs.add(isFirst, [=, this] { pipeline(format, mode, variant, solid, opaque, mipmapped, passMode); });
+    };
     for (const RenderPassMode passMode : passModes) {
-        // Half of the pipelines a first launch compiles are these, so they compile on several threads.
-        const auto variants = [this, format, passMode](CompositingMode mode, bool mipmapped) {
-            return std::async(std::launch::async, [this, format, passMode, mode, mipmapped] {
-                bool made = true;
-                for (size_t variant = 0; variant < rendering::kCompositeVariantCount; ++variant) {
-                    for (const bool solid : {false, true}) {
-                        if (solid && mipmapped) {
-                            continue;
-                        }
-                        made = pipeline(format, mode, static_cast<CompositeVariant>(variant), solid, false, mipmapped, passMode) !=
-                            VK_NULL_HANDLE && made;
-                    }
-                }
-                return made;
-            });
-        };
-        auto sourceOver = variants(CompositingMode::SourceOver, false);
-        auto destinationOut = variants(CompositingMode::DestinationOut, false);
-        // Prewarm mipmapped pipelines (wallpapers/photos) and common extended composite pipelines.
-        auto mipmapped = variants(CompositingMode::SourceOver, true);
-        auto extended = std::async(std::launch::async, [this, format, passMode] {
-            shadowPipeline(format, CompositingMode::SourceOver, false, passMode);
-            shadowPipeline(format, CompositingMode::SourceOver, true, passMode);
-            colorMatrixPipeline(format, CompositingMode::SourceOver, false, passMode);
-            colorMatrixPipeline(format, CompositingMode::SourceOver, true, passMode);
-            gradientPipeline(format, CompositingMode::SourceOver, passMode);
-            gradientPipeline(format, CompositingMode::DestinationIn, passMode);
-            maskedPipeline(format, CompositingMode::SourceOver, false, passMode);
-            maskedPipeline(format, CompositingMode::SourceOver, true, passMode);
-            for (uint32_t kind = 0; kind < 4; ++kind) {
+        const bool isStandard = passMode == RenderPassMode::standard;
+        for (uint32_t kind = 0; kind < 4; ++kind) {
+            // The rim of the glass.
+            jobs.add(isStandard && kind == 2, [=, this] {
                 sdfEffectPipeline(format, CompositingMode::SourceOver, kind, passMode);
-            }
-        });
-        bool made = true;
-        for (const bool solid : {false, true}) {
-            made = pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, solid, true, false, passMode) !=
-                VK_NULL_HANDLE && made;
+            });
         }
-        pipeline(format, CompositingMode::SourceOver, CompositeVariant::Plain, false, true, true, passMode);
-        pipeline(format, CompositingMode::DestinationIn, CompositeVariant::Plain, false, false, false, passMode);
-        pipeline(format, CompositingMode::Multiply, CompositeVariant::Plain, false, false, false, passMode);
-        made = sourceOver.get() && made;
-        made = destinationOut.get() && made;
-        // Without a programmable blend frames are drawn the standard way.
-        prepared = prepared && (made || passMode != RenderPassMode::standard);
+        for (const bool solid : {true, false}) {
+            add(isStandard && solid, passMode, CompositingMode::SourceOver, CompositeVariant::Plain, solid, true);
+            for (size_t index = 0; index < rendering::kCompositeVariantCount; ++index) {
+                const auto variant = static_cast<CompositeVariant>(index);
+                const bool isFirst = isStandard || variant == CompositeVariant::Plain ||
+                    (variant == CompositeVariant::EdgeAntialiased && !solid);
+                add(isFirst, passMode, CompositingMode::SourceOver, variant, solid);
+                add(false, passMode, CompositingMode::DestinationOut, variant, solid);
+                if (!solid) {
+                    // Wallpapers and photos.
+                    add(false, passMode, CompositingMode::SourceOver, variant, solid, false, true);
+                }
+            }
+        }
+        add(false, passMode, CompositingMode::SourceOver, CompositeVariant::Plain, false, true, true);
+        add(false, passMode, CompositingMode::DestinationIn, CompositeVariant::Plain, false);
+        add(false, passMode, CompositingMode::Multiply, CompositeVariant::Plain, false);
+        for (const bool flag : {false, true}) {
+            jobs.add(false, [=, this] { shadowPipeline(format, CompositingMode::SourceOver, flag, passMode); });
+            jobs.add(false, [=, this] { colorMatrixPipeline(format, CompositingMode::SourceOver, flag, passMode); });
+            jobs.add(false, [=, this] { maskedPipeline(format, CompositingMode::SourceOver, flag, passMode); });
+        }
+        jobs.add(false, [=, this] { gradientPipeline(format, CompositingMode::SourceOver, passMode); });
+        jobs.add(false, [=, this] { gradientPipeline(format, CompositingMode::DestinationIn, passMode); });
     }
-    return prepared;
+    return true;
 }
 
 VkPipeline CompositePipelines::pipeline(
@@ -505,13 +493,20 @@ VkPipeline CompositePipelines::pipeline(
 ) {
     const bool usesMipmap = !solid && mipmapped;
     const uint64_t key = pipelineKey(format, mode, variant, solid, opaque, usesMipmap, passMode);
-    {
-        const std::lock_guard lock(pipelineMutex_);
-        const auto found = pipelines_.find(key);
-        if (found != pipelines_.end()) {
-            return found->second;
-        }
-    }
+    return pipelines_.find(key, [&] {
+        return makePipeline(format, mode, variant, solid, opaque, usesMipmap, passMode);
+    });
+}
+
+VkPipeline CompositePipelines::makePipeline(
+    VkFormat format,
+    CompositingMode mode,
+    CompositeVariant variant,
+    bool solid,
+    bool opaque,
+    bool usesMipmap,
+    RenderPassMode passMode
+) {
     if (!ensureInitialized() || format == VK_FORMAT_UNDEFINED ||
         !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, !opaque)) {
         return VK_NULL_HANDLE;
@@ -617,8 +612,6 @@ VkPipeline CompositePipelines::pipeline(
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    const std::lock_guard lock(pipelineMutex_);
-    pipelines_.emplace(key, created);
     return created;
 }
 
@@ -632,10 +625,15 @@ VkPipeline CompositePipelines::shadowPipeline(
         (static_cast<uint64_t>(format) << 8) |
         (static_cast<uint64_t>(mode) << 1) |
         (mesh ? 1 : 0);
-    const auto found = shadowPipelines_.find(key);
-    if (found != shadowPipelines_.end()) {
-        return found->second;
-    }
+    return shadowPipelines_.find(key, [&] { return makeShadowPipeline(format, mode, mesh, passMode); });
+}
+
+VkPipeline CompositePipelines::makeShadowPipeline(
+    VkFormat format,
+    CompositingMode mode,
+    bool mesh,
+    RenderPassMode passMode
+) {
     if (!ensureInitialized() || format == VK_FORMAT_UNDEFINED ||
         !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, true)) {
         return VK_NULL_HANDLE;
@@ -746,7 +744,6 @@ VkPipeline CompositePipelines::shadowPipeline(
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    shadowPipelines_.emplace(key, created);
     return created;
 }
 
@@ -855,10 +852,6 @@ VkPipeline CompositePipelines::colorMatrixPipeline(
         (static_cast<uint64_t>(format) << 9) |
         (static_cast<uint64_t>(mode) << 1) |
         (mipmapped ? 1ull : 0ull);
-    const auto found = colorMatrixPipelines_.find(key);
-    if (found != colorMatrixPipelines_.end()) {
-        return found->second;
-    }
     const VkBool32 mipFlag = mipmapped ? VK_TRUE : VK_FALSE;
     const VkSpecializationMapEntry specEntry{0, 0, sizeof(VkBool32)};
     VkSpecializationInfo specInfo{};
@@ -866,19 +859,16 @@ VkPipeline CompositePipelines::colorMatrixPipeline(
     specInfo.pMapEntries = &specEntry;
     specInfo.dataSize = sizeof(VkBool32);
     specInfo.pData = &mipFlag;
-    VkPipeline created = createExtendedPipeline(
-        format,
-        mode,
-        colorMatrixFrag_.handle(),
-        colorMatrixPipelineLayout_,
-        &specInfo,
-        passMode
-    );
-    if (created == VK_NULL_HANDLE) {
-        return VK_NULL_HANDLE;
-    }
-    colorMatrixPipelines_.emplace(key, created);
-    return created;
+    return colorMatrixPipelines_.find(key, [&] {
+        return createExtendedPipeline(
+            format,
+            mode,
+            colorMatrixFrag_.handle(),
+            colorMatrixPipelineLayout_,
+            &specInfo,
+            passMode
+        );
+    });
 }
 
 VkPipeline CompositePipelines::gradientPipeline(
@@ -889,23 +879,9 @@ VkPipeline CompositePipelines::gradientPipeline(
     const uint64_t key = (static_cast<uint64_t>(passMode) << 48) |
         (static_cast<uint64_t>(format) << 8) |
         static_cast<uint64_t>(mode);
-    const auto found = gradientPipelines_.find(key);
-    if (found != gradientPipelines_.end()) {
-        return found->second;
-    }
-    VkPipeline created = createExtendedPipeline(
-        format,
-        mode,
-        gradientFrag_.handle(),
-        gradientPipelineLayout_,
-        nullptr,
-        passMode
-    );
-    if (created == VK_NULL_HANDLE) {
-        return VK_NULL_HANDLE;
-    }
-    gradientPipelines_.emplace(key, created);
-    return created;
+    return gradientPipelines_.find(key, [&] {
+        return createExtendedPipeline(format, mode, gradientFrag_.handle(), gradientPipelineLayout_, nullptr, passMode);
+    });
 }
 
 VkPipeline CompositePipelines::maskedPipeline(
@@ -918,10 +894,6 @@ VkPipeline CompositePipelines::maskedPipeline(
         (static_cast<uint64_t>(format) << 9) |
         (static_cast<uint64_t>(mode) << 1) |
         (mipmapped ? 1ull : 0ull);
-    const auto found = maskPipelines_.find(key);
-    if (found != maskPipelines_.end()) {
-        return found->second;
-    }
     const VkBool32 mipFlag = mipmapped ? VK_TRUE : VK_FALSE;
     const VkSpecializationMapEntry specEntry{0, 0, sizeof(VkBool32)};
     VkSpecializationInfo specInfo{};
@@ -929,19 +901,9 @@ VkPipeline CompositePipelines::maskedPipeline(
     specInfo.pMapEntries = &specEntry;
     specInfo.dataSize = sizeof(VkBool32);
     specInfo.pData = &mipFlag;
-    VkPipeline created = createExtendedPipeline(
-        format,
-        mode,
-        maskFrag_.handle(),
-        maskPipelineLayout_,
-        &specInfo,
-        passMode
-    );
-    if (created == VK_NULL_HANDLE) {
-        return VK_NULL_HANDLE;
-    }
-    maskPipelines_.emplace(key, created);
-    return created;
+    return maskPipelines_.find(key, [&] {
+        return createExtendedPipeline(format, mode, maskFrag_.handle(), maskPipelineLayout_, &specInfo, passMode);
+    });
 }
 
 VkPipeline CompositePipelines::sdfEffectPipeline(
@@ -954,10 +916,15 @@ VkPipeline CompositePipelines::sdfEffectPipeline(
         (static_cast<uint64_t>(format) << 16) |
         (static_cast<uint64_t>(mode) << 8) |
         kind;
-    const auto found = sdfEffectPipelines_.find(key);
-    if (found != sdfEffectPipelines_.end()) {
-        return found->second;
-    }
+    return sdfEffectPipelines_.find(key, [&] { return makeSDFEffectPipeline(format, mode, kind, passMode); });
+}
+
+VkPipeline CompositePipelines::makeSDFEffectPipeline(
+    VkFormat format,
+    CompositingMode mode,
+    uint32_t kind,
+    RenderPassMode passMode
+) {
     if (!ensureInitialized() || kind >= 4 || format == VK_FORMAT_UNDEFINED ||
         !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, true)) {
         return VK_NULL_HANDLE;
@@ -1041,7 +1008,6 @@ VkPipeline CompositePipelines::sdfEffectPipeline(
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    sdfEffectPipelines_.emplace(key, created);
     return created;
 }
 

@@ -30,11 +30,7 @@ ProjectionPipelines::ProjectionPipelines(Device &device, FrameEncoder &encoder)
 
 ProjectionPipelines::~ProjectionPipelines() {
     VkDevice vkDevice = device_.device();
-    for (auto &[_, handle] : pipelines_) {
-        if (handle != VK_NULL_HANDLE) {
-            vkDestroyPipeline(vkDevice, handle, nullptr);
-        }
-    }
+    pipelines_.clear();
     if (layout_ != VK_NULL_HANDLE) {
         vkDestroyPipelineLayout(vkDevice, layout_, nullptr);
     }
@@ -100,11 +96,10 @@ VkPipeline ProjectionPipelines::pipeline(VkFormat format) {
     if (format == VK_FORMAT_UNDEFINED || !ensureInitialized()) {
         return VK_NULL_HANDLE;
     }
-    const uint32_t key = static_cast<uint32_t>(format);
-    const auto found = pipelines_.find(key);
-    if (found != pipelines_.end()) {
-        return found->second;
-    }
+    return pipelines_.find(static_cast<uint64_t>(format), [&] { return makePipeline(format); });
+}
+
+VkPipeline ProjectionPipelines::makePipeline(VkFormat format) {
     VkRenderPass renderPass = encoder_.compatibleRenderPass(format);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
@@ -181,7 +176,6 @@ VkPipeline ProjectionPipelines::pipeline(VkFormat format) {
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
         return VK_NULL_HANDLE;
     }
-    pipelines_.emplace(key, created);
     return created;
 }
 

@@ -21,6 +21,8 @@ void writeToStandardError(const Diagnostic &diagnostic) {
     std::fputs(line.c_str(), stderr);
 }
 
+thread_local bool silencesThread = false;
+
 std::mutex &sinkMutex() {
     static std::mutex mutex;
     return mutex;
@@ -43,7 +45,14 @@ DiagnosticSink diagnosticSink() {
     return storedSink();
 }
 
+void setSilencesDiagnosticsOfThread(bool silences) {
+    silencesThread = silences;
+}
+
 void reportDiagnostic(DiagnosticLevel level, const char *category, std::string_view message) {
+    if (silencesThread) {
+        return;
+    }
     // Copy the sink so a report from inside a sink cannot deadlock or observe a torn replacement.
     const DiagnosticSink sink = diagnosticSink();
     sink(Diagnostic{level, category, message});
@@ -56,6 +65,7 @@ void writeTraceLine(std::string_view line) {
 }
 
 void failAssertion(const char *condition, const char *message, const char *file, int line) {
+    silencesThread = false;
     reportDiagnostic(DiagnosticLevel::Misuse, "Assertion",
         diagnostics::message(file, ":", line, ": ", message, " (", condition, ")"));
     std::abort();

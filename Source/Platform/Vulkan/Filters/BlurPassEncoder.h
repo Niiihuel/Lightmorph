@@ -10,6 +10,7 @@
 #include "Vulkan/Device.h"
 #include "Vulkan/FrameEncoder.h"
 #include "Vulkan/Image.h"
+#include "Vulkan/PipelinePreparation.h"
 #include "Vulkan/ShaderModule.h"
 #include "Vulkan/UploadArena.h"
 #include <vulkan/vulkan.h>
@@ -19,7 +20,6 @@
 #include <memory>
 #include <span>
 #include <string>
-#include <unordered_map>
 
 namespace lightmorph::vulkan {
 
@@ -46,21 +46,24 @@ public:
 
     VkPipeline pipeline(uint32_t fragmentIndex, VkFormat format, bool sourceOver = false);
     VkPipeline sourcePipeline(VkFormat format);
-    void prepare(VkFormat format) {
-        sourcePipeline(format);
+    void prepare(VkFormat format, PipelineJobs &jobs) {
+        ensureInitialized();
+        jobs.add(false, [=, this] { sourcePipeline(format); });
+        // One reduction and one enlargement of a backdrop, and its copy.
+        const auto isFirst = [](uint32_t fragment) { return fragment == 0 || fragment == 1 || fragment == 5; };
         for (uint32_t fragment = 0; fragment <= 16; ++fragment) {
-            pipeline(fragment, format, false);
+            jobs.add(isFirst(fragment), [=, this] { pipeline(fragment, format, false); });
         }
         for (uint32_t fragment : {0u, 13u, 14u, 15u, 16u}) {
-            pipeline(fragment, format, true);
+            jobs.add(false, [=, this] { pipeline(fragment, format, true); });
         }
         if (device_.capabilities().supportsFormat(
                 VK_FORMAT_R8_UNORM,
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
             )) {
-            sourcePipeline(VK_FORMAT_R8_UNORM);
+            jobs.add(false, [this] { sourcePipeline(VK_FORMAT_R8_UNORM); });
             for (uint32_t fragment = 0; fragment <= 12; ++fragment) {
-                pipeline(fragment, VK_FORMAT_R8_UNORM, false);
+                jobs.add(false, [=, this] { pipeline(fragment, VK_FORMAT_R8_UNORM, false); });
             }
         }
     }
@@ -73,6 +76,8 @@ public:
 
 private:
     bool ensureInitialized();
+    VkPipeline makePipeline(uint32_t fragmentIndex, VkFormat format, bool sourceOver);
+    VkPipeline makeSourcePipeline(VkFormat format);
 
     Device &device_;
     FrameEncoder &encoder_;
@@ -85,7 +90,7 @@ private:
     VkDescriptorSetLayout sourceLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout passPipelineLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout sourcePipelineLayout_ = VK_NULL_HANDLE;
-    std::unordered_map<uint64_t, VkPipeline> pipelines_;
+    PipelineTable pipelines_{device_.device()};
 };
 
 rendering::SurfaceRef prepareBlurSource(
