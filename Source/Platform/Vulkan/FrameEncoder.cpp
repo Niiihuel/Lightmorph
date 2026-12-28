@@ -250,7 +250,8 @@ size_t FrameEncoder::beginDraw(const DrawPassDescriptor &descriptor) {
     operation.outputWidth = descriptor.width ? descriptor.width : (output ? output->width() : 0);
     operation.outputHeight = descriptor.height ? descriptor.height : (output ? output->height() : 0);
     operation.mipmapped = output && output->mipLevelCount() > 1;
-    bodies_[index].restrictsClearArea = descriptor.restrictsClearArea;
+    // The levels below reduce the whole surface.
+    bodies_[index].restrictsClearArea = descriptor.restrictsClearArea && !operation.mipmapped;
     bodies_[index].clearAreaWidth = descriptor.clearAreaWidth;
     bodies_[index].clearAreaHeight = descriptor.clearAreaHeight;
     bodies_[index].clearAreaMargin = descriptor.clearAreaMargin;

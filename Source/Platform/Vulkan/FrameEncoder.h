@@ -84,7 +84,8 @@ struct DrawPassDescriptor {
     rendering::ClearColor clearColor;
     uint32_t width = 0;
     uint32_t height = 0;
-    bool restrictsClearArea = false;
+    /// A pooled surface can be larger than what was asked of it: a clear leaves what is past that and the margin.
+    bool restrictsClearArea = true;
     uint32_t clearAreaWidth = 0;
     uint32_t clearAreaHeight = 0;
     /// A blur reads a pass's output directly, this far past it, and takes what it finds there as transparent.
