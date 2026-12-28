@@ -980,11 +980,24 @@ std::shared_ptr<RenderContent> FrameBuilder::ownContentForLayer(size_t node, con
             (x1 - x0) * uvPerPointX, (y1 - y0) * uvPerPointY};
         frame = {x0, y0, x1 - x0, y1 - y0};
     }
-    if (!cropRenderContent(frame, atlasRect, context.clipRect ? cropBounds(*context.clipRect) : std::nullopt)) {
+    auto clip = context.clipRect ? cropBounds(*context.clipRect) : std::nullopt;
+    if (clip && edgeMask != 0) {
+        // A clip along the content's own edge, as that of a layer to its bounds, goes out with it.
+        const auto along = [](double clipped, double exact, double moved) {
+            return std::abs(clipped - exact) < 1e-6 ? moved : clipped;
+        };
+        const double x0 = along(rectMinX(*clip), rectMinX(exactFrame), rectMinX(frame));
+        const double y0 = along(rectMinY(*clip), rectMinY(exactFrame), rectMinY(frame));
+        const double x1 = along(rectMaxX(*clip), rectMaxX(exactFrame), rectMaxX(frame));
+        const double y1 = along(rectMaxY(*clip), rectMaxY(exactFrame), rectMaxY(frame));
+        clip = Rect{x0, y0, x1 - x0, y1 - y0};
+    }
+    if (!cropRenderContent(frame, atlasRect, clip)) {
         return nullptr;
     }
     std::array<float, 4> edgeCoverage{-1.0f, -1.0f, -1.0f, -1.0f};
-    if (edgeMask != 0) {
+    // The rounded clip of a layer to its bounds already covers its edges by their part of each pixel.
+    if (edgeMask != 0 && !roundedClipOfLayer(*layer, context.mapping)) {
         // An edge a clip cut away is not the content's edge any more.
         const auto inset = [](uint8_t bit, uint8_t mask, double distance) {
             return (mask & bit) && distance >= 0 ? (float)distance : -1.0f;

@@ -124,6 +124,8 @@ bool Layer::setBackgroundColor(Color color) {
     // Round the background color with the layer's corners regardless of clipToBounds.
     shape->setClipToBounds(true);
     shape->setPropertyMatch(shared_from_this(), LayerProperty::CornerRadii | LayerProperty::CornerCurve);
+    shape->setAllowsEdgeAntialiasing(allowsEdgeAntialiasing_);
+    shape->setEdgeAntialiasingMask(edgeAntialiasingMask_);
     shape->superlayer_ = this;
     backgroundLayer_ = shape;
     updateBackgroundLayerGeometry();
@@ -624,10 +626,16 @@ bool Layer::setMinificationFilter(ContentFilter filter) {
 }
 
 bool Layer::setAllowsEdgeAntialiasing(bool allows) {
+    if (backgroundLayer_) {
+        backgroundLayer_->setAllowsEdgeAntialiasing(allows);
+    }
     return assign(allowsEdgeAntialiasing_, allows, LayerChange::Composition);
 }
 
 bool Layer::setEdgeAntialiasingMask(uint8_t mask) {
+    if (backgroundLayer_) {
+        backgroundLayer_->setEdgeAntialiasingMask(mask);
+    }
     return assign(
         edgeAntialiasingMask_, static_cast<uint8_t>(mask & EdgeAntialiasingAllEdges), LayerChange::Composition
     );

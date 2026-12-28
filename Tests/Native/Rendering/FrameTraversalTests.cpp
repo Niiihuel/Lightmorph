@@ -372,6 +372,17 @@ void edgeAntialiasingMovesEdgesOut() {
     CHECK(near(entry.edgeCoverage[2], 0.75) && near(entry.edgeCoverage[3], 0.5));
     CHECK(near(entry.atlasRect.origin.x, -0.25 / 20) && near(entry.atlasRect.size.width, 21.0 / 20));
     CHECK(near(entry.atlasRect.origin.y, -0.5 / 20) && near(entry.atlasRect.size.height, 21.0 / 20));
+    // Its own clip goes out with them, and rounded corners cover the edges by themselves.
+    content->setClipToBounds(true);
+    Frame clipped(root);
+    CHECK(clipped.builder.results(0)[0]->frame == (Rect{10, 10, 21, 21}));
+    CHECK(near(clipped.builder.results(0)[0]->edgeCoverage[0], 0.25));
+    content->setCornerRadius(4);
+    Frame rounded(root);
+    CHECK(rounded.builder.results(0)[0]->frame == (Rect{10, 10, 21, 21}));
+    CHECK(rounded.builder.results(0)[0]->edgeCoverage[0] < 0);
+    content->setCornerRadius(0);
+    content->setClipToBounds(false);
     // Without it the edges stay where they are.
     content->setAllowsEdgeAntialiasing(false);
     Frame plain(root);
