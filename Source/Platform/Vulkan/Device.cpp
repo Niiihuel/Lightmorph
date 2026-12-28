@@ -558,6 +558,7 @@ bool Device::initialize(const Options &options) {
 
     // What the driver offers is above. What it is trusted with is here.
     constexpr uint32_t kQualcomm = 0x5143;
+    capabilities_.copiesBGRAThroughTemporary = properties.vendorID == kQualcomm;
     if (properties.vendorID == kQualcomm && capabilities_.ownReads == OwnReads::ordered) {
         // Its draws read what was there before the pass drew (Adreno 830): masked corners showed what they cover.
         capabilities_.ownReads = OwnReads::barriers;

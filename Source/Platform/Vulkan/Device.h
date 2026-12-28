@@ -59,6 +59,9 @@ struct DeviceCapabilities {
     /// frames (RADV on the Radeon 780M, Mesa 26.3): large pooled textures go without it.
     /// shortcut: only the chip it was measured on, add others when they are seen to lose blocks.
     bool compressionLosesBlocks = false;
+    /// The driver swaps the channels of what a buffer brings to a BGRA image in a temporary as large as the whole
+    /// image, however small the copy: 12 ms of the CPU for 4096 x 4096 on the Adreno 830, and nothing for RGBA.
+    bool copiesBGRAThroughTemporary = false;
     /// Images can be made over the DMA buffers of other devices and programs, such as a video decoder's.
     bool importsDMABuffers = false;
     /// Images can be made over Android's hardware buffers.

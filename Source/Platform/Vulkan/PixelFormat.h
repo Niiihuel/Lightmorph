@@ -22,7 +22,8 @@ namespace lightmorph::vulkan {
 VkFormat imageFormat(PixelFormat format, const DeviceCapabilities &capabilities);
 
 /// Preferred 8-bit format for CPU-uploaded BGRA8 textures (atlases, standalone images, LUTs),
-/// avoiding CPU channel swapping when `VK_FORMAT_B8G8R8A8_UNORM` is supported.
+/// avoiding CPU channel swapping when `VK_FORMAT_B8G8R8A8_UNORM` is supported and the driver copies into it
+/// without a temporary.
 VkFormat cpuBGRAImageFormat(const DeviceCapabilities &capabilities);
 
 /// Maps a `VkFormat` back to `lightmorph::PixelFormat` when one corresponds to it.

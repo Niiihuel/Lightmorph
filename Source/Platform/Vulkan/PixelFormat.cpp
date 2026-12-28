@@ -53,7 +53,7 @@ VkFormat imageFormat(PixelFormat format, const DeviceCapabilities &capabilities)
 VkFormat cpuBGRAImageFormat(const DeviceCapabilities &capabilities) {
     const VkImageUsageFlags usage =
         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    if (capabilities.supportsFormat(VK_FORMAT_B8G8R8A8_UNORM, usage)) {
+    if (!capabilities.copiesBGRAThroughTemporary && capabilities.supportsFormat(VK_FORMAT_B8G8R8A8_UNORM, usage)) {
         return VK_FORMAT_B8G8R8A8_UNORM;
     }
     if (capabilities.supportsFormat(VK_FORMAT_R8G8B8A8_UNORM, usage)) {
