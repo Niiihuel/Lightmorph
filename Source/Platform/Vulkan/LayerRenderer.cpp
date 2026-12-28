@@ -203,11 +203,14 @@ public:
             renderer_.reportEffectFailure("a composite run", "unsupported batch configuration");
         }
         const Image &target = *image(target_);
-        const PixelBounds drawn = prepared.covered.pixels(
-            std::min(run.scissorWidth, target.width()),
-            std::min(run.scissorHeight, target.height())
-        );
-        encoder.addCompositeRun(*open_, run, prepared.reads, std::move(prepared.draw), drawn);
+        DamageRegion drawn;
+        for (const ClipBounds &covered : prepared.covered) {
+            drawn.add(covered.pixels(
+                std::min(run.scissorWidth, target.width()),
+                std::min(run.scissorHeight, target.height())
+            ));
+        }
+        encoder.addCompositeRun(*open_, run, prepared.reads, std::move(prepared.draw), std::move(drawn));
     }
 
     void endPass() override {

@@ -75,6 +75,16 @@ void waitForOwnWrites(VkCommandBuffer cmd, const DrawTarget &target) {
     );
 }
 
+void setScissor(VkCommandBuffer cmd, const DrawTarget &target, VkRect2D rect) {
+    const auto [x, y, width, height] = rendering::intersectedPixelBounds(
+        {rect.offset.x, rect.offset.y, static_cast<int32_t>(rect.extent.width), static_cast<int32_t>(rect.extent.height)},
+        {target.area.offset.x, target.area.offset.y, static_cast<int32_t>(target.area.extent.width),
+         static_cast<int32_t>(target.area.extent.height)}
+    );
+    const VkRect2D scissor{{x, y}, {static_cast<uint32_t>(width), static_cast<uint32_t>(height)}};
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+}
+
 FrameEncoder::FrameEncoder(Device &device, SurfaceTable &surfaces, DescriptorArena &descriptors)
     : device_(device),
       surfaces_(surfaces),
@@ -275,28 +285,13 @@ rendering::PixelBounds ClipBounds::pixels(uint32_t width, uint32_t height) const
 
 namespace {
 
-/// The bounds that hold both, or none when either is unknown.
-std::optional<rendering::PixelBounds> unitedBounds(
-    const std::optional<rendering::PixelBounds> &a,
-    const std::optional<rendering::PixelBounds> &b
-) {
-    if (!a || !b) {
-        return std::nullopt;
+/// Adds what a draw changes to what its operation does, which is unknown as soon as one draw's is.
+void addDrawn(std::optional<rendering::DamageRegion> &all, const std::optional<rendering::DamageRegion> &drawn) {
+    if (!drawn) {
+        all.reset();
+    } else if (all) {
+        all->add(*drawn);
     }
-    if (a->width <= 0 || a->height <= 0) {
-        return b;
-    }
-    if (b->width <= 0 || b->height <= 0) {
-        return a;
-    }
-    const int32_t x = std::min(a->x, b->x);
-    const int32_t y = std::min(a->y, b->y);
-    return rendering::PixelBounds{
-        x,
-        y,
-        std::max(a->x + a->width, b->x + b->width) - x,
-        std::max(a->y + a->height, b->y + b->height) - y,
-    };
 }
 
 } // namespace
@@ -305,7 +300,7 @@ void FrameEncoder::addDraw(
     size_t operation,
     std::span<const rendering::SurfaceRef> reads,
     RenderDraw draw,
-    std::optional<rendering::PixelBounds> drawn
+    std::optional<rendering::DamageRegion> drawn
 ) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
@@ -318,7 +313,7 @@ void FrameEncoder::addDraw(
         }
     }
     bodies_[operation].draws.push_back(std::move(draw));
-    bodies_[operation].drawn = unitedBounds(bodies_[operation].drawn, drawn);
+    addDrawn(bodies_[operation].drawn, drawn);
     frame_.appendNativeDrawStep(operation);
 }
 
@@ -327,7 +322,7 @@ void FrameEncoder::addCompositeRun(
     const rendering::CompositeRun &run,
     std::span<const rendering::SurfaceRef> reads,
     RenderDraw draw,
-    std::optional<rendering::PixelBounds> drawn
+    std::optional<rendering::DamageRegion> drawn
 ) {
     FrameOperation &recorded = frame_.operation(operation);
     if (recorded.kind != FrameOperationKind::draw || recorded.ended) {
@@ -345,7 +340,7 @@ void FrameEncoder::addCompositeRun(
         }
     }
     bodies_[operation].draws.push_back(std::move(draw));
-    bodies_[operation].drawn = unitedBounds(bodies_[operation].drawn, drawn);
+    addDrawn(bodies_[operation].drawn, drawn);
     frame_.appendCompositeRun(operation, run);
 }
 
@@ -892,7 +887,7 @@ void FrameEncoder::encodePass(const ScheduledPass &pass) {
 namespace {
 
 /// The tiles of `granularity` that hold `bounds`, within `limit`; one tile when nothing is drawn.
-VkRect2D granularArea(const rendering::PixelBounds &bounds, VkExtent2D granularity, VkExtent2D limit) {
+rendering::PixelBounds granularBounds(rendering::PixelBounds bounds, VkExtent2D granularity, VkExtent2D limit) {
     const auto span = [](int32_t start, int32_t length, uint32_t step, uint32_t end) {
         step = std::max(step, 1u);
         const auto clamped = [end](int64_t value) {
@@ -900,11 +895,37 @@ VkRect2D granularArea(const rendering::PixelBounds &bounds, VkExtent2D granulari
         };
         const uint32_t first = std::min(clamped(start), end - 1) / step * step;
         const uint32_t last = std::max(clamped(int64_t{start} + std::max(length, 0)), first + 1);
-        return std::pair(first, std::min((last + step - 1) / step * step, end) - first);
+        return std::pair(static_cast<int32_t>(first), static_cast<int32_t>(std::min((last + step - 1) / step * step, end) - first));
     };
     const auto [x, width] = span(bounds.x, bounds.width, granularity.width, limit.width);
     const auto [y, height] = span(bounds.y, bounds.height, granularity.height, limit.height);
-    return {{static_cast<int32_t>(x), static_cast<int32_t>(y)}, {width, height}};
+    return {x, y, width, height};
+}
+
+/// The areas to open for what a resumed pass draws. None overlaps another: each is drawn on its own.
+std::vector<rendering::PixelBounds> resumedAreas(rendering::DamageRegion drawn, VkExtent2D granularity, VkExtent2D limit) {
+    constexpr size_t kMostAreas = 8;
+    // How many pixels cost as much to load and store as one more area to open.
+    constexpr int64_t kAreaCost = 128 * 1024;
+    drawn.coalesce(kMostAreas, kAreaCost);
+    std::vector<rendering::PixelBounds> areas;
+    for (const rendering::PixelBounds &rect : drawn.rects()) {
+        rendering::PixelBounds area = granularBounds(rect, granularity, limit);
+        for (size_t index = 0; index < areas.size();) {
+            if (rendering::isEmptyPixelBounds(rendering::intersectedPixelBounds(areas[index], area))) {
+                ++index;
+                continue;
+            }
+            area = rendering::unitedPixelBounds(areas[index], area);
+            areas.erase(areas.begin() + static_cast<ptrdiff_t>(index));
+            index = 0;
+        }
+        areas.push_back(area);
+    }
+    if (areas.empty()) {
+        areas.push_back(granularBounds({}, granularity, limit));
+    }
+    return areas;
 }
 
 } // namespace
@@ -1091,16 +1112,17 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
     beginInfo.renderPass = vkPass;
     beginInfo.framebuffer = framebuffer;
     beginInfo.renderArea = {{0, 0}, {renderAreaWidth, renderAreaHeight}};
+    std::vector<rendering::PixelBounds> areas;
     if (loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) {
         // A GPU that draws in tiles loads and stores all of the area, however little a resumed pass draws.
-        std::optional<rendering::PixelBounds> drawn = rendering::PixelBounds{};
+        std::optional<rendering::DamageRegion> drawn = rendering::DamageRegion{};
         for (size_t index = pass.firstOperation; index < pass.endOperation; ++index) {
-            drawn = unitedBounds(drawn, bodies_[index].drawn);
+            addDrawn(drawn, bodies_[index].drawn);
         }
         if (drawn) {
             VkExtent2D granularity{};
             vkGetRenderAreaGranularity(device_.device(), vkPass, &granularity);
-            beginInfo.renderArea = granularArea(*drawn, granularity, beginInfo.renderArea.extent);
+            areas = resumedAreas(std::move(*drawn), granularity, beginInfo.renderArea.extent);
         }
     }
     if (loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR) {
@@ -1114,9 +1136,7 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
         beginInfo.pClearValues = clearValues;
     }
 
-    vkCmdBeginRenderPass(cmd, &beginInfo, VK_SUBPASS_CONTENTS_INLINE);
-
-    VkViewport viewport{
+    const VkViewport viewport{
         0.0f,
         0.0f,
         static_cast<float>(targetWidth),
@@ -1124,11 +1144,7 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
         0.0f,
         1.0f
     };
-    VkRect2D scissor{{0, 0}, {targetWidth, targetHeight}};
-    vkCmdSetViewport(cmd, 0, 1, &viewport);
-    vkCmdSetScissor(cmd, 0, 1, &scissor);
-
-    const DrawTarget target{
+    DrawTarget target{
         output,
         output->format(),
         vkPass,
@@ -1138,14 +1154,29 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
         programmable ? view : VK_NULL_HANDLE,
         auxiliary ? auxiliary->mipView(0) : VK_NULL_HANDLE,
         device_.capabilities().ownReads,
+        {{0, 0}, {output->width(), output->height()}},
     };
-    for (size_t index = pass.firstOperation; index < pass.endOperation; ++index) {
-        for (const RenderDraw &draw : bodies_[index].draws) {
-            draw(cmd, target, audit);
+    const auto drawArea = [&] {
+        vkCmdBeginRenderPass(cmd, &beginInfo, VK_SUBPASS_CONTENTS_INLINE);
+        vkCmdSetViewport(cmd, 0, 1, &viewport);
+        setScissor(cmd, target, {{0, 0}, {targetWidth, targetHeight}});
+        for (size_t index = pass.firstOperation; index < pass.endOperation; ++index) {
+            for (const RenderDraw &draw : bodies_[index].draws) {
+                draw(cmd, target, audit);
+            }
         }
+        vkCmdEndRenderPass(cmd);
+    };
+    if (areas.empty()) {
+        drawArea();
     }
-
-    vkCmdEndRenderPass(cmd);
+    for (const rendering::PixelBounds &area : areas) {
+        beginInfo.renderArea = {
+            {area.x, area.y}, {static_cast<uint32_t>(area.width), static_cast<uint32_t>(area.height)}
+        };
+        target.area = beginInfo.renderArea;
+        drawArea();
+    }
     if (auxiliary) {
         auxiliary->setMipState(
             0,

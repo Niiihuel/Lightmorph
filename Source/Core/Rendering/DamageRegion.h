@@ -33,9 +33,9 @@ public:
     /// Keeps only what lies inside `bounds`.
     void intersect(PixelBounds bounds);
     void clear();
-    /// Unites the rectangles that cover no more together than apart, and then the closest ones until at most
-    /// `count` are left.
-    void coalesce(size_t count);
+    /// Unites the rectangles that cover at most `worth` pixels more together than apart, and then the closest ones
+    /// until at most `count` are left.
+    void coalesce(size_t count, int64_t worth = 0);
 
     bool isEmpty() const { return rects_.empty(); }
     /// Whether the region collapsed to one bounding rectangle.

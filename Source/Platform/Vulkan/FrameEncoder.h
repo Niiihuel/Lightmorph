@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "Rendering/DamageRegion.h"
 #include "Rendering/FrameDescription.h"
 #include "Rendering/FrameSchedule.h"
 #include "Rendering/GaussianBlurRender.h"
@@ -48,7 +49,12 @@ struct DrawTarget {
     VkImageView colorInputView = VK_NULL_HANDLE;
     VkImageView auxiliaryInputView = VK_NULL_HANDLE;
     OwnReads ownReads = OwnReads::none;
+    /// What the pass opens of the image. A pass of several areas is drawn once in each.
+    VkRect2D area{};
 };
+
+/// Sets the scissor of a draw that said what it changes (`FrameEncoder::addDraw`), within the pass's area.
+void setScissor(VkCommandBuffer cmd, const DrawTarget &target, VkRect2D rect);
 
 /// Goes before a draw that reads what the pass has drawn so far.
 void waitForOwnWrites(VkCommandBuffer cmd, const DrawTarget &target);
@@ -135,20 +141,26 @@ public:
     void markUsesProgrammableBlend(size_t operation);
     void markUsesCornerMaskAttachment(size_t operation);
 
-    /// `drawn` holds every pixel of the output that the draw can change; without it, that is all of them.
+    /// `drawn` holds every pixel of the output that the draw can change; without it, that is all of them. A draw
+    /// that says it sets its scissors with `setScissor`.
     void addDraw(
         size_t operation,
         std::span<const rendering::SurfaceRef> reads,
         RenderDraw draw,
-        std::optional<rendering::PixelBounds> drawn = std::nullopt
+        std::optional<rendering::DamageRegion> drawn = std::nullopt
     );
     void addDraw(
         size_t operation,
         std::initializer_list<rendering::SurfaceRef> reads,
         RenderDraw draw,
-        std::optional<rendering::PixelBounds> drawn = std::nullopt
+        std::optional<rendering::DamageRegion> drawn = std::nullopt
     ) {
-        addDraw(operation, std::span<const rendering::SurfaceRef>(reads.begin(), reads.size()), std::move(draw), drawn);
+        addDraw(
+            operation,
+            std::span<const rendering::SurfaceRef>(reads.begin(), reads.size()),
+            std::move(draw),
+            std::move(drawn)
+        );
     }
 
     void addCompositeRun(
@@ -156,7 +168,7 @@ public:
         const rendering::CompositeRun &run,
         std::span<const rendering::SurfaceRef> reads,
         RenderDraw draw,
-        std::optional<rendering::PixelBounds> drawn = std::nullopt
+        std::optional<rendering::DamageRegion> drawn = std::nullopt
     );
 
     void endDraw(size_t operation);
@@ -267,7 +279,7 @@ private:
     struct OperationBody {
         std::vector<RenderDraw> draws;
         /// The pixels that `draws` can change, or none when one of them does not say.
-        std::optional<rendering::PixelBounds> drawn = rendering::PixelBounds{};
+        std::optional<rendering::DamageRegion> drawn = rendering::DamageRegion{};
         std::vector<ComputeDispatch> dispatches;
         NativeBlit blit;
         std::function<void()> accessRecord;

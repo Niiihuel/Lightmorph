@@ -525,7 +525,7 @@ bool FilterPipelines::recordVibrantComposite(
             };
             waitForOwnWrites(cmd, target);
             vkCmdSetViewport(cmd, 0, 1, &vp);
-            vkCmdSetScissor(cmd, 0, 1, &sc);
+            setScissor(cmd, target, sc);
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, state);
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeLayout, 0, 1, &set, 0, nullptr);
             vkCmdDraw(cmd, 4, 1, 0, 0);
@@ -540,14 +540,14 @@ bool FilterPipelines::recordVibrantComposite(
             };
             VkRect2D fullScissor{{0, 0}, {target.width, target.height}};
             vkCmdSetViewport(cmd, 0, 1, &fullViewport);
-            vkCmdSetScissor(cmd, 0, 1, &fullScissor);
+            setScissor(cmd, target, fullScissor);
         },
-        rendering::PixelBounds{
+        rendering::DamageRegion(rendering::PixelBounds{
             static_cast<int32_t>(scissorRect[0]),
             static_cast<int32_t>(scissorRect[1]),
             static_cast<int32_t>(scissorRect[2]),
             static_cast<int32_t>(scissorRect[3]),
-        }
+        })
     );
     return true;
 }

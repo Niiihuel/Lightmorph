@@ -1776,8 +1776,9 @@ PreparedCompositeRun prepareCompositeRun(
     }
 
     for (const CompositeInstanceData &instance : instances) {
-        prepared.covered.add(instance.positionRect[0], -instance.positionRect[1]);
-        prepared.covered.add(instance.positionRect[2], -instance.positionRect[3]);
+        ClipBounds &covered = prepared.covered.emplace_back();
+        covered.add(instance.positionRect[0], -instance.positionRect[1]);
+        covered.add(instance.positionRect[2], -instance.positionRect[3]);
     }
 
     if (!instances.empty()) {
@@ -1827,7 +1828,7 @@ PreparedCompositeRun prepareCompositeRun(
         }
 
         VkRect2D runScissor{{0, 0}, {width, height}};
-        vkCmdSetScissor(cmd, 0, 1, &runScissor);
+        setScissor(cmd, target, runScissor);
 
         const bool setsViewport = width != target.width || height != target.height;
         if (setsViewport) {
@@ -1948,7 +1949,7 @@ PreparedCompositeRun prepareCompositeRun(
                 {static_cast<int32_t>(left), static_cast<int32_t>(top)},
                 {right - left, bottom - top}
             };
-            vkCmdSetScissor(cmd, 0, 1, &meshScissor);
+            setScissor(cmd, target, meshScissor);
 
             const VkBuffer vertexBuffers[2] = {batch.meshVertices.buffer, draw->instances.buffer};
             const VkDeviceSize vertexOffsets[2] = {batch.meshVertices.offset, draw->instances.offset};
@@ -1957,7 +1958,7 @@ PreparedCompositeRun prepareCompositeRun(
             vkCmdDrawIndexed(cmd, batch.indexCount, batch.instanceCount, 0, 0, batch.firstInstance);
 
             vkCmdBindVertexBuffers(cmd, 0, 1, &instanceBuf, &instanceOff);
-            vkCmdSetScissor(cmd, 0, 1, &runScissor);
+            setScissor(cmd, target, runScissor);
         }
 
         if (setsViewport) {

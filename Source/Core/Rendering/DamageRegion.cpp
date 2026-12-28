@@ -89,7 +89,7 @@ void DamageRegion::clear() {
     collapsed_ = false;
 }
 
-void DamageRegion::coalesce(size_t count) {
+void DamageRegion::coalesce(size_t count, int64_t worth) {
     const auto area = [](PixelBounds rect) { return int64_t(rect.width) * int64_t(rect.height); };
     while (rects_.size() > 1) {
         size_t first = 0;
@@ -105,7 +105,7 @@ void DamageRegion::coalesce(size_t count) {
                 }
             }
         }
-        if (least > 0 && rects_.size() <= count) {
+        if (least > worth && rects_.size() <= count) {
             return;
         }
         rects_[first] = unitedPixelBounds(rects_[first], rects_[second]);
