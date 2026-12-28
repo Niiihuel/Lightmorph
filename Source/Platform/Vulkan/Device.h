@@ -50,6 +50,8 @@ struct DeviceCapabilities {
     bool supportsSurfaceMaintenance = false;
     bool supportsPresentationFences = false;
     bool supportsIncrementalPresent = false;
+    /// A window can be told when to show an image (`RenderOutput::setPresentationTime`).
+    bool supportsPresentationTime = false;
     OwnReads ownReads = OwnReads::none;
     /// A pass that reads its own attachment draws in a second subpass, after an empty one. With a single one the
     /// driver may draw to memory while the reads come from tile memory that nothing filled: static where a pass

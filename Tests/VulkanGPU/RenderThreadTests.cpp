@@ -21,6 +21,7 @@
 #include <random>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace lightmorph;
@@ -38,7 +39,13 @@ public:
     VkExtent2D pixelSize() const override { return target_.pixelSize(); }
     VkFormat format() const override { return target_.format(); }
     OutputStatus status() const override { return isBusy_ ? OutputStatus::Busy : OutputStatus::Ready; }
-    bool present() override { return target_.present(); }
+    void setPresentationTime(const PresentationTime &time) override { presentationTime_ = time.refresh; }
+    bool present() override {
+        presentationTimes_.push_back(std::exchange(presentationTime_, 0));
+        return target_.present();
+    }
+    /// The one of each frame so far, with the render thread idle.
+    const std::vector<uint64_t> &presentationTimes() const { return presentationTimes_; }
 
     std::shared_ptr<Image> acquireDrawable() override {
         std::unique_lock lock(mutex_);
@@ -73,6 +80,8 @@ private:
     std::mutex mutex_;
     std::condition_variable changed_;
     int attempts_ = 0;
+    uint64_t presentationTime_ = 0;
+    std::vector<uint64_t> presentationTimes_;
     bool holds_ = false;
     std::atomic<bool> isBusy_{false};
 };
@@ -165,6 +174,27 @@ void testAFrameShowsTheLastCommit() {
     CHECK_EQUAL(fixture.thread.renderedFrames(), 1u);
     CHECK_EQUAL(fixture.thread.appliedCommitVersion(), 4u);
     CHECK(fixture.output->pixels() == drawnSynchronously(fixture.scene.root));
+}
+
+/// Each frame is for the time of the last commit it shows, and one that no commit asked for has none.
+void testAFrameIsShownAtTheTimeOfItsCommit() {
+    Fixture fixture;
+    fixture.thread.commitIfNeeded({100, 10, 90});
+    fixture.thread.waitUntilIdle();
+    fixture.output->setHolds(true);
+    for (const uint64_t time : {200u, 300u, 400u}) {
+        fixture.scene.shape->setOpacity(double(time) / 1000);
+        fixture.thread.commitIfNeeded({time, 10, time - 10});
+    }
+    fixture.output->setHolds(false);
+    fixture.thread.waitUntilIdle();
+    CHECK_EQUAL(fixture.output->presentationTimes().front(), 100u);
+    CHECK_EQUAL(fixture.output->presentationTimes().back(), 400u);
+    const size_t frames = fixture.output->presentationTimes().size();
+    fixture.thread.perform([](vulkan::LayerRenderer &renderer) { renderer.setNeedsRedraw(); });
+    fixture.thread.waitUntilIdle();
+    CHECK_EQUAL(fixture.output->presentationTimes().size(), frames + 1);
+    CHECK_EQUAL(fixture.output->presentationTimes().back(), 0u);
 }
 
 /// Layers that come, go, move and show pictures while the frames before are drawn, as a list that scrolls.
@@ -363,6 +393,7 @@ int main() {
     return lightmorphtest::runTests({
         {"FramesMatchTheSynchronousRenderer", testFramesMatchTheSynchronousRenderer},
         {"AFrameShowsTheLastCommit", testAFrameShowsTheLastCommit},
+        {"AFrameIsShownAtTheTimeOfItsCommit", testAFrameIsShownAtTheTimeOfItsCommit},
         {"ManyCommitsEndInTheSameFrame", testManyCommitsEndInTheSameFrame},
         {"ABusyWindowIsTriedAgain", testABusyWindowIsTriedAgain},
         {"SuspendedThreadAppliesCommitsWithoutDrawing", testSuspendedThreadAppliesCommitsWithoutDrawing},

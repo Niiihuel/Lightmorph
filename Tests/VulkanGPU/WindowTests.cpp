@@ -9,6 +9,7 @@
 #include "Scene/Layer.h"
 #include "Vulkan/LayerRenderer.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <optional>
 
@@ -130,6 +131,74 @@ struct Scene {
 
     void show(int place) { box->setFrame(Rect(left(place), 30, kBox, kBox)); }
 };
+
+/// A window takes a time for its images, and those given none after it.
+void testAnImageCanWaitForItsTime() {
+    Window window;
+    Scene scene;
+    vulkan::LayerRenderer renderer(window.device);
+    renderer.setLayer(scene.root);
+    renderer.setOutput(window.output);
+    for (int place = 0; place < 6; ++place) {
+        if (place % 3 != 2) {
+            const auto soon = std::chrono::steady_clock::now().time_since_epoch() + std::chrono::milliseconds(4);
+            const auto refresh = std::chrono::duration_cast<std::chrono::nanoseconds>(soon).count();
+            window.output->setPresentationTime({static_cast<uint64_t>(refresh), 1'000'000, static_cast<uint64_t>(refresh)});
+        }
+        scene.show(place);
+        require(renderer.renderIfNeeded(), "a frame with a time was not presented");
+    }
+    window.device->waitUntilIdle();
+    window.requireNoIssues();
+}
+
+/// Images wait for their refresh. After a late one they get one more, and their own again in a pause after many in time.
+void testLateImagesGetOneMoreRefresh() {
+    constexpr uint64_t interval = 1000;
+    vulkan::PresentationPacer pacer;
+    uint64_t refresh = 1'000'000;
+    /// The next image, `spare` before its deadline; returns how many refreshes it is held for.
+    const auto held = [&](uint64_t spare, std::span<const VkPastPresentationTimingGOOGLE> shown = {}) {
+        refresh += interval;
+        const auto time = pacer.next({refresh, interval, refresh}, refresh - spare, shown);
+        require(time.desiredPresentTime % interval == interval / 2, "a time was not halfway between refreshes");
+        CHECK_EQUAL(uint64_t(time.presentID & 1), (time.desiredPresentTime + interval / 2 - refresh) / interval);
+        return time.presentID & 1;
+    };
+    const auto pause = [&] { refresh += 10 * interval; };
+    /// Until images get their own refresh again, as they must after a while.
+    const auto recover = [&] {
+        for (int image = 0; image < 200; ++image) {
+            CHECK_EQUAL(held(900), 1u);
+        }
+        pause();
+        CHECK_EQUAL(held(900), 0u);
+    };
+    CHECK_EQUAL(held(900), 0u);
+    // The late one itself is shown as soon as it can be.
+    CHECK_EQUAL(held(100), 0u);
+    CHECK_EQUAL(held(900), 1u);
+    // Not yet, after so few.
+    pause();
+    CHECK_EQUAL(held(900), 1u);
+    recover();
+
+    // What the display says: in time, late, lost, and in time only because it got one more refresh.
+    const uint64_t desired = 5'500;
+    const VkPastPresentationTimingGOOGLE inTime{2, desired, 6'000, 6'000, 300};
+    const VkPastPresentationTimingGOOGLE late{2, desired, 7'000, 7'000, 300};
+    const VkPastPresentationTimingGOOGLE lost{2, desired, 0, 0, 0};
+    const VkPastPresentationTimingGOOGLE usedMore{3, desired, 6'000, 6'000, 300};
+    const VkPastPresentationTimingGOOGLE didNotUseMore{3, desired, 6'000, 5'000, 300};
+    for (const auto &image : {inTime, didNotUseMore}) {
+        CHECK_EQUAL(held(900, {&image, 1}), 0u);
+    }
+    for (const auto &image : {late, lost, usedMore}) {
+        CHECK_EQUAL(held(900, {&image, 1}), 1u);
+        recover();
+    }
+    CHECK_EQUAL(pacer.next({}, 0, {}).desiredPresentTime, 0u);
+}
 
 /// The place whose picture `contents` is, whole; -1 when it is none's.
 int placeShown(const ReadbackContents &contents, int places) {
@@ -356,6 +425,8 @@ int main() {
         {"EveryImageHoldsAWholeFrameOfAScrollingList", testEveryImageHoldsAWholeFrameOfAScrollingList},
         {"EveryImageHoldsAWholeFrameWithoutWaiting", testEveryImageHoldsAWholeFrameWithoutWaiting},
         {"AnOutputTakenUpAgainIsDrawnWhole", testAnOutputTakenUpAgainIsDrawnWhole},
+        {"LateImagesGetOneMoreRefresh", testLateImagesGetOneMoreRefresh},
+        {"AnImageCanWaitForItsTime", testAnImageCanWaitForItsTime},
         {"AnUnusedImageIsKept", testAnUnusedImageIsKept},
         {"ATransparentWindowKeepsItsAlpha", testATransparentWindowKeepsItsAlpha},
     });

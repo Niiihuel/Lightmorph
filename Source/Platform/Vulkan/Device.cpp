@@ -468,6 +468,10 @@ bool Device::initialize(const Options &options) {
             enabledDeviceExtensions.push_back(VK_KHR_INCREMENTAL_PRESENT_EXTENSION_NAME);
             capabilities_.supportsIncrementalPresent = true;
         }
+        if (hasExtension(deviceExtensions, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME)) {
+            enabledDeviceExtensions.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
+            capabilities_.supportsPresentationTime = true;
+        }
     }
 
     auto getFeatures2 = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2KHR>(

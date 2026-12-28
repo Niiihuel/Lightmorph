@@ -120,7 +120,7 @@ void RenderThread::setLayer(std::shared_ptr<Layer> layer) {
     request();
 }
 
-uint64_t RenderThread::commitIfNeeded() {
+uint64_t RenderThread::commitIfNeeded(const PresentationTime &presentationTime) {
     if (!needsCommit_) {
         return 0;
     }
@@ -154,6 +154,7 @@ uint64_t RenderThread::commitIfNeeded() {
     {
         std::lock_guard lock(state_->mutex);
         state_->mailbox = std::move(posted);
+        state_->presentationTime = presentationTime;
     }
     state_->condition.notify_all();
     return version;
@@ -282,11 +283,16 @@ void RenderThread::run(
             // after it, so that the frame shows the last one.
             const bool isBusy = draws && !renderer->waitForOutput();
             std::shared_ptr<const rendering::SceneCommit> commit;
+            PresentationTime presentationTime;
             {
                 std::lock_guard lock(state->mutex);
                 commit = std::move(state->mailbox);
+                presentationTime = state->presentationTime;
             }
             if (commit) {
+                if (renderer->output()) {
+                    renderer->output()->setPresentationTime(presentationTime);
+                }
                 guarded("a commit", [&] { renderer->applyCommit(*commit); });
                 state->appliedVersion.store(commit->version);
             }

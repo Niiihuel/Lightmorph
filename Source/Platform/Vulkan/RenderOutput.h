@@ -10,6 +10,7 @@
 #include "Vulkan/DescriptorArena.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/Image.h"
+#include "Vulkan/PresentationPacer.h"
 #include "Vulkan/ShaderModule.h"
 #include <vulkan/vulkan.h>
 #include <cstdint>
@@ -72,6 +73,8 @@ public:
     virtual Device::SubmissionOptions submissionOptions() const { return {}; }
     /// The acquired image was not drawn: the output keeps it for the next frame.
     virtual void cancelAcquire() {}
+    /// The refresh of the display that the next `present` is for, where the window can be told so.
+    virtual void setPresentationTime(const PresentationTime &time) { (void)time; }
     virtual bool present() = 0;
 };
 
@@ -148,6 +151,7 @@ public:
     ) override;
     Device::SubmissionOptions submissionOptions() const override;
     void cancelAcquire() override;
+    void setPresentationTime(const PresentationTime &time) override { presentationTime_ = time; }
     bool present() override;
 
 private:
@@ -207,6 +211,10 @@ private:
     uint32_t acquiredIndex_ = 0;
     VkSemaphore activeAcquireSemaphore_ = VK_NULL_HANDLE;
     bool hasAcquiredImage_ = false;
+    /// Of the next `present`.
+    PresentationTime presentationTime_;
+    PresentationPacer pacer_;
+    PFN_vkGetPastPresentationTimingGOOGLE getPastPresentationTiming_ = nullptr;
     int32_t firstPresentedIndex_ = -1;
     bool currentGenerationClearedOld_ = false;
     std::vector<RetiredSwapchain> retiredSwapchains_;

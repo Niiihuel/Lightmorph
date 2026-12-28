@@ -8,6 +8,8 @@
 #include "Vulkan/PixelFormat.h"
 #include "Vulkan/Surface.h"
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <span>
 #include <utility>
 
@@ -74,6 +76,11 @@ WindowOutput::WindowOutput(Device &device)
     semInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
     for (VkSemaphore &semaphore : acquireSemaphores_) {
         vkCreateSemaphore(device_.device(), &semInfo, nullptr, &semaphore);
+    }
+    if (device_.capabilities().supportsPresentationTime) {
+        getPastPresentationTiming_ = reinterpret_cast<PFN_vkGetPastPresentationTimingGOOGLE>(
+            vkGetDeviceProcAddr(device_.device(), "vkGetPastPresentationTimingGOOGLE")
+        );
     }
 }
 
@@ -716,6 +723,26 @@ bool WindowOutput::present() {
     VkPresentRegionsKHR regions{VK_STRUCTURE_TYPE_PRESENT_REGIONS_KHR, presentInfo.pNext, 1, &region};
     if (device_.capabilities().supportsIncrementalPresent && !needsPreRotation()) {
         presentInfo.pNext = &regions;
+    }
+
+    const PresentationTime refresh = std::exchange(presentationTime_, {});
+    VkPresentTimeGOOGLE time{};
+    if (getPastPresentationTiming_ && refresh.interval != 0) {
+        std::array<VkPastPresentationTimingGOOGLE, 16> shown;
+        uint32_t count = static_cast<uint32_t>(shown.size());
+        if (getPastPresentationTiming_(device_.device(), swapchain_, &count, shown.data()) < 0) {
+            count = 0;
+        }
+        const auto now = std::chrono::steady_clock::now().time_since_epoch();
+        time = pacer_.next(
+            refresh,
+            static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count()),
+            std::span(shown).first(count)
+        );
+    }
+    const VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, presentInfo.pNext, 1, &time};
+    if (time.desiredPresentTime != 0) {
+        presentInfo.pNext = &times;
     }
 
     const VkResult result = device_.noting(vkQueuePresentKHR(device_.queue(), &presentInfo));

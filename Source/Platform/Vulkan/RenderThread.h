@@ -59,8 +59,9 @@ public:
     /// Builds the commit that brings the render tree up to the model and posts it, merged into
     /// any commit the render thread has not taken yet. Never waits for the render thread. Returns
     /// the version of the commit it built, or zero when the model had not changed; a merged commit
-    /// carries the version of the newer one.
-    uint64_t commitIfNeeded();
+    /// carries the version of the newer one. `presentationTime` is for the frame that shows it
+    /// (`RenderOutput::setPresentationTime`).
+    uint64_t commitIfNeeded(const PresentationTime &presentationTime = {});
     /// Runs `task` with the renderer on the render thread, before its next frame and after the
     /// tasks posted earlier.
     void perform(std::function<void(LayerRenderer &)> task);
@@ -91,6 +92,8 @@ private:
         std::mutex mutex;
         std::condition_variable condition;
         std::shared_ptr<const rendering::SceneCommit> mailbox;
+        /// Of the commit in the mailbox.
+        PresentationTime presentationTime;
         std::vector<std::function<void(LayerRenderer &)>> tasks;
         std::vector<rendering::PreparationReport> reports;
         std::vector<std::function<void()>> lumaNotifications;
