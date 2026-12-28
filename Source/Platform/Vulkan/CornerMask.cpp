@@ -333,7 +333,7 @@ VkPipeline CornerMaskPipelines::pipeline(Kind kind, VkFormat format, RenderPassM
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = pipelineLayout;
     pipelineInfo.renderPass = renderPass;
-    pipelineInfo.subpass = 0;
+    pipelineInfo.subpass = encoder_.drawingSubpass(passMode);
 
     VkPipeline created = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {

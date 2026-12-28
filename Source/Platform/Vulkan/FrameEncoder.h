@@ -134,6 +134,10 @@ public:
 
     /// Returns a cached `VkRenderPass` compatible with graphics pipelines for `format` and `mode`.
     VkRenderPass compatibleRenderPass(VkFormat format, RenderPassMode mode = RenderPassMode::standard);
+    /// The subpass of `compatibleRenderPass(_, mode)` that pipelines draw in.
+    uint32_t drawingSubpass(RenderPassMode mode) const {
+        return mode != RenderPassMode::standard && device_.capabilities().ownReadsNeedSecondSubpass ? 1 : 0;
+    }
 
     // MARK: Recording
 

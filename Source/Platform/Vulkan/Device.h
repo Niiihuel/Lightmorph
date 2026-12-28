@@ -51,6 +51,10 @@ struct DeviceCapabilities {
     bool supportsPresentationFences = false;
     bool supportsIncrementalPresent = false;
     OwnReads ownReads = OwnReads::none;
+    /// A pass that reads its own attachment draws in a second subpass, after an empty one. With a single one the
+    /// driver may draw to memory while the reads come from tile memory that nothing filled: static where a pass
+    /// that loads draws little of a large image (Qualcomm's driver, Adreno 830).
+    bool ownReadsNeedSecondSubpass = false;
     bool supportsLazilyAllocatedMemory = false;
     /// The driver clears an attachment with a draw shaded at 2 x 2, which loses texels while an earlier
     /// pass still shades (RADV on RDNA 3, seen up to Mesa 26.3): a pass that clears waits for it.

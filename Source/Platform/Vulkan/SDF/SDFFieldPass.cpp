@@ -306,7 +306,7 @@ VkPipeline SDFFieldPipelines::elementPipeline(ElementFragment kind) {
         ? writePipelineLayout_
         : (readsInput ? inputPipelineLayout_ : readPipelineLayout_);
     pipelineInfo.renderPass = renderPass;
-    pipelineInfo.subpass = 0;
+    pipelineInfo.subpass = encoder_.drawingSubpass(passMode);
 
     VkPipeline created = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {

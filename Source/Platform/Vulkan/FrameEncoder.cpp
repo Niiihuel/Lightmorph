@@ -160,12 +160,18 @@ VkRenderPass FrameEncoder::renderPass(
     inputRefs[0] = {0, VK_IMAGE_LAYOUT_GENERAL};
     inputRefs[1] = {1, VK_IMAGE_LAYOUT_GENERAL};
 
-    VkSubpassDescription subpass{};
-    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.colorAttachmentCount = dualAttachment ? 2u : 1u;
-    subpass.pColorAttachments = colorRefs;
-    const VkSubpassDependency ownWrites{
-        0, 0, kOwnStages, kOwnStages, kOwnWrites, kOwnAccesses, VK_DEPENDENCY_BY_REGION_BIT
+    // The last subpass draws; one before it is empty.
+    const uint32_t drawing = drawingSubpass(mode);
+    VkSubpassDescription subpasses[2]{};
+    for (VkSubpassDescription &each : subpasses) {
+        each.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+        each.colorAttachmentCount = dualAttachment ? 2u : 1u;
+        each.pColorAttachments = colorRefs;
+    }
+    VkSubpassDescription &subpass = subpasses[drawing];
+    const VkSubpassDependency ownWrites[2] = {
+        {drawing, drawing, kOwnStages, kOwnStages, kOwnWrites, kOwnAccesses, VK_DEPENDENCY_BY_REGION_BIT},
+        {0, 1, kOwnStages, kOwnStages, kOwnWrites, kOwnAccesses, VK_DEPENDENCY_BY_REGION_BIT},
     };
     const bool ordered = device_.capabilities().ownReads == OwnReads::ordered;
     if (programmable) {
@@ -182,11 +188,11 @@ VkRenderPass FrameEncoder::renderPass(
     info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
     info.attachmentCount = dualAttachment ? 2u : 1u;
     info.pAttachments = attachments;
-    info.subpassCount = 1;
-    info.pSubpasses = &subpass;
+    info.subpassCount = drawing + 1;
+    info.pSubpasses = subpasses;
     if (programmable && !ordered) {
-        info.dependencyCount = 1;
-        info.pDependencies = &ownWrites;
+        info.dependencyCount = drawing + 1;
+        info.pDependencies = ownWrites;
     }
 
     VkRenderPass created = VK_NULL_HANDLE;
@@ -1158,6 +1164,9 @@ void FrameEncoder::encodeDraw(const ScheduledPass &pass, RenderPassMode passMode
     };
     const auto drawArea = [&] {
         vkCmdBeginRenderPass(cmd, &beginInfo, VK_SUBPASS_CONTENTS_INLINE);
+        if (drawingSubpass(passMode) > 0) {
+            vkCmdNextSubpass(cmd, VK_SUBPASS_CONTENTS_INLINE);
+        }
         vkCmdSetViewport(cmd, 0, 1, &viewport);
         setScissor(cmd, target, {{0, 0}, {targetWidth, targetHeight}});
         for (size_t index = pass.firstOperation; index < pass.endOperation; ++index) {

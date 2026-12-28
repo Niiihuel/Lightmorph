@@ -611,7 +611,7 @@ VkPipeline CompositePipelines::pipeline(
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = layout_;
     pipelineInfo.renderPass = renderPass;
-    pipelineInfo.subpass = 0;
+    pipelineInfo.subpass = encoder_.drawingSubpass(passMode);
 
     VkPipeline created = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
@@ -740,7 +740,7 @@ VkPipeline CompositePipelines::shadowPipeline(
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = shadowPipelineLayout_;
     pipelineInfo.renderPass = renderPass;
-    pipelineInfo.subpass = 0;
+    pipelineInfo.subpass = encoder_.drawingSubpass(passMode);
 
     VkPipeline created = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
@@ -836,7 +836,7 @@ VkPipeline CompositePipelines::createExtendedPipeline(
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = pipelineLayout;
     pipelineInfo.renderPass = renderPass;
-    pipelineInfo.subpass = 0;
+    pipelineInfo.subpass = encoder_.drawingSubpass(passMode);
 
     VkPipeline created = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
@@ -1035,7 +1035,7 @@ VkPipeline CompositePipelines::sdfEffectPipeline(
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = sdfEffectPipelineLayouts_[kind];
     pipelineInfo.renderPass = renderPass;
-    pipelineInfo.subpass = 0;
+    pipelineInfo.subpass = encoder_.drawingSubpass(passMode);
 
     VkPipeline created = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {

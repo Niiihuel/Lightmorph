@@ -563,12 +563,17 @@ bool Device::initialize(const Options &options) {
         // Its draws read what was there before the pass drew (Adreno 830): masked corners showed what they cover.
         capabilities_.ownReads = OwnReads::barriers;
     }
+    capabilities_.ownReadsNeedSecondSubpass = properties.vendorID == kQualcomm;
     if (const char *value = std::getenv("LIGHTMORPH_OWN_READS")) {
         const std::string_view name(value);
         if (name == "none") {
             capabilities_.ownReads = OwnReads::none;
         } else if (name == "barriers") {
             capabilities_.ownReads = OwnReads::barriers;
+            capabilities_.ownReadsNeedSecondSubpass = false;
+        } else if (name == "subpass") {
+            capabilities_.ownReads = OwnReads::barriers;
+            capabilities_.ownReadsNeedSecondSubpass = true;
         }
     }
 
