@@ -9,6 +9,7 @@
 #include "Wayland/FramePacer.h"
 #include <wayland-server.h>
 #include <sys/socket.h>
+#include <thread>
 #include <vector>
 
 using namespace lightmorphtest;
@@ -145,6 +146,30 @@ void testAFrameThatIsNotPresentedIsForgotten() {
     CHECK(pacer.isReady());
 }
 
+/// The thread that dispatches the display hears that a frame is due, while another one draws and forgets frames.
+void testAnotherThreadHearsThatAFrameIsDue() {
+    Compositor compositor;
+    int due = 0;
+    std::thread::id heardOn;
+    FramePacer pacer(compositor.client, compositor.surface, [&] {
+        ++due;
+        heardOn = std::this_thread::get_id();
+    });
+    for (int frame = 0; frame < 3; ++frame) {
+        std::thread([&] {
+            pacer.beginFrame();
+            pacer.reset();
+            pacer.beginFrame();
+        }).join();
+        compositor.serve();
+        CHECK_EQUAL(due, frame);
+        compositor.answerFrames();
+        wl_display_dispatch(compositor.client);
+        CHECK_EQUAL(due, frame + 1);
+    }
+    CHECK(heardOn == std::this_thread::get_id());
+}
+
 void testALostConnectionDoesNotHoldTheHost() {
     Compositor compositor;
     FramePacer pacer(compositor.client, compositor.surface);
@@ -164,6 +189,7 @@ int main() {
         {"AFrameIsDueWhenTheCompositorSaysSo", testAFrameIsDueWhenTheCompositorSaysSo},
         {"AHiddenSurfaceDoesNotHoldTheHost", testAHiddenSurfaceDoesNotHoldTheHost},
         {"AFrameThatIsNotPresentedIsForgotten", testAFrameThatIsNotPresentedIsForgotten},
+        {"AnotherThreadHearsThatAFrameIsDue", testAnotherThreadHearsThatAFrameIsDue},
         {"ALostConnectionDoesNotHoldTheHost", testALostConnectionDoesNotHoldTheHost},
     });
 }

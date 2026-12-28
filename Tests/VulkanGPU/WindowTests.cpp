@@ -383,6 +383,27 @@ void testAnUnusedImageIsKept() {
     window.requireNoIssues();
 }
 
+/// A window that changed its size shows nothing of the old one, not even what was being drawn.
+void testAFrameOfAnotherSizeIsNotPresented() {
+    Window window;
+    Scene scene;
+    vulkan::LayerRenderer renderer(window.device);
+    renderer.setLayer(scene.root);
+    renderer.setOutput(window.output);
+    require(renderer.renderIfNeeded(), "the frame was not presented");
+    window.output->announceSize(kWidth / 2, kHeight);
+    for (int place = 1; place < 4; ++place) {
+        scene.show(place);
+        require(!renderer.renderIfNeeded(), "a frame of the old size was presented");
+        require(renderer.needsRedraw(), "the frame that was not presented was forgotten");
+    }
+    window.output->resize(kWidth / 2, kHeight);
+    require(renderer.renderIfNeeded(), "the frame of the new size was not presented");
+    CHECK_EQUAL(window.output->pixelSize().width, uint32_t(kWidth) / 2);
+    window.device->waitUntilIdle();
+    window.requireNoIssues();
+}
+
 void testATransparentWindowKeepsItsAlpha() {
     Window window(false);
     Scene scene;
@@ -428,6 +449,7 @@ int main() {
         {"LateImagesGetOneMoreRefresh", testLateImagesGetOneMoreRefresh},
         {"AnImageCanWaitForItsTime", testAnImageCanWaitForItsTime},
         {"AnUnusedImageIsKept", testAnUnusedImageIsKept},
+        {"AFrameOfAnotherSizeIsNotPresented", testAFrameOfAnotherSizeIsNotPresented},
         {"ATransparentWindowKeepsItsAlpha", testATransparentWindowKeepsItsAlpha},
     });
 }

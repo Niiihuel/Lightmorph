@@ -690,6 +690,14 @@ bool WindowOutput::present() {
     if (!hasAcquiredImage_ || swapchain_ == VK_NULL_HANDLE) {
         return false;
     }
+    if (const uint64_t announced = announcedSize_; announced && announced != packedSize(requestedWidth_, requestedHeight_)) {
+        // The image is drawn and goes away with its swapchain, once the graphics card is done with it.
+        vkQueueWaitIdle(device_.queue());
+        hasAcquiredImage_ = false;
+        activeAcquireSemaphore_ = VK_NULL_HANDLE;
+        needsSwapchainRecreation_ = true;
+        return false;
+    }
 
     VkSemaphore waitSemaphore = renderFinishedSemaphores_[acquiredIndex_];
     VkPresentInfoKHR presentInfo{};

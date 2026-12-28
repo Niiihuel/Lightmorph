@@ -284,7 +284,8 @@ void RenderThread::run(
             const bool isBusy = draws && !renderer->waitForOutput();
             std::shared_ptr<const rendering::SceneCommit> commit;
             PresentationTime presentationTime;
-            {
+            // One that was posted since this turn began gets the next, which draws it.
+            if (hasCommit || draws) {
                 std::lock_guard lock(state->mutex);
                 commit = std::move(state->mailbox);
                 presentationTime = state->presentationTime;
@@ -298,6 +299,9 @@ void RenderThread::run(
             }
             bool rendered = false;
             if (draws && !isBusy) {
+                if (hooks.drawing && renderer->needsRedraw()) {
+                    hooks.drawing(*renderer);
+                }
                 guarded("a frame", [&] { rendered = renderer->renderIfNeeded(); });
                 if (rendered) {
                     ++state->renderedFrames;

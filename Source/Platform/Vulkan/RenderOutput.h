@@ -13,6 +13,7 @@
 #include "Vulkan/PresentationPacer.h"
 #include "Vulkan/ShaderModule.h"
 #include <vulkan/vulkan.h>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
@@ -122,6 +123,9 @@ public:
 #endif
     void detachWindow();
     void resize(int32_t width, int32_t height);
+    /// Says from any thread that the window has another size, which `resize` brings later. Until then no frame is
+    /// presented, for a window system that scales the image to the window would stretch it.
+    void announceSize(int32_t width, int32_t height) { announcedSize_ = packedSize(width, height); }
     bool refreshSize(bool forceRecreate = false);
     bool hasWindow() const { return surface_ != VK_NULL_HANDLE; }
     /// Whether the window hides what lies behind it, as it does by default. The frames of one that does not
@@ -167,6 +171,9 @@ private:
         VkPipeline pipeline = VK_NULL_HANDLE;
     };
 
+    static constexpr uint64_t packedSize(int32_t width, int32_t height) {
+        return uint64_t(uint32_t(width)) << 32 | uint32_t(height);
+    }
     VkExtent2D windowSize() const;
     VkPresentModeKHR presentMode() const;
     bool attachCreatedSurface();
@@ -192,6 +199,8 @@ private:
     VkExtent2D windowExtent_{0, 0};
     int32_t requestedWidth_ = 0;
     int32_t requestedHeight_ = 0;
+    /// Zero for none.
+    std::atomic<uint64_t> announcedSize_{0};
     bool needsSwapchainRecreation_ = false;
     bool opaque_ = true;
     bool pacedByHost_ = false;

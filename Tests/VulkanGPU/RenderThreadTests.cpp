@@ -16,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <random>
@@ -244,6 +245,25 @@ void testManyCommitsEndInTheSameFrame() {
     requireNoValidationIssues(fixture.validationIssues);
 }
 
+/// One that comes while the thread runs a task, in a turn that draws nothing.
+void testACommitDuringATaskIsDrawn() {
+    Fixture fixture;
+    fixture.draw();
+    std::promise<void> started;
+    std::promise<void> posted;
+    fixture.thread.perform([&](vulkan::LayerRenderer &) {
+        started.set_value();
+        posted.get_future().wait();
+    });
+    started.get_future().wait();
+    fixture.scene.shape->setFillColor({0, 0, 1, 1});
+    fixture.thread.commitIfNeeded();
+    posted.set_value();
+    fixture.thread.waitUntilIdle();
+    CHECK_EQUAL(fixture.thread.renderedFrames(), 2u);
+    CHECK(fixture.output->pixels() == drawnSynchronously(fixture.scene.root));
+}
+
 void testABusyWindowIsTriedAgain() {
     Fixture fixture;
     fixture.output->setBusy(true);
@@ -316,6 +336,9 @@ void testHooksSurroundTheThread() {
             work();
             --depth;
         };
+        hooks.drawing = [&](vulkan::LayerRenderer &renderer) {
+            calls.push_back(depth == 1 && renderer.submittedFrameCount() == 0 ? "drawing" : "misplaced");
+        };
         hooks.rendered = [&](vulkan::LayerRenderer &renderer) {
             calls.push_back(depth == 1 && renderer.submittedFrameCount() == 1 ? "rendered" : "misplaced");
         };
@@ -323,7 +346,7 @@ void testHooksSurroundTheThread() {
         Fixture fixture(std::move(hooks));
         fixture.draw();
     }
-    CHECK(calls == (std::vector<std::string>{"begin", "rendered", "end"}));
+    CHECK(calls == (std::vector<std::string>{"begin", "drawing", "rendered", "end"}));
 }
 
 /// The graphics card's answer comes with no commit and no frame to wake the thread, and reaches the model on its own.
@@ -395,6 +418,7 @@ int main() {
         {"AFrameShowsTheLastCommit", testAFrameShowsTheLastCommit},
         {"AFrameIsShownAtTheTimeOfItsCommit", testAFrameIsShownAtTheTimeOfItsCommit},
         {"ManyCommitsEndInTheSameFrame", testManyCommitsEndInTheSameFrame},
+        {"ACommitDuringATaskIsDrawn", testACommitDuringATaskIsDrawn},
         {"ABusyWindowIsTriedAgain", testABusyWindowIsTriedAgain},
         {"SuspendedThreadAppliesCommitsWithoutDrawing", testSuspendedThreadAppliesCommitsWithoutDrawing},
         {"TheWindowCanGoAwayWhileItIsDrawn", testTheWindowCanGoAwayWhileItIsDrawn},

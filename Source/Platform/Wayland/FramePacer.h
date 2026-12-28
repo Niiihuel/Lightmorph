@@ -10,7 +10,10 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <functional>
+#include <mutex>
 #include <poll.h>
+#include <utility>
 
 namespace lightmorph::wayland {
 
@@ -20,6 +23,9 @@ namespace lightmorph::wayland {
 ///
 /// For each frame: `isReady` or `wait`, then `beginFrame`, then the renderer, and `reset` when it presented
 /// nothing. The pacer goes away before its surface and its display.
+///
+/// With `due`, nobody waits: it is called when a frame is due by the thread that dispatches the display's own queue,
+/// which receives the window's input too, while another one draws and calls everything else.
 class FramePacer {
 public:
     using Clock = std::chrono::steady_clock;
@@ -28,7 +34,8 @@ public:
     /// unmapped is never answered.
     static constexpr std::chrono::milliseconds kSilence{1000};
 
-    FramePacer(wl_display *display, wl_surface *surface) :
+    FramePacer(wl_display *display, wl_surface *surface, std::function<void()> due = {}) :
+        due_(std::move(due)),
         display_(display),
         queue_(wl_display_create_queue(display)),
         surface_(static_cast<wl_surface *>(wl_proxy_create_wrapper(surface))) {
@@ -42,8 +49,11 @@ public:
     FramePacer(const FramePacer &) = delete;
     FramePacer &operator=(const FramePacer &) = delete;
 
-    /// Where its answers arrive: they are taken while it waits.
+    /// Where its answers arrive, except those for `due`: they are taken while it waits, and by `takeEvents`.
     wl_event_queue *queue() const { return queue_; }
+
+    /// Dispatches what has arrived for `queue`, without waiting.
+    void takeEvents() { readEvents(0); }
 
     /// Whether a frame is due, without waiting.
     bool isReady() { return wait(std::chrono::milliseconds::zero()); }
@@ -66,14 +76,19 @@ public:
 
     /// Asks to be told when the frame after the next presentation is due.
     void beginFrame() {
+        if (due_) {
+            takeEvents();
+        }
         reset();
         begun_ = Clock::now();
+        std::lock_guard lock(mutex_);
         ask(pending_, surface_);
     }
 
     /// The frame that began is also due when it is for `surface`, one of `queue` that is over the pacer's: a
     /// compositor sends nothing to the one of them that is not seen. Before `surface` is committed.
     void follow(wl_surface *surface) {
+        std::lock_guard lock(mutex_);
         if (pending_ && !pendingOver_) {
             ask(pendingOver_, surface);
         }
@@ -81,6 +96,12 @@ public:
 
     /// Forgets the last frame: one that was not presented, or a surface that is mapped again.
     void reset() {
+        std::lock_guard lock(mutex_);
+        forget();
+    }
+
+private:
+    void forget() {
         for (wl_callback **pending : {&pending_, &pendingOver_}) {
             if (*pending) {
                 wl_callback_destroy(*pending);
@@ -89,13 +110,29 @@ public:
         }
     }
 
-private:
     void ask(wl_callback *&pending, wl_surface *surface) {
-        static constexpr wl_callback_listener kListener{[](void *data, wl_callback *, uint32_t) {
-            static_cast<FramePacer *>(data)->reset();
+        static constexpr wl_callback_listener kListener{[](void *data, wl_callback *callback, uint32_t) {
+            static_cast<FramePacer *>(data)->answer(callback);
         }};
         pending = wl_surface_frame(surface);
+        if (due_) {
+            wl_proxy_set_queue(reinterpret_cast<wl_proxy *>(pending), nullptr);
+        }
         wl_callback_add_listener(pending, &kListener, this);
+    }
+
+    void answer(wl_callback *callback) {
+        {
+            std::lock_guard lock(mutex_);
+            // The thread that draws may have forgotten it while this one took its answer.
+            if (callback != pending_ && callback != pendingOver_) {
+                return;
+            }
+            forget();
+        }
+        if (due_) {
+            due_();
+        }
     }
 
     /// Dispatches what has arrived for the pacer, after waiting for it up to `timeout` milliseconds.
@@ -113,10 +150,13 @@ private:
         return wl_display_read_events(display_) == 0 && wl_display_dispatch_queue_pending(display_, queue_) >= 0;
     }
 
+    const std::function<void()> due_;
     wl_display *display_;
     wl_event_queue *queue_;
     /// The host's surface, whose callbacks go to the pacer's queue.
     wl_surface *surface_;
+    /// Over the frames that were asked for, which `answer` can forget on another thread.
+    std::mutex mutex_;
     wl_callback *pending_ = nullptr;
     wl_callback *pendingOver_ = nullptr;
     Clock::time_point begun_;

@@ -32,6 +32,8 @@ public:
         std::function<void()> begin;
         /// Runs each turn of the thread, by calling what it is given.
         std::function<void(const std::function<void()> &)> turn;
+        /// Before each frame that has something to draw, which can still fail.
+        std::function<void(LayerRenderer &)> drawing;
         /// After each frame drawn.
         std::function<void(LayerRenderer &)> rendered;
         /// Last of all, with the renderer gone.
