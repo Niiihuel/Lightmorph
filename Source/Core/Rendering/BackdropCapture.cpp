@@ -53,7 +53,7 @@ std::array<float, 2> displacementEdgeExtent(const Filter &filter, std::array<dou
     if (const auto *glass = dynamic_cast<const GlassBackgroundFilter *>(&filter)) {
         extent = (float)glassFilterMaxDisplacement(glass->inputs());
     } else if (const auto *map = dynamic_cast<const DisplacementMapFilter *>(&filter)) {
-        extent = (float)std::fabs(map->amount());
+        extent = (float)map->inputMargin();
     }
     return {(float)axisScale[0] * (float)extent, (float)axisScale[1] * (float)extent};
 }

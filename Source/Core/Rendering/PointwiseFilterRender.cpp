@@ -259,6 +259,14 @@ std::optional<FilterOutput> drawPointwiseFilter(
             }
             draw.emplace();
             draw->inputRegion = *region;
+            // Reading at p + amount × (map − offset) is reading at p + amount × map in an input moved by
+            // amount × offset.
+            const std::array<double, 2> offset{displacement.offset().x, displacement.offset().y};
+            for (size_t axis = 0; axis < 2; ++axis) {
+                const float moved = values.amount[axis] * static_cast<float>(offset[axis]);
+                draw->inputRegion.frameMinPx[axis] += moved;
+                draw->inputRegion.frameMaxPx[axis] += moved;
+            }
             if (map) {
                 draw->secondary = map;
                 draw->secondaryRegion = renderContentRegion(*map, context.renderScale);

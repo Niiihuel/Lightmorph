@@ -16,11 +16,15 @@ bool DisplacementMapFilter::setOffset(Point value) {
     return std::isfinite(value.x) && std::isfinite(value.y) && assign(offset_, value);
 }
 
+double DisplacementMapFilter::reach() const {
+    return std::abs(amount_) * (1 + std::max(std::abs(offset_.x), std::abs(offset_.y)));
+}
+
 Rect DisplacementMapFilter::outputBounds(Rect bounds) const {
     if (std::isinf(bounds.origin.x) || std::isinf(bounds.origin.y)) {
         return bounds;
     }
-    const double reach = std::abs(amount_);
+    const double reach = this->reach();
     const double x = std::min(bounds.origin.x, bounds.origin.x + bounds.size.width);
     const double y = std::min(bounds.origin.y, bounds.origin.y + bounds.size.height);
     return {x - reach, y - reach, std::fabs(bounds.size.width) + 2 * reach, std::fabs(bounds.size.height) + 2 * reach};

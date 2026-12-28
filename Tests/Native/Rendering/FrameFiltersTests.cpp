@@ -421,12 +421,21 @@ void pointwiseFiltersRunInCore() {
         const auto *values = std::get_if<lightmorph::rendering::DisplacementMapDraw>(&chain.lastPointwiseFilter->values);
         CHECK(values && (values->amount == std::array<float, 2>{12, 8}) && !values->hasMap);
         CHECK(!chain.lastPointwiseFilter->secondary);
+        CHECK(chain.lastPointwiseFilter->inputRegion.frameMinPx == (std::array<float, 2>{0, 0}));
+    }
+    // A neutral value of the map moves what the pass reads instead of every vector.
+    displacement.setOffset({0.5, 0.25});
+    CHECK(displacement.inputMargin() == 6);
+    CHECK(lightmorph::rendering::drawPointwiseFilter(displacement, inputs, chain, gate).has_value());
+    if (chain.lastPointwiseFilter) {
+        const auto &region = chain.lastPointwiseFilter->inputRegion;
+        CHECK((region.frameMinPx == std::array<float, 2>{6, 2}) && region.frameMaxPx[0] == 134);
     }
 
     lightmorph::OpacityPairFilter pair;
     const auto passed = lightmorph::rendering::drawPointwiseFilter(pair, inputs, chain, gate);
     CHECK(passed && passed->surface == input->surface);
-    CHECK((calls == std::vector<std::string>{"pointwise filter", "pointwise filter"}));
+    CHECK((calls == std::vector<std::string>{"pointwise filter", "pointwise filter", "pointwise filter"}));
 
     lightmorph::VibrantColorMatrixFilter vibrant;
     CHECK(!lightmorph::rendering::vibrantColorMatrixCompositeDraw(vibrant, inputs, context, gate));

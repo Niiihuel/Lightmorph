@@ -6,11 +6,10 @@
 #pragma once
 
 #include "Scene/Filter.h"
-#include <cmath>
 
 namespace lightmorph {
 
-/// Samples the input at position + amount * map.rg and multiplies it by map.b.
+/// Samples the input at position + amount * (map.rg - offset) and multiplies it by map.b.
 class DisplacementMapFilter : public Filter {
 public:
     std::shared_ptr<Filter> makeCopy() const override { return std::make_shared<DisplacementMapFilter>(*this); }
@@ -27,16 +26,20 @@ public:
     bool setMap(std::shared_ptr<Layer> value);
     double amount() const { return amount_; }
     bool setAmount(double value);
-    /// The neutral map value on each axis. Defaults to (0, 0). Non-finite components are rejected.
+    /// The map value that displaces nothing on each axis: a map drawn as an image has no negative values and
+    /// takes one half. Defaults to (0, 0). Non-finite components are rejected.
     Point offset() const { return offset_; }
     bool setOffset(Point value);
-    double inputMargin() const override { return std::abs(amount_); }
-    double regionOfInterestOutset() const override { return std::abs(amount_); }
+    double inputMargin() const override { return reach(); }
+    double regionOfInterestOutset() const override { return reach(); }
     Rect outputBounds(Rect bounds) const override;
     /// The input sampled anywhere transparent gives a transparent result.
     bool generatesPixelsWithoutInput() const override { return false; }
     bool carriesAxisScale() const override { return true; }
 private:
+    /// How far from its position a point can read: the map's values lie between -1 and 1.
+    double reach() const;
+
     std::shared_ptr<Layer> map_;
     double amount_ = 0;
     Point offset_;
