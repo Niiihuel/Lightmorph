@@ -232,35 +232,19 @@ void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBac
     }
     for (size_t node = 0; node < scene_.layers().size(); ++node) {
         const auto &layer = scene_.layers()[node];
-        // A hidden original can still have a live portal replay. Admit shared content from every
-        // live instance; the admitted set deduplicates the rasterizers.
-        if (!scene_.composition().nodes[node].live || isNullRect(layerBounds(node).contentRect)) {
+        if (layer->minificationFilter() != ContentFilter::Trilinear || !scene_.composition().nodes[node].live ||
+            isNullRect(layerBounds(node).contentRect) || solidFill(node)) {
             continue;
         }
-        // A partial redraw prepares only what it draws; the atlases keep what they hold of the rest.
-        if (drawClip_ && culledNodes_[node]) {
-            continue;
-        }
-        const ContentHandle content = layerContent(node, backend);
-        if (!content || solidFill(node)) {
-            continue;
-        }
-        // An encoded content is drawn only from its task's surface.
-        if (node < preparedContents_.size() && preparedContents_[node].encoded) {
-            continue;
-        }
-        const auto image = imageSurfaces.find(content);
-        if (image != imageSurfaces.end() && layer->minificationFilter() == ContentFilter::Trilinear) {
+        if (const auto image = imageSurfaces.find(layerContent(node, backend)); image != imageSurfaces.end()) {
             standalone[layer] = image->second;
-        }
-        if (!standalone.count(layer)) {
-            contentAtlases_.atlasContents().insert(content.get());
         }
     }
 }
 
-void FrameBuilder::collectContentRegions(ContentBackend &backend) {
+void FrameBuilder::admitContents(ContentBackend &backend) {
     auto &regions = contentAtlases_.contentRegions();
+    const auto &standalone = contentAtlases_.standaloneSurfaces();
     for (size_t node = 0; node < contexts_.size(); ++node) {
         const std::shared_ptr<RenderContext> &context = contexts_[node];
         if (!scene_.composition().nodes[node].live || !context || reusesRaster(node) || reusesProjectionBase(node) || scene_.failed(node)) {
@@ -272,9 +256,12 @@ void FrameBuilder::collectContentRegions(ContentBackend &backend) {
             continue;
         }
         const ContentHandle content = layerContent(node, backend);
-        if (!content || !contentAtlases_.atlasContents().contains(content.get())) {
+        // An encoded content is drawn only from its task's surface.
+        if (!content || solidFill(node) || (node < preparedContents_.size() && preparedContents_[node].encoded) ||
+            standalone.contains(layer)) {
             continue;
         }
+        contentAtlases_.atlasContents().insert(content.get());
         // The context `ownContentForLayer` draws with: a projected layer is drawn untransformed and
         // unclipped, an offscreen one in its raster, a direct one clipped to itself.
         const auto &composition = scene_.composition().nodes[node];
@@ -304,7 +291,22 @@ void FrameBuilder::collectContentRegions(ContentBackend &backend) {
 }
 
 void FrameBuilder::updateAtlases(const RenderContext &root, ContentBackend &backend) {
-    contentAtlases_.update(root.renderScale, maximumTextureDimension_, root.frameMetrics.get(), backend);
+    // Two windows of them, so that scrolling back a little rasterizes nothing again.
+    const double windows = 2 * root.drawablePixelSize.width * root.drawablePixelSize.height;
+    HiddenContents hidden;
+    hidden.texels = std::max<uint64_t>(uint64_t(std::max(windows, 0.0)), 2048 * 2048);
+    hidden.collectShown = [this, &backend](PointerSet &shown) {
+        const DamageRegion window(scene_.frameExtent());
+        for (size_t node = 0; node < scene_.layers().size(); ++node) {
+            if (!scene_.composition().nodes[node].live || !window.intersects(scene_.frameBounds(node))) {
+                continue;
+            }
+            if (const ContentHandle content = layerContent(node, backend)) {
+                shown.insert(content.get());
+            }
+        }
+    };
+    contentAtlases_.update(root.renderScale, maximumTextureDimension_, root.frameMetrics.get(), backend, hidden);
 }
 
 LayerContentSource FrameBuilder::contentSource(size_t node, ContentBackend &backend) {

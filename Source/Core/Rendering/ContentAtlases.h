@@ -15,6 +15,7 @@
 #include "Scene/Layer.h"
 #include <array>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -130,6 +131,15 @@ public:
 
 using ContentAtlasState = AtlasState<ContentHandle>;
 
+/// What the atlases keep of the contents that the window does not show.
+struct HiddenContents {
+    /// Their texels at most. Past them, those drawn longest ago leave until half is left, so that a list that
+    /// scrolls does not pack its atlas again for each row.
+    uint64_t texels = std::numeric_limits<uint64_t>::max();
+    /// Adds what the window shows, whether this frame draws it or not.
+    std::function<void(PointerSet &)> collectShown;
+};
+
 /// The contents' storage: the atlases of each kind, which contents need rasterizing, and what
 /// each content is drawn from this frame.
 class ContentAtlases {
@@ -182,9 +192,11 @@ public:
     /// atlas admits it, a dedicated window when it renders by region, else a dedicated slot; a
     /// content not drawn keeps its slot; shared atlases are placed, grown or repacked, and slots
     /// refreshed on invalidation or a scale change; contents beyond the texture limit are reported.
-    void update(double renderScale, double maximumTextureDimension, FrameMetrics *metrics, ContentBackend &backend);
+    void update(double renderScale, double maximumTextureDimension, FrameMetrics *metrics, ContentBackend &backend, const HiddenContents &hidden = {});
 
 private:
+    /// Fills `dropped_` with the contents that `hidden` leaves no room for.
+    void dropHiddenContents(const HiddenContents &hidden);
     std::vector<size_t> placeAtlasContents(
         ContentAtlasState *atlas,
         AtlasKind kind,
@@ -217,6 +229,11 @@ private:
     PointerSet atlasContents_;
     PointerSet seenContents_;
     std::unordered_map<ContentHandle, Rect> contentRegions_;
+    /// The hidden contents that lose their slots in this frame.
+    PointerSet dropped_;
+    uint64_t frame_ = 0;
+    /// Whether a content took a slot since the hidden ones were last counted.
+    bool grew_ = false;
     double lastRenderScale_ = 0;
     DiagnosticGate atlasGate_;
     DiagnosticGate atlasAllocationGates_[kAtlasKindCount];

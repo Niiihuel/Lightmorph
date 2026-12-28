@@ -1444,11 +1444,11 @@ public:
     void verifyScene(FrameBuildBackend &backend, double renderScale);
     /// Resolves standalone surfaces in the target spaces rendering uses (an image only where it is
     /// sampled trilinearly, a 1 × 1 target for a transformed unmapped image), shares an image's
-    /// mipmapped surface with its other trilinear uses, and admits every other drawn content to the
-    /// atlases.
+    /// mipmapped surface with its other trilinear uses.
     void prepareContentResources(const RenderContext &root, ContentBackend &backend);
-    /// The raster region each admitted content is drawn by, from the contexts and clips that draw it.
-    void collectContentRegions(ContentBackend &backend);
+    /// Admits to the atlases the contents that the frame draws, by their contexts, with the raster region that each
+    /// is drawn by: one that lies outside the window, or is part of a raster drawn again, takes no texture.
+    void admitContents(ContentBackend &backend);
     /// The atlases brought up to date for the frame (`ContentAtlases::update`).
     void updateAtlases(const RenderContext &root, ContentBackend &backend);
     /// What node `node`'s own content is drawn from this frame.

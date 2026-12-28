@@ -38,7 +38,7 @@ int nextPowerOfTwo(int value);
 inline constexpr int kSharedAtlasMaxDimension = 4096;
 
 /// True when a slot is packed into the shared atlas of side at most `sharedMaxDimension`: neither
-/// side exceeds half of it, and one content never takes more than a sixty-fourth of that atlas.
+/// side exceeds half of it, and one content never takes more than a part in 128 of that atlas.
 /// Larger contents take a dedicated texture: a few pictures would grow the atlas, whose largest
 /// texture alone can take a driver longer than a frame to allocate, and then fill it.
 bool atlasAdmitsSlot(int width, int height, int sharedMaxDimension);
@@ -62,6 +62,8 @@ struct AtlasSlot {
     /// False when the content could not be produced; the slot is then never drawn.
     bool valid = false;
     ContentEncoding encoding = colorEncoding();
+    /// The last frame that drew it, by the atlases' count.
+    uint64_t lastDrawn = 0;
 };
 
 /// True when the set of contents or a slot size changed: the atlas is packed again. `existing(i)`

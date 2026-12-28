@@ -929,6 +929,7 @@ void LayerRenderer::discardUnrenderedResources() {
 
 void LayerRenderer::releaseTransientResources() {
     frameBuilder_.discardBackdropBuffers();
+    frameBuilder_.contentAtlases().clear();
     texturePool_->purge();
     frameTarget_ = nil;
     frameBuilder_.rasterCache().clear();

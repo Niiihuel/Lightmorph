@@ -469,7 +469,7 @@ void testContentsKeepTheirPixelsWhenTheAtlasIsPackedAgain() {
     };
     std::vector<std::shared_ptr<Layer>> large;
     for (int index = 0; index < 3; ++index) {
-        large.push_back(picture(Rect(0, 48, 500, 500), 500));
+        large.push_back(picture(Rect(0, 48, 350, 350), 350));
     }
     picture(Rect(0, 0, 20, 20), 20);
     picture(Rect(24, 0, 36, 36), 36);
@@ -487,6 +487,38 @@ void testContentsKeepTheirPixelsWhenTheAtlasIsPackedAgain() {
         CHECK(nearRGBA(contents, x, size - 1, {0, 0, 255, 255}));
         CHECK(nearRGBA(contents, x + size - 1, size - 1, {128, 128, 128, 128}));
     }
+    requireNoValidationIssues(baseline);
+}
+
+// An image outside the window takes no texture until it comes in. What the renderer gives back when memory is short
+// comes back with the next frame, and holds only what shows.
+void testImagesOutsideTheWindowTakeNoTexture() {
+    Fixture fixture;
+    const uint64_t baseline = fixture.device->validationIssueCount();
+    const auto list = Fixture::layer(Rect(0, 0, 64, 800));
+    for (int index = 0; index < 10; ++index) {
+        auto picture = Fixture::layer(Rect(0, index * 80, 64, 64));
+        picture->setContent(std::make_shared<ImageContent>(std::make_shared<QuadrantImage>(400)));
+        list->addSublayer(picture);
+    }
+    fixture.root->addSublayer(list);
+    const auto &metrics = fixture.renderer.frameMetrics();
+    const auto expectPicture = [&](const ReadbackContents &contents) {
+        CHECK(nearRGBA(contents, 8, 8, {255, 0, 0, 255}));
+        CHECK(nearRGBA(contents, 56, 8, {0, 255, 0, 255}));
+        CHECK(nearRGBA(contents, 8, 56, {0, 0, 255, 255}));
+    };
+    expectPicture(fixture.render());
+    CHECK_EQUAL(metrics.atlasRasterAttempts, 1u);
+    CHECK_EQUAL(metrics.dedicatedSlots, 1u);
+    list->setPosition(Point(32, 400 - 160));
+    expectPicture(fixture.render());
+    CHECK_EQUAL(metrics.atlasRasterAttempts, 1u);
+    CHECK_EQUAL(metrics.dedicatedSlots, 2u);
+    fixture.renderer.releaseTransientResources();
+    expectPicture(fixture.render());
+    CHECK_EQUAL(metrics.atlasRasterAttempts, 1u);
+    CHECK_EQUAL(metrics.dedicatedSlots, 1u);
     requireNoValidationIssues(baseline);
 }
 
@@ -2157,6 +2189,7 @@ int main() {
         {"RotatedLayerIsProjected", testRotatedLayerIsProjected},
         {"ImageContentDrawsFromAtlasAndStandaloneMipmaps", testImageContentDrawsFromAtlasAndStandaloneMipmaps},
         {"ContentsKeepTheirPixelsWhenTheAtlasIsPackedAgain", testContentsKeepTheirPixelsWhenTheAtlasIsPackedAgain},
+        {"ImagesOutsideTheWindowTakeNoTexture", testImagesOutsideTheWindowTakeNoTexture},
         {"LayersShareTheRasterOfAnImage", testLayersShareTheRasterOfAnImage},
         {"InterpolatedImageIsDrawn", testInterpolatedImageIsDrawn},
         {"FilledPathStrokeAndTranslucentAtlas", testFilledPathStrokeAndTranslucentAtlas},

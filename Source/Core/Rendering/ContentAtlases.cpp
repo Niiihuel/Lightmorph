@@ -32,7 +32,59 @@ void ContentAtlases::beginFrame() {
     contentRegions_.clear();
 }
 
-void ContentAtlases::update(double renderScale, double maximumTextureDimension, FrameMetrics *metrics, ContentBackend &backend) {
+void ContentAtlases::dropHiddenContents(const HiddenContents &hidden) {
+    dropped_.clear();
+    // Without a new slot there is nothing to make room for.
+    if (!std::exchange(grew_, false) || !hidden.collectShown) {
+        return;
+    }
+    struct Held {
+        const void *content;
+        uint64_t lastDrawn;
+        uint64_t texels;
+    };
+    std::vector<Held> held;
+    uint64_t texels = 0;
+    const auto hold = [&](const ContentHandle &content, const AtlasSlot &slot) {
+        if (!atlasContents_.contains(content.get())) {
+            held.push_back({content.get(), slot.lastDrawn, uint64_t(slot.rect.size.width * slot.rect.size.height)});
+            texels += held.back().texels;
+        }
+    };
+    for (const auto &atlas : atlases_) {
+        for (const auto &[content, index] : atlas.indices) {
+            hold(content, atlas.slots[index]);
+        }
+        for (const auto &[content, own] : atlas.dedicated) {
+            hold(content, own.slot);
+        }
+    }
+    if (texels <= hidden.texels) {
+        return;
+    }
+    // A partial redraw leaves out what it does not change, which the window still shows.
+    PointerSet shown;
+    hidden.collectShown(shown);
+    std::erase_if(held, [&](const Held &entry) {
+        texels -= shown.contains(entry.content) ? entry.texels : 0;
+        return shown.contains(entry.content);
+    });
+    if (texels <= hidden.texels) {
+        return;
+    }
+    std::sort(held.begin(), held.end(), [](const Held &a, const Held &b) { return a.lastDrawn < b.lastDrawn; });
+    for (const Held &entry : held) {
+        if (texels <= hidden.texels / 2) {
+            break;
+        }
+        dropped_.insert(entry.content);
+        texels -= entry.texels;
+    }
+}
+
+void ContentAtlases::update(double renderScale, double maximumTextureDimension, FrameMetrics *metrics, ContentBackend &backend, const HiddenContents &hidden) {
+    ++frame_;
+    dropHiddenContents(hidden);
     const bool scaleChanged = lastRenderScale_ != renderScale;
     lastRenderScale_ = renderScale;
     const int sharedMaxDimension = std::min(kSharedAtlasMaxDimension, static_cast<int>(maximumTextureDimension));
@@ -56,7 +108,10 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension, 
             if (standaloneContents.count(content)) {
                 continue;
             }
-            // Visibility does not evict an existing slot. Keep its stored extent without
+            if (dropped_.contains(content.get())) {
+                continue;
+            }
+            // Hiding a content does not take its slot by itself. Keep its stored extent without
             // preparing content or allocating a slot for a content that has never been drawn.
             for (int index = 0; index < kAtlasKindCount; ++index) {
                 const auto &atlas = atlases_[index];
@@ -169,6 +224,7 @@ void ContentAtlases::update(double renderScale, double maximumTextureDimension, 
                     }
                     continue;
                 }
+                slot.lastDrawn = frame_;
                 if (!atlas->surface || slot.rect.size.width <= 0 || slot.rect.size.height <= 0) {
                     // The shared texture holds no rect for it: it takes a dedicated slot.
                     ownContents.push_back(kindContents[request]);
@@ -344,6 +400,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
             written_.insert(written_.end(), contents.begin(), contents.end());
         }
     }
+    grew_ |= !rendered.empty();
     renderAtlasItems(rendered, atlas, metrics, backend);
     return rendered;
 }
@@ -412,6 +469,7 @@ size_t ContentAtlases::updateDedicatedSlots(
                 continue;
             }
             entry.surface = slotSurface;
+            grew_ = true;
             if (kept && !backend.moveWindowPixels(found->second.surface, slotSurface, found->second.window, window, *kept)) {
                 kept.reset();
             }
@@ -420,6 +478,9 @@ size_t ContentAtlases::updateDedicatedSlots(
             written_.push_back(content);
         }
         entry.window = window;
+        if (atlasContents_.contains(content.get())) {
+            entry.slot.lastDrawn = frame_;
+        }
         entry.slot.width = request.width;
         entry.slot.height = request.height;
         entry.slot.rect = {0, 0, window.size.width, window.size.height};

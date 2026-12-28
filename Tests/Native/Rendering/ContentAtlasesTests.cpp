@@ -168,6 +168,53 @@ void undrawnContentKeepsItsSlot() {
     CHECK(backend.count("rasterize") == 1 && sharedSlot(atlases, drawn)->valid);
 }
 
+// Contents that the window hides keep their slots up to a limit, counted when another content takes one. Past it,
+// those drawn longest ago leave until half is left; one that shows never does, though the frame leaves it out.
+void hiddenContentsLeaveOldestFirst() {
+    ContentAtlases atlases;
+    RecordingContents backend;
+    const std::vector<ContentHandle> pictures{
+        backend.make({500, 500}), backend.make({500, 500}), backend.make({500, 500}), backend.make({500, 500})};
+    const auto small = backend.make({40, 30});
+    HiddenContents hidden;
+    hidden.texels = 2 * 500 * 500 + 40 * 30;
+    hidden.collectShown = [&](PointerSet &shown) { shown.insert(pictures[0].get()); };
+    const auto draw = [&](const ContentHandle &drawn) {
+        backend.calls.clear();
+        atlases.beginFrameDirty();
+        atlases.beginFrame();
+        atlases.frameContents() = pictures;
+        atlases.frameContents().push_back(small);
+        atlases.atlasContents().insert(drawn.get());
+        atlases.update(1, 8192, nullptr, backend, hidden);
+    };
+    const auto &atlas = atlases.atlas(AtlasKind::ColorLow);
+    const auto holds = [&](size_t index) { return atlas.dedicated.contains(pictures[index]); };
+    draw(small);
+    for (const auto &picture : pictures) {
+        draw(picture);
+    }
+    CHECK(holds(0) && holds(1) && holds(2) && holds(3));
+    draw(pictures[3]);
+    // The first one shows, and the two others fit.
+    CHECK(holds(0) && holds(1) && holds(2) && holds(3) && backend.calls.empty());
+    hidden.texels = 500 * 500;
+    draw(pictures[3]);
+    CHECK(holds(1) && holds(2));
+    const auto added = backend.make({450, 450});
+    atlases.beginFrameDirty();
+    atlases.beginFrame();
+    atlases.frameContents() = pictures;
+    atlases.frameContents().push_back(added);
+    atlases.atlasContents().insert(added.get());
+    atlases.update(1, 8192, nullptr, backend, hidden);
+    draw(pictures[3]);
+    CHECK(holds(0) && !holds(1) && !holds(2) && holds(3));
+    // Drawn again, it takes a slot again.
+    draw(pictures[1]);
+    CHECK(holds(1) && atlas.dedicated.at(pictures[1]).slot.valid && backend.count("rasterize") == 1);
+}
+
 // Contents that outgrow the atlas move it to a larger one: the old one is copied and retired, and
 // only the new content is rasterized.
 void atlasGrowsKeepingItsSlots() {
@@ -176,7 +223,7 @@ void atlasGrowsKeepingItsSlots() {
     const auto first = backend.make({300, 300});
     update(atlases, backend, {first});
     const size_t firstSize = atlases.atlas(AtlasKind::ColorLow).surface->description().allocatedWidth;
-    const auto second = backend.make({500, 500});
+    const auto second = backend.make({350, 350});
     update(atlases, backend, {first, second});
     const auto &atlas = atlases.atlas(AtlasKind::ColorLow);
     CHECK(atlas.surface->description().allocatedWidth > firstSize);
@@ -193,7 +240,7 @@ void packingAgainMovesTheSlots() {
     RecordingContents backend;
     const auto first = backend.make({100, 60});
     const auto second = backend.make({50, 50});
-    const auto large = backend.make({500, 500});
+    const auto large = backend.make({350, 350});
     update(atlases, backend, {large, first, second});
     const auto &atlas = atlases.atlas(AtlasKind::ColorLow);
     const size_t size = atlas.surface->description().allocatedWidth;
@@ -303,6 +350,7 @@ int main() {
     return lightmorphtest::runTests({
         {"sharedSlotIsKeptUntilInvalidated", sharedSlotIsKeptUntilInvalidated},
         {"undrawnContentKeepsItsSlot", undrawnContentKeepsItsSlot},
+        {"hiddenContentsLeaveOldestFirst", hiddenContentsLeaveOldestFirst},
         {"atlasGrowsKeepingItsSlots", atlasGrowsKeepingItsSlots},
         {"packingAgainMovesTheSlots", packingAgainMovesTheSlots},
         {"largeContentsTakeDedicatedSurfaces", largeContentsTakeDedicatedSurfaces},

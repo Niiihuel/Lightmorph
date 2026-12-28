@@ -48,13 +48,15 @@ void slotDimensions() {
     CHECK_EQUAL(nextPowerOfTwo(4096), 4096);
 }
 
-// The shared atlas takes slots up to half its limit on each side and a sixty-fourth of its area; larger
+// The shared atlas takes slots up to half its limit on each side and a part in 128 of its area; larger
 // ones take their own texture.
 void admission() {
     CHECK_EQUAL(kSharedAtlasMaxDimension, 4096);
     CHECK(atlasAdmitsSlot(1, 1, kSharedAtlasMaxDimension));
-    CHECK(atlasAdmitsSlot(512, 512, kSharedAtlasMaxDimension));
-    CHECK(atlasAdmitsSlot(2048, 128, kSharedAtlasMaxDimension));
+    CHECK(atlasAdmitsSlot(256, 512, kSharedAtlasMaxDimension));
+    CHECK(atlasAdmitsSlot(2048, 64, kSharedAtlasMaxDimension));
+    // The cover of a record: a screen of them would take the largest atlas, a quarter full.
+    CHECK_FALSE(atlasAdmitsSlot(500, 500, kSharedAtlasMaxDimension));
     // A photograph, and a small copy of it.
     CHECK_FALSE(atlasAdmitsSlot(1920, 1280, kSharedAtlasMaxDimension));
     CHECK_FALSE(atlasAdmitsSlot(720, 480, kSharedAtlasMaxDimension));

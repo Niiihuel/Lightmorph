@@ -40,6 +40,8 @@ namespace {
 constexpr uint32_t kSize = 160;
 
 bool traces = false;
+/// Whether the display turns the window.
+bool turned = false;
 
 /// One step of a scene. Each has a seed of its own, so that a failure stays while others are left out.
 struct Step {
@@ -47,14 +49,48 @@ struct Step {
     unsigned seed;
 };
 
+/// The output of a window that its display turns: the renderer keeps the frame and this one turns it, here by
+/// nothing, so that the pixels compare.
+class TurnedOutput final : public vulkan::RenderOutput {
+public:
+    explicit TurnedOutput(std::shared_ptr<vulkan::OffscreenOutput> physical) : physical_(std::move(physical)) {}
+
+    VkExtent2D pixelSize() const override { return physical_->pixelSize(); }
+    VkFormat format() const override { return physical_->format(); }
+    std::shared_ptr<vulkan::Image> acquireDrawable() override { return physical_->acquireDrawable(); }
+    bool present() override { return physical_->present(); }
+    bool needsPreRotation() const override { return true; }
+    bool encodePreRotation(
+        VkCommandBuffer commands, vulkan::DescriptorArena &, vulkan::Image &logical, vulkan::Image &physical
+    ) override {
+        vulkan::FrameEncoder::transitionImageLevels(commands, *logical.root(), 0, 1, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT, true);
+        vulkan::FrameEncoder::transitionImageLevels(commands, *physical.root(), 0, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, false);
+        VkImageCopy region{};
+        region.srcSubresource = region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.extent = {physical.width(), physical.height(), 1};
+        vkCmdCopyImage(commands, logical.image(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, physical.image(),
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+        return true;
+    }
+
+private:
+    std::shared_ptr<vulkan::OffscreenOutput> physical_;
+};
+
 struct Renderer {
     std::shared_ptr<vulkan::OffscreenOutput> output;
     vulkan::LayerRenderer renderer{sharedDevicePtr()};
 
-    explicit Renderer(const std::shared_ptr<Layer> &root)
+    explicit Renderer(const std::shared_ptr<Layer> &root, bool turned = false)
         : output(std::make_shared<vulkan::OffscreenOutput>(*sharedDevicePtr(), kSize, kSize)) {
         renderer.setLayer(root);
-        renderer.setOutput(output);
+        if (turned) {
+            renderer.setOutput(std::make_shared<TurnedOutput>(output));
+        } else {
+            renderer.setOutput(output);
+        }
     }
 
     ReadbackContents render(double time) {
@@ -490,7 +526,7 @@ std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_
     // Rounding may differ where a blur or a glass resolves its fragments at another origin.
     constexpr int tolerance = 2;
     Scene scene;
-    Renderer kept(scene.root);
+    Renderer kept(scene.root, turned);
     Renderer whole(scene.root);
     int frame = 0;
     for (const Step &step : steps) {
@@ -573,6 +609,7 @@ int main(int argc, char **argv) {
     for (unsigned scene = 0; scene < scenes; ++scene) {
         const unsigned seed = first + scene * step;
         const auto steps = stepsForSeed(seed);
+        turned = seed % 3 == 0;
         const auto found = firstDifference(steps, partial, moving);
         if (!found) {
             continue;

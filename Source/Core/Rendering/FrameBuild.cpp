@@ -361,11 +361,11 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
 
     prepareContentResources(root, backend.contents());
     // Composition contexts depend on geometry and the raster cache only; they come before the
-    // atlases so that a content rendered by region knows the region its draws read.
+    // atlases, which take only what the frame draws, and of a content rendered by region what its draws read.
     prepareRasterCache(backend);
     backend.beginComposition();
     prepareCompositionContexts(root, backend.traversal());
-    collectContentRegions(backend.contents());
+    admitContents(backend.contents());
     result.prepared = backend.clock();
     updateAtlases(root, backend.contents());
     result.atlased = backend.clock();

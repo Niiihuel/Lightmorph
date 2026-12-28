@@ -2338,7 +2338,9 @@ public:
 
     SurfaceRef acquireMoveSurface(PixelBounds region, std::array<int32_t, 2> &origin) override {
         constexpr VkImageUsageFlags copies = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        if (const Image *drawable = image(renderer_.drawable_); drawable && (drawable->usage() & copies) == copies) {
+        // A rotated window's frame is drawn where it is kept: moving its pixels through itself would overlap.
+        if (const Image *drawable = image(renderer_.drawable_); drawable && renderer_.drawable_ != renderer_.frameTarget_ &&
+            (drawable->usage() & copies) == copies) {
             origin = {region.x, region.y};
             return renderer_.drawable_;
         }
@@ -2548,13 +2550,13 @@ void LayerRenderer::trimIdleResources() {
 
 void LayerRenderer::releaseTransientResources() {
     frameBuilder_.discardBackdropBuffers();
-    pool_.purge();
-    videoFrames_.purge();
+    frameBuilder_.contentAtlases().clear();
     frameTarget_.reset();
     frameTargetImage_.reset();
     ++frameTargetGeneration_;
     logicalTargetSurface_.reset();
     logicalTargetImage_.reset();
+    lastLogicalOutputImage_.reset();
     frameBuilder_.rasterCache().clear();
     frameBuilder_.sdfSurfaceCache().collect(true);
     frameBuilder_.discardShadowResources(true);
@@ -2562,6 +2564,12 @@ void LayerRenderer::releaseTransientResources() {
         if (entry) {
             entry->releaseTransientResources();
         }
+    }
+    // An application in the background, or short of memory, is measured now: the frames on their way hold their
+    // images until they end.
+    if (device_) {
+        device_->waitUntilIdle();
+        trimIdleResources();
     }
     setNeedsRedraw();
 }
@@ -3173,11 +3181,14 @@ bool LayerRenderer::renderFrame() {
         activeMetrics_ = nullptr;
     }
 
+    // The frame that a rotated window keeps is what it rotates, without a copy between them.
+    std::shared_ptr<Image> &logicalImage = preRotates ? frameTargetImage_ : logicalTargetImage_;
     if (usesLogicalTarget) {
-        if (!logicalTargetImage_ ||
-            logicalTargetImage_->width() != logicalExtent.width ||
-            logicalTargetImage_->height() != logicalExtent.height ||
-            logicalTargetImage_->format() != destinationFormat_) {
+        SurfaceRef &logicalSurface = preRotates ? frameTarget_ : logicalTargetSurface_;
+        if (!logicalImage ||
+            logicalImage->width() != logicalExtent.width ||
+            logicalImage->height() != logicalExtent.height ||
+            logicalImage->format() != destinationFormat_) {
             const VkImageUsageFlags usage = imageUsageFlags(
                 TextureUsage::RenderTarget | TextureUsage::ShaderRead,
                 destinationFormat_,
@@ -3188,19 +3199,21 @@ bool LayerRenderer::renderFrame() {
             descriptor.height = logicalExtent.height;
             descriptor.format = destinationFormat_;
             descriptor.usage = usage;
-            logicalTargetImage_ = Image::create(*device_, descriptor);
-            if (!logicalTargetImage_) {
+            logicalImage = Image::create(*device_, descriptor);
+            frameTargetGeneration_ += preRotates ? 1 : 0;
+            if (!logicalImage) {
+                logicalSurface = nullptr;
                 output_->cancelAcquire();
                 pool_.setFrameMetrics(nullptr);
                 activeMetrics_ = nullptr;
                 return false;
             }
-            logicalTargetSurface_ = surfaces_.surface(logicalTargetImage_);
-            if (logicalTargetSurface_) {
-                surfaces_.setLifetime(logicalTargetImage_.get(), SurfaceLifetime::persistent);
+            logicalSurface = surfaces_.surface(logicalImage);
+            if (logicalSurface) {
+                surfaces_.setLifetime(logicalImage.get(), SurfaceLifetime::persistent);
             }
         }
-        drawable_ = logicalTargetSurface_;
+        drawable_ = logicalSurface;
     } else {
         drawable_ = surfaces_.surface(physicalDrawable);
     }
@@ -3312,7 +3325,7 @@ bool LayerRenderer::renderFrame() {
             readyToSubmit = output_->encodePreRotation(
                 cmd,
                 descriptors_,
-                *logicalTargetImage_,
+                *logicalImage,
                 *physicalDrawable
             );
         }
@@ -3339,7 +3352,7 @@ bool LayerRenderer::renderFrame() {
                 lastPresentMS_ = (monotonicSeconds() - presentStart) * 1000.0;
                 ++submittedFrames_;
                 lastLogicalOutputImage_ = usesLogicalTarget
-                    ? logicalTargetImage_
+                    ? logicalImage
                     : (output_->presentsToSwapchain() ? nullptr : physicalDrawable);
                 if (metrics) {
                     metrics->finalEncodeMS = (submitStart - encodeStart) * 1000.0;

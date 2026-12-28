@@ -26,10 +26,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <memory>
 #include <new>
+#include <set>
 #include <string>
 #include <vector>
 #if defined(__linux__)
@@ -237,6 +239,97 @@ private:
     uint8_t shade_;
 };
 
+/// The memory of the graphics card, or the part of the system's that it takes, that this process holds now; 0 where the
+/// driver does not tell.
+double graphicsMegabytes() {
+    double kilobytes = 0;
+#if defined(__linux__)
+    std::set<std::string> clients;
+    for (const auto &entry : std::filesystem::directory_iterator("/proc/self/fdinfo")) {
+        std::ifstream file(entry.path());
+        std::string line, client;
+        double held = 0;
+        while (std::getline(file, line)) {
+            if (line.starts_with("drm-client-id:")) {
+                client = line;
+            } else if (line.starts_with("drm-total-vram:") || line.starts_with("drm-total-gtt:")) {
+                held += std::atof(line.c_str() + line.find(':') + 1);
+            }
+        }
+        // Several descriptors may be of one client.
+        if (!client.empty() && clients.insert(client).second) {
+            kilobytes += held;
+        }
+    }
+#endif
+    return kilobytes / 1024;
+}
+
+/// A telephone's window of 1440 x 3120 pixels: a list that scrolls under a bar that blurs it and a dock of glass, a
+/// sheet that comes and goes over them, and then nothing. What each of the three needs of the graphics memory.
+void measurePhone(const std::shared_ptr<vulkan::Device> &device, int frames) {
+    constexpr double width = 1440, height = 3120;
+    const double before = graphicsMegabytes();
+    Window window(device, static_cast<uint32_t>(width), static_cast<uint32_t>(height));
+    auto content = std::make_shared<Layer>();
+    content->setFrame(Rect(0, 0, width, height * 2));
+    for (int index = 0; index < 60; ++index) {
+        auto row = box(Rect(48, 24 + index * 200, width - 96, 176), {1, 1, 1, 1});
+        row->setCornerRadius(48);
+        auto picture = box(Rect(24, 24, 128, 128), {0, 0, 0, 1});
+        picture->setCornerRadius(24);
+        picture->setClipToBounds(true);
+        picture->setContent(std::make_shared<ImageContent>(
+            std::make_shared<VideoPictureSource>(1024, 1024, static_cast<uint8_t>(index * 4))));
+        row->addSublayer(picture);
+        row->addSublayer(box(Rect(184, 40, 700, 36), {0.2, 0.2, 0.2, 1}));
+        row->addSublayer(box(Rect(184, 104, 420, 28), {0.6, 0.6, 0.6, 1}));
+        content->addSublayer(row);
+    }
+    window.root->addSublayer(content);
+    window.root->addSublayer(blurPanel(Rect(0, 0, width, 320), 60));
+    addGlassDock(*window.root, Rect(72, height - 300, width - 144, 204));
+
+    std::vector<double> gpu;
+    window.renderer.setCompletedFrameMetricsHandler([&](const FrameMetrics &metrics) { gpu.push_back(metrics.gpuMS); });
+    const auto report = [&](const char *phase, double most) {
+        const FrameMetrics &last = window.renderer.frameMetrics();
+        std::printf("phone %-7s %6.1f MB, most %6.1f | pool %6.1f atlas %5.1f pictures %5.1f rasters %5.1f fields %5.1f | gpu %6.3f p95 %6.3f\n",
+            phase, graphicsMegabytes() - before, most - before, last.poolResidentBytes * 1e-6, (last.atlasBytes + last.dedicatedSlotBytes) * 1e-6,
+            last.imageTextureBytes * 1e-6, last.rasterCacheBytes * 1e-6, last.sdfCacheBytes * 1e-6, median(gpu), median(gpu, 0.95));
+        std::fflush(stdout);
+        gpu.clear();
+    };
+    const auto play = [&](const char *phase, const std::function<void(int)> &step) {
+        double most = 0;
+        for (int frame = 0; frame < frames; ++frame) {
+            step(frame);
+            window.renderer.renderIfNeeded();
+            most = std::max(most, graphicsMegabytes());
+            // Two frames on their way, as a window's.
+            while (device->inFlightSubmissionCount() > 2) {
+                device->pollCompletedSubmissions();
+            }
+        }
+        device->waitUntilIdle();
+        report(phase, most);
+    };
+    play("scroll", [&](int frame) { content->setPosition(Point(width / 2, height - (frame * 24) % 3000)); });
+    auto sheet = blurPanel(Rect(0, height, width, 2400), 90);
+    sheet->addSublayer(box(Rect(0, 0, width, 2400), {1, 1, 1, 0.5}));
+    window.root->addSublayer(sheet);
+    play("sheet", [&](int frame) {
+        const double open = std::min(1.0, std::abs(((frame % 120) - 60) / 40.0));
+        sheet->setPosition(Point(width / 2, height + 1200 - 2200 * open));
+    });
+    sheet->removeFromSuperlayer();
+    play("caret", [&](int frame) { content->setOpacity(1); window.root->setBackgroundColor({0.95, 0.95, frame % 2 ? 0.97f : 0.96f, 1}); });
+    window.renderer.trimIdleResources();
+    device->waitUntilIdle();
+    window.renderer.trimIdleResources();
+    report("rest", graphicsMegabytes());
+}
+
 /// A window that opens: a rounded clip with a title bar and rows in it.
 std::shared_ptr<Layer> addPanel(Layer &root) {
     auto panel = box(Rect(460, 240, 1000, 600), {1, 1, 1, 1});
@@ -433,6 +526,10 @@ int main(int argc, char **argv) {
                 window.root->setFrame(Rect(0, 0, width, height));
             };
         });
+    }
+    // A telephone's window, and the memory that it takes.
+    if (runs("phone")) {
+        measurePhone(device, frames);
     }
     if (runs("windows")) {
         measureWindows(device);

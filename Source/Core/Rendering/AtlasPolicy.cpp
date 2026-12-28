@@ -24,7 +24,7 @@ int slotDimension(double extent, double maxDimension) {
 
 bool atlasAdmitsSlot(int width, int height, int sharedMaxDimension) {
     const int limit = sharedMaxDimension / 2;
-    return width > 0 && height > 0 && width <= limit && height <= limit && width * height <= limit * limit / 16;
+    return width > 0 && height > 0 && width <= limit && height <= limit && width * height <= limit * limit / 32;
 }
 
 int nextPowerOfTwo(int value) {
