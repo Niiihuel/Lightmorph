@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 
 #include "clipper2/clipper.core.h"
 
@@ -67,5 +68,17 @@ constexpr int64_t kValidityCoordinateLimit = int64_t(1) << 60;
 /// `paths` is modified in place: degenerate paths and repeated consecutive vertices are removed and
 /// T-junction vertices are inserted. The modified paths are the ones the report refers to.
 ValidityReport validatePolygons(Clipper2Lib::Paths64 &paths);
+
+/// Splits every edge at the vertices within one grid step of it, and so moves the boundary at most that far.
+/// A vertex that misses an edge by less than the grid resolves leaves a crossing that rounds to the vertex
+/// itself, and that no further union removes; once both share the vertex, the next union merges them.
+Clipper2Lib::Paths64 splitAtNearVertices(const Clipper2Lib::Paths64 &paths);
+
+/// Whether a line down through all of them meets fewer edges than one across. A sweep and the rays that count
+/// windings go from side to side otherwise, and over a wide drawing, as the line of a chart, they meet most of it.
+bool crossesLessAcross(std::initializer_list<const Clipper2Lib::Paths64 *> sets);
+
+/// The same faces with x and y exchanged, going around the same way.
+Clipper2Lib::Paths64 transposed(const Clipper2Lib::Paths64 &paths);
 
 }  // namespace lightmorph::polygon

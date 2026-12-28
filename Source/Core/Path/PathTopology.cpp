@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 
 namespace lightmorph::path {
@@ -43,6 +44,192 @@ std::vector<std::vector<Vec2>> fillPolygons(const Data &pixels, const Preparatio
     flat.sagitta = policy.fillSagitta;
     flat.maxTurning = policy.fillMaxTurning;
     return flattenForFill(pixels, flat);
+}
+
+/// The outline as a union leaves it, when it is a side over another from its first column to its last and they
+/// do not touch in between, as those of a circle, a rounded rectangle or an area under a line; nothing otherwise.
+Clipper2Lib::Path64 simpleOutline(const std::vector<Vec2> &polygon, const Quantizer &q) {
+    using Clipper2Lib::Point64;
+    Clipper2Lib::Path64 path;
+    path.reserve(polygon.size());
+    for (const Vec2 &p : polygon) {
+        const auto point = q.toGrid(p);
+        if (path.empty() || path.back() != point) {
+            path.push_back(point);
+        }
+    }
+    while (path.size() > 1 && path.front() == path.back()) {
+        path.pop_back();
+    }
+    const size_t n = path.size();
+    if (n < 3) {
+        return {};
+    }
+    const auto at = [&](size_t i) -> const Point64 & { return path[i % n]; };
+    const auto direction = [&](size_t i) {
+        const int64_t dx = at(i + 1).x - at(i).x;
+        return (dx > 0) - (dx < 0);
+    };
+    // The edges where it starts to go forward, and back.
+    size_t starts[2] = {};
+    int turns = 0;
+    int last = 0;
+    for (size_t i = n; i-- > 0 && last == 0;) {
+        last = direction(i);
+    }
+    for (size_t i = 0; i < n; ++i) {
+        const int next = direction(i);
+        if (next != 0 && next != last) {
+            starts[next < 0] = i;
+            last = next;
+            ++turns;
+        }
+        const int64_t up = at(i + 1).y - at(i).y;
+        const int64_t upAfter = at(i + 2).y - at(i + 1).y;
+        if (next == 0 && direction(i + 1) == 0 && (up > 0) != (upAfter > 0)) {
+            return {};
+        }
+    }
+    if (turns != 2) {
+        return {};
+    }
+    // Both from the first column to the last, without the edges that go up or down there.
+    std::vector<Point64> sides[2];
+    for (const int side : { 0, 1 }) {
+        size_t end = starts[1 - side] + (starts[1 - side] < starts[side] ? n : 0);
+        while (direction(end - 1) == 0) {
+            --end;
+        }
+        for (size_t i = starts[side]; i <= end; ++i) {
+            sides[side].push_back(at(i));
+        }
+    }
+    std::reverse(sides[1].begin(), sides[1].end());
+    // Which one is over the other: the same one at all of their points.
+    int over = 0;
+    const auto agrees = [&](int sign) {
+        over = over ? over : sign;
+        return sign != 0 && sign == over;
+    };
+    const auto compare = [](int64_t l, int64_t r) { return (l > r) - (l < r); };
+    for (const int side : { 0, 1 }) {
+        const auto &points = sides[side];
+        const auto &others = sides[1 - side];
+        const int sign = side ? -1 : 1;
+        for (const Point64 *ends : { &points.front(), &points.back() }) {
+            const auto &other = ends == &points.front() ? others.front() : others.back();
+            if (ends->y != other.y && !agrees(sign * compare(other.y, ends->y))) {
+                return {};
+            }
+        }
+        size_t next = 0;
+        for (const Point64 &point : points) {
+            if (point.x == points.front().x || point.x == points.back().x) {
+                continue;
+            }
+            while (others[next].x < point.x) {
+                ++next;
+            }
+            if (others[next].x > point.x) {
+                const Point64 &a = others[next - 1];
+                const Point64 &b = others[next];
+                const __int128 cross =
+                    (__int128)(b.x - a.x) * (point.y - a.y) - (__int128)(b.y - a.y) * (point.x - a.x);
+                if (!agrees(sign * ((cross < 0) - (cross > 0)))) {
+                    return {};
+                }
+            }
+            for (size_t i = next; others[i].x == point.x; ++i) {
+                if (!agrees(sign * compare(others[i].y, point.y))) {
+                    return {};
+                }
+            }
+        }
+    }
+    if (over < 0) {
+        std::reverse(path.begin(), path.end());
+    }
+    return path;
+}
+
+/// Takes the outlines that no other one can touch out of `polygons`: the simple ones whose boxes are apart from
+/// all others. A union would leave each as it is, and it costs far more than this when there are many, as in the
+/// marks of a chart.
+Clipper2Lib::Paths64 takeSeparateOutlines(std::vector<std::vector<Vec2>> &polygons, const Quantizer &q) {
+    // More than what a union moves a boundary by.
+    const double gap = 4.0 * q.quantum();
+    struct Box {
+        Vec2 lo;
+        Vec2 hi;
+        bool isAlone = true;
+    };
+    std::vector<Box> boxes;
+    boxes.reserve(polygons.size());
+    double width = 0.0, height = 0.0;
+    for (const auto &polygon : polygons) {
+        Box box{ polygon.front(), polygon.front() };
+        for (const Vec2 &p : polygon) {
+            box.lo = { std::min(box.lo.x, p.x), std::min(box.lo.y, p.y) };
+            box.hi = { std::max(box.hi.x, p.x), std::max(box.hi.y, p.y) };
+        }
+        width += box.hi.x - box.lo.x;
+        height += box.hi.y - box.lo.y;
+        boxes.push_back(box);
+    }
+    if (boxes.size() > 1) {
+        // Along the axis where they cover each other less.
+        Vec2 lo = boxes.front().lo, hi = boxes.front().hi;
+        for (const Box &box : boxes) {
+            lo = { std::min(lo.x, box.lo.x), std::min(lo.y, box.lo.y) };
+            hi = { std::max(hi.x, box.hi.x), std::max(hi.y, box.hi.y) };
+        }
+        const bool alongX = width * (hi.y - lo.y) <= height * (hi.x - lo.x);
+        const auto start = [&](const Box &box) { return alongX ? box.lo.x : box.lo.y; };
+        const auto end = [&](const Box &box) { return alongX ? box.hi.x : box.hi.y; };
+        std::vector<Box *> order;
+        order.reserve(boxes.size());
+        for (Box &box : boxes) {
+            order.push_back(&box);
+        }
+        std::sort(order.begin(), order.end(), [&](const Box *l, const Box *r) { return start(*l) < start(*r); });
+        std::vector<Box *> open;
+        for (Box *box : order) {
+            std::erase_if(open, [&](const Box *other) { return end(*other) + gap < start(*box); });
+            for (Box *other : open) {
+                const bool isApart = alongX ? other->hi.y + gap < box->lo.y || box->hi.y + gap < other->lo.y
+                                            : other->hi.x + gap < box->lo.x || box->hi.x + gap < other->lo.x;
+                if (!isApart) {
+                    box->isAlone = other->isAlone = false;
+                }
+            }
+            open.push_back(box);
+        }
+    }
+    Clipper2Lib::Paths64 outlines;
+    size_t kept = 0;
+    for (size_t i = 0; i < polygons.size(); ++i) {
+        auto outline = boxes[i].isAlone ? simpleOutline(polygons[i], q) : Clipper2Lib::Path64();
+        if (!outline.empty()) {
+            outlines.push_back(std::move(outline));
+        } else {
+            if (kept != i) {
+                polygons[kept] = std::move(polygons[i]);
+            }
+            ++kept;
+        }
+    }
+    polygons.resize(kept);
+    return outlines;
+}
+
+void rescale(Clipper2Lib::Paths64 &paths, double from, double to) {
+    const int64_t factor = (int64_t)std::llround(to / from);
+    for (auto &path : paths) {
+        for (auto &p : path) {
+            p.x *= factor;
+            p.y *= factor;
+        }
+    }
 }
 
 void extendBounds(const Clipper2Lib::Paths64 &paths, const Quantizer &q, Vec2 &lo, Vec2 &hi, bool &any) {
@@ -113,14 +300,23 @@ std::shared_ptr<PathTopology> prepareTopology(const Data &path, double renderSca
 
     bool haveFill = false, haveStroke = false;
     if (request.fill) {
-        const auto polygons = fillPolygons(pixels, policy);
+        auto polygons = fillPolygons(pixels, policy);
         if (!polygons.empty()) {
+            auto separate = takeSeparateOutlines(polygons, q);
             BooleanReport report;
-            GridPolygons result = booleanWithRepair(BooleanOperation::Union, polygons, {}, clipperRule(request.fillRule), q, policy.maxRefinements, report);
-            if (!report.ok) {
-                topology->diagnostic = "fill: " + report.diagnostic;
-                return topology;
+            GridPolygons result{ {}, q };
+            if (!polygons.empty()) {
+                result = booleanWithRepair(BooleanOperation::Union, polygons, {}, clipperRule(request.fillRule), q, policy.maxRefinements, report);
+                if (!report.ok) {
+                    topology->diagnostic = "fill: " + report.diagnostic;
+                    return topology;
+                }
             }
+            if (result.quantizer.scale != q.scale) {
+                rescale(separate, q.scale, result.quantizer.scale);
+            }
+            result.paths.insert(result.paths.end(), std::make_move_iterator(separate.begin()),
+                                std::make_move_iterator(separate.end()));
             // The repair loop may have refined the grid; keep every set on the coarsest grid that
             // satisfies all of them by rescaling later. For simplicity every set records its own
             // quantizer through the shared one: refinements are rare and only the union stage
@@ -152,13 +348,7 @@ std::shared_ptr<PathTopology> prepareTopology(const Data &path, double renderSca
             }
             if (result.quantizer.scale != topology->quantizer.scale) {
                 // Bring the fill onto the finer grid (exact integer factor).
-                const int64_t factor = (int64_t)std::llround(result.quantizer.scale / topology->quantizer.scale);
-                for (auto &p : topology->fill) {
-                    for (auto &v : p) {
-                        v.x *= factor;
-                        v.y *= factor;
-                    }
-                }
+                rescale(topology->fill, topology->quantizer.scale, result.quantizer.scale);
                 topology->quantizer = result.quantizer;
             }
             topology->stroke = std::move(result.paths);
@@ -179,14 +369,8 @@ std::shared_ptr<PathTopology> prepareTopology(const Data &path, double renderSca
                 return topology;
             }
             if (result.quantizer.scale != topology->quantizer.scale) {
-                const int64_t factor = (int64_t)std::llround(result.quantizer.scale / topology->quantizer.scale);
                 for (auto *set : { &topology->fill, &topology->stroke }) {
-                    for (auto &p : *set) {
-                        for (auto &v : p) {
-                            v.x *= factor;
-                            v.y *= factor;
-                        }
-                    }
+                    rescale(*set, topology->quantizer.scale, result.quantizer.scale);
                 }
                 topology->quantizer = result.quantizer;
             }
