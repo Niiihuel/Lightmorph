@@ -67,6 +67,17 @@ std::optional<std::array<float, 4>> pixelRegion(const Rect &read, const CaptureT
 
 // MARK: - Capture regions
 
+namespace {
+
+/// What a backdrop group captures, in its list's points: a glass backdrop, its bounded capture limit; any other, its
+/// raster rect dilated by its margin.
+Rect capturedRect(const DeferredGroup &group) {
+    const Rect limit = rectForProjectionBounds(group.captureLimit);
+    return isNullRect(limit) ? insetRect(group.rasterRect, -group.targetMargin(), -group.targetMargin()) : limit;
+}
+
+} // namespace
+
 Rect projectionCaptureBounds(const ContentList &contents) {
     Rect bounds = nullRect();
     for (const auto &entry : contents) {
@@ -82,7 +93,7 @@ Rect projectionCaptureBounds(const ContentList &contents) {
                 bounds = unionRects(bounds, offsetRect(childBounds, origin.x, origin.y));
             }
             if (group->capturesBackdrop) {
-                bounds = unionRects(bounds, insetRect(group->rasterRect, -group->targetMargin(), -group->targetMargin()));
+                bounds = unionRects(bounds, capturedRect(*group));
             }
         }
     }
@@ -108,11 +119,7 @@ Rect projectionReadRect(const DeferredGroup &group, double renderScale) {
 }
 
 std::optional<std::array<float, 4>> fullCaptureRegion(const DeferredGroup &group, const CaptureTarget &capture, double renderScale) {
-    // A glass backdrop uses its bounded capture limit; other backdrops capture their raster rect
-    // dilated by their margin.
-    const Rect limit = rectForProjectionBounds(group.captureLimit);
-    const Rect captured = isNullRect(limit) ? insetRect(group.rasterRect, -group.targetMargin(), -group.targetMargin()) : limit;
-    return pixelRegion(offsetRect(captured, capture.offset.x, capture.offset.y), capture, renderScale);
+    return pixelRegion(offsetRect(capturedRect(group), capture.offset.x, capture.offset.y), capture, renderScale);
 }
 
 std::optional<std::array<float, 4>> accumulatorRegion(const DeferredGroup &group, const CaptureTarget &capture, double renderScale) {
