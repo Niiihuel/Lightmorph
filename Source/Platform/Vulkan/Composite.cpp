@@ -399,7 +399,10 @@ bool CompositePipelines::ensureInitialized() {
         {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
         {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
     };
-    if (!createDescriptorSetLayout(vkDevice, sharedTripleBindings, gradientSourceLayout_) ||
+    VkDescriptorSetLayoutBinding gradientBindings[3];
+    std::copy(std::begin(sharedTripleBindings), std::end(sharedTripleBindings), gradientBindings);
+    gradientBindings[2].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    if (!createDescriptorSetLayout(vkDevice, gradientBindings, gradientSourceLayout_) ||
         !createTwoSetPipelineLayout(vkDevice, clipLayout_, gradientSourceLayout_, gradientPipelineLayout_)) {
         return false;
     }
@@ -476,9 +479,12 @@ bool CompositePipelines::prepare(VkFormat format, PipelineJobs &jobs) {
         add(false, passMode, CompositingMode::DestinationIn, CompositeVariant::Plain, false);
         add(false, passMode, CompositingMode::Multiply, CompositeVariant::Plain, false);
         for (const bool flag : {false, true}) {
-            jobs.add(false, [=, this] { shadowPipeline(format, CompositingMode::SourceOver, flag, passMode); });
+            jobs.add(false, [=, this] { shadowPipeline(format, CompositingMode::SourceOver, kAnyShadow, flag, passMode); });
             jobs.add(false, [=, this] { colorMatrixPipeline(format, CompositingMode::SourceOver, flag, passMode); });
             jobs.add(false, [=, this] { maskedPipeline(format, CompositingMode::SourceOver, flag, passMode); });
+        }
+        for (uint32_t kind = 0; kind < kAnyShadow; ++kind) {
+            jobs.add(false, [=, this] { shadowPipeline(format, CompositingMode::SourceOver, kind, false, passMode); });
         }
         jobs.add(false, [=, this] { gradientPipeline(format, CompositingMode::SourceOver, passMode); });
         jobs.add(false, [=, this] { gradientPipeline(format, CompositingMode::DestinationIn, passMode); });
@@ -622,19 +628,22 @@ VkPipeline CompositePipelines::makePipeline(
 VkPipeline CompositePipelines::shadowPipeline(
     VkFormat format,
     CompositingMode mode,
+    uint32_t kind,
     bool mesh,
     RenderPassMode passMode
 ) {
     const uint64_t key = (static_cast<uint64_t>(passMode) << 48) |
+        (static_cast<uint64_t>(kind) << 44) |
         (static_cast<uint64_t>(format) << 8) |
         (static_cast<uint64_t>(mode) << 1) |
         (mesh ? 1 : 0);
-    return shadowPipelines_.find(key, [&] { return makeShadowPipeline(format, mode, mesh, passMode); });
+    return shadowPipelines_.find(key, [&] { return makeShadowPipeline(format, mode, kind, mesh, passMode); });
 }
 
 VkPipeline CompositePipelines::makeShadowPipeline(
     VkFormat format,
     CompositingMode mode,
+    uint32_t kind,
     bool mesh,
     RenderPassMode passMode
 ) {
@@ -656,6 +665,9 @@ VkPipeline CompositePipelines::makeShadowPipeline(
     stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
     stages[1].module = mesh ? shadowMeshFrag_.handle() : shadowFrag_.handle();
     stages[1].pName = "main";
+    const VkSpecializationMapEntry kindEntry{0, 0, sizeof(kind)};
+    const VkSpecializationInfo kindInfo{1, &kindEntry, sizeof(kind), &kind};
+    stages[1].pSpecializationInfo = mesh ? nullptr : &kindInfo;
 
     VkVertexInputBindingDescription bindings[2]{};
     VkVertexInputAttributeDescription allAttributes[14]{};
@@ -1235,6 +1247,7 @@ PreparedCompositeRun prepareCompositeRun(
         bool opaque = false;
         bool mipmapped = false;
         uint32_t sdfKind = 0;
+        uint32_t shadowKind = kAnyShadow;
         uint32_t firstInstance = 0;
         uint32_t instanceCount = 0;
         /// The first of the run's quads that the instances are drawn with, one draw each.
@@ -1286,6 +1299,7 @@ PreparedCompositeRun prepareCompositeRun(
         VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
 
         BatchKind batchKind = BatchKind::plain;
+        uint32_t shadowKind = kAnyShadow;
         const rendering::SDFEffectDraw *effect = key.sdfEffectDraw.get();
         std::vector<BatchDraw> effectDraws;
         if (effect) {
@@ -1316,7 +1330,8 @@ PreparedCompositeRun prepareCompositeRun(
             }
         } else if (shadow) {
             batchKind = BatchKind::shadow;
-            pipeline = pipelines.shadowPipeline(format, key.compositingMode, mesh);
+            shadowKind = mesh || shadow->inverted || shadow->punchout ? kAnyShadow : static_cast<uint32_t>(shadow->kind);
+            pipeline = pipelines.shadowPipeline(format, key.compositingMode, shadowKind, mesh);
             pipelineLayout = pipelines.shadowPipelineLayout();
         } else if (key.colorMatrixDraw) {
             batchKind = BatchKind::colorMatrix;
@@ -1355,6 +1370,7 @@ PreparedCompositeRun prepareCompositeRun(
         batchDraw.pipeline = pipeline;
         batchDraw.pipelineLayout = pipelineLayout;
         batchDraw.kind = batchKind;
+        batchDraw.shadowKind = shadowKind;
         batchDraw.compositingMode = key.compositingMode;
         batchDraw.variant = key.variant;
         batchDraw.solid = key.solid;
@@ -1452,7 +1468,7 @@ PreparedCompositeRun prepareCompositeRun(
                 float noiseScale;
                 std::array<uint32_t, 2> padding;
             };
-            static_assert(sizeof(GradientDrawParameters) == 32, "std430 layout of GradientDrawParameters");
+            static_assert(sizeof(GradientDrawParameters) == 32, "std140 layout of GradientDrawParameters");
             const float step = rendering::gradientNoiseStep(corePixelFormat(format));
             const VkImageView noise = pipelines.gradientNoiseView();
             const float noiseScale = (noise != VK_NULL_HANDLE)
@@ -1483,7 +1499,7 @@ PreparedCompositeRun prepareCompositeRun(
                 {
                     DescriptorBinding::combinedImageSampler(0, view, gradientSampler),
                     DescriptorBinding::combinedImageSampler(1, noiseView, pipelines.nearestSampler()),
-                    DescriptorBinding::storageBuffer(2, parameterData),
+                    DescriptorBinding::uniformBuffer(2, parameterData),
                 }
             );
             if (batchDraw.source == VK_NULL_HANDLE) {
@@ -1647,7 +1663,8 @@ PreparedCompositeRun prepareCompositeRun(
             }
         }
 
-        if (!key.solid && !mesh && (batchKind == BatchKind::plain || batchKind == BatchKind::shadow)) {
+        if (!key.solid && !mesh &&
+            (batchKind == BatchKind::plain || batchKind == BatchKind::shadow || batchKind == BatchKind::gradient)) {
             batchDraw.firstQuad = static_cast<uint32_t>(draw->quads.size());
         }
         for (const rendering::CompositeDrawItem &item : batch.items) {
@@ -1856,6 +1873,7 @@ PreparedCompositeRun prepareCompositeRun(
                     return draw->pipelines->shadowPipeline(
                         target.format,
                         batch.compositingMode,
+                        batch.shadowKind,
                         batch.mesh,
                         target.passMode
                     );

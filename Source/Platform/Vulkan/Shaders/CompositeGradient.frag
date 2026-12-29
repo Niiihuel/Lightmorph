@@ -8,29 +8,19 @@
 
 #include "Common.glsl"
 #include "RoundedClipCoverage.glsl"
-#include "Sampling.glsl"
 #include "CompositeCommon.glsl"
+#include "CompositeQuad.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D sourceTexture;
 layout(set = 1, binding = 1) uniform sampler2D noiseTexture;
 
-layout(std430, set = 1, binding = 2) readonly buffer GradientDrawBuffer {
+layout(std140, set = 1, binding = 2) uniform GradientDrawBuffer {
     vec4 coordinates;
     uint function;
     float noiseScale;
     uint padding0;
     uint padding1;
 } gradient;
-
-layout(location = 0) flat in vec4 vAtlasRect;
-layout(location = 1) flat in vec4 vSampleRect;
-layout(location = 2) flat in vec4 vPixelMap;
-layout(location = 3) flat in vec4 vEdgeCoverage;
-layout(location = 4) flat in vec4 vTint;
-layout(location = 5) flat in vec2 vLocalSize;
-layout(location = 6) flat in float vOpacity;
-layout(location = 7) flat in uint vClipOffset;
-layout(location = 8) flat in uint vClipCount;
 
 layout(location = 0) out vec4 outColor;
 
@@ -40,8 +30,8 @@ const float kHalfPi = 1.57079632679;
 const float kInverseTwoPi = 0.15915494309;
 
 void main() {
-    vec2 t = (gl_FragCoord.xy - vPixelMap.xy) * vPixelMap.zw;
-    vec2 unit = mix(vAtlasRect.xy, vAtlasRect.zw, t);
+    vec2 t = (gl_FragCoord.xy - quad.pixelMap.xy) * quad.pixelMap.zw;
+    vec2 unit = mix(quad.atlasRect.xy, quad.atlasRect.zw, t);
     vec4 c = gradient.coordinates;
     float x = dot(unit - c.xy, c.zw);
     if (gradient.function == kGradientRadial) {
@@ -56,17 +46,17 @@ void main() {
     }
     vec4 sampled = textureLod(sourceTexture, vec2(x, 0.5), 0.0);
     float coverage = 1.0;
-    if (vClipCount > 0u || any(greaterThanEqual(vEdgeCoverage, vec4(0.0)))) {
+    if (quad.clipCount > 0u || any(greaterThanEqual(quad.edgeCoverage, vec4(0.0)))) {
         coverage = evaluateCompositeCoverage(
             kCompositeGeneral,
             t,
-            vLocalSize,
-            vEdgeCoverage,
-            vClipOffset,
-            vClipCount
+            quad.localSize,
+            quad.edgeCoverage,
+            quad.clipOffset,
+            quad.clipCount
         );
     }
-    vec4 result = sampled * (compositeDrawColor(vTint, vOpacity) * coverage);
+    vec4 result = sampled * (compositeDrawColor(quad.tint, quad.opacity) * coverage);
     if (gradient.noiseScale != 0.0) {
         uvec2 pixel = uvec2(gl_FragCoord.xy);
         vec4 n = (texelFetch(noiseTexture, ivec2(pixel & uvec2(31u)), 0) - vec4(0.5)) * gradient.noiseScale;

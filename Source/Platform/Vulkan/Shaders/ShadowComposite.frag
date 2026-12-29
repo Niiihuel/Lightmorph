@@ -17,6 +17,9 @@ const uint kShadowSolid = 0u;
 const uint kShadowPath = 1u;
 const uint kShadowRectangle = 2u;
 const uint kShadowRounded = 3u;
+// Any kind, inverted or with its source cut out, as the draw's data says.
+const uint kShadowAny = 4u;
+layout(constant_id = 0) const uint kShadow = kShadowAny;
 
 const uint kShadowSourceNone = 0u;
 const uint kShadowSourceRectangle = 1u;
@@ -72,21 +75,25 @@ float gaussianLookup(vec2 uv) {
 void main() {
     vec2 t = (gl_FragCoord.xy - quad.pixelMap.xy) * quad.pixelMap.zw;
     vec2 uv = mix(quad.atlasRect.xy, quad.atlasRect.zw, t);
-    float coverage =
-        evaluateCompositeCoverage(kCompositeGeneral, t, quad.localSize, quad.edgeCoverage, quad.clipOffset, quad.clipCount);
+    float coverage = 1.0;
+    if (quad.clipCount > 0u || any(greaterThanEqual(quad.edgeCoverage, vec4(0.0)))) {
+        coverage =
+            evaluateCompositeCoverage(kCompositeGeneral, t, quad.localSize, quad.edgeCoverage, quad.clipOffset, quad.clipCount);
+    }
+    uint kind = (kShadow == kShadowAny) ? shadow.kind : kShadow;
     float mask = 1.0;
-    if (shadow.kind == kShadowRectangle) {
+    if (kind == kShadowRectangle) {
         mask = gaussianLookup(uv);
-    } else if (shadow.kind == kShadowRounded) {
+    } else if (kind == kShadowRounded) {
         mask = roundedShadowCoverage(uv);
-    } else if (shadow.kind == kShadowPath) {
+    } else if (kind == kShadowPath) {
         mask = texture(primaryTexture, uv).r;
     }
-    if (shadow.inverted != 0u) {
+    if (kShadow == kShadowAny && shadow.inverted != 0u) {
         mask = 1.0 - mask;
     }
     vec4 color = shadow.color * quad.opacity * mask;
-    if (shadow.punchout != 0u) {
+    if (kShadow == kShadowAny && shadow.punchout != 0u) {
         vec2 sourceUV = mix(shadow.sourceRect.xy, shadow.sourceRect.zw, t);
         float original =
             (shadow.sourceKind == kShadowSourceNone) ? texture(shadowSourceTexture, sourceUV).r : shadowSourceCoverage(sourceUV);

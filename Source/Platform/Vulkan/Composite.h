@@ -65,6 +65,9 @@ struct RoundedClipData {
 };
 static_assert(sizeof(RoundedClipData) == 144, "std430 layout of RoundedClip");
 
+/// The shadow pipeline that reads from the draw's data what it draws: inverted, or with the source cut out.
+constexpr uint32_t kAnyShadow = 4;
+
 /// Uniform-buffer layout of shadow draw uniforms (`Shaders/ShadowComposite.frag`).
 struct ShadowParameters {
     std::array<float, 4> color;
@@ -107,9 +110,11 @@ public:
         bool mipmapped = false,
         RenderPassMode passMode = RenderPassMode::standard
     );
+    /// `kind` is a `ShadowDrawKind` for a plain shadow, or `kAnyShadow`.
     VkPipeline shadowPipeline(
         VkFormat format,
         CompositingMode mode,
+        uint32_t kind,
         bool mesh,
         RenderPassMode passMode = RenderPassMode::standard
     );
@@ -176,7 +181,7 @@ private:
         bool usesMipmap,
         RenderPassMode passMode
     );
-    VkPipeline makeShadowPipeline(VkFormat format, CompositingMode mode, bool mesh, RenderPassMode passMode);
+    VkPipeline makeShadowPipeline(VkFormat format, CompositingMode mode, uint32_t kind, bool mesh, RenderPassMode passMode);
     VkPipeline makeSDFEffectPipeline(VkFormat format, CompositingMode mode, uint32_t kind, RenderPassMode passMode);
     VkPipeline createExtendedPipeline(
         VkFormat format,
