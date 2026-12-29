@@ -178,8 +178,8 @@ void FrameBuilder::cullNodesOutside(const DamageRegion &clip) {
     culledNodes_.assign(count, false);
     // Whether a node's whole subtree is drawn: a node read by another (a filter source, an output, a
     // portal's source, a mask) or below a drawn node whose result spreads or moves what its subtree draws
-    // (filters, an image shadow, a mesh, a portal replay). Elsewhere a node outside the clip draws only
-    // pixels the frame keeps.
+    // (filters, an image shadow, a mesh, a portal replay, mip levels). Elsewhere a node outside the clip draws
+    // only pixels the frame keeps.
     std::vector<bool> drawsWhole(count, false);
     if (const auto *update = scene_.backdropUpdate(); !drawClip_ && update) {
         for (const auto &record : update->records()) {
@@ -235,6 +235,7 @@ void FrameBuilder::cullNodesOutside(const DamageRegion &clip) {
             roundedContainers.push_back(container);
         }
         drawsWhole[node] = sceneNode.hasFilters || sceneNode.hasImageShadow || sceneNode.meshed || sceneNode.replaysSource ||
+                           sceneNode.readsMipLevels() ||
                            (node < composition.size() && (composition[node].meshed || (!drawClip_ && composition[node].rastersOffscreen())));
     }
     // A source may be reached through an ancestor whose own frame bounds are empty.
