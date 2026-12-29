@@ -1250,7 +1250,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
                    !node.hasImageShadow && !node.hasMask && !node.meshed && !node.blendsSubtree &&
                    !node.isolatesCompositing && !node.groupsBlending && !node.capturesBackdrop && !node.drawsField &&
                    !node.translucent && !node.clipsRoundedBounds && !node.drawsOutput && !node.replaysSource &&
-                   !node.isMask;
+                   !node.isMask && !node.readsMipLevels();
         };
         const auto flagsMatch = [](const SceneNode &a, const SceneNode &b) {
             return a.hasContent == b.hasContent && a.hasGradient == b.hasGradient && a.hasShadow == b.hasShadow &&
@@ -1339,10 +1339,11 @@ bool SceneSnapshot::prepareLayersIncrementally(
             changedLayers.insert(layers_[node].get());
             markSubtreeAncestors(layers_[node].get());
         };
-        // Any change inside a mask or SDF field subtree affects the mask's owner or the SDF layer.
+        // Any change inside a mask or SDF field subtree affects the mask's owner or the SDF layer, and one inside a
+        // group read through mip levels shows beyond the bounds of what changed.
         const auto propagateToEnclosingFieldOrMask = [&](NodeID node) {
             for (NodeID current = node; current != noNode; current = nodes_[current].parent) {
-                if (nodes_[current].drawsField) {
+                if (nodes_[current].drawsField || nodes_[current].readsMipLevels()) {
                     damageNewNode(current, current);
                 }
                 if (nodes_[current].isMask && nodes_[current].parent != noNode) {
@@ -2112,6 +2113,8 @@ void SceneSnapshot::damageChangedNodes(const std::vector<uint8_t> &changes, cons
                     damageNode(sublayer);
                 }
             }
+        } else if (nodes_[node].readsMipLevels() && changedSubtrees.contains(layers_[node].get())) {
+            damageNode(node);
         } else if (node < previousBounds.size() && previousBounds[node] != frameBounds_[node] &&
                    outputRegionReadsOtherLayers(*layers_[node])) {
             // Bounded by another layer's field or placement, it moved without a change of its own.

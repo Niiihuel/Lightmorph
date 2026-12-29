@@ -42,6 +42,8 @@ constexpr uint32_t kSize = 160;
 bool traces = false;
 /// Whether the display turns the window.
 bool turned = false;
+/// Whether some layers are drawn smaller, through mip levels.
+bool minified = false;
 
 /// One step of a scene. Each has a seed of its own, so that a failure stays while others are left out.
 struct Step {
@@ -439,6 +441,10 @@ private:
                 parent = candidate;
             }
         }
+        if (minified && integer(0, 1)) {
+            layer->setMinificationFilter(ContentFilter::Trilinear);
+            layer->setTransform(Transform3D::rotation(integer(0, 8) * 0.2, 0, 0, 1).scaled(integer(2, 7) * 0.125, integer(2, 7) * 0.125));
+        }
         parent->addSublayer(layer);
         layers_.push_back(layer);
         trace(kind, *layer);
@@ -614,11 +620,12 @@ int main(int argc, char **argv) {
     }
     if (argc == 1) {
         // Seeds that failed once.
-        seeds.push_back(704);
+        seeds.insert(seeds.end(), {704, 1050, 1122, 3738});
     }
     for (const unsigned seed : seeds) {
         const auto steps = stepsForSeed(seed);
         turned = seed % 3 == 0;
+        minified = seed % 4 == 2;
         const auto found = firstDifference(steps, partial, moving);
         if (!found) {
             continue;

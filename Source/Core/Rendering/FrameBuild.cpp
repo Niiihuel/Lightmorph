@@ -66,6 +66,26 @@ std::optional<DamageRegion> FrameBuilder::damageDrawClip(DamageRegion clip, cons
             }
         }
     }
+    // A group that a trilinear filter minifies is read through mip levels, whose texels average pixels that lie far
+    // apart and are laid out from where the group's surface starts: it is drawn whole, or not at all.
+    const auto &nodes = scene_.nodes();
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (NodeID node = 0; node < nodes.size(); ++node) {
+            const bool readsFrame = nodes[node].capturesBackdrop;
+            if (!nodes[node].readsMipLevels() || (!readsFrame && scene_.subtreeEnd(node) == node + 1)) {
+                continue;
+            }
+            const PixelBounds bounds = intersectedPixelBounds(scene_.frameBounds(node), extent);
+            // shortcut: a turned backdrop makes its mip levels from all that lies beneath, so the frame is drawn whole;
+            // when one is common, make them from a region laid out on the frame's own grid.
+            const PixelBounds &whole = readsFrame ? extent : bounds;
+            if (clip.intersects(bounds) && !clip.covers(whole)) {
+                clip.add(whole);
+                grew = true;
+            }
+        }
+    }
     clip.intersect(extent);
     clip.coalesce(DamageRegion::kMaxDrawnRects);
     return clip;

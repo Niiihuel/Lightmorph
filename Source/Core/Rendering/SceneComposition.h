@@ -96,6 +96,10 @@ struct SceneNode {
     /// (`CompositionNode::mask`).
     bool isMask = false;
 
+    /// The node's transform reads what the node draws through mip levels, made from all of it: any change in it can
+    /// show anywhere in its bounds.
+    bool readsMipLevels() const { return minifiesTrilinearly && transformClass != TransformClass::Identity; }
+
     /// The node can draw pixels supplied by another layer or outside its own changed region.
     bool hasIndirectBackdropInput() const {
         return hasFilters || hasMask || replaysSource || drawsOutput || drawsField || capturesBackdrop ||
