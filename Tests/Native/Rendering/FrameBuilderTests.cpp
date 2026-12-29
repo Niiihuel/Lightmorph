@@ -64,12 +64,12 @@ void glassRasterStartsOnEvenPixels() {
     RasterRect raster{13, -3, 10, 7, true};
     raster.cropX = 4;
     raster.cropY = 2;
-    const RasterRect aligned = alignedToEvenPixels(raster);
+    const RasterRect aligned = alignedToPixels(raster, 2);
     CHECK(aligned.pixelMinX == 12 && aligned.pixelMinY == -4);
     CHECK(aligned.pixelWidth == 11 && aligned.pixelHeight == 8);
     CHECK(aligned.cropX == 3 && aligned.cropY == 1);
     CHECK(aligned.pixelMinX + aligned.pixelWidth == raster.pixelMinX + raster.pixelWidth);
-    const RasterRect even = alignedToEvenPixels({8, 4, 6, 6, true});
+    const RasterRect even = alignedToPixels({8, 4, 6, 6, true}, 2);
     CHECK(even.pixelMinX == 8 && even.pixelMinY == 4 && even.pixelWidth == 6 && even.pixelHeight == 6);
 }
 

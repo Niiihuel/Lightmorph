@@ -79,9 +79,9 @@ std::shared_ptr<RenderContent> offsetEntry(const std::shared_ptr<RenderContent> 
     return moved;
 }
 
-RasterRect alignedToEvenPixels(RasterRect raster) {
-    const double alignedX = 2 * std::floor(raster.pixelMinX / 2);
-    const double alignedY = 2 * std::floor(raster.pixelMinY / 2);
+RasterRect alignedToPixels(RasterRect raster, int32_t step) {
+    const double alignedX = step * std::floor(raster.pixelMinX / step);
+    const double alignedY = step * std::floor(raster.pixelMinY / step);
     raster.pixelWidth += raster.pixelMinX - alignedX;
     raster.pixelHeight += raster.pixelMinY - alignedY;
     raster.cropX -= raster.pixelMinX - alignedX;
@@ -433,7 +433,7 @@ RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, co
     }();
     if (raster.valid && layer->capturesBackdrop() && layer->filters().size() == 1 &&
         std::dynamic_pointer_cast<GlassBackgroundFilter>(layer->filters()[0])) {
-        raster = alignedToEvenPixels(raster);
+        raster = alignedToPixels(raster, 2);
     }
     return raster;
 }

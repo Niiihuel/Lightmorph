@@ -165,6 +165,16 @@ DamageRegion FrameBuilder::damageSurfaceClip(const DamageRegion &copyClip, const
     return surfaceClip;
 }
 
+int32_t FrameBuilder::surfaceStep(NodeID node, const DamageRegion &region) const {
+    const NodeID end = scene_.subtreeEnd(node);
+    for (; node < end; ++node) {
+        if (scene_.nodes()[node].hasGradient && region.intersects(scene_.frameBounds(node))) {
+            return kGradientNoiseWidth;
+        }
+    }
+    return 2;
+}
+
 void FrameBuilder::cullNodesOutside(const DamageRegion &clip) {
     const auto &nodes = scene_.nodes();
     const auto &composition = scene_.composition().nodes;
@@ -352,12 +362,12 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     if (drawClip_) {
         surfaceClip = damageSurfaceClip(*drawClip_, extent, root.renderScale);
         surfaceBox = surfaceClip.boundingBox();
-        // Keep even pixel origins so 2x2 fragment quads (and screen-space derivatives such as
-        // `fwidth` in rounded-clip coverage) match the parity of a full-frame draw at (0, 0).
-        surfaceBox.width += surfaceBox.x & 1;
-        surfaceBox.height += surfaceBox.y & 1;
-        surfaceBox.x &= ~1;
-        surfaceBox.y &= ~1;
+        // The quads of `fwidth` and a gradient's dither then fall on the pixels of a full-frame draw at (0, 0).
+        const int32_t step = surfaceStep(0, surfaceClip);
+        surfaceBox.width += surfaceBox.x % step;
+        surfaceBox.height += surfaceBox.y % step;
+        surfaceBox.x -= surfaceBox.x % step;
+        surfaceBox.y -= surfaceBox.y % step;
         const uint64_t extentArea = uint64_t(std::max(0, extent.width)) * uint64_t(std::max(0, extent.height));
         if (surfaceClip.rectArea() * 4 < extentArea * 3) {
             damageSurface = backend.acquireFrameSurface(static_cast<size_t>(surfaceBox.width), static_cast<size_t>(surfaceBox.height));

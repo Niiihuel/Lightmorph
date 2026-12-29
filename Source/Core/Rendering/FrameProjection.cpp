@@ -345,10 +345,10 @@ ContentList FrameBuilder::projectContents(
             return renderStateEntry(layer, RenderState::Failed, colorEncoding());
         }
         // The surface starts where the drawn sublayers do, so with the region that a frame redraws, and a rounded
-        // corner's edge takes its width from quads of 2 x 2 pixels (`fwidth`): on even pixels of the layer, the quads
-        // hold the same pixels in every frame. The projection still ends where the sublayers do.
-        const RasterRect even = alignedToEvenPixels(raster);
-        const RasterRect &held = std::max(even.pixelWidth, even.pixelHeight) <= maximumTextureDimension_ ? even : raster;
+        // corner's edge takes its width from quads of 2 x 2 pixels (`fwidth`): on a step of the layer's
+        // pixels, the quads hold the same ones in every frame. The projection still ends where the sublayers do.
+        const RasterRect stepped = alignedToPixels(raster, surfaceStep(context.instance, DamageRegion(scene_.frameExtent())));
+        const RasterRect &held = std::max(stepped.pixelWidth, stepped.pixelHeight) <= maximumTextureDimension_ ? stepped : raster;
         const double x = held.pixelMinX;
         const double y = held.pixelMinY;
         const double w = held.pixelWidth;

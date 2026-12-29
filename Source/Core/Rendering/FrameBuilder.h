@@ -231,7 +231,8 @@ inline Rect rasterRectInPixels(const Rect &rect, double scale) {
     return {rect.origin.x * scale, rect.origin.y * scale, rect.size.width * scale, rect.size.height * scale};
 }
 
-RasterRect alignedToEvenPixels(RasterRect raster);
+/// `raster` grown to start on a multiple of `step` pixels.
+RasterRect alignedToPixels(RasterRect raster, int32_t step);
 
 std::shared_ptr<RenderContent> entryCompositing(
     const std::shared_ptr<RenderContent> &result,
@@ -1116,7 +1117,7 @@ public:
     /// it for a group only `target` reads (a field: what its readers request; a color group: what the
     /// target shows grown by the chain's region of interest; a windowed backdrop: grown by its
     /// reach) and for a filter source (`sourceRegions_`), with a glass backdrop's origin on even pixels
-    /// (`alignedToEvenPixels`).
+    /// (`alignedToPixels`).
     RasterRect offscreenRaster(const std::shared_ptr<Layer> &layer, const Rect &boundingBox, const RenderContext &target) const;
 
     /// The mapping of `child`'s layer space under its superlayer's `mapping`: a replay root at the
@@ -1802,6 +1803,9 @@ private:
     Rect reachingWholeGroup(size_t node, Rect box, double pixel) const;
     /// Marks the nodes outside `clip` that no other node reads (`culledNodes_`).
     void cullNodesOutside(const DamageRegion &clip);
+    /// The step of pixels on which a surface with what `node`'s subtree draws in `region` starts, for a pixel to come
+    /// out the same wherever the surface does: a quad's (`fwidth`), or a gradient's dither tile.
+    int32_t surfaceStep(NodeID node, const DamageRegion &region) const;
     /// Clears composition contexts (and marks `culledNodes_` when active) for nodes that neither
     /// contribute to the root nor feed any live consumer this frame.
     void pruneUnconsumedContexts();
