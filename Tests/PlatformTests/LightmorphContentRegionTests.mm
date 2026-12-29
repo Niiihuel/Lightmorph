@@ -331,21 +331,21 @@ private:
     }
 }
 
-/// A short group that holds its whole raster, showing the rows a tall group shows at an offset on a
-/// row boundary: `above` and `below` points of pattern lie outside the view on each side.
+/// A short group showing the rows a tall group shows at an offset on a row boundary: `above` and
+/// `below` points of pattern lie outside the view on each side.
 - (NSData *)groupReference:(LightmorphGroupKind)kind above:(CGFloat)above below:(CGFloat)below {
     LightmorphLayer *viewport = nil;
     LightmorphTestHarness *harness = [LightmorphTestHarness harnessWithLayer:groupViewportScene(kind, above + 600 + below, above, &viewport) renderScale:3];
     [harness.renderer _setRecordsFrameMetrics:YES];
     NSData *pixels = [[[harness render] readback] copy];
-    // Its whole raster: the pattern and what its filters add, 300 to 336 px across.
-    XCTAssertGreaterThanOrEqual([harness.renderer _lastFrameMetrics].offscreenPixels, 300u * (uint64_t)((above + 600 + below) * 3));
+    // At least the rows that show, 300 to 336 px across. What a filter reads leaves out those beyond its reach.
+    XCTAssertGreaterThanOrEqual([harness.renderer _lastFrameMetrics].offscreenPixels, 300u * 1800u);
     return pixels;
 }
 
 // Tall groups drawn offscreen, including ones past the texture limit, hold the window of their
-// raster the viewport shows plus what their filters read, and draw what a short group holding its
-// whole raster draws with the same rows around the view: a blur and a shadow reach into the view
+// raster the viewport shows plus what their filters read, and draw what a short group draws with
+// the same rows around the view: a blur and a shadow reach into the view
 // from rows outside it, the shadow from farther than the window's margin.
 - (void)testTallGroupsHoldTheWindowTheViewportShows {
     LIGHTMORPH_REQUIRE_METAL();
