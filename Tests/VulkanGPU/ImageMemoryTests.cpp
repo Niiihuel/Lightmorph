@@ -323,6 +323,66 @@ void testAFrameThatLackedAnImageIsDrawnAgain() {
     CHECK(host.picture() == expected[3]);
 }
 
+/// A picture of 1536 pixels a side, halved some times beforehand, or that the renderer may halve.
+class LargePhoto final : public ImageSource {
+public:
+    explicit LargePhoto(bool drawsHalved, unsigned halved = 0) : drawsHalved_(drawsHalved), halved_(halved) {}
+    Size pixelSize() const override { return {double(1536 >> halved_), double(1536 >> halved_)}; }
+    bool drawsHalved() const override { return drawsHalved_; }
+    bool rasterize(size_t width, size_t height, Size size, std::vector<uint8_t> &pixels) const override {
+        if (halved_ > 0) {
+            return LargePhoto(false).rasterizeHalved(halved_, pixels) && pixels.size() == width * height * 4;
+        }
+        pixels.resize(width * height * 4);
+        for (size_t index = 0; index < pixels.size(); ++index) {
+            const size_t x = index / 4 % width;
+            const size_t y = index / 4 / width;
+            pixels[index] = index % 4 == 3 ? 255 : uint8_t((x * x / 97 + y * (index % 4 + 3)) % 251);
+        }
+        return true;
+    }
+
+private:
+    bool drawsHalved_;
+    unsigned halved_;
+};
+
+void testAPhotoTakesTheMemoryOfWhatShows() {
+    const auto draw = [](const std::shared_ptr<ImageSource> &source, std::vector<double> sizes, uint64_t *pixels = nullptr) {
+        const auto root = std::make_shared<Layer>();
+        root->setFrame(Rect(0, 0, kSize, kSize));
+        const auto photo = std::make_shared<Layer>();
+        photo->setContent(std::make_shared<ImageContent>(source));
+        photo->setContentGravity(ContentGravity::Resize);
+        root->addSublayer(photo);
+        Host host(sharedDevicePtr(), root);
+        for (const double size : sizes) {
+            photo->setFrame(Rect(13, 29, size, size));
+            require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+            if (pixels) {
+                *pixels = host.renderer.frameMetrics().atlasRasterPixels;
+            }
+        }
+        return host.picture();
+    };
+    // 384 pixels are enough for the 200 that show.
+    uint64_t pixels = 0;
+    draw(std::make_shared<LargePhoto>(false), {200}, &pixels);
+    CHECK_EQUAL(pixels, uint64_t(1536 * 1536));
+    const auto small = draw(std::make_shared<LargePhoto>(true), {200}, &pixels);
+    CHECK_EQUAL(pixels, uint64_t(384 * 384));
+    CHECK(small == draw(std::make_shared<LargePhoto>(false, 2), {200}));
+    // It is sharp again when it grows, whatever it was drawn from.
+    const auto large = draw(std::make_shared<LargePhoto>(false), {1536});
+    CHECK(draw(std::make_shared<LargePhoto>(true), {200, 500, 1536}) == large);
+    CHECK(draw(std::make_shared<LargePhoto>(true), {1536, 500, 200}) == small);
+    // One that shrinks past its half and goes back is not rasterized again.
+    draw(std::make_shared<LargePhoto>(true), {800, 700}, &pixels);
+    CHECK_EQUAL(pixels, uint64_t(768 * 768));
+    draw(std::make_shared<LargePhoto>(true), {800, 700, 800}, &pixels);
+    CHECK_EQUAL(pixels, uint64_t(0));
+}
+
 void testTheBudgetDecidesWhatIsKept() {
     Device &device = sharedDevice();
     const auto isShort = [&](unsigned percentage) {
@@ -371,6 +431,7 @@ int main() {
         {"FramesAreWholeWhenTheGPURunsOutOfMemory", testFramesAreWholeWhenTheGPURunsOutOfMemory},
         {"AFrameWithoutMemoryIsDrawnOnceThereIs", testAFrameWithoutMemoryIsDrawnOnceThereIs},
         {"AFrameThatLackedAnImageIsDrawnAgain", testAFrameThatLackedAnImageIsDrawnAgain},
+        {"APhotoTakesTheMemoryOfWhatShows", testAPhotoTakesTheMemoryOfWhatShows},
         {"TheBudgetDecidesWhatIsKept", testTheBudgetDecidesWhatIsKept},
         {"LargeImagesLeaveNoHoles", testLargeImagesLeaveNoHoles},
         {"EmptyMemoryMakesRoomForWhatItCannotHold", testEmptyMemoryMakesRoomForWhatItCannotHold},

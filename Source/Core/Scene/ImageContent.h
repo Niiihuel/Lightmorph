@@ -5,6 +5,7 @@
 
 #pragma once
 #include "Scene/LayerContent.h"
+#include <map>
 
 namespace lightmorph {
 struct VideoFrame;
@@ -35,6 +36,13 @@ public:
     /// the default, for every other image. It must stay as it is while the source lives, and the source can
     /// still be rasterized: a backend that cannot take the frame does that.
     virtual const VideoFrame *videoFrame() const { return nullptr; }
+    /// Whether a layer that shows the image at half its size or less may draw it from a raster with fewer pixels:
+    /// true for a photo, whose raster takes most of a page's memory. The default keeps every pixel, for what an
+    /// animation shrinks for a moment, such as a text, costs more to rasterize again.
+    virtual bool drawsHalved() const { return false; }
+    /// The image with each side halved `times` times, rounded up: every pixel is the mean of those it stands
+    /// for. The default rasterizes the whole image first; a decoder that can skip pixels overrides it.
+    virtual bool rasterizeHalved(unsigned times, std::vector<uint8_t> &pixels) const;
 };
 
 /// Replaces an owning-thread-only image source with a snapshot of its pixels.
@@ -43,6 +51,14 @@ bool resolveOwningThreadImageSource(std::shared_ptr<const ImageSource> &source);
 class ImageContent : public LayerContent {
 public:
     explicit ImageContent(std::shared_ptr<const ImageSource> source) : source_(std::move(source)) {}
+    /// Neither shares the halved contents, which belong to the thread that draws this one.
+    ImageContent(const ImageContent &other) : LayerContent(other), source_(other.source_), scale_(other.scale_) {}
+    ImageContent &operator=(const ImageContent &other) {
+        source_ = other.source_;
+        scale_ = other.scale_;
+        halved_.clear();
+        return *this;
+    }
     /// The source is immutable and shared with the copy.
     std::shared_ptr<LayerContent> makeCopy() const override { return std::make_shared<ImageContent>(*this); }
     void copyParameters(const LayerContent &source) override { *this = static_cast<const ImageContent &>(source); }
@@ -59,8 +75,15 @@ public:
     bool rasterizesRegions() const;
     /// The pixels of `region` (whole pixels inside the image), as `ImageSource::rasterizeRegion`.
     bool copyRegionPixels(Rect region, std::vector<uint8_t> &pixels) const;
+    /// How many times each side can be halved with a pixel left for each one of `shown`, the pixels that the whole
+    /// image is drawn over: 0 when the source keeps every pixel.
+    unsigned halvingsForShown(Size shown) const;
+    /// The content that draws the image with each side halved `times` times. It lives until this one changes.
+    std::shared_ptr<ImageContent> halved(unsigned times);
 private:
     std::shared_ptr<const ImageSource> source_;
     double scale_ = 1;
+    std::map<unsigned, std::shared_ptr<ImageContent>> halved_;
+    uint64_t halvedRevision_ = 0;
 };
 } // namespace lightmorph

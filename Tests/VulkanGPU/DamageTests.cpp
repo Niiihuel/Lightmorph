@@ -16,6 +16,7 @@
 #include "Scene/DisplacementMapFilter.h"
 #include "Scene/GlassBackgroundFilter.h"
 #include "Scene/GradientLayer.h"
+#include "Scene/ImageContent.h"
 #include "Scene/PortalLayer.h"
 #include "Scene/SDFEffect.h"
 #include "Scene/SDFElementLayer.h"
@@ -40,14 +41,36 @@ using lightmorphtest::sharedDevicePtr;
 namespace {
 
 constexpr uint32_t kSize = 160;
+/// The scenes from this seed on have photos.
+constexpr unsigned firstWithPhotos = 100000;
 
 bool traces = false;
 /// Whether the display turns the window.
 bool turned = false;
 /// Whether some layers are drawn smaller, through mip levels.
 bool minified = false;
+/// Whether some layers show a photo, drawn from a raster of about the size it shows at.
+bool photos = false;
 /// Whether gradients draw their dither.
 bool dithered = true;
+
+/// A photo whose pixels all differ from the ones beside them.
+class Photo final : public ImageSource {
+public:
+    explicit Photo(Size size) : size_(size) {}
+    Size pixelSize() const override { return size_; }
+    bool drawsHalved() const override { return true; }
+    bool rasterize(size_t width, size_t height, Size, std::vector<uint8_t> &pixels) const override {
+        pixels.resize(width * height * 4);
+        for (size_t index = 0; index < pixels.size(); ++index) {
+            pixels[index] = index % 4 == 3 ? 255 : uint8_t((index / 4 % width * 37 + index / 4 / width * 59) % 256);
+        }
+        return true;
+    }
+
+private:
+    Size size_;
+};
 
 /// One step of a scene. Each has a seed of its own, so that a failure stays while others are left out.
 struct Step {
@@ -503,6 +526,10 @@ private:
             }
             default:
                 layer = std::make_shared<Layer>();
+                if (photos) {
+                    const Size size(integer(30, 400), integer(30, 400));
+                    layer->setContent(std::make_shared<ImageContent>(std::make_shared<Photo>(size)));
+                }
                 break;
         }
         layer->setFrame(frame());
@@ -711,11 +738,15 @@ int main(int argc, char **argv) {
     if (argc == 1) {
         // Seeds that failed once.
         seeds.insert(seeds.end(), {704, 1028, 1050, 1122, 1452, 2260, 3738, 5236, 11092, 40108, 40538});
+        for (unsigned scene = 0; scene < 30; ++scene) {
+            seeds.push_back(firstWithPhotos + scene);
+        }
     }
     for (const unsigned seed : seeds) {
         const auto steps = stepsForSeed(seed);
         turned = seed % 3 == 0;
         minified = seed % 4 == 2;
+        photos = seed >= firstWithPhotos;
         dithered = true;
         const size_t movedBefore = moving;
         auto found = firstDifference(steps, partial, moving);

@@ -508,6 +508,9 @@ private:
         /// The frame's root execution context while a frame is built; null otherwise.
         void setFrameContext(std::shared_ptr<RenderContext> context) { context_ = std::move(context); }
         lightmorph::rendering::ContentHandle contentForLayer(const LayerRef &layer) override { return renderer_.rasterizerForLayer(layer); }
+        lightmorph::rendering::ContentHandle handleForContent(const std::shared_ptr<lightmorph::LayerContent> &content) override {
+            return renderer_.rasterizerForContent(content);
+        }
         lightmorph::Size preparedSize(const lightmorph::rendering::ContentHandle &content, double scale) override;
         lightmorph::Size preparedRasterSize(const lightmorph::rendering::ContentHandle &content, double scale) override;
         std::optional<lightmorph::Color> prepareSolidFill(const lightmorph::rendering::ContentHandle &content) override;

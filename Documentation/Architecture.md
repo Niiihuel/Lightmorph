@@ -26,6 +26,8 @@ Custom contents or filters that cannot produce an immutable snapshot stay confin
 
 An image's source is rasterized by the thread that renders, when a frame first draws it. A source that only its own thread may rasterize (`ImageSource::rasterizesOnOwningThread`) is rasterized whole into the commit instead, in sight or not: that time belongs to the main thread, its pixels stay in memory, and an image too large for one raster is not drawn. Morphglass's text draws on any thread for this reason.
 
+A photo is often shown much smaller than it is, and its raster takes most of a page's memory. A source that says so (`ImageSource::drawsHalved`) is drawn from a raster whose sides are halved while a pixel is left for each one it is shown over, and each of its pixels is the mean of those it stands for. The default makes it from the whole raster; a decoder that can skip pixels overrides `rasterizeHalved`. The raster depends only on the size the photo is shown at, not on what was drawn before, so that a partial redraw matches the pixels around it.
+
 ## Frame Construction and Scheduling
 
 Each frame moves through four stages owned by `LightmorphCore`:

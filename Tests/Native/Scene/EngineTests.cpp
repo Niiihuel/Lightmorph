@@ -106,6 +106,43 @@ private:
 #include "Support/TestSupport.h"
 using lightmorphtest::require;
 
+/// The same, drawn from fewer pixels where it is shown smaller.
+class PhotoSource final : public CoordinateImageSource {
+public:
+    bool drawsHalved() const override { return true; }
+};
+
+static void checkHalvedImages() {
+    using lightmorph::Size;
+    const auto text = std::make_shared<lightmorph::ImageContent>(std::make_shared<CoordinateImageSource>());
+    require(text->halvingsForShown({1, 1}) == 0, "an image keeps every pixel unless its source says otherwise");
+    const auto photo = std::make_shared<lightmorph::ImageContent>(std::make_shared<PhotoSource>());
+    require(photo->halvingsForShown({20, 10}) == 0 && photo->halvingsForShown({40, 20}) == 0 &&
+        photo->halvingsForShown({11, 5}) == 0 && photo->halvingsForShown({10, 6}) == 0,
+        "a photo keeps a pixel for each one it is shown over, on both axes");
+    require(photo->halvingsForShown({10, 5}) == 1 && photo->halvingsForShown({5.1, 2.5}) == 1 &&
+        photo->halvingsForShown({5, 2.5}) == 2, "a photo is halved while its pixels are enough");
+    require(photo->halvingsForShown({0.01, 0.01}) == 3 && photo->halvingsForShown({0, 5}) == 0,
+        "a photo keeps at least one pixel, and one that is not shown is not halved");
+
+    std::vector<uint8_t> pixels;
+    const auto half = photo->halved(1);
+    require(half->rasterSize(3) == Size{10, 5} && half->copyPixels(10, 5, pixels) && pixels.size() == 200, "each side is halved");
+    // The mean of columns 6 and 7, of rows 2 and 3, rounded.
+    require(pixels[(1 * 10 + 3) * 4] == 7 && pixels[(1 * 10 + 3) * 4 + 1] == 3 && pixels[(1 * 10 + 3) * 4 + 3] == 255,
+        "a halved pixel is the mean of those it stands for");
+    const auto quarter = photo->halved(2);
+    require(quarter->rasterSize(1) == Size{5, 2.5} && quarter->copyPixels(5, 3, pixels), "a side that is not whole keeps its size");
+    require(pixels[(1 * 5 + 4) * 4] == 18 && pixels[(1 * 5 + 4) * 4 + 1] == 6 && pixels[(2 * 5 + 4) * 4] == 18,
+        "the last row of part of a pixel repeats the one before, as in any raster");
+
+    require(photo->halved(1) == half, "a halved content lives as long as the photo is the same");
+    const auto copy = std::static_pointer_cast<lightmorph::ImageContent>(photo->makeCopy());
+    require(copy->halved(1) != half, "the copy for a render thread shares no halved content");
+    photo->setScale(2);
+    require(photo->halved(1) != half, "a photo that changes is halved again");
+}
+
 static void checkRasterCache() {
     lightmorph::rendering::RasterCache<int> cache;
     auto first = std::make_shared<lightmorph::Layer>();
@@ -472,6 +509,7 @@ int main() {
             "a region holds the image's pixels at its own origin");
         require(!coordinates->copyRegionPixels({18, 0, 4, 4}, pixels) && pixels.empty(), "a region past the image is refused");
         require(!coordinates->copyRegionPixels({0.5, 0, 4, 4}, pixels) && pixels.empty(), "a region of partial pixels is refused");
+        checkHalvedImages();
         auto intrinsicLayer = std::make_shared<lightmorph::ShapeLayer>();
         intrinsicLayer->setBounds({0, 0, 20, 10});
         // An ellipse rasterizes at the layer's size; a solid rectangle over the bounds would take

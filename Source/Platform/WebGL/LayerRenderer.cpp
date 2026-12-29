@@ -1204,6 +1204,10 @@ public:
         return renderer_.rasterizerForLayer(layer);
     }
 
+    ContentHandle handleForContent(const std::shared_ptr<LayerContent> &content) override {
+        return renderer_.rasterizerForContent(content);
+    }
+
     Size preparedSize(const ContentHandle &content, double scale) override {
         return rasterizer(content).preparedSize(scale);
     }

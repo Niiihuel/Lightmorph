@@ -11,6 +11,7 @@
 #include "Rendering/RasterGeometry.h"
 #include "Rendering/RectGeometry.h"
 #include "Scene/EncodedContent.h"
+#include "Scene/ImageContent.h"
 
 namespace lightmorph::rendering {
 
@@ -78,7 +79,7 @@ void FrameBuilder::contentsPrepared(bool reused, size_t count) {
     for (const auto &prepared : preparedContents_) {
         hasEncodedContent_ |= prepared.encoded;
         if (prepared.rastered) {
-            contentAtlases_.frameContents().push_back(prepared.content);
+            contentAtlases_.frameContents().push_back(prepared.halved ? prepared.halved : prepared.content);
         }
     }
 }
@@ -242,6 +243,24 @@ void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBac
     }
 }
 
+void FrameBuilder::halveContent(size_t node, Size shown, ContentBackend &backend) {
+    if (node >= preparedContents_.size() || !preparedContents_[node].rastered ||
+        preparedContents_[node].minification != ContentFilter::Linear) {
+        return;
+    }
+    auto &prepared = preparedContents_[node];
+    const auto image = std::dynamic_pointer_cast<ImageContent>(scene_.layers()[node]->content());
+    // What was drawn last does not count: a frame draws again only what changed, and the rest is of the same raster.
+    const unsigned times = image ? image->halvingsForShown(shown) : 0;
+    auto content = times > 0 ? image->halved(times) : nullptr;
+    if (content == prepared.halvedContent) {
+        return;
+    }
+    prepared.halved = content ? backend.handleForContent(content) : nullptr;
+    prepared.halvedContent = prepared.halved ? std::move(content) : nullptr;
+    contentAtlases_.frameContents().push_back(prepared.halved ? prepared.halved : prepared.content);
+}
+
 void FrameBuilder::admitContents(ContentBackend &backend) {
     auto &regions = contentAtlases_.contentRegions();
     const auto &standalone = contentAtlases_.standaloneSurfaces();
@@ -255,13 +274,11 @@ void FrameBuilder::admitContents(ContentBackend &backend) {
         if (isNullRect(contentRect) || isUnsupported(layer)) {
             continue;
         }
-        const ContentHandle content = layerContent(node, backend);
         // An encoded content is drawn only from its task's surface.
-        if (!content || solidFill(node) || (node < preparedContents_.size() && preparedContents_[node].encoded) ||
-            standalone.contains(layer)) {
+        if (!layerContent(node, backend) || solidFill(node) ||
+            (node < preparedContents_.size() && preparedContents_[node].encoded) || standalone.contains(layer)) {
             continue;
         }
-        contentAtlases_.atlasContents().insert(content.get());
         // The context `ownContentForLayer` draws with: a projected layer is drawn untransformed and
         // unclipped, an offscreen one in its raster, a direct one clipped to itself.
         const auto &composition = scene_.composition().nodes[node];
@@ -274,14 +291,19 @@ void FrameBuilder::admitContents(ContentBackend &backend) {
         if (composition.rastersOffscreen()) {
             const auto offscreen = offscreenContextForLayer(node, draw);
             if (!offscreen) {
+                contentAtlases_.atlasContents().insert(layerContent(node, backend).get());
                 continue;
             }
             draw = *offscreen;
         } else {
             draw.clipToLayer(*layer);
         }
+        const Rect frame = draw.mapping.apply(contentRect);
+        halveContent(node, {std::abs(frame.size.width) * draw.renderScale, std::abs(frame.size.height) * draw.renderScale}, backend);
+        const ContentHandle content = layerContent(node, backend);
+        contentAtlases_.atlasContents().insert(content.get());
         const Size rasterSize = backend.preparedRasterSize(content, context->renderScale);
-        const auto region = contentRegionForDraw(draw.mapping.apply(contentRect), {rasterSize.width, rasterSize.height}, draw.visibleBounds());
+        const auto region = contentRegionForDraw(frame, {rasterSize.width, rasterSize.height}, draw.visibleBounds());
         if (!region) {
             continue;
         }

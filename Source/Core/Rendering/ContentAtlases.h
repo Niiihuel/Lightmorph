@@ -46,6 +46,10 @@ struct PreparedContent {
     ContentFilter minification = ContentFilter::Linear;
     ContentFilter magnification = ContentFilter::Linear;
     std::optional<std::array<double, 4>> solidFill;
+    /// The rasterizer of a photo's halved content, what the last frame that drew the node took it from, and that
+    /// content, which it does not own (`ImageContent::halved`).
+    ContentHandle halved;
+    std::shared_ptr<LayerContent> halvedContent;
 };
 
 /// What the content storage reads from the backend's contents and has it execute.
@@ -58,6 +62,8 @@ public:
     /// The rasterizer that draws `layer`'s content; null when none does (an SDF layer, a layer
     /// output reference, no content).
     virtual ContentHandle contentForLayer(const std::shared_ptr<Layer> &layer) = 0;
+    /// The rasterizer of a content that no layer has; null, the default, when the backend only knows those of layers.
+    virtual ContentHandle handleForContent(const std::shared_ptr<LayerContent> &) { return nullptr; }
     /// The content's prepared size and raster size at `scale`, in pixels.
     virtual Size preparedSize(const ContentHandle &content, double scale) = 0;
     virtual Size preparedRasterSize(const ContentHandle &content, double scale) = 0;

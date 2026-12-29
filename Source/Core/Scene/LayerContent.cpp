@@ -5,11 +5,17 @@
 
 #include "Scene/ImageContent.h"
 #include "Scene/ShapeContent.h"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <cstring>
 
 namespace lightmorph {
+namespace {
+/// A photo of 16 thousand pixels shown at 64.
+constexpr unsigned maximumHalvings = 8;
+} // namespace
+
 std::shared_ptr<LayerContent> contentForLayer(const std::shared_ptr<Layer> &layer) {
     if (!layer) {
         return nullptr;
@@ -96,7 +102,72 @@ bool ImageSource::rasterizeRegion(Rect region, std::vector<uint8_t> &pixels) con
     return true;
 }
 
+bool ImageSource::rasterizeHalved(unsigned times, std::vector<uint8_t> &pixels) const {
+    const Size size = pixelSize();
+    const size_t width = static_cast<size_t>(std::ceil(size.width));
+    const size_t height = static_cast<size_t>(std::ceil(size.height));
+    if (times == 0) {
+        return rasterize(width, height, size, pixels);
+    }
+    std::vector<uint8_t> whole;
+    if (times > maximumHalvings || width == 0 || height == 0 || !rasterize(width, height, size, whole) ||
+        whole.size() < width * height * 4) {
+        return false;
+    }
+    const size_t side = size_t(1) << times;
+    const size_t columns = (width + side - 1) >> times;
+    const size_t rows = (height + side - 1) >> times;
+    pixels.resize(columns * rows * 4);
+    // Whole rows are added first, which the processor does many bytes at a time: 256 of them fit in 16 bits.
+    std::vector<uint16_t> sums(width * 4);
+    for (size_t row = 0; row < rows; ++row) {
+        const size_t top = row << times;
+        const size_t bottom = std::min(top + side, height);
+        std::fill(sums.begin(), sums.end(), uint16_t(0));
+        for (size_t y = top; y < bottom; ++y) {
+            const uint8_t *from = whole.data() + y * width * 4;
+            for (size_t index = 0; index < width * 4; ++index) {
+                sums[index] = uint16_t(sums[index] + from[index]);
+            }
+        }
+        for (size_t column = 0; column < columns; ++column) {
+            const size_t left = column << times;
+            const size_t right = std::min(left + side, width);
+            const uint32_t count = uint32_t((right - left) * (bottom - top));
+            for (size_t channel = 0; channel < 4; ++channel) {
+                uint32_t sum = count / 2;
+                for (size_t x = left; x < right; ++x) {
+                    sum += sums[x * 4 + channel];
+                }
+                pixels[(row * columns + column) * 4 + channel] = uint8_t(sum / count);
+            }
+        }
+    }
+    return true;
+}
+
 namespace {
+
+/// An image with each side halved some times. Its size keeps the fraction, so that it covers what the image does.
+class HalvedImageSource final : public ImageSource {
+public:
+    HalvedImageSource(std::shared_ptr<const ImageSource> source, unsigned times) : source_(std::move(source)), times_(times) {}
+
+    Size pixelSize() const override {
+        const Size size = source_->pixelSize();
+        return {std::ldexp(size.width, -int(times_)), std::ldexp(size.height, -int(times_))};
+    }
+    bool isOpaque() const override { return source_->isOpaque(); }
+    bool rasterize(size_t width, size_t height, Size contentSize, std::vector<uint8_t> &pixels) const override {
+        const Size size = pixelSize();
+        return contentSize == size && width == static_cast<size_t>(std::ceil(size.width)) &&
+            height == static_cast<size_t>(std::ceil(size.height)) && source_->rasterizeHalved(times_, pixels);
+    }
+
+private:
+    std::shared_ptr<const ImageSource> source_;
+    unsigned times_;
+};
 
 /// The pixels of a source that rasterizes on the owning thread, captured there at its own size.
 class CapturedImageSource final : public ImageSource {
@@ -165,6 +236,28 @@ bool resolveOwningThreadImageSource(std::shared_ptr<const ImageSource> &source) 
 
 bool ImageContent::resolveOwningThreadInputs() {
     return resolveOwningThreadImageSource(source_);
+}
+
+unsigned ImageContent::halvingsForShown(Size shown) const {
+    if (!source_ || !source_->drawsHalved() || !(shown.width > 0) || !(shown.height > 0)) {
+        return 0;
+    }
+    const Size size = source_->pixelSize();
+    // Up to a side of one pixel. The tolerance takes in the last bit of an exact half.
+    const double ratio = std::min({size.width / shown.width, size.height / shown.height, size.width, size.height}) * (1 + 1e-9);
+    return ratio >= 2 && std::isfinite(ratio) ? std::min(unsigned(std::ilogb(ratio)), maximumHalvings) : 0;
+}
+
+std::shared_ptr<ImageContent> ImageContent::halved(unsigned times) {
+    if (halvedRevision_ != revision()) {
+        halved_.clear();
+        halvedRevision_ = revision();
+    }
+    auto &content = halved_[times];
+    if (!content) {
+        content = std::make_shared<ImageContent>(std::make_shared<HalvedImageSource>(source_, times));
+    }
+    return content;
 }
 
 bool ImageContent::rasterizesRegions() const {

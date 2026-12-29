@@ -1050,6 +1050,7 @@ public:
     explicit ContentExecution(LayerRenderer &renderer) : renderer_(renderer) {}
 
     ContentHandle contentForLayer(const std::shared_ptr<Layer> &layer) override { return renderer_.rasterizerForLayer(layer); }
+    ContentHandle handleForContent(const std::shared_ptr<LayerContent> &content) override { return renderer_.rasterizerForContent(content); }
     Size preparedSize(const ContentHandle &content, double scale) override { return rasterizer(content).preparedSize(scale); }
     Size preparedRasterSize(const ContentHandle &content, double scale) override { return rasterizer(content).preparedRasterSize(scale); }
     std::optional<Color> prepareSolidFill(const ContentHandle &content) override { return rasterizer(content).prepareSolidFill(); }

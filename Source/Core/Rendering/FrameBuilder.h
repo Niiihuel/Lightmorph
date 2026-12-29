@@ -2062,15 +2062,18 @@ private:
         double renderScale,
         ContentBackend &backend
     );
-    /// Node `node`'s content: the rasterizer its preparation found this frame, else the backend's
-    /// lookup (a content of no drawable size is prepared without one).
+    /// Takes node `node`'s photo, drawn over `shown` pixels, from a halved raster while those are enough.
+    void halveContent(size_t node, Size shown, ContentBackend &backend);
     /// The color a node's content is drawn from, without a raster; null for any other content.
     const std::array<double, 4> *solidFill(size_t node) const {
         return node < preparedContents_.size() && preparedContents_[node].solidFill ? &*preparedContents_[node].solidFill : nullptr;
     }
+    /// Node `node`'s content: the rasterizer its preparation found this frame, or that of its halved raster, else
+    /// the backend's lookup (a content of no drawable size is prepared without one).
     ContentHandle layerContent(size_t node, ContentBackend &backend) const {
         if (node < preparedContents_.size() && preparedContents_[node].content) {
-            return preparedContents_[node].content;
+            const auto &prepared = preparedContents_[node];
+            return prepared.halved ? prepared.halved : prepared.content;
         }
         return backend.contentForLayer(scene_.layers()[node]);
     }
