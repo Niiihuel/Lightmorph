@@ -47,7 +47,7 @@ let package = Package(
             name: "LightmorphPlatform",
             dependencies: ["LightmorphCore"],
             path: "Source/Platform",
-            exclude: ["Vulkan", "Android", "WebGPU", "WebGL"],
+            exclude: ["Vulkan", "Android", "Wayland", "WebGPU", "WebGL"],
             publicHeadersPath: "include",
             cSettings: [
                 // C settings reach every C-family source, including the Objective-C bundle lookup.
