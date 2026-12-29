@@ -5,6 +5,7 @@
 
 #include "Rendering/FilterNode.h"
 #include "Rendering/RectGeometry.h"
+#include "Rendering/VariableBlurRender.h"
 #include "Scene/AlphaSmoothThresholdFilter.h"
 #include "Scene/AlphaThresholdFilter.h"
 #include "Scene/BlurFilter.h"
@@ -175,6 +176,11 @@ Rect FilterNode::propagateRoi(const Rect &request, const Layer &layer, double pi
     }
     if (const auto *aberration = dynamic_cast<const ChromaticAberrationFilter *>(&filter)) {
         return aberration->regionOfInterest(request);
+    }
+    if (const auto *variable = dynamic_cast<const VariableBlurFilter *>(&filter)) {
+        // The filter reads nothing beyond the whole input; a part of the input has to hold what its pixels read.
+        const double reach = variableBlurReach(*variable, pixel);
+        return grown(request, reach, reach);
     }
     const double outset = filter.regionOfInterestOutset();
     return outset > 0 ? grown(request, outset, outset) : request;

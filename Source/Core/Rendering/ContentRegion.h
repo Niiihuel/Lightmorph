@@ -112,14 +112,15 @@ inline std::vector<Rect> windowBands(const Rect &window, const Rect &kept) {
 }
 
 /// The window a raster of `rasterSize` holds for the needed `region`: the region grown by the
-/// window margin, snapped outward to the granularity and clamped to the raster's pixel extent.
+/// `margin`, snapped outward to the granularity and clamped to the raster's pixel extent.
 /// A side longer than `maxDimension` is cut to it around the region, which it then covers
 /// whenever the region's own side fits.
-inline Rect contentWindow(const Rect &region, Size rasterSize, double maxDimension) {
+inline Rect contentWindow(const Rect &region, Size rasterSize, double maxDimension,
+    double margin = kContentWindowMargin) {
     const Rect extent = contentRasterExtent(rasterSize);
-    const auto axis = [maxDimension](double minimum, double length, double limit, double *start, double *size) {
-        double lower = std::max(0.0, std::floor((minimum - kContentWindowMargin) / kContentWindowGranularity) * kContentWindowGranularity);
-        double upper = std::min(limit, std::ceil((minimum + length + kContentWindowMargin) / kContentWindowGranularity) * kContentWindowGranularity);
+    const auto axis = [maxDimension, margin](double minimum, double length, double limit, double *start, double *size) {
+        double lower = std::max(0.0, std::floor((minimum - margin) / kContentWindowGranularity) * kContentWindowGranularity);
+        double upper = std::min(limit, std::ceil((minimum + length + margin) / kContentWindowGranularity) * kContentWindowGranularity);
         if (upper - lower > maxDimension) {
             if (length >= maxDimension) {
                 lower = minimum;
@@ -140,8 +141,8 @@ inline Rect contentWindow(const Rect &region, Size rasterSize, double maxDimensi
 
 /// How much of a raster's needed pixels a window holds (`windowedRasterRect`).
 enum class RasterWindow : uint8_t {
-    /// The content window (`contentWindow`): the needed pixels grown by its margin and snapped to
-    /// its granularity, so a cached raster moved by a few pixels keeps its window.
+    /// The content window (`contentWindow`): the needed pixels grown by its margin (less what the filters read, which
+    /// they already hold) and snapped to its granularity, so a cached raster moved by a few pixels keeps its window.
     content,
     /// The needed pixels alone, for a backdrop's raster: it is captured and filtered again
     /// whenever it is drawn, so the content window's margin would only enlarge the request.
@@ -173,7 +174,13 @@ inline RasterRect windowedRasterRect(const RasterRect &whole, const Rect &clip, 
     const auto [y0, y1] = axis(std::floor((region.origin.y - margin) * renderScale) - whole.pixelMinY,
         std::ceil((region.origin.y + region.size.height + margin) * renderScale) - whole.pixelMinY, whole.pixelHeight);
     const Rect needed{x0, y0, x1 - x0, y1 - y0};
-    const Rect window = kind == RasterWindow::exact ? needed : contentWindow(needed, {whole.pixelWidth, whole.pixelHeight}, maxDimension);
+    // What the filters read counts inside the margin: a long reach on top of it would outgrow the raster cache.
+    const double windowMargin = kind == RasterWindow::content
+        ? std::max(0.0, kContentWindowMargin - margin * renderScale)
+        : 0;
+    const Rect window = kind == RasterWindow::exact
+        ? needed
+        : contentWindow(needed, {whole.pixelWidth, whole.pixelHeight}, maxDimension, windowMargin);
     RasterRect result = whole;
     result.pixelMinX += window.origin.x;
     result.pixelMinY += window.origin.y;

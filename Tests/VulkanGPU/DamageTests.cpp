@@ -13,6 +13,7 @@
 #include "Scene/BackdropLayer.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ColorMatrixFilter.h"
+#include "Scene/DisplacementMapFilter.h"
 #include "Scene/GlassBackgroundFilter.h"
 #include "Scene/GradientLayer.h"
 #include "Scene/PortalLayer.h"
@@ -20,6 +21,7 @@
 #include "Scene/SDFElementLayer.h"
 #include "Scene/SDFLayer.h"
 #include "Scene/ShapeLayer.h"
+#include "Scene/VariableBlurFilter.h"
 #include "Support/VulkanTestSupport.h"
 #include "Vulkan/LayerRenderer.h"
 #include "Vulkan/RenderOutput.h"
@@ -47,7 +49,7 @@ bool minified = false;
 
 /// One step of a scene. Each has a seed of its own, so that a failure stays while others are left out.
 struct Step {
-    enum class Kind { Add, Change, List, Scroll, Field, Frame } kind;
+    enum class Kind { Add, Change, List, Scroll, Field, Mapped, Frame } kind;
     unsigned seed;
 };
 
@@ -122,6 +124,8 @@ public:
             scroll();
         } else if (step.kind == Step::Kind::Field) {
             addField();
+        } else if (step.kind == Step::Kind::Mapped) {
+            addMapped();
         } else if (!layers_.empty()) {
             change();
         }
@@ -270,6 +274,83 @@ private:
         trace(5, *field);
         trace(2, *portal);
         trace(9, *shapes);
+    }
+
+    /// A layer or a backdrop bent or blurred by a map, often larger than the window, that lies in it, before it or
+    /// after it. The map may be bent by another, or belong to a second layer as well.
+    void addMapped() {
+        const auto large = [&] {
+            return Rect(integer(-300, 60), integer(-300, 60), integer(40, 500), integer(40, 500));
+        };
+        const auto addMap = [&](Layer &parent) {
+            auto map = std::make_shared<GradientLayer>();
+            map->setFrame(large());
+            if (integer(0, 2) == 0) {
+                // More than the raster cache holds with room for others, and so cut to what shows.
+                map->setBounds(Rect(0, 0, 2200, 2200));
+            }
+            map->setColors({color(), color(), color()});
+            map->setEndPoint({integer(0, 1) * 1.0, 1});
+            map->setCompositesInParent(integer(0, 3) == 0);
+            auto spot = std::make_shared<Layer>();
+            spot->setFrame(frame());
+            spot->setBackgroundColor(color());
+            map->addSublayer(spot);
+            parent.addSublayer(map);
+            layers_.insert(layers_.end(), {map, spot});
+            trace(7, *map);
+            return map;
+        };
+        const auto filterBy = [&](const std::shared_ptr<Layer> &map) -> std::shared_ptr<Filter> {
+            if (integer(0, 1)) {
+                auto bend = std::make_shared<DisplacementMapFilter>();
+                bend->setMap(map);
+                bend->setAmount(integer(-20, 20));
+                return bend;
+            }
+            auto melt = std::make_shared<VariableBlurFilter>();
+            melt->setRadius(integer(1, 5));
+            melt->setMask(map);
+            melt->setNormalizesEdges(integer(0, 1));
+            return melt;
+        };
+        const int place = integer(0, 2);
+        std::shared_ptr<Layer> map = place == 1 ? addMap(*root) : nullptr;
+        if (map && integer(0, 2) == 0) {
+            const auto bent = addMap(*root);
+            bent->setFilters({filterBy(map)});
+            map = bent;
+        }
+        std::vector<std::shared_ptr<Layer>> readers;
+        for (int count = place == 1 && integer(0, 2) == 0 ? 2 : 1; count > 0; --count) {
+            auto reader = integer(0, 3) ? std::make_shared<Layer>() : std::make_shared<BackdropLayer>();
+            reader->setFrame(large());
+            if (!reader->capturesBackdrop()) {
+                reader->setBackgroundColor(color());
+                auto spot = std::make_shared<Layer>();
+                spot->setFrame(frame());
+                spot->setBackgroundColor(color());
+                reader->addSublayer(spot);
+                layers_.push_back(spot);
+            }
+            reader->setClipToBounds(integer(0, 1));
+            root->addSublayer(reader);
+            readers.push_back(reader);
+            layers_.push_back(reader);
+            trace(8, *reader);
+        }
+        if (!map) {
+            map = addMap(place == 0 ? *readers.front() : *root);
+        }
+        for (const auto &reader : readers) {
+            std::vector<std::shared_ptr<Filter>> filters{filterBy(map)};
+            if (integer(0, 2) == 0) {
+                auto blur = std::make_shared<BlurFilter>();
+                blur->setRadius(integer(1, 4));
+                filters.insert(filters.begin() + integer(0, 1), blur);
+            }
+            reader->setFilters(filters);
+        }
     }
 
     void addRow(int y) {
@@ -507,6 +588,11 @@ std::vector<Step> stepsForSeed(unsigned seed) {
     if (seed % 8 == 6) {
         steps.assign(1 + random() % 3, Step{Step::Kind::Add, 0});
         steps.insert(steps.begin() + static_cast<ptrdiff_t>(random() % (steps.size() + 1)), {Step::Kind::Field, 0});
+    }
+    // And another a layer that filters read, with some of its own.
+    if (seed % 8 == 4) {
+        steps.assign(random() % 3, Step{Step::Kind::Add, 0});
+        steps.insert(steps.begin() + static_cast<ptrdiff_t>(random() % (steps.size() + 1)), {Step::Kind::Mapped, 0});
     }
     for (int frame = 0; frame < 9; ++frame) {
         steps.push_back({Step::Kind::Frame, 0});

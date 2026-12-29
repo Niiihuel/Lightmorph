@@ -27,6 +27,11 @@ double variableBlurLodForSigma(double sigma);
 
 int variableBlurLevels(double radius, double side);
 
+/// How far around itself a pixel of `filter` reads, in points (`pixel` is a target pixel in points). The levels reach
+/// farther, up to seven deviations, but what lies beyond 4.25 of them and the two pixels moves a pixel by less than
+/// half a level of 8 bits, however strong the contrast.
+double variableBlurReach(const VariableBlurFilter &filter, double pixel);
+
 struct VariableBlurChain {
     /// Where full-resolution texel (0, 0) lies, in the pixels of the region the frame was given in.
     double originX = 0;

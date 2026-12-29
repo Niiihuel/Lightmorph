@@ -28,6 +28,11 @@ int variableBlurLevels(double radius, double side) {
     return std::min(bySide, byRadius);
 }
 
+double variableBlurReach(const VariableBlurFilter &filter, double pixel) {
+    const double radius = std::max(filter.radius(), filter.drawsFill() ? filter.fillRadius() : 0.0);
+    return radius > 0.0 ? 4.25 * kVariableBlurSigmaScale * radius + 2.0 * pixel : 0.0;
+}
+
 std::optional<VariableBlurChain> variableBlurChain(const VariableBlurChainRequest &request) {
     if (!(request.largest > 0.0) || !(request.frameMaxX > request.frameMinX) || !(request.frameMaxY > request.frameMinY)) {
         return std::nullopt;

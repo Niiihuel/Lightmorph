@@ -15,6 +15,7 @@
 #include "Scene/DisplacementMapFilter.h"
 #include "Scene/SDFElementLayer.h"
 #include "Scene/SDFLayer.h"
+#include "Scene/VariableBlurFilter.h"
 #include "Scene/BackdropLayer.h"
 #include <limits>
 #include <memory>
@@ -158,6 +159,13 @@ void regionOfInterestFollowsFilterReach() {
     // The alpha threshold reads one pixel beyond the request.
     layer->setFilters({std::make_shared<lightmorph::AlphaThresholdFilter>()});
     CHECK_NEAR(chainRegionOfInterestOutset(*layer, 0.5), 0.5, 1e-12);
+    // A variable blur reads 4.25 deviations, each twice its radius, and two pixels.
+    auto variable = std::make_shared<lightmorph::VariableBlurFilter>();
+    variable->setRadius(2);
+    layer->setFilters({variable});
+    CHECK_NEAR(chainRegionOfInterestOutset(*layer, 1), 4.25 * 4 + 2, 1e-12);
+    CHECK_NEAR(chainRegionOfInterestOutset(*layer, 0.5), 4.25 * 4 + 1, 1e-12);
+    CHECK_NEAR(chainReach(*layer), 0, 1e-12);
     // The displacement map draws up to its amount beyond its input.
     const auto grown = displacement->outputBounds({0, 0, 10, 10});
     CHECK(grown == Rect(-75, -75, 160, 160));
@@ -266,7 +274,12 @@ void windowedRasterFollowsTheClip() {
     // It holds the clip's pixels and the reach, and at most the window's margin and grid beyond.
     CHECK_LESS_EQUAL(window.pixelMinY, -30.0);
     CHECK_GREATER_EQUAL(window.pixelMinY + window.pixelHeight, 1830.0);
-    CHECK_LESS_EQUAL(window.pixelHeight, 1860 + 2 * (kContentWindowMargin + kContentWindowGranularity));
+    CHECK_LESS_EQUAL(window.pixelHeight, 1800 + 2 * (kContentWindowMargin + kContentWindowGranularity));
+    // A reach longer than the margin takes its place.
+    const RasterRect far = windowedRasterRect(whole, {0, 0, 100, 600}, 300, 3, 16384);
+    CHECK_LESS_EQUAL(far.pixelMinY, -900.0);
+    CHECK_GREATER_EQUAL(far.pixelMinY + far.pixelHeight, 2700.0);
+    CHECK_LESS_EQUAL(far.pixelHeight, 1800 + 2 * (900 + kContentWindowGranularity));
     CHECK_EQUAL(window.pixelWidth, whole.pixelWidth);
     CHECK_EQUAL(window.cropX, 0.0);
     // A group the window covers keeps its whole rect.

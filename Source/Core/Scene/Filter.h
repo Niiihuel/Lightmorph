@@ -33,6 +33,9 @@ public:
     /// no distance or extent in layer points: the filter is then exact on any pixel grid, so a
     /// backdrop running it keeps the target's grid under an axis-aligned scale.
     virtual bool evaluatesPerPixel() const { return false; }
+    /// Whether each pixel of the output reads the sources only where it lies, wherever it reads the input. The
+    /// renderer then draws only the part of them under the pixels that it needs of the output; otherwise all of them.
+    virtual bool readsSourcesInPlace() const { return evaluatesPerPixel(); }
     /// Whether the filter is exact on a raster in the target's pixel grid under an axis-aligned
     /// scale, converting its distances in layer points to pixels along each axis by the context
     /// mapping's scale: every per-pixel filter, and the filters

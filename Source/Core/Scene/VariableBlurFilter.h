@@ -38,6 +38,7 @@ public:
     bool readsTargetPixelGrid() const override {
         return true;
     }
+    bool readsSourcesInPlace() const override { return true; }
     double radius() const { return radius_; }
     /// Negative values count as zero; a non-finite value is rejected.
     bool setRadius(double value);

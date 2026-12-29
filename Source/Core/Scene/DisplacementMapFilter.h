@@ -36,6 +36,7 @@ public:
     /// The input sampled anywhere transparent gives a transparent result.
     bool generatesPixelsWithoutInput() const override { return false; }
     bool carriesAxisScale() const override { return true; }
+    bool readsSourcesInPlace() const override { return true; }
 private:
     /// How far from its position a point can read: the map's values lie between -1 and 1.
     double reach() const;

@@ -13,6 +13,7 @@
 #include "Rendering/RenderContentGeometry.h"
 #include "Rendering/RectGeometry.h"
 #include "Rendering/SDFState.h"
+#include "Rendering/VariableBlurRender.h"
 #include "Scene/OpacityPairFilter.h"
 #include "Scene/Filter.h"
 #include "Scene/GradientLayer.h"
@@ -1652,8 +1653,14 @@ double maximumScale(const ProjectionMatrix &transform) {
 /// How far, in the layer's points, a change in what the layer draws can move the pixels its filters
 /// and shadow produce: the filter chain's reach and the shadow's offset and blur margin
 /// (`layerShadowBounds`).
-double drawnSpread(const Layer &layer) {
+double drawnSpread(const Layer &layer, double renderScale) {
     double spread = layer.filters().empty() ? 0 : chainReach(layer);
+    for (const auto &filter : layer.filters()) {
+        // Its output does not grow (`chainReach`), but a change moves the pixels around it that the layer has.
+        if (const auto *variable = dynamic_cast<const VariableBlurFilter *>(filter.get())) {
+            spread += variableBlurReach(*variable, 1 / renderScale);
+        }
+    }
     if (layer.shadowOpacity() > 0) {
         const auto offset = layer.shadowOffset();
         spread += std::max(std::abs(offset.x), std::abs(offset.y)) + 3.0 * layer.shadowRadius();
@@ -1873,7 +1880,7 @@ void SceneSnapshot::updateFrameBounds(NodeID node, Point rootOrigin, double rend
         frameTransforms_[node] = multiply(frameTransforms_[parent], sublayerProjection(node));
         spread = sublayerSpreads_[parent];
     }
-    sublayerSpreads_[node] = spread + drawnSpread(*layers_[node]) * maximumScale(frameTransforms_[node]);
+    sublayerSpreads_[node] = spread + drawnSpread(*layers_[node], renderScale) * maximumScale(frameTransforms_[node]);
     meshedAncestors_[node] = noNode;
     if (parent != noNode && meshedAncestors_[parent] != noNode) {
         // Inside a meshed group a change reaches the whole frame of the mesh (`MeshTransform::applyRect`
@@ -2122,9 +2129,10 @@ void SceneSnapshot::damageChangedNodes(const std::vector<uint8_t> &changes, cons
         }
     }
     // A filter that reads another layer (a glass shape, a highlight's source)
-    // redraws its consumer wherever the source changed.
+    // redraws its consumer wherever the source changed. A map or a mask is read as drawn, with its sublayers.
     for (const auto &source : filterSources_) {
-        if (source.source && changedLayers.contains(source.source.get())) {
+        if (source.source && (changedLayers.contains(source.source.get()) ||
+                                 (source.filter->readsSourcesInPlace() && changedSubtrees.contains(source.source.get())))) {
             damageNode(source.consumerNode);
         }
     }
