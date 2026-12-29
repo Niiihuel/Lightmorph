@@ -514,8 +514,15 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
             }
         }
         if (damageSurface) {
-            for (const PixelBounds &rect : drawClip_->rects()) {
-                backend.copyFrameRegion(damageSurface, {rect.x - surfaceBox.x, rect.y - surfaceBox.y}, retainedTarget, rect);
+            // While a window changes size, the scene can end past the target: a copy that does not fit is left out
+            // whole (`isValidBlitStep`).
+            const auto &held = retainedTarget->description();
+            const PixelBounds inside{0, 0, int32_t(held.allocatedWidth), int32_t(held.allocatedHeight)};
+            for (const PixelBounds &damage : drawClip_->rects()) {
+                const PixelBounds rect = intersectedPixelBounds(damage, inside);
+                if (!isEmptyPixelBounds(rect)) {
+                    backend.copyFrameRegion(damageSurface, {rect.x - surfaceBox.x, rect.y - surfaceBox.y}, retainedTarget, rect);
+                }
             }
             backend.releaseFrameSurface(damageSurface);
         }

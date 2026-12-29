@@ -10,9 +10,10 @@
 
 namespace lightmorph::rendering {
 
-/// True upward rounding of a pixel extent computed in double. No epsilon.
-inline double pixelCeil(double value) {
-    return std::ceil(value);
+/// The pixels of a frame `length` points long. A host divides its pixels by the scale, and the product can come back
+/// a hair above them (3120 at 2.625): that is no pixel more.
+inline double framePixels(double length, double scale) {
+    return std::ceil(length * scale - 1e-6);
 }
 
 struct RasterRect {

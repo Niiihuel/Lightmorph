@@ -10,6 +10,7 @@
 #include "Rendering/SceneCommit.h"
 #include "Rendering/LayerGeometry.h"
 #include "Rendering/MeshDraw.h"
+#include "Rendering/RasterGeometry.h"
 #include "Rendering/RenderContentGeometry.h"
 #include "Rendering/RectGeometry.h"
 #include "Rendering/SDFState.h"
@@ -1855,8 +1856,8 @@ void SceneSnapshot::updateFrameBounds(const Layer &root, double renderScale, con
     const PixelBounds previousExtent = std::exchange(frameExtent_, {
         0,
         0,
-        (int32_t)std::ceil(rootBounds.size.width * renderScale),
-        (int32_t)std::ceil(rootBounds.size.height * renderScale)
+        (int32_t)framePixels(rootBounds.size.width, renderScale),
+        (int32_t)framePixels(rootBounds.size.height, renderScale)
     });
     const size_t count = layers_.size();
     if (previousExtent != frameExtent_ || sublayerSpreads_.size() != count) {

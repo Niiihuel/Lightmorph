@@ -55,6 +55,9 @@ bool severalImages = false;
 bool minified = false;
 /// Whether some layers show a photo, drawn from a raster of about the size it shows at.
 bool photos = false;
+/// How far past its window the scene ends: a part of a pixel while the window changes size, or what is left of
+/// dividing the window's pixels by an odd scale.
+double overflow = 0;
 /// Whether gradients draw their dither.
 bool dithered = true;
 
@@ -178,7 +181,8 @@ class Scene {
 public:
     Scene() {
         root = std::make_shared<Layer>();
-        root->setFrame(Rect(0, 0, kSize, kSize));
+        const double size = kSize + overflow;
+        root->setFrame(Rect(0, 0, size, size));
         root->setBackgroundColor({1, 1, 1, 1});
     }
 
@@ -795,7 +799,9 @@ int main(int argc, char **argv) {
     for (const unsigned seed : seeds) {
         const auto steps = stepsForSeed(seed);
         turned = seed % 3 == 0;
-        severalImages = seed % 3 == 1;
+        overflow = seed % 10 == 3 ? 0.25 : seed % 10 == 9 ? 1e-9 : 0;
+        // shortcut: drawn in one pass, a blur at the edge reads the row past the window; until it is resized, a frame or two.
+        severalImages = seed % 3 == 1 && overflow < 0.25;
         minified = seed % 4 == 2;
         photos = seed >= firstWithPhotos;
         dithered = true;

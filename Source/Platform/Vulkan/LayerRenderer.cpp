@@ -3308,8 +3308,8 @@ bool LayerRenderer::drawFrame() {
     context.mapping = ContextMapping::translation({-bounds.origin.x, -bounds.origin.y});
     context.targetSize = bounds.size;
     context.drawablePixelSize = {
-        pixelCeil(bounds.size.width * scale),
-        pixelCeil(bounds.size.height * scale),
+        framePixels(bounds.size.width, scale),
+        framePixels(bounds.size.height, scale),
     };
     context.clipRect = Rect(0, 0, bounds.size.width, bounds.size.height);
     context.targetBounds = Rect(0, 0, bounds.size.width, bounds.size.height);
