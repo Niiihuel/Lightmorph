@@ -24,6 +24,8 @@ All Objective-C/Swift and C++ layer mutations happen on the owning main thread. 
 
 Custom contents or filters that cannot produce an immutable snapshot stay confined to main-thread rendering.
 
+An image's source is rasterized by the thread that renders, when a frame first draws it. A source that only its own thread may rasterize (`ImageSource::rasterizesOnOwningThread`) is rasterized whole into the commit instead, in sight or not: that time belongs to the main thread, its pixels stay in memory, and an image too large for one raster is not drawn. Morphglass's text draws on any thread for this reason.
+
 ## Frame Construction and Scheduling
 
 Each frame moves through four stages owned by `LightmorphCore`:

@@ -22,8 +22,9 @@ public:
     virtual bool rasterizeRegion(Rect region, std::vector<uint8_t> &pixels) const;
     /// Whether rasterization must run on the thread that created the source. A commit for a render
     /// thread rasterizes such a source on the owning thread when it copies the content, and only the
-    /// pixels cross threads. Every other source is rasterized on
-    /// whichever thread renders.
+    /// pixels cross threads: whole, shown or not, kept in memory with the content, and not at all when
+    /// the source cannot make them in one raster. Every other source is rasterized on whichever thread
+    /// renders, once it is drawn and by regions when it is large, so prefer that.
     virtual bool rasterizesOnOwningThread() const { return false; }
     /// Whether every pixel the source rasterizes can be opaque: true for a decoded image without an
     /// alpha channel, derived from its format, never from a hint. A renderer still checks the
