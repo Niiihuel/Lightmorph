@@ -706,7 +706,7 @@ int main(int argc, char **argv) {
     }
     if (argc == 1) {
         // Seeds that failed once.
-        seeds.insert(seeds.end(), {704, 1050, 1122, 3738});
+        seeds.insert(seeds.end(), {704, 1028, 1050, 1122, 1452, 2260, 3738, 5236, 11092});
     }
     for (const unsigned seed : seeds) {
         const auto steps = stepsForSeed(seed);

@@ -145,13 +145,9 @@ DamageRegion FrameBuilder::damageSurfaceClip(const DamageRegion &copyClip, const
                 surfaceClip.add(grow(rect));
             }
             for (const auto &item : group.items) {
-                const PixelBounds read = grow(item.deviceRegion);
-                surfaceClip.add(read);
-                if (intersectedPixelBounds(read, extent) == read) {
-                    continue;
-                }
-                // The frame's edge cuts a turned group at a slant: how far along the group its raster reaches,
-                // and with it the capture, depends on where all of the group meets that edge.
+                surfaceClip.add(grow(item.deviceRegion));
+                // A turned group's capture starts where the surface's edge cuts all of the group, and its blurs count
+                // their pixels from there: only the frame's edge may cut it.
                 for (NodeID above = item.node; above != noNode; above = scene_.parentNode(above)) {
                     if (scene_.composition().nodes[above].projected) {
                         surfaceClip.add(grow(scene_.frameBounds(above)));
