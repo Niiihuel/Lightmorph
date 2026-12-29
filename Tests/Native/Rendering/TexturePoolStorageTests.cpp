@@ -157,6 +157,28 @@ void budgetAndBestFit() {
     (void)held;
 }
 
+/// A size that an animation leaves behind makes room for the next one where dropping it gives its memory back at once;
+/// what this frame has used stays, and a frame that finds all it asks for drops nothing.
+void outgrownSizesMakeRoom() {
+    for (const bool reclaims : {false, true}) {
+        Storage storage;
+        storage.setRetainsEvictedUntilEndFrame(!reclaims);
+        const auto draw = [&](size_t side) {
+            const auto first = storage.acquire({side, side, 1, 1}, allocate, bytes);
+            const auto second = storage.acquire({side, side, 1, 1}, allocate, bytes);
+            storage.release({side, side, 1, 1}, first);
+            storage.release({side, side, 1, 1}, second);
+            const size_t held = storage.count();
+            storage.endFrame();
+            return held;
+        };
+        CHECK(draw(1024) == 2);
+        CHECK(draw(1024) == 2);
+        CHECK(draw(2048) == (reclaims ? 2 : 4));
+        CHECK(draw(2048) == (reclaims ? 2 : 4));
+    }
+}
+
 /// An entry released earlier in the frame is what a later pass of the same frame reuses: an
 /// acquire that must make room evicts older frames' entries, never this frame's, and a later
 /// request of that size gets the same entry back.
@@ -264,6 +286,7 @@ int main() {
          {"budgetAndBestFit", budgetAndBestFit},
          {"boundedIdleReserve", boundedIdleReserve},
          {"lruEvictionOrder", lruEvictionOrder},
+         {"outgrownSizesMakeRoom", outgrownSizesMakeRoom},
          {"midFrameReleaseSurvivesAcquireEviction", midFrameReleaseSurvivesAcquireEviction},
          {"tieredBucketingAndExpandedBestFit", tieredBucketingAndExpandedBestFit},
          {"mipmappedRequestsThatFillAPart", mipmappedRequestsThatFillAPart}}

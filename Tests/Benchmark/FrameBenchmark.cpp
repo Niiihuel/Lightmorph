@@ -256,7 +256,7 @@ std::function<void(int)> scrollGradients(Window &window, double height, bool beh
 }
 
 /// A frame of a video: every pixel is another one each time.
-class VideoPictureSource final : public ImageSource {
+class VideoPictureSource : public ImageSource {
 public:
     VideoPictureSource(size_t width, size_t height, uint8_t shade) : width_(width), height_(height), shade_(shade) {}
     Size pixelSize() const override { return {static_cast<double>(width_), static_cast<double>(height_)}; }
@@ -273,6 +273,13 @@ private:
     size_t width_;
     size_t height_;
     uint8_t shade_;
+};
+
+/// A photo as an application's are: drawn small, it takes the pixels that show (`ImageSource::drawsHalved`).
+class PhotoSource final : public VideoPictureSource {
+public:
+    using VideoPictureSource::VideoPictureSource;
+    bool drawsHalved() const override { return true; }
 };
 
 /// The memory of the graphics card, or the part of the system's that it takes, that this process holds now; 0 where the
@@ -328,7 +335,7 @@ void measurePhone(const std::shared_ptr<vulkan::Device> &device, int frames) {
         picture->setCornerRadius(24);
         picture->setClipToBounds(true);
         picture->setContent(std::make_shared<ImageContent>(
-            std::make_shared<VideoPictureSource>(1024, 1024, static_cast<uint8_t>(index * 4))));
+            std::make_shared<PhotoSource>(1024, 1024, static_cast<uint8_t>(index * 4))));
         row->addSublayer(picture);
         row->addSublayer(box(Rect(184, 40, 700, 36), {0.2, 0.2, 0.2, 1}));
         row->addSublayer(box(Rect(184, 104, 420, 28), {0.6, 0.6, 0.6, 1}));
@@ -380,7 +387,7 @@ void measurePhone(const std::shared_ptr<vulkan::Device> &device, int frames) {
 
 std::shared_ptr<Layer> cover(Rect frame, size_t pixels, uint8_t shade) {
     auto layer = box(frame, {0, 0, 0, 1});
-    layer->setContent(std::make_shared<ImageContent>(std::make_shared<VideoPictureSource>(pixels, pixels, shade)));
+    layer->setContent(std::make_shared<ImageContent>(std::make_shared<PhotoSource>(pixels, pixels, shade)));
     return layer;
 }
 

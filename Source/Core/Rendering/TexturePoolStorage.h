@@ -176,14 +176,10 @@ public:
             }
             return best->resource;
         }
-        // When the backend manages GPU lifetimes in the resource destructor, drop aged-out free
-        // entries outside the working-set window before allocating so their backing slabs can be
-        // reused immediately by `allocate(key)`.
-        if (byteBudget_ && !retainsEvictedUntilEndFrame_) {
-            const uint64_t estimatedBytes = requested * 4;
-            if (residentBytes_ + estimatedBytes > trimTargetBytes()) {
-                evictFree(residentBytes_ + estimatedBytes - trimTargetBytes(), true);
-            }
+        // The memory of what is dropped here serves this very allocation, so a size that an animation leaves
+        // behind makes room for the next one. A frame that finds all it asks for drops nothing.
+        if (!retainsEvictedUntilEndFrame_ && requested >= kLargeTexels) {
+            evictFree(requested * 4, 1);
         }
         Resource resource = allocate(key);
         if (!resource) {
@@ -205,7 +201,7 @@ public:
         // A frame that needs more than the budget keeps allocating and reports the excess;
         // frame end trims back to the working set.
         if (byteBudget_ && residentBytes_ > trimTargetBytes()) {
-            evictFree(residentBytes_ - trimTargetBytes(), true);
+            evictFree(residentBytes_ - trimTargetBytes(), recentPeaks_.size());
         }
         if (byteBudget_ && residentBytes_ > byteBudget_) {
             overrunBytes_ = std::max(overrunBytes_, residentBytes_ - byteBudget_);
@@ -289,6 +285,8 @@ public:
     /// Frames a free entry survives unused before eviction (a surface unused for three subsequent
     /// frames is released at the end of the third). The working-set window covers the same frames.
     static constexpr size_t kFreeLifetimeFrames = 4;
+    /// From this size on, a texture that no pass of the frame has used makes room for another.
+    static constexpr uint64_t kLargeTexels = 1024 * 1024;
 
     /// Returns every resource, evicts entries no frame used within `kFreeLifetimeFrames`, then
     /// evicts least recently used entries until the idle pool fits the budget. An optional byte reserve
@@ -436,9 +434,8 @@ private:
         }
     }
     /// Drops free entries, least recently used first, until `bytes` have been freed or none are
-    /// free. Never touches checked-out entries, nor entries used within the working-set window
-    /// when `protectRecentFrames` is set.
-    void evictFree(uint64_t bytes, bool protectRecentFrames = false) {
+    /// free. Never touches checked-out entries, nor those that the last `protectedFrames` frames used, this one included.
+    void evictFree(uint64_t bytes, size_t protectedFrames = 0) {
         uint64_t freed = 0;
         while (freed < bytes) {
             std::vector<Entry> *entries = nullptr;
@@ -447,7 +444,7 @@ private:
             for (auto &pair : pool_) {
                 for (size_t i = 0; i < pair.second.size(); ++i) {
                     const auto &entry = pair.second[i];
-                    if (entry.inUse || (protectRecentFrames && entry.lastUsedFrame + recentPeaks_.size() > currentFrame_)) {
+                    if (entry.inUse || entry.lastUsedFrame + protectedFrames > currentFrame_) {
                         continue;
                     }
                     if (!entries || entry.lastUsedFrame < oldest) {

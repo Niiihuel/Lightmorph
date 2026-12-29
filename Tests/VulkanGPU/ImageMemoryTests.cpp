@@ -399,13 +399,15 @@ void testAFrameThatLackedAnImageIsDrawnAgain() {
         scene.show(step);
         require(host.renderer.renderIfNeeded(), "the frame was not drawn");
     }
-    // What the renderer keeps is enough for the next frame, but only once it lets all of it go.
-    limit = given().first;
+    // What the renderer keeps and a little more is enough for the next frame, but only once it lets all of it go.
+    limit = given().first + 4 * kMegabyte;
+    refusals = 0;
     scene.show(3);
     for (int attempt = 0; attempt < 3 && host.renderer.needsRedraw(); ++attempt) {
         CHECK(host.renderer.renderIfNeeded());
     }
     limit = kNoLimit;
+    CHECK(refusals > 0);
     CHECK(host.picture() == expected[3]);
 }
 
