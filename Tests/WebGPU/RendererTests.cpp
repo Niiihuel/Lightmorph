@@ -18,6 +18,7 @@
 #include "Scene/PortalLayer.h"
 #include "Scene/ColorBrightnessFilter.h"
 #include "Scene/ColorMatrixFilter.h"
+#include "Scene/DisplacementMapFilter.h"
 #include "Scene/ImageContent.h"
 #include "Scene/SDFElementLayer.h"
 #include "Scene/VariableBlurFilter.h"
@@ -945,6 +946,52 @@ void testBackdropBlurSoftensTheEdge() {
     CHECK(near(contents, 31, 2, {0, 0, 255, 255}));
     CHECK(near(contents, 32, 2, {255, 255, 255, 255}));
     CHECK_EQUAL(fixture.renderer.frameEncoder().usageDefectCount(), 0u);
+    requireNoDeviceErrors(errors);
+}
+
+/// What filters read of a map larger than the window is cut to what shows, in both windows: the middle of the larger one
+/// is the smaller one's picture.
+void testFilterSourcesAreCutToWhatShows() {
+    const uint64_t errors = sharedDevice().errorCount();
+    for (const bool bends : {false, true}) {
+        const auto render = [bends](uint32_t size, double origin) {
+            Fixture fixture(size, size);
+            auto map = std::make_shared<GradientLayer>();
+            map->setFrame(Rect(origin, origin, 2400, 2400));
+            map->setColors({{1, 0, 0, 0}, {0, 1, 0, 1}, {1, 0, 1, 0.2f}});
+            map->setCompositesInParent(false);
+            fixture.root->addSublayer(map);
+            auto striped = Fixture::layer(Rect(origin, origin, 2400, 2400), Color{0.9f, 0.8f, 0.1f, 1});
+            for (int x = 0; x < 2400; x += 40) {
+                striped->addSublayer(Fixture::layer(Rect(x, 0, 14, 2400), Color{0, 0, 1, 1}));
+            }
+            if (bends) {
+                auto displacement = std::make_shared<DisplacementMapFilter>();
+                displacement->setMap(map);
+                displacement->setAmount(12);
+                striped->setFilters({displacement});
+            } else {
+                auto blur = std::make_shared<VariableBlurFilter>();
+                blur->setMask(map);
+                blur->setRadius(5);
+                striped->setFilters({blur});
+            }
+            fixture.root->addSublayer(striped);
+            auto contents = fixture.render();
+            // Whole, the map alone has that many.
+            CHECK_LESS(fixture.renderer.frameMetrics().offscreenPixels, 2400u * 2400u);
+            return contents;
+        };
+        constexpr uint32_t around = 128;
+        const auto expected = render(64 + 2 * around, -900.0 + around);
+        const auto actual = render(64, -900);
+        for (uint32_t y = 0; y < 64; ++y) {
+            for (uint32_t x = 0; x < 64; ++x) {
+                const uint8_t *texel = expected.texel(x + around, y + around);
+                CHECK(near(actual, x, y, {texel[0], texel[1], texel[2], texel[3]}, 1));
+            }
+        }
+    }
     requireNoDeviceErrors(errors);
 }
 
@@ -2514,6 +2561,7 @@ int main() {
         {"ProjectedPortalVibrantCoveragePreservesEdges", testProjectedPortalVibrantCoveragePreservesEdges},
         {"BoundedBackdropAccumulatorsDrawInBounds", testBoundedBackdropAccumulatorsDrawInBounds},
         {"VariableBlurFollowsItsMask", testVariableBlurFollowsItsMask},
+        {"FilterSourcesAreCutToWhatShows", testFilterSourcesAreCutToWhatShows},
         {"ImageShadowBlursTheLayersAlpha", testImageShadowBlursTheLayersAlpha},
         {"GlassBackgroundDrawsInsideItsShape", testGlassBackgroundDrawsInsideItsShape},
         {"GlassForegroundDrawsInsideItsShape", testGlassForegroundDrawsInsideItsShape},

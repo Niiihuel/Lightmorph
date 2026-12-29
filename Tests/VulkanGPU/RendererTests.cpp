@@ -14,6 +14,7 @@
 #include "Scene/ChromaticAberrationFilter.h"
 #include "Scene/ColorBrightnessFilter.h"
 #include "Scene/ColorMatrixFilter.h"
+#include "Scene/DisplacementMapFilter.h"
 #include "Scene/GlassBackgroundFilter.h"
 #include "Scene/GlassForegroundFilter.h"
 #include "Scene/GradientLayer.h"
@@ -1130,6 +1131,200 @@ void testPicturesDoNotDependOnPooledTextures() {
     }
 }
 
+/// Checks that a window shows of `build`, far larger than it, what the middle of a larger window shows with the same
+/// place there: what a filter reads beyond the window's edges is drawn as if it had none. Backdrops read what is
+/// behind them, which ends at the window: `inset` leaves out the pixels that reach it. A displacement moves an edge by
+/// a part of a pixel when its map rounds to another value, which `tolerance` allows.
+void checkCutByEachSide(const char *name, const std::function<void(Layer &, Point)> &build, uint32_t inset = 0,
+    int tolerance = 1) {
+    constexpr uint32_t side = 96, around = 128;
+    constexpr double extent = 2400;
+    const auto render = [&](uint32_t size, Point origin, FrameMetrics *metrics) {
+        Fixture fixture(size, size);
+        const uint64_t baseline = fixture.device->validationIssueCount();
+        fixture.root->setBackgroundColor({1, 1, 1, 1});
+        build(*fixture.root, origin);
+        auto contents = fixture.render();
+        if (metrics) {
+            *metrics = fixture.renderer.frameMetrics();
+        }
+        requireNoValidationIssues(baseline);
+        return contents;
+    };
+    // The window lies over the start, the middle and the end of the scene on each axis, not on whole steps of it.
+    for (const double left : {33.0, -1137.0, 63 - extent}) {
+        for (const double top : {33.0, -1201.0, 63 - extent}) {
+            FrameMetrics metrics;
+            const auto actual = render(side, {left, top}, &metrics);
+            const auto expected = render(side + 2 * around, {left + around, top + around}, nullptr);
+            for (uint32_t y = inset; y < side - inset; ++y) {
+                for (uint32_t x = inset; x < side - inset; ++x) {
+                    const auto rgba = expected.rgba(x + around, y + around);
+                    if (!nearRGBA(actual, x, y, {rgba[0], rgba[1], rgba[2], rgba[3]}, tolerance)) {
+                        std::fprintf(stderr, "%s at %g, %g\n", name, left, top);
+                        CHECK(false);
+                        return;
+                    }
+                }
+            }
+            // Neither the layer nor what its filters read is drawn whole: at most the window and a cached raster's
+            // margin.
+            CHECK_LESS_EQUAL(metrics.offscreenPixels, metrics.offscreenGroups * 2048 * 2048);
+        }
+    }
+}
+
+void testFilterSourcesAreCutToWhatShows() {
+    constexpr double extent = 2400;
+    const auto stripes = [](Layer &layer) {
+        for (int index = 0; index * 60 < extent; ++index) {
+            const Color color{index % 3 / 2.0f, 0.2f, index % 2 * 1.0f, 1};
+            layer.addSublayer(Fixture::layer(Rect(index * 60, 0, 23, extent), color));
+            layer.addSublayer(Fixture::layer(Rect(0, index * 60 + 7, extent, 9), Color{0, index % 4 / 3.0f, 0.5f, 1}));
+        }
+    };
+    const auto place = [](const std::shared_ptr<Layer> &layer, Point origin) {
+        layer->setFrame(Rect(origin.x, origin.y, extent, extent));
+        return layer;
+    };
+    const auto content = [&](Point origin) {
+        auto layer = place(std::make_shared<Layer>(), origin);
+        stripes(*layer);
+        return layer;
+    };
+    // Every pixel of it is another one, so that a map that is moved or cut is seen.
+    const auto map = [&](Point origin) {
+        auto layer = std::make_shared<GradientLayer>();
+        place(layer, origin);
+        layer->setColors({{1, 0, 0, 1}, {0, 1, 0, 0.2f}, {0.7f, 0.3f, 1, 1}});
+        layer->setStartPoint({0, 0});
+        layer->setEndPoint({1, 1});
+        layer->setCompositesInParent(false);
+        for (int index = 0; index * 90 < extent; ++index) {
+            layer->addSublayer(Fixture::layer(Rect(index * 90, index % 7 * 80, 31, extent), Color{0, 0.8f, 0, 0.5f}));
+        }
+        return layer;
+    };
+    const auto bend = [](const std::shared_ptr<Layer> &map, double amount = 20) {
+        auto filter = std::make_shared<DisplacementMapFilter>();
+        filter->setMap(map);
+        filter->setAmount(amount);
+        filter->setOffset({0.4, 0.3});
+        return filter;
+    };
+    const auto melt = [](const std::shared_ptr<Layer> &mask) {
+        auto filter = std::make_shared<VariableBlurFilter>();
+        filter->setRadius(5);
+        filter->setMask(mask);
+        return filter;
+    };
+    const auto blur = [](double radius) {
+        auto filter = std::make_shared<BlurFilter>();
+        filter->setRadius(radius);
+        return filter;
+    };
+    checkCutByEachSide("displacement", [&](Layer &root, Point origin) {
+        auto layer = content(origin);
+        const auto inside = map({0, 0});
+        layer->addSublayer(inside);
+        layer->setFilters({bend(inside)});
+        root.addSublayer(layer);
+    });
+    checkCutByEachSide("displacement by a map before its layer", [&](Layer &root, Point origin) {
+        const auto before = map(origin);
+        root.addSublayer(before);
+        auto layer = content(origin);
+        layer->setFilters({bend(before)});
+        root.addSublayer(layer);
+    });
+    checkCutByEachSide("displacement by a map after its layer", [&](Layer &root, Point origin) {
+        const auto after = map({origin.x + 40, origin.y - 30});
+        auto layer = content(origin);
+        layer->setFilters({bend(after)});
+        root.addSublayer(layer);
+        root.addSublayer(after);
+    });
+    checkCutByEachSide("variable blur", [&](Layer &root, Point origin) {
+        auto layer = content(origin);
+        const auto mask = map({0, 0});
+        layer->addSublayer(mask);
+        layer->setFilters({melt(mask)});
+        root.addSublayer(layer);
+    });
+    checkCutByEachSide("variable blur with a fill", [&](Layer &root, Point origin) {
+        auto layer = content(origin);
+        const auto mask = map({0, 0});
+        const auto fillMask = map({-50, 20});
+        layer->addSublayer(mask);
+        layer->addSublayer(fillMask);
+        const auto filter = melt(mask);
+        filter->setFillRadius(3);
+        filter->setFillNormalOpacity(0.5);
+        filter->setFillMask(fillMask);
+        layer->setFilters({filter});
+        root.addSublayer(layer);
+    });
+    checkCutByEachSide("blur, displacement and variable blur", [&](Layer &root, Point origin) {
+        auto layer = content(origin);
+        const auto shared = map({0, 0});
+        layer->addSublayer(shared);
+        layer->setFilters({blur(3), bend(shared), melt(shared)});
+        root.addSublayer(layer);
+    });
+    checkCutByEachSide("displacement by a map that is displaced and blurred", [&](Layer &root, Point origin) {
+        const auto first = map({0, 0});
+        const auto second = map({0, 0});
+        second->addSublayer(first);
+        second->setFilters({bend(first), blur(4)});
+        auto layer = content(origin);
+        layer->addSublayer(second);
+        layer->setFilters({bend(second, 4)});
+        root.addSublayer(layer);
+    }, 0, 4);
+    checkCutByEachSide("two layers with one map that shows too", [&](Layer &root, Point origin) {
+        const auto shared = map(origin);
+        shared->setCompositesInParent(true);
+        root.addSublayer(shared);
+        for (const double half : {0.0, 0.5}) {
+            auto layer = content(origin);
+            layer->setClipToBounds(true);
+            layer->setFrame(Rect(origin.x + half * extent, origin.y, extent * 0.4, extent));
+            layer->setFilters({bend(shared)});
+            root.addSublayer(layer);
+        }
+    });
+    checkCutByEachSide("displacement in an enlarged layer", [&](Layer &root, Point origin) {
+        auto layer = content({0, 0});
+        layer->setBounds(Rect(0, 0, extent / 1.25, extent / 1.25));
+        layer->setPosition({origin.x + extent / 2, origin.y + extent / 2});
+        layer->setTransform(Transform3D::scale(1.25, 1.25));
+        layer->setClipToBounds(true);
+        const auto inside = map({0, 0});
+        layer->addSublayer(inside);
+        layer->setFilters({bend(inside)});
+        root.addSublayer(layer);
+    });
+    checkCutByEachSide("backdrop with a variable blur", [&](Layer &root, Point origin) {
+        root.addSublayer(content(origin));
+        auto backdrop = std::make_shared<BackdropLayer>();
+        place(backdrop, origin);
+        const auto mask = map({0, 0});
+        backdrop->addSublayer(mask);
+        backdrop->setFilters({melt(mask)});
+        root.addSublayer(backdrop);
+    }, 32, 3);
+    checkCutByEachSide("half-scale backdrop with a displacement", [&](Layer &root, Point origin) {
+        root.addSublayer(content(origin));
+        auto backdrop = std::make_shared<BackdropLayer>();
+        place(backdrop, origin);
+        backdrop->setScale(0.5);
+        const auto inside = map({0, 0});
+        backdrop->addSublayer(inside);
+        backdrop->setFilters({bend(inside, 10)});
+        root.addSublayer(backdrop);
+    }, 32, 2);
+}
+
 void testBoundedBackdropAccumulatorsDrawInBounds() {
     {
         Fixture fixture(128, 128);
@@ -2210,6 +2405,7 @@ int main() {
         {"WidelyBlurredFieldKeepsItsEdges", testWidelyBlurredFieldKeepsItsEdges},
         {"SDFEffectsAreShadowedBlendedAndMasked", testSDFEffectsAreShadowedBlendedAndMasked},
         {"PicturesDoNotDependOnPooledTextures", testPicturesDoNotDependOnPooledTextures},
+        {"FilterSourcesAreCutToWhatShows", testFilterSourcesAreCutToWhatShows},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
         {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},
         {"MeshTransformAndBackdropMeshReferences", testMeshTransformAndBackdropMeshReferences},

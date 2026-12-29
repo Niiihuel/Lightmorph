@@ -1095,8 +1095,15 @@ public:
     /// the context's mapping for a raster in the layer's space, not at all otherwise.
     ContextMapping rasterMapping(const RenderContext &context) const;
 
+    /// Whether a layer output is of `instance`.
+    bool isLayerOutput(size_t instance) const;
+
     /// Whether no target but `instance`'s own reads its result: not a source, and no layer output's.
     bool resultIsReadOnlyInPlace(size_t instance) const;
+
+    /// Where the filters of `node`, in its parent's `context`, draw and so read their sources, in the drawable's
+    /// points (`RenderContext::targetMapping`); nothing where that is not known.
+    std::optional<Rect> filteredRegion(size_t node, const RenderContext &context) const;
 
     /// Whether `context`'s layer is a backdrop that captures and filters only around what `context`
     /// shows: a color backdrop (not a field) whose result only this target reads and below which no
@@ -1108,7 +1115,8 @@ public:
     /// `boundingBox`, in `target`: the box rounded outward on the raster space's grid, or a window of
     /// it for a group only `target` reads (a field: what its readers request; a color group: what the
     /// target shows grown by the chain's region of interest; a windowed backdrop: grown by its
-    /// reach), with a glass backdrop's origin on even pixels (`alignedToEvenPixels`).
+    /// reach) and for a filter source (`sourceRegions_`), with a glass backdrop's origin on even pixels
+    /// (`alignedToEvenPixels`).
     RasterRect offscreenRaster(const std::shared_ptr<Layer> &layer, const Rect &boundingBox, const RenderContext &target) const;
 
     /// The mapping of `child`'s layer space under its superlayer's `mapping`: a replay root at the
@@ -1709,6 +1717,9 @@ private:
     std::vector<ContentList> results_;
     std::vector<std::shared_ptr<RenderContent>> cachedRasters_;
     std::vector<std::shared_ptr<RenderContent>> cachedProjectionBases_;
+    /// What this frame reads of each filter source, in the drawable's points; nothing for a node that is none, and
+    /// where it is not known: such a source is drawn whole, as is one that takes little of the raster cache.
+    std::vector<std::optional<Rect>> sourceRegions_;
     std::unordered_set<std::shared_ptr<Layer>> unsupportedLayers_;
     bool compositeVariantsEnabled_ = true;
     uint64_t dependencyBuildsReported_ = 0;

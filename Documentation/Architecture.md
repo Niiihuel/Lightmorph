@@ -32,6 +32,12 @@ Each frame moves through four stages owned by `LightmorphCore`:
 3. **Pass recording (`FrameRecorder`)**: Walks the scene in painter's order, recording composite draws, rounded-corner masks, 3D planar projections, mesh transforms, backdrop captures, filter chains (separable Gaussian and variable blurs, color matrices, vibrancy, alpha thresholds, displacement, glass refraction/dispersion), SDF evaluation, and shadows into a backend-neutral `FrameDescription`.
 4. **Scheduling (`FrameSchedule`)**: Resolves resource lifetimes, read/write dependencies, pass ordering, and per-pass resource transitions (such as Vulkan image layout/access barriers or WebGPU usage transitions) before presenting the final frame target.
 
+## Offscreen Surfaces
+
+A group that is drawn offscreen takes a texture for the part of it that can reach the window, not for the whole layer (`FrameBuilder::offscreenRaster`): what its target shows, and as far around it as its filters read. A layer that filters read, such as a displacement map or the mask of a variable blur, is cut to where its readers draw, so it is decided after them even where it comes before them in the tree. One that takes less than half of the raster cache stays whole, since it is then drawn once and not at every step of a scroll. A cut texture keeps the pixel grid of the whole one, and starts and ends on steps of it, so that coordinates, dither and texture sizes stay while a layer scrolls.
+
+Drawn whole are what a `LayerOutput` publishes, a group that holds a backdrop, a projected or meshed layer, and the sources of a filter that does not promise to read them in place (`Filter::readsSourcesInPlace`).
+
 ## Damage and Retention
 
 When a backend supplies a retained frame target, `FrameBuilder` tracks dirty regions across frames and restricts redraws to the damaged area expanded by filter/backdrop reach. Backdrop groups similarly retain their captured and filtered buffers across frames when nothing beneath them changed.

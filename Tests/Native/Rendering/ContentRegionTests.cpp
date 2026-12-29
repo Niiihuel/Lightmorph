@@ -329,6 +329,33 @@ void exactWindowHoldsOnlyTheNeededPixels() {
     CHECK_EQUAL(same.cropX, 0.0);
 }
 
+// A stepped window ends on steps of the whole raster, so a small move keeps its size and its place in the raster.
+void steppedWindowKeepsItsStepsWhileItMoves() {
+    const auto windowAt = [](double y, double maxDimension = 16384) {
+        const RasterRect whole = rasterRectForRect({-300, y, 2000, 5000}, 1, std::numeric_limits<double>::infinity());
+        return windowedRasterRect(whole, {0, 0, 800, 600}, 10, 1, maxDimension, RasterWindow::stepped);
+    };
+    const RasterRect window = windowAt(-1000);
+    CHECK(window.valid);
+    // It needs 290 to 1110 across and 990 to 1610 down.
+    CHECK_EQUAL(window.cropX, 256.0);
+    CHECK_EQUAL(window.pixelWidth, 1280.0 - 256);
+    CHECK_EQUAL(window.cropY, 768.0);
+    CHECK_EQUAL(window.pixelHeight, 1792.0 - 768);
+    CHECK_EQUAL(window.pixelMinY, -1000.0 + 768);
+    const RasterRect moved = windowAt(-1020);
+    CHECK_EQUAL(moved.cropY, window.cropY);
+    CHECK_EQUAL(moved.pixelHeight, window.pixelHeight);
+    // It ends with the raster.
+    const RasterRect last = windowAt(-4800);
+    CHECK_EQUAL(last.cropY + last.pixelHeight, 5000.0);
+    // Where the steps do not fit the device, it still holds the needed pixels.
+    const RasterRect tight = windowAt(-1000, 850);
+    CHECK(tight.valid);
+    CHECK_EQUAL(tight.pixelWidth, 850.0);
+    CHECK(tight.cropX <= 290 && tight.cropX + tight.pixelWidth >= 1110);
+}
+
 void directRoundedClipPreservesRasterizedChildSupport() {
     lightmorph::Layer layer;
     layer.setBounds({0, 0, 180, 140});
@@ -529,5 +556,6 @@ int main() {
         {"fieldDomainCoversTheElements", fieldDomainCoversTheElements},
         {"windowedRasterFollowsTheClip", windowedRasterFollowsTheClip},
         {"exactWindowHoldsOnlyTheNeededPixels", exactWindowHoldsOnlyTheNeededPixels},
+        {"steppedWindowKeepsItsStepsWhileItMoves", steppedWindowKeepsItsStepsWhileItMoves},
     });
 }

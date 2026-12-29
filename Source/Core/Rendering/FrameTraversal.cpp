@@ -101,6 +101,7 @@ void FrameBuilder::clearTraversal() {
     results_.clear();
     cachedRasters_.clear();
     cachedProjectionBases_.clear();
+    sourceRegions_.clear();
     unsupportedLayers_.clear();
     sourceResults_.clear();
     vibrantCoverage_.clear();
@@ -255,6 +256,7 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
         size_t consumer = noNode;
     };
     std::vector<ConsumerEdge> consumerEdges;
+    std::vector<ConsumerEdge> filterEdges;
     consumerEdges.reserve(scene_.outputUses().size() + scene_.filterSources().size());
     for (const auto &use : scene_.outputUses()) {
         if (use.source < count) {
@@ -268,6 +270,7 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
         const auto source = scene_.resolveSource(binding.source, binding.consumerNode);
         if (source != noNode && source < count) {
             consumerEdges.push_back({source, binding.consumerNode});
+            filterEdges.push_back(consumerEdges.back());
         }
     }
     for (const NodeID node : scene_.fieldAndPortalNodes()) {
@@ -356,7 +359,73 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
     };
     std::vector<SharedOffscreenCandidate> sharedCandidates;
 
-    for (size_t node = 0; node < count; ++node) {
+    // A source is drawn where its readers read it, so its raster is decided after theirs: one that comes before a
+    // reader in the tree waits, with its subtree, for the rest.
+    struct Reader {
+        bool visited = false;
+        bool drawn = false;
+        std::optional<Rect> region;
+    };
+    std::unordered_map<size_t, Reader> readers;
+    for (const auto &edge : filterEdges) {
+        readers.try_emplace(edge.consumer);
+    }
+    const auto windowsSource = [&](size_t node) {
+        const auto &entry = compositionNodes[node];
+        return entry.hasConsumers && entry.route == RenderRoute::Offscreen && !entry.containsBackdrop &&
+            !entry.meshed && !entry.projected && !isLayerOutput(node);
+    };
+    const auto readRegion = [&](size_t node, const RenderContext &context) -> std::optional<Rect> {
+        std::optional<Rect> region;
+        if (scene_.compositesInParent(node)) {
+            const auto visible = context.visibleBounds();
+            if (!visible) {
+                return std::nullopt;
+            }
+            region = context.targetMapping.apply(*visible);
+        }
+        for (const auto &edge : filterEdges) {
+            if (edge.source != node) {
+                continue;
+            }
+            const auto &reader = readers.at(edge.consumer);
+            if (reader.visited && !reader.drawn) {
+                continue;
+            }
+            if (!reader.region) {
+                return std::nullopt;
+            }
+            region = region ? unionRects(*region, *reader.region) : *reader.region;
+        }
+        return region;
+    };
+    const auto awaitsReader = [&](size_t node) {
+        return !filterEdges.empty() && windowsSource(node) && std::ranges::any_of(filterEdges, [&](const auto &edge) {
+            return edge.source == node && !readers.at(edge.consumer).visited;
+        });
+    };
+    sourceRegions_.assign(filterEdges.empty() ? 0 : count, std::nullopt);
+    std::vector<size_t> waiting;
+    size_t end = count;
+    for (size_t node = 0;; ++node) {
+        if (node >= end) {
+            if (waiting.empty()) {
+                break;
+            }
+            // The last to be drawn: what is left may be read by it.
+            const auto next = std::ranges::max_element(waiting, {}, [&](size_t source) { return execRank[source]; });
+            node = *next;
+            waiting.erase(next);
+            end = scene_.subtreeEnd(node);
+        } else if (awaitsReader(node)) {
+            waiting.push_back(node);
+            node = scene_.subtreeEnd(node) - 1;
+            continue;
+        }
+        const auto reader = readers.find(node);
+        if (reader != readers.end()) {
+            reader->second.visited = true;
+        }
         const auto &layer = scene_.layers()[node];
         std::shared_ptr<RenderContext> context = contexts_[node];
         if (!context || isUnsupported(layer)) {
@@ -374,6 +443,13 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
             local->mapping = {};
             local->clipRect.reset();
             local->targetBounds.reset();
+        }
+        if (!filterEdges.empty() && windowsSource(node)) {
+            sourceRegions_[node] = readRegion(node, *local);
+        }
+        if (reader != readers.end()) {
+            reader->second.drawn = true;
+            reader->second.region = filteredRegion(node, *local);
         }
         if (auto cached = reuseRaster(node, *local)) {
             if (composition.projected) {

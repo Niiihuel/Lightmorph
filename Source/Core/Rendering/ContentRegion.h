@@ -147,6 +147,10 @@ enum class RasterWindow : uint8_t {
     /// The needed pixels alone, for a backdrop's raster: it is captured and filtered again
     /// whenever it is drawn, so the content window's margin would only enlarge the request.
     exact,
+    /// The content window without its margin: for a filter source, drawn again when its readers are, and for a group
+    /// too large to be cached. A scroll then asks the pool for few different sizes, and a gradient's dither tile
+    /// (`kGradientNoiseWidth`) falls on the same pixels as in the whole raster.
+    stepped,
 };
 
 /// The part of an offscreen group's whole raster `whole` (its bounding box's pixel rect) that

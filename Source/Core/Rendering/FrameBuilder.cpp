@@ -288,16 +288,40 @@ ContextMapping FrameBuilder::rasterMapping(const RenderContext &context) const {
     return rastersInLayerSpace(context) ? context.mapping : ContextMapping{};
 }
 
+bool FrameBuilder::isLayerOutput(size_t instance) const {
+    return std::ranges::any_of(scene_.outputUses(), [&](const auto &use) { return use.source == instance; });
+}
+
 bool FrameBuilder::resultIsReadOnlyInPlace(size_t instance) const {
-    if (scene_.composition().nodes[instance].hasConsumers) {
-        return false;
+    return !scene_.composition().nodes[instance].hasConsumers && !isLayerOutput(instance);
+}
+
+std::optional<Rect> FrameBuilder::filteredRegion(size_t node, const RenderContext &context) const {
+    const auto &layer = scene_.layers()[node];
+    const auto &composition = scene_.composition().nodes[node];
+    const auto *backdrop = dynamic_cast<const BackdropLayer *>(layer.get());
+    if (scene_.nodes()[node].drawsBackdropMesh ||
+        !(backdrop ? composition.route == RenderRoute::Backdrop : composition.route == RenderRoute::Offscreen) ||
+        !std::ranges::all_of(layer->filters(), [](const auto &filter) {
+            return filter->sourceLayers().empty() || filter->readsSourcesInPlace();
+        })) {
+        return std::nullopt;
     }
-    for (const auto &use : scene_.outputUses()) {
-        if (use.source == instance) {
-            return false;
-        }
+    const auto chain = offscreenContextForLayer(node, context);
+    if (!chain) {
+        return std::nullopt;
     }
-    return true;
+    // Its pixels read between those of a source where they are of another size; else see `offscreenRaster`.
+    double margin = kContentRegionSamplingMargin / chain->renderScale;
+    if (!backdrop && chain->targetMapping.isTranslation()) {
+        margin = 0;
+    } else if (backdrop) {
+        // Its chain runs over a capture around the raster, whose pixels may be larger than the target's.
+        margin = margin / std::clamp((double)backdrop->scale(), 0.01, 1.0) +
+            chainReach(*layer) * std::max(std::fabs(context.mapping.scaleX), std::fabs(context.mapping.scaleY));
+    }
+    const Rect target{0, 0, chain->targetSize.width, chain->targetSize.height};
+    return chain->targetMapping.apply(insetRect(target, -margin, -margin));
 }
 
 bool FrameBuilder::windowsBackdrop(const Layer &layer, const RenderContext &context) const {
@@ -335,8 +359,38 @@ RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, co
                 box = insetRect(box, -pixel, -pixel);
             }
         }
-        // Only a group whose result is drawn in this target and nowhere else holds a window: a source
-        // or an output is read beyond what this target shows, a field is sampled beyond it by its
+        const bool cacheEligible = rasterCacheEnabled_ &&
+            (!scene_.hasRasterCacheState(context.instance) || scene_.rasterCacheState(context.instance).eligible);
+        constexpr uint64_t cacheBudget = decltype(rasterCache_)::budget;
+        const auto bytes = [](const RasterRect &raster) {
+            return 4 * uint64_t{pooledTextureDimension((size_t)raster.pixelWidth)} *
+                pooledTextureDimension((size_t)raster.pixelHeight);
+        };
+        // The whole rect without the device limit (which takes an integer): only a window of it must fit it.
+        const RasterRect whole = rasterRectForRect(box, context.renderScale, std::numeric_limits<double>::infinity());
+        // A source that the cache holds with room for others is drawn once, whole; its window would be drawn again, in
+        // a texture of another size, at every step of a scroll.
+        if (target.instance < sourceRegions_.size() && sourceRegions_[target.instance] &&
+            !(cacheEligible && whole.valid && bytes(whole) <= cacheBudget / 2)) {
+            const Rect read = context.targetMapping.inverse(*sourceRegions_[target.instance]);
+            const double pixel = 1 / context.renderScale;
+            // Its readers read its very pixels where both grids agree, and between them elsewhere. A step holds many
+            // pixels, so an agreeing edge that rounding leaves a little outside must not take one more.
+            constexpr double tolerance = 1.0 / 1024;
+            const auto onGrid = [&](double edge) {
+                return std::fabs(edge / pixel - std::round(edge / pixel)) < tolerance;
+            };
+            const bool agrees = context.targetMapping.isTranslation() && onGrid(read.origin.x) &&
+                onGrid(read.origin.y) && onGrid(read.origin.x + read.size.width) &&
+                onGrid(read.origin.y + read.size.height);
+            const double inset = (agrees ? tolerance : -kContentRegionSamplingMargin) * pixel;
+            return windowedRasterRect(
+                whole, insetRect(read, inset, inset), chainRegionOfInterestOutset(*layer, pixel),
+                context.renderScale, maximumTextureDimension_, RasterWindow::stepped
+            );
+        }
+        // Only a group whose result is drawn in this target and nowhere else holds a window of what the
+        // target shows: an output is read beyond it, a field is sampled beyond it by its
         // effects, and a backdrop inside a color group reads the group around itself.
         const auto visible = context.visibleBounds();
         const bool colorGroup =
@@ -349,26 +403,28 @@ RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, co
                     reach = std::max(reach, chainReach(*use.consumer));
                 }
             }
-            const RasterRect whole = rasterRectForRect(box, context.renderScale, std::numeric_limits<double>::infinity());
             return windowedRasterRect(whole, *visible, reach, context.renderScale, maximumTextureDimension_, RasterWindow::exact);
         }
         if (!(colorGroup || backdrop) || !visible) {
             return rasterRectForRect(box, context.renderScale, maximumTextureDimension_);
         }
-        // The whole rect without the device limit (which takes an integer): only the window must fit it.
-        const RasterRect whole = rasterRectForRect(box, context.renderScale, std::numeric_limits<double>::infinity());
         if (!backdrop) {
             // The chain's input is requested over what the target shows grown by each filter's region
             // of interest, from the last filter to the first.
             // Only raster-cache-eligible groups keep the oversized content window so scrolling reuses
             // the cached texture; uncacheable groups are drawn for this frame alone.
-            const bool cacheEligible = rasterCacheEnabled_ &&
-                (!scene_.hasRasterCacheState(context.instance) || scene_.rasterCacheState(context.instance).eligible);
-            const RasterWindow windowKind = cacheEligible ? RasterWindow::content : RasterWindow::exact;
-            return windowedRasterRect(
-                whole, *visible, chainRegionOfInterestOutset(*layer, 1 / context.renderScale), context.renderScale, maximumTextureDimension_,
-                windowKind
-            );
+            const auto window = [&](RasterWindow kind) {
+                return windowedRasterRect(
+                    whole, *visible, chainRegionOfInterestOutset(*layer, 1 / context.renderScale), context.renderScale,
+                    maximumTextureDimension_, kind
+                );
+            };
+            if (!cacheEligible) {
+                return window(RasterWindow::exact);
+            }
+            // The margin serves only a raster that the cache takes: a larger one is drawn again anyway.
+            const RasterRect content = window(RasterWindow::content);
+            return bytes(content) > cacheBudget ? window(RasterWindow::stepped) : content;
         }
         // A backdrop's filters carry the mapping's scale (`Filter::carriesAxisScale`), so their reach
         // in this context's points does too, as its margin does (`DeferredGroup::targetMargin`).
