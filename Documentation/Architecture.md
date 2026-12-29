@@ -36,6 +36,8 @@ Each frame moves through four stages owned by `LightmorphCore`:
 
 When a backend supplies a retained frame target, `FrameBuilder` tracks dirty regions across frames and restricts redraws to the damaged area expanded by filter/backdrop reach. Backdrop groups similarly retain their captured and filtered buffers across frames when nothing beneath them changed.
 
+A partial redraw has to give the pixels of a whole one, and the shaders take the width of an antialiased edge from `fwidth`, whose value belongs to a quad of 2 x 2 pixels of the target. A surface whose origin follows what is drawn (the damage, or the drawn sublayers of a projected group) therefore starts on even pixels (`alignedToEvenPixels`), so that the quads hold the same pixels in every frame. `VulkanDamageTests [first seed] [scenes] [step between seeds]` compares both redraws on random scenes; run it on more than one driver, since each rounds differently.
+
 ## Glass and Signed Distance Field Pipeline
 
 `SDFLayer` evaluates signed distance fields from bounds-based `SDFElementLayer` children using smooth union or subtraction and optional Gaussian field blur. Consumers attach an effect directly to `SDFLayer.effect`:

@@ -341,13 +341,18 @@ ContentList FrameBuilder::projectContents(
         }
         box = reachingWholeGroup(context.instance, box, 1 / scale);
         const RasterRect raster = rasterRectForRect(box, scale, maximumTextureDimension_);
-        const double x = raster.pixelMinX;
-        const double y = raster.pixelMinY;
-        const double w = raster.pixelWidth;
-        const double h = raster.pixelHeight;
         if (!raster.valid) {
             return renderStateEntry(layer, RenderState::Failed, colorEncoding());
         }
+        // The surface starts where the drawn sublayers do, so with the region that a frame redraws, and a rounded
+        // corner's edge takes its width from quads of 2 x 2 pixels (`fwidth`): on even pixels of the layer, the quads
+        // hold the same pixels in every frame. The projection still ends where the sublayers do.
+        const RasterRect even = alignedToEvenPixels(raster);
+        const RasterRect &held = std::max(even.pixelWidth, even.pixelHeight) <= maximumTextureDimension_ ? even : raster;
+        const double x = held.pixelMinX;
+        const double y = held.pixelMinY;
+        const double w = held.pixelWidth;
+        const double h = held.pixelHeight;
         const SurfaceRef surface = backend.acquireSurface((size_t)w, (size_t)h, local);
         if (!surface) {
             return renderStateEntry(layer, RenderState::Failed, colorEncoding());
@@ -367,9 +372,12 @@ ContentList FrameBuilder::projectContents(
         auto composited = std::make_shared<RenderContent>();
         composited->surface = surface;
         composited->pooled = true;
-        composited->frame = {x / scale, y / scale, w / scale, h / scale};
+        composited->frame = pointRect(raster, scale);
+        const double allocatedWidth = (double)surface->description().allocatedWidth;
+        const double allocatedHeight = (double)surface->description().allocatedHeight;
         composited->atlasRect = composited->sampleRect = {
-            0, 0, w / (double)surface->description().allocatedWidth, h / (double)surface->description().allocatedHeight
+            (raster.pixelMinX - x) / allocatedWidth, (raster.pixelMinY - y) / allocatedHeight,
+            raster.pixelWidth / allocatedWidth, raster.pixelHeight / allocatedHeight
         };
         composited->opacity = 1;
         composited->encoding = colorEncoding();

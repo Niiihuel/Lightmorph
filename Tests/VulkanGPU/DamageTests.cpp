@@ -523,7 +523,9 @@ std::vector<Step> stepsForSeed(unsigned seed) {
 
 /// The first frame that shows something else than a whole redraw; nothing when all agree.
 std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_t &partial, size_t &moving) {
-    // Rounding may differ where a blur or a glass resolves its fragments at another origin.
+    // Rounding may differ where a blur or a glass resolves its fragments at another origin, and where a rounded
+    // container clips each sublayer or, once one more reaches its corners, all of them together: the edge is then
+    // rounded to 8 bits in one blend or in two (226.5 comes out as 225 or 227), and only what changed is drawn again.
     constexpr int tolerance = 2;
     Scene scene;
     Renderer kept(scene.root, turned);
@@ -606,8 +608,15 @@ int main(int argc, char **argv) {
     size_t partial = 0;
     size_t moving = 0;
     const uint64_t issues = sharedDevicePtr()->validationIssueCount();
+    std::vector<unsigned> seeds;
     for (unsigned scene = 0; scene < scenes; ++scene) {
-        const unsigned seed = first + scene * step;
+        seeds.push_back(first + scene * step);
+    }
+    if (argc == 1) {
+        // Seeds that failed once.
+        seeds.push_back(704);
+    }
+    for (const unsigned seed : seeds) {
         const auto steps = stepsForSeed(seed);
         turned = seed % 3 == 0;
         const auto found = firstDifference(steps, partial, moving);
@@ -625,7 +634,7 @@ int main(int argc, char **argv) {
         }
     }
     failures += static_cast<unsigned>(rendering::sceneVerificationFailures());
-    std::printf("%u scenes, %zu partial frames, %zu that moved pixels, %u failures\n", scenes, partial, moving, failures);
+    std::printf("%zu scenes, %zu partial frames, %zu that moved pixels, %u failures\n", seeds.size(), partial, moving, failures);
     if (sharedDevicePtr()->validationIssueCount() != issues) {
         std::fprintf(stderr, "Vulkan validation reported a warning or error\n");
         return 1;
