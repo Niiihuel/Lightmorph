@@ -149,24 +149,34 @@ void testAFrameThatIsNotPresentedIsForgotten() {
 /// The thread that dispatches the display hears that a frame is due, while another one draws and forgets frames.
 void testAnotherThreadHearsThatAFrameIsDue() {
     Compositor compositor;
-    int due = 0;
+    std::vector<uint64_t> due;
     std::thread::id heardOn;
-    FramePacer pacer(compositor.client, compositor.surface, [&] {
-        ++due;
+    FramePacer pacer(compositor.client, compositor.surface, [&](uint64_t frame) {
+        due.push_back(frame);
         heardOn = std::this_thread::get_id();
     });
-    for (int frame = 0; frame < 3; ++frame) {
+    for (uint64_t frame = 1; frame < 4; ++frame) {
         std::thread([&] {
-            pacer.beginFrame();
+            pacer.beginFrame(100);
             pacer.reset();
-            pacer.beginFrame();
+            pacer.beginFrame(frame);
         }).join();
         compositor.serve();
-        CHECK_EQUAL(due, frame);
+        CHECK_EQUAL(due.size(), size_t(frame - 1));
         compositor.answerFrames();
         wl_display_dispatch(compositor.client);
-        CHECK_EQUAL(due, frame + 1);
+        CHECK_EQUAL(due.size(), size_t(frame));
+        CHECK_EQUAL(due.back(), frame);
     }
+    // One that begins before the last was answered: both are.
+    due.clear();
+    pacer.beginFrame(4);
+    pacer.beginFrame(5);
+    compositor.serve();
+    compositor.answerFrames();
+    while (due.size() < 2 && wl_display_dispatch(compositor.client) >= 0) {
+    }
+    CHECK(due == (std::vector<uint64_t>{4, 5}));
     CHECK(heardOn == std::this_thread::get_id());
 }
 

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <poll.h>
@@ -25,7 +26,8 @@ namespace lightmorph::wayland {
 /// nothing. The pacer goes away before its surface and its display.
 ///
 /// With `due`, nobody waits: it is called when a frame is due by the thread that dispatches the display's own queue,
-/// which receives the window's input too, while another one draws and calls everything else.
+/// which receives the window's input too, while another one draws and calls everything else. It gets the number that
+/// the frame before the due one began with, and one that begins earlier does not take away its answer.
 class FramePacer {
 public:
     using Clock = std::chrono::steady_clock;
@@ -34,7 +36,7 @@ public:
     /// unmapped is never answered.
     static constexpr std::chrono::milliseconds kSilence{1000};
 
-    FramePacer(wl_display *display, wl_surface *surface, std::function<void()> due = {}) :
+    FramePacer(wl_display *display, wl_surface *surface, std::function<void(uint64_t)> due = {}) :
         due_(std::move(due)),
         display_(display),
         queue_(wl_display_create_queue(display)),
@@ -43,6 +45,7 @@ public:
     }
     ~FramePacer() {
         reset();
+        destroy(before_);
         wl_proxy_wrapper_destroy(surface_);
         wl_event_queue_destroy(queue_);
     }
@@ -75,13 +78,19 @@ public:
     }
 
     /// Asks to be told when the frame after the next presentation is due.
-    void beginFrame() {
+    void beginFrame(uint64_t frame = 0) {
         if (due_) {
             takeEvents();
         }
-        reset();
         begun_ = Clock::now();
         std::lock_guard lock(mutex_);
+        if (due_ && pending_) {
+            destroy(before_);
+            before_ = std::exchange(pending_, nullptr);
+            frameBefore_ = frame_;
+        }
+        forget();
+        frame_ = frame;
         ask(pending_, surface_);
     }
 
@@ -101,13 +110,15 @@ public:
     }
 
 private:
-    void forget() {
-        for (wl_callback **pending : {&pending_, &pendingOver_}) {
-            if (*pending) {
-                wl_callback_destroy(*pending);
-                *pending = nullptr;
-            }
+    static void destroy(wl_callback *&pending) {
+        if (pending) {
+            wl_callback_destroy(std::exchange(pending, nullptr));
         }
+    }
+
+    void forget() {
+        destroy(pending_);
+        destroy(pendingOver_);
     }
 
     void ask(wl_callback *&pending, wl_surface *surface) {
@@ -122,16 +133,21 @@ private:
     }
 
     void answer(wl_callback *callback) {
+        uint64_t frame = 0;
         {
             std::lock_guard lock(mutex_);
             // The thread that draws may have forgotten it while this one took its answer.
-            if (callback != pending_ && callback != pendingOver_) {
+            if (callback != before_ && callback != pending_ && callback != pendingOver_) {
                 return;
             }
-            forget();
+            frame = callback == before_ ? frameBefore_ : frame_;
+            if (callback != before_) {
+                forget();
+            }
+            destroy(before_);
         }
         if (due_) {
-            due_();
+            due_(frame);
         }
     }
 
@@ -150,7 +166,7 @@ private:
         return wl_display_read_events(display_) == 0 && wl_display_dispatch_queue_pending(display_, queue_) >= 0;
     }
 
-    const std::function<void()> due_;
+    const std::function<void(uint64_t)> due_;
     wl_display *display_;
     wl_event_queue *queue_;
     /// The host's surface, whose callbacks go to the pacer's queue.
@@ -159,6 +175,10 @@ private:
     std::mutex mutex_;
     wl_callback *pending_ = nullptr;
     wl_callback *pendingOver_ = nullptr;
+    uint64_t frame_ = 0;
+    /// With `due`, the frame that began before `frame_`, while it has no answer.
+    wl_callback *before_ = nullptr;
+    uint64_t frameBefore_ = 0;
     Clock::time_point begun_;
 };
 
