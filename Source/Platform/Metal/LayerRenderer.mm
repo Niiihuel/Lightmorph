@@ -623,8 +623,8 @@ bool LayerRenderer::renderFrame() {
     renderContext->mapping = lightmorph::rendering::ContextMapping::translation({-rootBounds.origin.x, -rootBounds.origin.y});
     renderContext->targetSize = {rootBounds.size.width, rootBounds.size.height};
     renderContext->drawablePixelSize = {
-        lightmorph::rendering::pixelCeil((double)rootBounds.size.width * (double)renderScale),
-        lightmorph::rendering::pixelCeil((double)rootBounds.size.height * (double)renderScale)
+        lightmorph::rendering::framePixels(rootBounds.size.width, renderScale),
+        lightmorph::rendering::framePixels(rootBounds.size.height, renderScale)
     };
     renderContext->setClipBounds(CGRectMake(0, 0, rootBounds.size.width, rootBounds.size.height));
     renderContext->targetBounds = lightmorph::Rect{0, 0, rootBounds.size.width, rootBounds.size.height};
