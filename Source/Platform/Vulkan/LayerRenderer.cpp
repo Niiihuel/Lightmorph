@@ -157,10 +157,14 @@ public:
     }
 
     void drawCompositeRun(CompositeBatcher &batcher, CompositeRun &run, LoadAction load) override {
-        openPassIfNeeded(load == LoadAction::load ? LoadAction::load : LoadAction::clear);
         FrameEncoder &encoder = renderer_.encoder_;
         std::vector<CompositeBatch> &storage = encoder.frameRecorder().compositeBatches();
         batcher.takeRun(run, storage);
+        if (load == LoadAction::load) {
+            openPassIfNeeded(LoadAction::load);
+        } else {
+            openPassIfNeeded(LoadAction::clear, open_ ? ClearColor{} : takeBackground(run, storage));
+        }
         const std::span<const CompositeBatch> batches = compositeRunBatches(storage, run);
         if (FrameMetrics *metrics = layout_.frameMetrics.get()) {
             metrics->compositeSplitEntries += run.splitEntries;
@@ -966,9 +970,41 @@ private:
         return placed;
     }
 
-    void openPassIfNeeded(LoadAction load) {
+    /// Takes a fill of the whole target from the start of a run, for the pass to clear with: a GPU that draws in tiles
+    /// clears for almost nothing, and shades every pixel of a fill.
+    ClearColor takeBackground(CompositeRun &run, std::vector<CompositeBatch> &storage) const {
+        const Image *target = image(target_);
+        if (!target || run.batchCount == 0) {
+            return {};
+        }
+        CompositeBatch &first = storage[run.firstBatch];
+        if (!first.key.solid || !first.key.opaque) {
+            return {};
+        }
+        const CompositeDrawItem &item = first.items.front();
+        const RenderContent &fill = *item.content;
+        const double scale = run.renderScale;
+        const double left = (fill.frame.origin.x + run.translation.x) * scale - run.surfaceOriginX;
+        const double top = (fill.frame.origin.y + run.translation.y) * scale - run.surfaceOriginY;
+        if (item.instance.piece != std::array<double, 4>{0, 0, 1, 1} || left > 0 || top > 0 ||
+            left + fill.frame.size.width * scale < target->width() ||
+            top + fill.frame.size.height * scale < target->height()) {
+            return {};
+        }
+        const auto &color = *fill.solidColor;
+        const ClearColor clear{color[0] * fill.tint[0], color[1] * fill.tint[1], color[2] * fill.tint[2], 1};
+        first.items.erase(first.items.begin());
+        // A batch without items is not to be drawn.
+        if (first.items.empty()) {
+            ++run.firstBatch;
+            --run.batchCount;
+        }
+        return clear;
+    }
+
+    void openPassIfNeeded(LoadAction load, ClearColor clear = {}) {
         if (!open_) {
-            open_ = renderer_.encoder_.beginDraw({target_, load, StoreAction::store, {0, 0, 0, 0}});
+            open_ = renderer_.encoder_.beginDraw({target_, load, StoreAction::store, clear});
             if (FrameMetrics *metrics = layout_.frameMetrics.get()) {
                 ++metrics->compositePasses;
             }

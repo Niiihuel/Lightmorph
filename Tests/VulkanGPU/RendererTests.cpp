@@ -145,6 +145,21 @@ void testSolidLayersCompositeInOrder() {
     requireNoValidationIssues(baseline);
 }
 
+void testAFillOfTheTargetIsClearedWith() {
+    for (const double side : {64.0, 63.0}) {
+        Fixture fixture;
+        const uint64_t baseline = fixture.device->validationIssueCount();
+        fixture.root->addSublayer(Fixture::layer(Rect(0, 0, side, 64), Color{0.2, 0.4, 0.6, 1}));
+        fixture.root->addSublayer(Fixture::layer(Rect(8, 8, 24, 24), Color{1, 0, 0, 1}));
+        const ReadbackContents contents = fixture.render();
+        CHECK(nearRGBA(contents, 2, 2, {51, 102, 153, 255}, 0));
+        CHECK(nearRGBA(contents, 10, 10, {255, 0, 0, 255}, 0));
+        CHECK(nearRGBA(contents, 63, 63, side == 64 ? std::array{51, 102, 153, 255} : std::array{0, 0, 0, 0}, 0));
+        CHECK_EQUAL(fixture.renderer.frameMetrics().compositeInstances, side == 64 ? 1u : 2u);
+        requireNoValidationIssues(baseline);
+    }
+}
+
 void testRoundedBackgroundIsClipped() {
     Fixture fixture;
     const uint64_t baseline = fixture.device->validationIssueCount();
@@ -2482,6 +2497,7 @@ int main() {
     return lightmorphtest::runTests({
         {"EmptyRootClearsTheOutput", testEmptyRootClearsTheOutput},
         {"SolidLayersCompositeInOrder", testSolidLayersCompositeInOrder},
+        {"AFillOfTheTargetIsClearedWith", testAFillOfTheTargetIsClearedWith},
         {"RoundedBackgroundIsClipped", testRoundedBackgroundIsClipped},
         {"GroupOpacityDrawsOffscreen", testGroupOpacityDrawsOffscreen},
         {"UnregisteredExternalFilterReportsDiagnostic", testUnregisteredExternalFilterReportsDiagnostic},
