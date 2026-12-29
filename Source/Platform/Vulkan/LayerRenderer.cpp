@@ -3478,6 +3478,7 @@ void LayerRenderer::finishFrame() {
     const uint64_t frameBytes = frameTargetImage_ ? frameTargetImage_->allocatedBytes() : 0;
     const TexturePool::EndFrameStatistics cleanup =
         pool_.endFrame(std::min<uint64_t>(4 * frameBytes, 48 * 1024 * 1024));
+    device_->imageMemory().releaseIdleSlab(std::chrono::steady_clock::now());
     if (activeMetrics_) {
         activeMetrics_->poolIdleBytes = cleanup.idleBytes;
         activeMetrics_->poolEvictions = cleanup.evictedTextures;

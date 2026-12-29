@@ -6,6 +6,7 @@
 #pragma once
 
 #include <vulkan/vulkan.h>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -39,6 +40,10 @@ public:
     void initialize(VkDevice device, const VkPhysicalDeviceMemoryProperties &properties);
     void destroy();
     void trimEmptySlabs();
+    /// Once a frame: gives back one slab that has been empty for a while, so that no frame pays for many.
+    void releaseIdleSlab(std::chrono::steady_clock::time_point now);
+    /// Device memory of all slabs, used or not.
+    VkDeviceSize slabBytes() const;
 
     VkResult allocate(
         const VkMemoryRequirements &requirements,
@@ -63,9 +68,12 @@ private:
         VkDeviceSize size = 0;
         bool shared = false;
         size_t activeAllocations = 0;
-        uint64_t lastFreedTick = 0;
+        std::chrono::steady_clock::time_point lastFreed;
         std::vector<FreeRange> freeRanges;
     };
+
+    /// Releases empty slabs, the longest unused first, until `bytes` are free or none is left.
+    void releaseEmptySlabs(uint32_t memoryTypeIndex, VkDeviceSize bytes);
 
     bool trySuballocateFromSlabs(
         const VkMemoryRequirements &requirements,
@@ -84,10 +92,9 @@ private:
 
     VkDevice device_ = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties properties_{};
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
     std::vector<Slab> slabs_;
     uint32_t nextSlabId_ = 1;
-    uint64_t freeTick_ = 0;
 };
 
 } // namespace lightmorph::vulkan

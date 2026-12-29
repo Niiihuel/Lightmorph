@@ -15,8 +15,11 @@ constexpr VkDeviceSize kMinimumImageAlignment = 4096;
 constexpr VkDeviceSize kInitialSlabSize = 8u * 1024u * 1024u;
 constexpr VkDeviceSize kDefaultSlabSize = 16u * 1024u * 1024u;
 constexpr VkDeviceSize kSlabSizeStep = 4u * 1024u * 1024u;
-constexpr VkDeviceSize kMaxSuballocatedSize = 8u * 1024u * 1024u;
+/// Two larger images leave a hole in a slab that nothing else fills: a page of an atlas takes 5.7 MB of the 16.
+constexpr VkDeviceSize kMaxSuballocatedSize = 4u * 1024u * 1024u;
 constexpr VkDeviceSize kMaxWarmEmptyBytesPerType = 64u * 1024u * 1024u;
+/// Long enough for a transition that comes back to find its memory still there.
+constexpr std::chrono::seconds kEmptySlabLifetime{1};
 constexpr VkMemoryPropertyFlags kUnsupportedMemoryFlags =
     VK_MEMORY_PROPERTY_PROTECTED_BIT | VK_MEMORY_PROPERTY_DEVICE_COHERENT_BIT_AMD;
 
@@ -68,18 +71,46 @@ void ImageMemoryAllocator::destroy() {
 
 void ImageMemoryAllocator::trimEmptySlabs() {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (device_ == VK_NULL_HANDLE) {
-        return;
+    for (uint32_t typeIndex = 0; typeIndex < properties_.memoryTypeCount; ++typeIndex) {
+        releaseEmptySlabs(typeIndex, std::numeric_limits<VkDeviceSize>::max());
     }
-    for (auto it = slabs_.begin(); it != slabs_.end();) {
-        if (it->activeAllocations == 0) {
-            if (it->memory != VK_NULL_HANDLE) {
-                vkFreeMemory(device_, it->memory, nullptr);
+}
+
+void ImageMemoryAllocator::releaseIdleSlab(std::chrono::steady_clock::time_point now) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto idle = std::find_if(slabs_.begin(), slabs_.end(), [&](const Slab &slab) {
+        return slab.activeAllocations == 0 && now - slab.lastFreed > kEmptySlabLifetime;
+    });
+    if (idle != slabs_.end()) {
+        vkFreeMemory(device_, idle->memory, nullptr);
+        slabs_.erase(idle);
+    }
+}
+
+VkDeviceSize ImageMemoryAllocator::slabBytes() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    VkDeviceSize bytes = 0;
+    for (const Slab &slab : slabs_) {
+        bytes += slab.size;
+    }
+    return bytes;
+}
+
+void ImageMemoryAllocator::releaseEmptySlabs(uint32_t memoryTypeIndex, VkDeviceSize bytes) {
+    for (VkDeviceSize released = 0; released < bytes;) {
+        auto oldest = slabs_.end();
+        for (auto it = slabs_.begin(); it != slabs_.end(); ++it) {
+            if (it->memoryTypeIndex == memoryTypeIndex && it->activeAllocations == 0 &&
+                (oldest == slabs_.end() || it->lastFreed < oldest->lastFreed)) {
+                oldest = it;
             }
-            it = slabs_.erase(it);
-        } else {
-            ++it;
         }
+        if (oldest == slabs_.end()) {
+            return;
+        }
+        released += oldest->size;
+        vkFreeMemory(device_, oldest->memory, nullptr);
+        slabs_.erase(oldest);
     }
 }
 
@@ -194,6 +225,8 @@ VkResult ImageMemoryAllocator::allocateFromMemoryTypes(
                 }
             }
 
+            // None of the empty slabs holds this image, so they make room for the one that does.
+            releaseEmptySlabs(typeIndex, slabSize);
             VkMemoryAllocateInfo slabInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
             slabInfo.allocationSize = slabSize;
             slabInfo.memoryTypeIndex = typeIndex;
@@ -335,7 +368,7 @@ void ImageMemoryAllocator::free(const ImageMemoryAllocation &allocation) {
         --slab.activeAllocations;
     }
     if (slab.activeAllocations == 0) {
-        slab.lastFreedTick = ++freeTick_;
+        slab.lastFreed = std::chrono::steady_clock::now();
         const uint32_t memoryType = slab.memoryTypeIndex;
         VkDeviceSize emptyBytes = 0;
         for (const Slab &other : slabs_) {
@@ -345,21 +378,8 @@ void ImageMemoryAllocator::free(const ImageMemoryAllocation &allocation) {
         }
         // Retain a bounded LRU reserve of empty slabs per memory type to avoid kernel allocation
         // stalls across repeated transitions, while returning older excess slabs immediately.
-        while (emptyBytes > kMaxWarmEmptyBytesPerType) {
-            auto oldest = slabs_.end();
-            for (auto it = slabs_.begin(); it != slabs_.end(); ++it) {
-                if (it->memoryTypeIndex == memoryType && it->activeAllocations == 0) {
-                    if (oldest == slabs_.end() || it->lastFreedTick < oldest->lastFreedTick) {
-                        oldest = it;
-                    }
-                }
-            }
-            if (oldest == slabs_.end()) {
-                break;
-            }
-            emptyBytes -= oldest->size;
-            vkFreeMemory(device_, oldest->memory, nullptr);
-            slabs_.erase(oldest);
+        if (emptyBytes > kMaxWarmEmptyBytesPerType) {
+            releaseEmptySlabs(memoryType, emptyBytes - kMaxWarmEmptyBytesPerType);
         }
     }
 }

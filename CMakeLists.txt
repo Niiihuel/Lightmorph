@@ -266,7 +266,7 @@ if(LIGHTMORPH_VULKAN)
         endif()
         if(NOT WIN32)
             # It takes the place of some of the loader's functions, and calls them with `dlsym`.
-            list(APPEND LIGHTMORPH_VULKAN_TEST_TOPICS LostDevice)
+            list(APPEND LIGHTMORPH_VULKAN_TEST_TOPICS LostDevice ImageMemory)
         endif()
         foreach(topic ${LIGHTMORPH_VULKAN_TEST_TOPICS})
             add_executable(Vulkan${topic}Tests Tests/VulkanGPU/${topic}Tests.cpp)
