@@ -1281,6 +1281,45 @@ void testFilterSourcesAreCutToWhatShows() {
         layer->setFilters({bend(second, 4)});
         root.addSublayer(layer);
     }, 0, 4);
+    // What is bent beyond the window or a clip shows through the filter that follows.
+    for (const bool shows : {false, true}) {
+        checkCutByEachSide("displacement by a map beside its layer, then a blur", [&](Layer &root, Point origin) {
+            const auto beside = map({origin.x + 40, origin.y - 30});
+            beside->setCompositesInParent(shows);
+            root.addSublayer(beside);
+            auto layer = content(origin);
+            layer->setFilters({bend(beside), blur(3)});
+            root.addSublayer(layer);
+        });
+    }
+    checkCutByEachSide("variable blur by an enlarged map beside its layer, then a displacement", [&](Layer &root, Point origin) {
+        const auto beside = map(origin);
+        beside->setTransform(Transform3D::scale(1.25, 1.25));
+        root.addSublayer(beside);
+        auto layer = content(origin);
+        layer->setFilters({melt(beside), bend(beside)});
+        root.addSublayer(layer);
+    }, 0, 4);
+    const auto clipped = [&](bool clips) {
+        Fixture fixture(96, 96);
+        const auto box = Fixture::layer(Rect(20, 20, 50, 50));
+        box->setClipToBounds(clips);
+        fixture.root->addSublayer(box);
+        const auto beside = map({-1000, -1000});
+        box->addSublayer(beside);
+        auto layer = content({-1000, -1000});
+        layer->setFilters({bend(beside), blur(3)});
+        box->addSublayer(layer);
+        return fixture.render();
+    };
+    const auto cut = clipped(true);
+    const auto uncut = clipped(false);
+    for (uint32_t y = 20; y < 70; ++y) {
+        for (uint32_t x = 20; x < 70; ++x) {
+            const auto rgba = uncut.rgba(x, y);
+            CHECK(nearRGBA(cut, x, y, {rgba[0], rgba[1], rgba[2], rgba[3]}, 1));
+        }
+    }
     checkCutByEachSide("two layers with one map that shows too", [&](Layer &root, Point origin) {
         const auto shared = map(origin);
         shared->setCompositesInParent(true);

@@ -90,20 +90,30 @@ std::shared_ptr<RenderContent> FrameBuilder::reuseRaster(size_t node, const Rend
             applyFoldedColor(composite, fold);
         }
     }
+    const auto entryWithin = [&](const std::optional<Rect> &clip) {
+        auto entry = entryCompositing(
+            cached,
+            layer,
+            cropBounds(pointRect(raster, context.renderScale)),
+            clip ? cropBounds(*clip) : std::nullopt,
+            composite.opacity,
+            composite.tint,
+            rasterMapping(context),
+            cropBounds(boundingBox)
+        );
+        if (entry) {
+            appendRoundedClip(*entry, *layer, context.mapping);
+        }
+        return entry;
+    };
     const auto clip = outputClipForLayer(*layer, context);
-    auto entry = entryCompositing(
-        cached,
-        layer,
-        cropBounds(pointRect(raster, context.renderScale)),
-        clip ? cropBounds(*clip) : std::nullopt,
-        composite.opacity,
-        composite.tint,
-        rasterMapping(context),
-        cropBounds(boundingBox)
-    );
-    if (entry) {
-        appendRoundedClip(*entry, *layer, context.mapping);
+    if (auto entry = entryWithin(clip)) {
         results(node) = {entry};
+    }
+    if (const auto readClip = sourceClip(node, context); readClip != clip) {
+        if (auto source = entryWithin(readClip)) {
+            sourceResults_[node] = std::move(source);
+        }
     }
     if (context.frameMetrics) {
         context.frameMetrics->rasterCacheHits += 1;

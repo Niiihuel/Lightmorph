@@ -792,7 +792,7 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
     // The layer's mask surface covers the entry's region in parent raster coordinates (`applyLayerMask`),
     // masking the layer's image, filters, and shadow together.
     const ContentList maskContents = masked ? takeMaskContents(node) : ContentList{};
-    const auto applyMask = [&](RenderContent &target, const Rect &coverage) {
+    const auto applyMask = [&](RenderContent &target, const Rect &coverage, const std::optional<Rect> &clip) {
         bool failed = false;
         const Rect local = offsetRect(coverage, -rasterPoints.origin.x, -rasterPoints.origin.y);
         auto mask = drawLayerMask(node, maskContents, *childContext, local, [&backend](const RenderContext &maskContext) {
@@ -810,8 +810,16 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
     };
     auto entry = entryCompositing(result, layer, cropBounds(rasterPoints), clip ? cropBounds(*clip) : std::nullopt,
         composite.opacity, composite.tint, rasterMapping(context), cropBounds(boundingBox));
-    if (entry && masked && !imageShadow && !applyMask(*entry, rasterPoints)) {
+    if (entry && masked && !imageShadow && !applyMask(*entry, rasterPoints, clip)) {
         entry = nullptr;
+    }
+    if (const auto readClip = sourceClip(node, context); readClip != clip && !imageShadow) {
+        auto source = entryCompositing(result, layer, cropBounds(rasterPoints), readClip ? cropBounds(*readClip) : std::nullopt,
+            composite.opacity, composite.tint, rasterMapping(context), cropBounds(boundingBox));
+        if (source && (!masked || applyMask(*source, rasterPoints, readClip))) {
+            appendRoundedClip(*source, *layer, context.mapping);
+            sourceResults_[node] = std::move(source);
+        }
     }
     // A masked layer with an image shadow is masked below, once the shadow is drawn; its clip follows the mask.
     if (entry && !(masked && imageShadow)) {
@@ -840,7 +848,7 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
                 if (grouped) {
                     if (auto groupEntry = entryCompositing(grouped, layer, cropBounds(groupRect), clip ? cropBounds(*clip) : std::nullopt,
                             composite.opacity, composite.tint, rasterMapping(context), cropBounds(boundingBox))) {
-                        if (!masked || applyMask(*groupEntry, groupRect)) {
+                        if (!masked || applyMask(*groupEntry, groupRect, clip)) {
                             entries.push_back(std::move(groupEntry));
                         }
                     }
@@ -854,7 +862,7 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
     if (masked && imageShadow && entry) {
         // No shadow was drawn, or it could not be grouped: the layer alone is masked, and the shadow drawn
         // without the mask.
-        if (applyMask(*entry, rasterPoints)) {
+        if (applyMask(*entry, rasterPoints, clip)) {
             appendRoundedClip(*entry, *layer, context.mapping);
         } else {
             entry = nullptr;

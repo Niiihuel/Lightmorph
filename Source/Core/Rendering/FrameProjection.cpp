@@ -264,7 +264,7 @@ ContentList FrameBuilder::renderProjectedLayer(size_t node, const RenderContext 
         return {entry};
     }
     const auto execution = backend.projection();
-    return projectContents(layer, std::move(contents), matrix, context, nullptr, *execution);
+    return projectContents(layer, std::move(contents), matrix, projectionContext(node, context), nullptr, *execution);
 }
 
 // The projection samples a group's surface: an edge of the group is smooth where the surface goes on beyond

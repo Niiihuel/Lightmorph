@@ -431,7 +431,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
             }
         }
         if (scene_.composition().nodes[node].hasConsumers && !results_[node].empty()) {
-            sourceResults_[node] = results_[node].front();
+            sourceResults_.try_emplace(node, results_[node].front());
         }
     }
     ContentList contents = std::move(results_[0]);

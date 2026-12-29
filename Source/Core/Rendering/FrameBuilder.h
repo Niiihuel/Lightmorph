@@ -1106,6 +1106,14 @@ public:
     /// points (`RenderContext::targetMapping`); nothing where that is not known.
     std::optional<Rect> filteredRegion(size_t node, const RenderContext &context) const;
 
+    /// What cuts the result of `node`, in its parent's `context`, for the filters that read it in place: the clips of the
+    /// layers that hold it and not its readers. The others, and the window, cut what the readers draw once they are done:
+    /// a filter after the one that reads it takes in pixels beyond them.
+    std::optional<Rect> sourceClip(size_t node, const RenderContext &context) const;
+
+    /// `context`, in which `node` is projected, showing for a source what its readers read of it (`sourceClip`).
+    RenderContext projectionContext(size_t node, const RenderContext &context) const;
+
     /// Whether `context`'s layer is a backdrop that captures and filters only around what `context`
     /// shows: a color backdrop (not a field) whose result only this target reads and below which no
     /// backdrop reads its raster. Its raster lies on the target's grid (`rastersInLayerSpace`), and

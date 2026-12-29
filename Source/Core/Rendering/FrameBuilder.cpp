@@ -324,6 +324,75 @@ std::optional<Rect> FrameBuilder::filteredRegion(size_t node, const RenderContex
     return chain->targetMapping.apply(insetRect(target, -margin, -margin));
 }
 
+std::optional<Rect> FrameBuilder::sourceClip(size_t node, const RenderContext &context) const {
+    const auto &layer = *scene_.layers()[node];
+    const auto whole = outputClipForLayer(layer, context);
+    size_t first = noNode;
+    size_t last = 0;
+    if (scene_.composition().nodes[node].hasConsumers) {
+        for (const auto &binding : scene_.filterSources()) {
+            if (scene_.resolveSource(binding.source, binding.consumerNode) != node) {
+                continue;
+            }
+            if (!binding.filter->readsSourcesInPlace()) {
+                return whole;
+            }
+            first = std::min(first, static_cast<size_t>(binding.consumerNode));
+            last = std::max(last, static_cast<size_t>(binding.consumerNode));
+        }
+    }
+    if (first == noNode) {
+        return whole;
+    }
+    // A projected layer applies its own clip before its transform.
+    auto clip = scene_.composition().nodes[node].projected ? std::nullopt : layerClipBounds(layer, context.mapping);
+    for (NodeID above = scene_.parentNode(node); above != noNode; above = scene_.parentNode(above)) {
+        if (above < first && last < scene_.subtreeEnd(above)) {
+            return clip;
+        }
+        const auto &entry = scene_.composition().nodes[above];
+        if (entry.rastersOffscreen() || entry.projected || !contexts_[above]) {
+            break;
+        }
+        RenderContext holder = *contexts_[above];
+        holder.clipRect = clip;
+        holder.clipToLayer(*scene_.layers()[above], scene_.appliesRoundedClipAfterContents(above));
+        clip = holder.clipRect;
+    }
+    return whole;
+}
+
+RenderContext FrameBuilder::projectionContext(size_t node, const RenderContext &context) const {
+    // shortcut: a source that shows too is projected where it shows; when a chain that goes on after reading such a one
+    // matters, project it apart for its readers.
+    if (!scene_.composition().nodes[node].hasConsumers || scene_.compositesInParent(node)) {
+        return context;
+    }
+    const auto clip = sourceClip(node, context);
+    if (clip == context.clipRect) {
+        return context;
+    }
+    std::optional<Rect> region;
+    for (const auto &binding : scene_.filterSources()) {
+        if (scene_.resolveSource(binding.source, binding.consumerNode) != node || !contexts_[binding.consumerNode]) {
+            continue;
+        }
+        const auto read = filteredRegion(binding.consumerNode, *contexts_[binding.consumerNode]);
+        if (!read) {
+            return context;
+        }
+        region = region ? unionRects(*region, *read) : *read;
+    }
+    if (!region) {
+        return context;
+    }
+    const double pixel = kContentRegionSamplingMargin / context.renderScale;
+    const Rect wanted = insetRect(context.targetMapping.inverse(*region), -pixel, -pixel);
+    RenderContext reading = context;
+    reading.clipRect = clip ? intersectRects(*clip, wanted) : wanted;
+    return reading;
+}
+
 bool FrameBuilder::windowsBackdrop(const Layer &layer, const RenderContext &context) const {
     const auto &composition = scene_.composition();
     const auto &node = composition.nodes[context.instance];
