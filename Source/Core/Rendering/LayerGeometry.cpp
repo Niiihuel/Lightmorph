@@ -119,8 +119,9 @@ Rect rectForBounds(ProjectionBounds bounds) {
         case ProjectionBoundsKind::Unbounded:
             return unboundedRect;
         case ProjectionBoundsKind::Finite:
-            return bounds.rect;
+            break;
     }
+    return bounds.rect;
 }
 
 ProjectionBounds boundsForRect(Rect rect) {
