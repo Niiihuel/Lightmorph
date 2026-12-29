@@ -18,8 +18,9 @@
 
 namespace lightmorphtest {
 
-/// Draws random variable blurs twice, with levels in surfaces of their own size and in a part of larger ones, and
-/// wants the same texels. A GPU filters with weights of 8 bits, which absorb the rounding of coordinates divided by
+/// Draws random variable blurs with levels in surfaces of their own size and in a part of larger ones, and wants the
+/// same texels; and with the input itself as the first level, which mixes it with the second in the shader and not in
+/// the sampler. A GPU filters with weights of 8 bits, which absorb the rounding of coordinates divided by
 /// another size; a rasterizer in software, whose weights are finer, gets a `tolerance`.
 /// `Host` is a backend: `content` makes a surface of texels, `draw` returns the drawing's bytes, `release` returns a
 /// surface and `endFrame` ends the pool's frame. `spare` is how much larger the surfaces of the levels are, and `draw`
@@ -31,6 +32,7 @@ void compareVariableBlurParts(Host &host, unsigned firstSeed, unsigned draws, bo
     constexpr uint32_t kHeight = 330;
     size_t tails = 0;
     size_t unlike = 0;
+    size_t fromInput = 0;
     for (unsigned seed = firstSeed; seed < firstSeed + draws; ++seed) {
         std::mt19937 random(seed);
         const auto integer = [&](int low, int high) { return low + static_cast<int>(random() % (high - low + 1)); };
@@ -114,12 +116,28 @@ void compareVariableBlurParts(Host &host, unsigned firstSeed, unsigned draws, bo
                 seed, radius, draw.chain.width(), draw.chain.height(), different, largest
             );
         }
+        if (draw.chain.canSkipBaseLevel()) {
+            draw.chain.skipsBaseLevel = true;
+            draw.chain.fillsPart = draw.chain.canFillPart();
+            const std::vector<uint8_t> direct = host.draw(draw, kWidth, kHeight);
+            CHECK_EQUAL(own.size(), direct.size());
+            int farthest = 0;
+            for (size_t index = 0; index < own.size(); index += bytes) {
+                farthest = std::max(farthest, std::abs(value(own, index) - value(direct, index)));
+            }
+            // Halves have a thousand steps in each octave, and an edge divided by its small alpha shows the last ones.
+            if (farthest > host.tolerance + (halves ? 40 : 1)) {
+                ++unlike;
+                std::fprintf(stderr, "seed %u, radius %g: reading the input differs by %d\n", seed, radius, farthest);
+            }
+            ++fromInput;
+        }
         host.release(draw.input->surface);
         host.release(draw.mask->surface);
         host.endFrame();
     }
     CHECK_EQUAL(unlike, 0u);
-    CHECK(draws < 27 || tails > 2);
+    CHECK(draws < 27 || (tails > 2 && fromInput > draws / 2));
 }
 
 } // namespace lightmorphtest

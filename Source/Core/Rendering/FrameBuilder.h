@@ -177,6 +177,9 @@ public:
     /// Executes `blur` into a new pooled surface of its destination's size and format, transparent where
     /// nothing is drawn; null when a resource is missing or a pass is not executable.
     virtual SurfaceRef drawBlur(const BlurDraw &blur) = 0;
+    /// Whether `drawVariableBlur` reads the input where a pixel blurs less than a level. Its chain then starts with half
+    /// of the input, which takes a third of the memory that a copy of it as the first level does.
+    virtual bool blursFromInput() const { return false; }
     /// Executes a variable blur (`VariableBlurDraw`): its chain of the input, then its draw, into a new pooled
     /// surface of the context's drawable size; a transparent one for `draw.transparent`. Null when a resource
     /// is missing or a pass is not executable.
@@ -1120,6 +1123,11 @@ public:
     /// its capture is its raster rect grown by its margin.
     bool windowsBackdrop(const Layer &layer, const RenderContext &context) const;
 
+    /// Whether variable blurs alone read what `node` draws: each pixel of it is how much they blur one of theirs.
+    bool isMaskOfBlurs(size_t node) const;
+    /// `raster` with one pixel along the axis where all those of the mask `node` are the same, an axial gradient's
+    /// across it. The blurs stretch the strip back over `box`, the points that it covers.
+    RasterRect stripOfMask(size_t node, const Rect &box, double renderScale, RasterRect raster) const;
     /// The pixel rect of an offscreen layer whose bounding box (in its layer space) is
     /// `boundingBox`, in `target`: the box rounded outward on the raster space's grid, or a window of
     /// it for a group only `target` reads (a field: what its readers request; a color group: what the
@@ -1420,7 +1428,8 @@ public:
     void buildSceneComposition();
     /// The raster cache's state for the frame: entries of layers gone from the scene dropped, and
     /// unsupported layers and layers drawn from a standalone surface excluded.
-    void prepareRasterCache(FrameBuildBackend &backend);
+    /// `frameBytes` is what a surface as large as the frame takes.
+    void prepareRasterCache(uint64_t frameBytes);
 
     // MARK: Raster cache
 
@@ -1503,6 +1512,9 @@ public:
         FilterChainBackend &backend,
         bool inPlace
     );
+    /// Returns to the pool the surfaces of the sources that only the chain of `node` read, which has run. `result` is
+    /// what the chain made: a filter may pass one of its sources through.
+    void releaseFilterSources(size_t node, const SurfaceRef &result, FilterChainBackend &backend);
     std::shared_ptr<RenderContent> renderFilterNodes(
         const FilterChain &chain,
         const std::shared_ptr<Layer> &layer,

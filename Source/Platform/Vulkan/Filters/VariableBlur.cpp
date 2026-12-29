@@ -51,14 +51,6 @@ const uint32_t kVariableBlurFragSpv[] =
 struct CopyUniforms {
     InputRegionData input;
     std::array<float, 2> origin{};
-    uint32_t width = 0;
-    uint32_t height = 0;
-};
-static_assert(sizeof(CopyUniforms) == 64, "std430 layout of CopyUniforms");
-
-struct MirrorCopyUniforms {
-    InputRegionData input;
-    std::array<float, 2> origin{};
     std::array<float, 2> clampMin{};
     std::array<float, 2> clampMax{};
     uint32_t width = 0;
@@ -66,7 +58,7 @@ struct MirrorCopyUniforms {
     int32_t skipsBaseLevel = 0;
     std::array<int32_t, 3> padding{};
 };
-static_assert(sizeof(MirrorCopyUniforms) == 96, "std430 layout of MirrorCopyUniforms");
+static_assert(sizeof(CopyUniforms) == 96, "std430 layout of CopyUniforms");
 
 struct DownsampleUniforms {
     std::array<float, 2> texel{};
@@ -84,6 +76,8 @@ struct DrawUniforms {
     std::array<float, 4> fillMaskSampleRect{};
     std::array<float, 2> fillMaskFrameMin{};
     std::array<float, 2> fillMaskFrameMax{};
+    std::array<float, 4> inputAtlasRect{};
+    std::array<float, 4> inputSampleRect{};
     std::array<float, 2> inputFrameMin{};
     std::array<float, 2> inputFrameMax{};
     std::array<float, 2> chainOrigin{};
@@ -101,9 +95,9 @@ struct DrawUniforms {
     int32_t normalizesEdges = 0;
     int32_t fade = 0;
     float tailLevel = 0;
-    int32_t padding = 0;
+    int32_t readsInput = 0;
 };
-static_assert(sizeof(DrawUniforms) == 192, "std430 layout of VariableBlurUniforms");
+static_assert(sizeof(DrawUniforms) == 224, "std430 layout of VariableBlurUniforms");
 
 BufferAllocation upload(BlurContext &context, const void *bytes, size_t size) {
     const size_t alignedSize = (size + 15) & ~size_t{15};
@@ -208,16 +202,17 @@ bool VariableBlurPipelines::ensureInitialized() {
         return false;
     }
 
-    VkDescriptorSetLayoutBinding drawBindings[5]{};
+    VkDescriptorSetLayoutBinding drawBindings[6]{};
     drawBindings[0] = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     drawBindings[1] = {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     drawBindings[2] = {2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     drawBindings[3] = {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     drawBindings[4] = {4, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    drawBindings[5] = {5, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
 
     VkDescriptorSetLayoutCreateInfo drawSetInfo{};
     drawSetInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    drawSetInfo.bindingCount = 5;
+    drawSetInfo.bindingCount = 6;
     drawSetInfo.pBindings = drawBindings;
     if (vkCreateDescriptorSetLayout(device_.device(), &drawSetInfo, nullptr, &drawLayout_) != VK_SUCCESS) {
         return false;
@@ -411,25 +406,15 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
         static_cast<float>(-layout.originX),
         static_cast<float>(-layout.originY),
     };
-    BufferAllocation copyData;
-    if (source.mirrored) {
-        MirrorCopyUniforms uniforms;
-        uniforms.input = source.region;
-        uniforms.origin = origin;
-        uniforms.clampMin = source.clampMin;
-        uniforms.clampMax = source.clampMax;
-        uniforms.width = width;
-        uniforms.height = height;
-        uniforms.skipsBaseLevel = layout.skipsBaseLevel ? 1 : 0;
-        copyData = upload(context, &uniforms, sizeof(uniforms));
-    } else {
-        CopyUniforms uniforms;
-        uniforms.input = source.region;
-        uniforms.origin = origin;
-        uniforms.width = writtenWidth;
-        uniforms.height = writtenHeight;
-        copyData = upload(context, &uniforms, sizeof(uniforms));
-    }
+    CopyUniforms copy;
+    copy.input = source.region;
+    copy.origin = origin;
+    copy.clampMin = source.clampMin;
+    copy.clampMax = source.clampMax;
+    copy.width = source.mirrored ? width : writtenWidth;
+    copy.height = source.mirrored ? height : writtenHeight;
+    copy.skipsBaseLevel = layout.skipsBaseLevel ? 1 : 0;
+    const BufferAllocation copyData = upload(context, &copy, sizeof(copy));
     if (!copyData) {
         return fail("upload memory is exhausted");
     }
@@ -631,6 +616,8 @@ SurfaceRef VariableBlurPipelines::draw(
     };
 
     DrawUniforms uniforms;
+    uniforms.inputAtlasRect = source.region.atlasRect;
+    uniforms.inputSampleRect = source.region.sampleRect;
     uniforms.inputFrameMin = source.region.frameMin;
     uniforms.inputFrameMax = source.region.frameMax;
     uniforms.chainOrigin = chain->origin;
@@ -646,6 +633,7 @@ SurfaceRef VariableBlurPipelines::draw(
     uniforms.drawsFill = draw.drawsFill ? 1 : 0;
     uniforms.normalizesEdges = draw.normalizesEdges ? 1 : 0;
     uniforms.fade = draw.fade ? 1 : 0;
+    uniforms.readsInput = draw.chain.skipsBaseLevel ? 1 : 0;
 
     SurfaceRef maskSurface = draw.input->surface;
     SurfaceRef fillMaskSurface = draw.input->surface;
@@ -682,8 +670,9 @@ SurfaceRef VariableBlurPipelines::draw(
     const SurfaceRef sampledTail = chain->tail ? chain->sampledTail : chain->sampled;
     Image *tailImage = image(sampledTail);
     Image *maskImage = image(maskSurface);
+    Image *inputImage = image(source.input);
     Image *fillMaskImage = image(fillMaskSurface);
-    if (!output || !sampledImage || !maskImage || !fillMaskImage) {
+    if (!output || !sampledImage || !maskImage || !fillMaskImage || !inputImage) {
         if (output) {
             context.release(output);
         }
@@ -707,6 +696,7 @@ SurfaceRef VariableBlurPipelines::draw(
         DescriptorBinding::combinedImageSampler(2, fillMaskImage->view(), samplerFor(fillMaskImage->format(), false)),
         DescriptorBinding::storageBuffer(3, uniformData),
         DescriptorBinding::combinedImageSampler(4, tailImage->view(), samplerFor(tailImage->format(), true)),
+        DescriptorBinding::combinedImageSampler(5, inputImage->view(), samplerFor(inputImage->format(), false)),
     });
     if (set == VK_NULL_HANDLE) {
         context.release(output);
@@ -720,6 +710,7 @@ SurfaceRef VariableBlurPipelines::draw(
     const void *tailRoot = tailImage->root();
     const void *maskRoot = maskImage->root();
     const void *fillMaskRoot = fillMaskImage->root();
+    const void *inputRoot = inputImage->root();
     const size_t operation = context.encoder.beginDraw({
         output,
         rendering::LoadAction::clear,
@@ -732,8 +723,8 @@ SurfaceRef VariableBlurPipelines::draw(
     const SurfaceRef sampled = chain->sampled;
     context.encoder.addDraw(
         operation,
-        {sampled, sampledTail, maskSurface, fillMaskSurface},
-        [pipeline, pipeLayout, set, sampledRoot, tailRoot, maskRoot, fillMaskRoot](
+        {sampled, sampledTail, maskSurface, fillMaskSurface, source.input},
+        [pipeline, pipeLayout, set, sampledRoot, tailRoot, maskRoot, fillMaskRoot, inputRoot](
             VkCommandBuffer cmd,
             const DrawTarget &,
             AuditRecord *audit
@@ -743,6 +734,7 @@ SurfaceRef VariableBlurPipelines::draw(
                 audit->reads.push_back(tailRoot);
                 audit->reads.push_back(maskRoot);
                 audit->reads.push_back(fillMaskRoot);
+                audit->reads.push_back(inputRoot);
             }
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeLayout, 0, 1, &set, 0, nullptr);

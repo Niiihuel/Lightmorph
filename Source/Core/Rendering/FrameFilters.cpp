@@ -189,7 +189,8 @@ void FrameBuilder::buildSceneComposition() {
 
 // Cache only atlas-backed subtrees with known deterministic built-ins. Backdrop reads, projections and
 // standalone providers retain their existing execution path.
-void FrameBuilder::prepareRasterCache(FrameBuildBackend &backend) {
+void FrameBuilder::prepareRasterCache(uint64_t frameBytes) {
+    rasterCache_.setFrameBytes(frameBytes);
     rasterCache_.beginFrame([this](const std::shared_ptr<Layer> &layer) {
         return scene_.nodeID(layer) != noNode;
     });
@@ -254,6 +255,33 @@ FilterInputs FrameBuilder::inputsForFilter(
         inputs.setSource(mapped, sourceLayer);
     }
     return inputs;
+}
+
+void FrameBuilder::releaseFilterSources(size_t node, const SurfaceRef &result, FilterChainBackend &backend) {
+    const auto &bindings = scene_.filterSources();
+    for (const auto &binding : bindings) {
+        if (binding.consumerNode != node) {
+            continue;
+        }
+        const auto source = scene_.resolveSource(binding.source, node);
+        const auto found = sourceResults_.find(source);
+        if (found == sourceResults_.end() || !found->second->pooled || !found->second->surface ||
+            objectOf(found->second->surface) == objectOf(result) || scene_.compositesInParent(source)) {
+            continue;
+        }
+        const bool isReadElsewhere =
+            std::any_of(bindings.begin(), bindings.end(), [&](const auto &other) {
+                return other.consumerNode != node && other.source == binding.source;
+            }) ||
+            std::any_of(scene_.outputUses().begin(), scene_.outputUses().end(), [&](const auto &use) {
+                return use.source == source;
+            });
+        if (!isReadElsewhere) {
+            backend.releaseSurface(found->second->surface);
+            // The pool may give it to another pass: nobody returns it twice.
+            found->second->pooled = false;
+        }
+    }
 }
 
 bool FrameBuilder::compositesFilterResultOnly(size_t node) const {
@@ -637,6 +665,8 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
     std::shared_ptr<RenderContext> childContext;
     ContentList childContents;
     std::unique_ptr<RasterExecution> execution;
+    // The surface the layer's subtree is drawn into.
+    SurfaceRef drawn;
     // The chain value: the layer's own raster, then each filter's output.
     std::shared_ptr<RenderContent> result;
     const bool isSharedConsumer = node < sharedOffscreenSource_.size() && sharedOffscreenSource_[node] != noNode;
@@ -738,6 +768,9 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
             const bool capturesOwnSurface = layer->isolatesCompositing() || scene_.composition().nodes[node].meshed;
             execution->drawList(childContents, surface, capturesOwnSurface ? &localCapture : nullptr);
             result = chainContentForLayer(layer, surface, colorEncoding(), *childContext, true);
+            // A strip stands for all that its raster covers.
+            result->frame.size = pointRect(raster, context.renderScale).size;
+            drawn = surface;
         }
     }
     const auto &chain = layerFilterChain(node);
@@ -760,6 +793,11 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
             }
             return {renderStateEntry(layer, RenderState::Failed, colorEncoding())};
         }
+        // What the chain read is free for the passes that follow, the next page's among them.
+        if (drawn && objectOf(result->surface) != objectOf(drawn)) {
+            execution->releaseSurface(drawn);
+        }
+        releaseFilterSources(node, result->surface, *execution);
     }
     publishLayerOutput(node, result, *childContext, [&](const OutputCopy &copy) {
         if (!execution) {

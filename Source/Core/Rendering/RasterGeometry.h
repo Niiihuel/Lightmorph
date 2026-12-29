@@ -30,6 +30,10 @@ struct RasterRect {
     /// holds a window of it (`windowedRasterRect`); zero for the whole rect.
     double cropX = 0;
     double cropY = 0;
+    /// The pixels of the rect along an axis where all are the same and the raster holds one of them
+    /// (`FrameBuilder::stripOfMask`); zero for a raster that holds them all.
+    double spanX = 0;
+    double spanY = 0;
 };
 
 /// Round target-space edges outward to the pixel grid. The caller supplies standardized edges
@@ -64,9 +68,11 @@ inline RasterRect rasterRectForRect(const Rect &rect, double renderScale, double
     return rasterRectForEdges(x0, y0, x1, y1, renderScale, maxDimension);
 }
 
-/// The raster rect in the enclosing space's points.
+/// What the raster covers in the enclosing space's points.
 inline Rect pointRect(const RasterRect &raster, double renderScale) {
-    return {raster.pixelMinX / renderScale, raster.pixelMinY / renderScale, raster.pixelWidth / renderScale, raster.pixelHeight / renderScale};
+    return {raster.pixelMinX / renderScale, raster.pixelMinY / renderScale,
+        (raster.spanX > 0 ? raster.spanX : raster.pixelWidth) / renderScale,
+        (raster.spanY > 0 ? raster.spanY : raster.pixelHeight) / renderScale};
 }
 
 /// Whether an extent can be rastered: finite and positive on both axes.

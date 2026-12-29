@@ -11,11 +11,14 @@
 #include "Rendering/TransformClass.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/GlassBackgroundFilter.h"
+#include "Scene/GradientLayer.h"
 #include "Scene/MeshTransform.h"
 #include "Scene/SDFLayer.h"
+#include "Scene/VariableBlurFilter.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace lightmorph::rendering {
 
@@ -407,6 +410,39 @@ bool FrameBuilder::windowsBackdrop(const Layer &layer, const RenderContext &cont
     return resultIsReadOnlyInPlace(context.instance);
 }
 
+bool FrameBuilder::isMaskOfBlurs(size_t node) const {
+    const auto &composition = scene_.composition().nodes[node];
+    return composition.hasConsumers && !composition.projected && !composition.meshed &&
+        !scene_.compositesInParent(node) && !isLayerOutput(node) &&
+        std::ranges::none_of(scene_.filterSources(), [&](const auto &binding) {
+            return scene_.resolveSource(binding.source, binding.consumerNode) == node &&
+                !dynamic_cast<const VariableBlurFilter *>(binding.filter.get());
+        });
+}
+
+RasterRect FrameBuilder::stripOfMask(size_t node, const Rect &box, double renderScale, RasterRect raster) const {
+    const auto *gradient = dynamic_cast<const GradientLayer *>(scene_.layers()[node].get());
+    if (!raster.valid || !gradient || gradient->type() != GradientType::Axial ||
+        !scene_.composition().nodes[node].children.empty() || scene_.nodes()[node].hasMask || gradient->content() ||
+        !gradient->filters().empty() || gradient->hasRoundedCorners() || gradient->shadowOpacity() > 0 ||
+        !isMaskOfBlurs(node)) {
+        return raster;
+    }
+    // An edge inside a pixel covers a part of it: that one is not as the others.
+    const auto coversPixels = [&](double minimum, double length) {
+        constexpr double tolerance = 1.0 / 1024;
+        const double first = minimum * renderScale, last = (minimum + length) * renderScale;
+        return first - std::floor(first) < tolerance && std::ceil(last) - last < tolerance;
+    };
+    const Point start = gradient->startPoint(), end = gradient->endPoint();
+    if (start.x == end.x && coversPixels(box.origin.x, box.size.width)) {
+        raster.spanX = std::exchange(raster.pixelWidth, 1);
+    } else if (start.y == end.y && coversPixels(box.origin.y, box.size.height)) {
+        raster.spanY = std::exchange(raster.pixelHeight, 1);
+    }
+    return raster;
+}
+
 RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, const Rect &boundingBox, const RenderContext &target) const {
     RasterRect raster = [&]() -> RasterRect {
         const RenderContext context = rasterSpace(target);
@@ -430,17 +466,20 @@ RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, co
         }
         const bool cacheEligible = rasterCacheEnabled_ &&
             (!scene_.hasRasterCacheState(context.instance) || scene_.rasterCacheState(context.instance).eligible);
-        constexpr uint64_t cacheBudget = decltype(rasterCache_)::budget;
+        const uint64_t cacheBudget = rasterCache_.budget();
         const auto bytes = [](const RasterRect &raster) {
             return 4 * uint64_t{pooledTextureDimension((size_t)raster.pixelWidth)} *
                 pooledTextureDimension((size_t)raster.pixelHeight);
         };
         // The whole rect without the device limit (which takes an integer): only a window of it must fit it.
         const RasterRect whole = rasterRectForRect(box, context.renderScale, std::numeric_limits<double>::infinity());
+        const auto strip = [&](const RasterRect &raster) {
+            return stripOfMask(context.instance, box, context.renderScale, raster);
+        };
         // A source that the cache holds with room for others is drawn once, whole; its window would be drawn again, in
         // a texture of another size, at every step of a scroll.
         if (target.instance < sourceRegions_.size() && sourceRegions_[target.instance] &&
-            !(cacheEligible && whole.valid && bytes(whole) <= cacheBudget / 2)) {
+            !(cacheEligible && whole.valid && bytes(strip(whole)) <= cacheBudget / 2)) {
             const Rect read = context.targetMapping.inverse(*sourceRegions_[target.instance]);
             const double pixel = 1 / context.renderScale;
             // Its readers read its very pixels where both grids agree, and between them elsewhere. A step holds many
@@ -453,10 +492,10 @@ RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, co
                 onGrid(read.origin.y) && onGrid(read.origin.x + read.size.width) &&
                 onGrid(read.origin.y + read.size.height);
             const double inset = (agrees ? tolerance : -kContentRegionSamplingMargin) * pixel;
-            return windowedRasterRect(
+            return strip(windowedRasterRect(
                 whole, insetRect(read, inset, inset), chainRegionOfInterestOutset(*layer, pixel),
                 context.renderScale, maximumTextureDimension_, RasterWindow::stepped
-            );
+            ));
         }
         // Only a group whose result is drawn in this target and nowhere else holds a window of what the
         // target shows: an output is read beyond it, a field is sampled beyond it by its
@@ -475,7 +514,7 @@ RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, co
             return windowedRasterRect(whole, *visible, reach, context.renderScale, maximumTextureDimension_, RasterWindow::exact);
         }
         if (!(colorGroup || backdrop) || !visible) {
-            return rasterRectForRect(box, context.renderScale, maximumTextureDimension_);
+            return strip(rasterRectForRect(box, context.renderScale, maximumTextureDimension_));
         }
         if (!backdrop) {
             // The chain's input is requested over what the target shows grown by each filter's region
@@ -490,6 +529,12 @@ RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, co
             };
             if (!cacheEligible) {
                 return window(RasterWindow::exact);
+            }
+            // Nor does the margin serve a raster that follows the target's pixel grid: it is drawn again wherever the
+            // group moves, and the window a still one holds does not change.
+            if (scene_.hasRasterCacheState(context.instance) &&
+                scene_.rasterCacheState(context.instance).readsTargetPixelGrid) {
+                return window(RasterWindow::stepped);
             }
             // The margin serves only a raster that the cache takes: a larger one is drawn again anyway.
             const RasterRect content = window(RasterWindow::content);

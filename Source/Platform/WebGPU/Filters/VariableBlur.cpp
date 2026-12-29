@@ -23,14 +23,6 @@ namespace {
 struct CopyUniforms {
     InputRegionData input;
     std::array<float, 2> origin{};
-    uint32_t width = 0;
-    uint32_t height = 0;
-};
-static_assert(sizeof(CopyUniforms) == 64, "WGSL's storage layout of CopyUniforms");
-
-struct MirrorCopyUniforms {
-    InputRegionData input;
-    std::array<float, 2> origin{};
     std::array<float, 2> clampMin{};
     std::array<float, 2> clampMax{};
     uint32_t width = 0;
@@ -38,7 +30,7 @@ struct MirrorCopyUniforms {
     int32_t skipsBaseLevel = 0;
     std::array<int32_t, 3> padding{};
 };
-static_assert(sizeof(MirrorCopyUniforms) == 96, "WGSL's storage layout of MirrorCopyUniforms");
+static_assert(sizeof(CopyUniforms) == 96, "WGSL's storage layout of CopyUniforms");
 
 struct DownsampleUniforms {
     std::array<float, 2> texel{};
@@ -56,6 +48,8 @@ struct DrawUniforms {
     std::array<float, 4> fillMaskSampleRect{};
     std::array<float, 2> fillMaskFrameMin{};
     std::array<float, 2> fillMaskFrameMax{};
+    std::array<float, 4> inputAtlasRect{};
+    std::array<float, 4> inputSampleRect{};
     std::array<float, 2> inputFrameMin{};
     std::array<float, 2> inputFrameMax{};
     std::array<float, 2> chainOrigin{};
@@ -73,9 +67,9 @@ struct DrawUniforms {
     int32_t normalizesEdges = 0;
     int32_t fade = 0;
     float tailLevel = 0;
-    int32_t padding = 0;
+    int32_t readsInput = 0;
 };
-static_assert(sizeof(DrawUniforms) == 192, "WGSL's storage layout of VariableBlurUniforms");
+static_assert(sizeof(DrawUniforms) == 224, "WGSL's storage layout of VariableBlurUniforms");
 
 UploadAllocation upload(BlurContext &context, const void *bytes, size_t size) {
     const UploadAllocation allocation = context.uploads.allocate((size + 15) & ~size_t{15}, context.capabilities.minStorageBufferOffsetAlignment);
@@ -175,7 +169,8 @@ VariableBlurPipelines::VariableBlurPipelines(WGPUDevice device) : device_(device
     // Each kernel's layout is made with its pipeline (`kernel`): the storage texture's format is the layout's.
     makeLayout(
         {sampled(6, WGPUShaderStage_Fragment), sampled(7, WGPUShaderStage_Fragment), sampled(8, WGPUShaderStage_Fragment),
-            filtering(9, WGPUShaderStage_Fragment), storage(10, WGPUShaderStage_Fragment), sampled(11, WGPUShaderStage_Fragment)},
+            filtering(9, WGPUShaderStage_Fragment), storage(10, WGPUShaderStage_Fragment), sampled(11, WGPUShaderStage_Fragment),
+            sampled(12, WGPUShaderStage_Fragment)},
         drawLayout_,
         drawPipelineLayout_
     );
@@ -430,25 +425,15 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
     const uint32_t writtenHeight = rendering::variableBlurExtent(height, chainTexture->height());
     const std::array<float, 2> origin = {static_cast<float>(-layout.originX), static_cast<float>(-layout.originY)};
     // The first level.
-    UploadAllocation copyData;
-    if (source.mirrored) {
-        MirrorCopyUniforms uniforms;
-        uniforms.input = source.region;
-        uniforms.origin = origin;
-        uniforms.clampMin = source.clampMin;
-        uniforms.clampMax = source.clampMax;
-        uniforms.width = width;
-        uniforms.height = height;
-        uniforms.skipsBaseLevel = layout.skipsBaseLevel ? 1 : 0;
-        copyData = upload(context, &uniforms, sizeof(uniforms));
-    } else {
-        CopyUniforms uniforms;
-        uniforms.input = source.region;
-        uniforms.origin = origin;
-        uniforms.width = writtenWidth;
-        uniforms.height = writtenHeight;
-        copyData = upload(context, &uniforms, sizeof(uniforms));
-    }
+    CopyUniforms copy;
+    copy.input = source.region;
+    copy.origin = origin;
+    copy.clampMin = source.clampMin;
+    copy.clampMax = source.clampMax;
+    copy.width = source.mirrored ? width : writtenWidth;
+    copy.height = source.mirrored ? height : writtenHeight;
+    copy.skipsBaseLevel = layout.skipsBaseLevel ? 1 : 0;
+    const UploadAllocation copyData = upload(context, &copy, sizeof(copy));
     if (!copyData) {
         return fail("upload memory is exhausted");
     }
@@ -583,6 +568,8 @@ SurfaceRef VariableBlurPipelines::draw(
     };
     const SurfaceRef sampledTail = chain->tail ? chain->sampledTail : chain->sampled;
     DrawUniforms uniforms;
+    uniforms.inputAtlasRect = source.region.atlasRect;
+    uniforms.inputSampleRect = source.region.sampleRect;
     uniforms.inputFrameMin = source.region.frameMin;
     uniforms.inputFrameMax = source.region.frameMax;
     uniforms.chainOrigin = chain->origin;
@@ -598,6 +585,7 @@ SurfaceRef VariableBlurPipelines::draw(
     uniforms.drawsFill = draw.drawsFill ? 1 : 0;
     uniforms.normalizesEdges = draw.normalizesEdges ? 1 : 0;
     uniforms.fade = draw.fade ? 1 : 0;
+    uniforms.readsInput = draw.chain.skipsBaseLevel ? 1 : 0;
     // An unused coverage binds the input in its place.
     SurfaceRef maskSurface = draw.input->surface;
     SurfaceRef fillMaskSurface = draw.input->surface;
@@ -644,6 +632,7 @@ SurfaceRef VariableBlurPipelines::draw(
     drawKey.words[3] = uniformData.bufferId;
     drawKey.words[4] = uniformData.size;
     drawKey.words[5] = texture(sampledTail)->id();
+    drawKey.words[6] = texture(source.input)->id();
     auto group = bindGroups_.get(device_, drawLayout_.get(), drawKey, [&](WGPUBindGroupEntry (&entries)[10]) -> size_t {
         entries[0] = textureEntry(6, sampledTexture->view());
         entries[1] = textureEntry(7, maskTexture->view());
@@ -651,7 +640,8 @@ SurfaceRef VariableBlurPipelines::draw(
         entries[3] = samplerEntry(9, mipmap_.get());
         entries[4] = staticBufferEntry(10, uniformData);
         entries[5] = textureEntry(11, texture(sampledTail)->view());
-        return 6;
+        entries[6] = textureEntry(12, texture(source.input)->view());
+        return 7;
     });
     if (!group) {
         context.release(output);
@@ -662,7 +652,7 @@ SurfaceRef VariableBlurPipelines::draw(
     const uint32_t drawOffset = static_cast<uint32_t>(uniformData.offset);
     const size_t operation = context.encoder.beginDraw({output, rendering::LoadAction::clear, rendering::StoreAction::store, {0, 0, 0, 0}});
     const SurfaceRef sampled = chain->sampled;
-    context.encoder.addDraw(operation, {sampled, sampledTail, maskSurface, fillMaskSurface}, [pipeline, group, drawOffset](WGPURenderPassEncoder pass, const DrawTarget &) {
+    context.encoder.addDraw(operation, {sampled, sampledTail, maskSurface, fillMaskSurface, source.input}, [pipeline, group, drawOffset](WGPURenderPassEncoder pass, const DrawTarget &) {
         wgpuRenderPassEncoderSetPipeline(pass, pipeline);
         wgpuRenderPassEncoderSetBindGroup(pass, 0, group->get(), 1, &drawOffset);
         wgpuRenderPassEncoderDraw(pass, 4, 1, 0, 0);

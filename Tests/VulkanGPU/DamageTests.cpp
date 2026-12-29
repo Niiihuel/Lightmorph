@@ -316,12 +316,19 @@ private:
             }
             map->setColors({color(), color(), color()});
             map->setEndPoint({integer(0, 1) * 1.0, 1});
+            // Some are drawn as a strip, where only blurs read them.
+            const bool strip = static_cast<int>(map->bounds().size.width) % 4 == 0;
+            if (strip) {
+                map->setStartPoint({map->endPoint().x, 0});
+            }
             map->setNoiseScale(dithered ? 1.0f : 0.0f);
             map->setCompositesInParent(integer(0, 3) == 0);
             auto spot = std::make_shared<Layer>();
             spot->setFrame(frame());
             spot->setBackgroundColor(color());
-            map->addSublayer(spot);
+            if (!strip) {
+                map->addSublayer(spot);
+            }
             parent.addSublayer(map);
             layers_.insert(layers_.end(), {map, spot});
             trace(7, *map);

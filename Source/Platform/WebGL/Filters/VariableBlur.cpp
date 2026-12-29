@@ -22,17 +22,10 @@ constexpr uint32_t kChainUnit = 0;
 constexpr uint32_t kMaskUnit = 1;
 constexpr uint32_t kFillMaskUnit = 2;
 constexpr uint32_t kChainTailUnit = 3;
+constexpr uint32_t kInputUnit = 4;
 constexpr uint32_t kParameterBinding = 0;
 
 struct CopyUniforms {
-    InputRegionData inputRegion;
-    std::array<float, 2> origin{};
-    uint32_t width = 0;
-    uint32_t height = 0;
-};
-static_assert(sizeof(CopyUniforms) == 64, "std140 layout of CopyUniforms");
-
-struct MirrorCopyUniforms {
     InputRegionData inputRegion;
     std::array<float, 2> origin{};
     std::array<float, 2> clampMin{};
@@ -42,7 +35,7 @@ struct MirrorCopyUniforms {
     int32_t skipsBaseLevel = 0;
     std::array<int32_t, 3> padding{};
 };
-static_assert(sizeof(MirrorCopyUniforms) == 96, "std140 layout of MirrorCopyUniforms");
+static_assert(sizeof(CopyUniforms) == 96, "std140 layout of CopyUniforms");
 
 struct DownsampleUniforms {
     std::array<float, 2> texel{};
@@ -60,6 +53,8 @@ struct DrawUniforms {
     std::array<float, 4> fillMaskSampleRect{};
     std::array<float, 2> fillMaskFrameMin{};
     std::array<float, 2> fillMaskFrameMax{};
+    std::array<float, 4> inputAtlasRect{};
+    std::array<float, 4> inputSampleRect{};
     std::array<float, 2> inputFrameMin{};
     std::array<float, 2> inputFrameMax{};
     std::array<float, 2> chainOrigin{};
@@ -77,9 +72,9 @@ struct DrawUniforms {
     int32_t normalizesEdges = 0;
     int32_t fade = 0;
     float tailLevel = 0;
-    int32_t padding = 0;
+    int32_t readsInput = 0;
 };
-static_assert(sizeof(DrawUniforms) == 192, "std140 layout of VariableBlurUniforms");
+static_assert(sizeof(DrawUniforms) == 224, "std140 layout of VariableBlurUniforms");
 
 ProgramCache::Builder variableBlurBuilder(uint32_t kind) {
     return [kind]() {
@@ -95,7 +90,7 @@ ProgramCache::Builder variableBlurBuilder(uint32_t kind) {
             description.vertex = shaderSource(false, {"LIGHTMORPH_VB_MIRROR_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
             description.fragment = shaderSource(true, {"LIGHTMORPH_VB_MIRROR_COPY"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
             description.samplers = {{"chainInput", kChainUnit}};
-            description.blocks = {{"MirrorCopyUniforms", kParameterBinding}};
+            description.blocks = {{"CopyUniforms", kParameterBinding}};
         } else if (kind == 2) {
             description.label = "variable blur downsample";
             description.vertex = shaderSource(false, {"LIGHTMORPH_VB_DOWNSAMPLE"}, {kCommonShader, kSamplingShader, kVariableBlurShader});
@@ -111,6 +106,7 @@ ProgramCache::Builder variableBlurBuilder(uint32_t kind) {
                 {"chainTail", kChainTailUnit},
                 {"mask", kMaskUnit},
                 {"fillMask", kFillMaskUnit},
+                {"blurInput", kInputUnit},
             };
             description.blocks = {{"VariableBlurUniforms", kParameterBinding}};
         }
@@ -218,25 +214,15 @@ std::optional<rendering::BackdropChain> VariableBlurPrograms::buildChain(
     const uint32_t writtenWidth = rendering::variableBlurExtent(width, chainTexture->width());
     const uint32_t writtenHeight = rendering::variableBlurExtent(height, chainTexture->height());
     const std::array<float, 2> origin = {static_cast<float>(-layout.originX), static_cast<float>(-layout.originY)};
-    UploadAllocation copyData;
-    if (source.mirrored) {
-        MirrorCopyUniforms uniforms;
-        uniforms.inputRegion = source.region;
-        uniforms.origin = origin;
-        uniforms.clampMin = source.clampMin;
-        uniforms.clampMax = source.clampMax;
-        uniforms.width = width;
-        uniforms.height = height;
-        uniforms.skipsBaseLevel = layout.skipsBaseLevel ? 1 : 0;
-        copyData = uploadUniforms(context.uploads, context.capabilities, &uniforms, sizeof(uniforms));
-    } else {
-        CopyUniforms uniforms;
-        uniforms.inputRegion = source.region;
-        uniforms.origin = origin;
-        uniforms.width = writtenWidth;
-        uniforms.height = writtenHeight;
-        copyData = uploadUniforms(context.uploads, context.capabilities, &uniforms, sizeof(uniforms));
-    }
+    CopyUniforms copy;
+    copy.inputRegion = source.region;
+    copy.origin = origin;
+    copy.clampMin = source.clampMin;
+    copy.clampMax = source.clampMax;
+    copy.width = source.mirrored ? width : writtenWidth;
+    copy.height = source.mirrored ? height : writtenHeight;
+    copy.skipsBaseLevel = layout.skipsBaseLevel ? 1 : 0;
+    const UploadAllocation copyData = uploadUniforms(context.uploads, context.capabilities, &copy, sizeof(copy));
     if (!copyData) {
         return fail("upload memory is exhausted");
     }
@@ -388,6 +374,8 @@ SurfaceRef VariableBlurPrograms::draw(
     };
     const SurfaceRef sampledTail = chain->tail ? chain->sampledTail : chain->sampled;
     DrawUniforms uniforms;
+    uniforms.inputAtlasRect = source.region.atlasRect;
+    uniforms.inputSampleRect = source.region.sampleRect;
     uniforms.inputFrameMin = source.region.frameMin;
     uniforms.inputFrameMax = source.region.frameMax;
     uniforms.chainOrigin = chain->origin;
@@ -403,6 +391,7 @@ SurfaceRef VariableBlurPrograms::draw(
     uniforms.drawsFill = draw.drawsFill ? 1 : 0;
     uniforms.normalizesEdges = draw.normalizesEdges ? 1 : 0;
     uniforms.fade = draw.fade ? 1 : 0;
+    uniforms.readsInput = draw.chain.skipsBaseLevel ? 1 : 0;
 
     SurfaceRef maskSurface = draw.input->surface;
     SurfaceRef fillMaskSurface = draw.input->surface;
@@ -440,6 +429,7 @@ SurfaceRef VariableBlurPrograms::draw(
         return nullptr;
     }
     const SurfaceRef sampled = chain->sampled;
+    const SurfaceRef input = draw.input->surface;
     const GLuint mipmap = mipmap_;
     const GLuint linear = linear_;
     const GLuint vertexArray = context.device.emptyVertexArray();
@@ -451,8 +441,8 @@ SurfaceRef VariableBlurPrograms::draw(
     });
     context.encoder.addDraw(
         operation,
-        {sampled, sampledTail, maskSurface, fillMaskSurface},
-        [drawProgram, sampled, sampledTail, maskSurface, fillMaskSurface, uniformData, mipmap, linear, vertexArray](
+        {sampled, sampledTail, maskSurface, fillMaskSurface, input},
+        [drawProgram, sampled, sampledTail, maskSurface, fillMaskSurface, input, uniformData, mipmap, linear, vertexArray](
             StateCache &state,
             const DrawTarget &
         ) {
@@ -466,6 +456,8 @@ SurfaceRef VariableBlurPrograms::draw(
             state.bindSampler(kMaskUnit, linear);
             texture(fillMaskSurface)->bindForSampling(kFillMaskUnit);
             state.bindSampler(kFillMaskUnit, linear);
+            texture(input)->bindForSampling(kInputUnit);
+            state.bindSampler(kInputUnit, linear);
             state.bindUniformBuffer(
                 kParameterBinding,
                 uniformData.buffer,

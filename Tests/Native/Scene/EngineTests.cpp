@@ -155,7 +155,7 @@ static void checkRasterCache() {
         return std::make_shared<int>(42);
     };
     const auto advance = [&]() { cache.beginFrame([](const auto &) { return true; }); };
-    const uint64_t halfBudget = cache.budget / 2;
+    const uint64_t halfBudget = cache.budget() / 2;
     advance();
     cache.store(first, key, halfBudget, retain);
     require(!cache.find(first, key) && retained == 0 && cache.bytes() == 0,
@@ -191,8 +191,15 @@ static void checkRasterCache() {
     cache.store(third, changed, halfBudget, retain);
     require(cache.find(third, changed) != nullptr, "ownership transfer can recover on later stable frames");
     const auto before = retained;
-    cache.store(first, key, cache.budget + 1, retain);
+    cache.store(first, key, cache.budget() + 1, retain);
     require(retained == before && cache.bytes() == halfBudget, "oversized rasters never acquire ownership");
+    const uint64_t large = cache.budget() + 1;
+    cache.setFrameBytes(large);
+    cache.store(first, key, large, retain);
+    cache.store(first, key, large, retain);
+    require(cache.find(first, key) != nullptr, "a larger window keeps larger rasters");
+    cache.setFrameBytes(1);
+    require(cache.budget() == cache.minimumBudget, "a small window keeps the minimum");
     cache.clear();
     require(cache.bytes() == 0 && !cache.find(third, changed), "cache reset releases all owned rasters");
 }

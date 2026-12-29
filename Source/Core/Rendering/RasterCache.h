@@ -9,6 +9,7 @@
 #include "Rendering/RasterGeometry.h"
 #include "Rendering/ResourceBudget.h"
 #include "Scene/Layer.h"
+#include <algorithm>
 #include <functional>
 #include <optional>
 #include <unordered_map>
@@ -51,7 +52,8 @@ struct RasterCacheKey {
                raster.phaseX == other.raster.phaseX && raster.phaseY == other.raster.phaseY &&
                raster.pixelWidth == other.raster.pixelWidth &&
                raster.pixelHeight == other.raster.pixelHeight && raster.cropX == other.raster.cropX &&
-               raster.cropY == other.raster.cropY && samePixelGrid(targetPixelGrid, other.targetPixelGrid);
+               raster.cropY == other.raster.cropY && raster.spanX == other.raster.spanX &&
+               raster.spanY == other.raster.spanY && samePixelGrid(targetPixelGrid, other.targetPixelGrid);
     }
 };
 
@@ -82,12 +84,17 @@ inline RasterCacheMiss keyDifference(const RasterCacheKey &stored, const RasterC
 /// transfers discard the observation so a later frame must establish stability again.
 ///
 /// A cache attached to a `ResourceBudget` also admits each stored resource through it, reports
-/// every reuse, and drops an entry when the budget evicts it; `budget` stays the cap on the
+/// every reuse, and drops an entry when the budget evicts it; `budget()` stays the cap on the
 /// cache's own bytes.
 template<typename Resource, typename Key = RasterCacheKey>
 class RasterCache {
 public:
-    static constexpr uint64_t budget = 32 * 1024 * 1024;
+    static constexpr uint64_t minimumBudget = 32 * 1024 * 1024;
+
+    uint64_t budget() const { return budget_; }
+    /// Leaves room for two rasters as large as the frame. What a blur over a whole 4K window writes takes more than
+    /// the minimum, and would be drawn again in every frame.
+    void setFrameBytes(uint64_t bytes) { budget_ = std::max(minimumBudget, 2 * bytes); }
 
     void attachBudget(ResourceBudget *resourceBudget, ResourceCategory category) {
         clear();
@@ -171,7 +178,7 @@ public:
         RetainResource retainResource,
         double cost = 0
     ) {
-        if (bytes > budget) {
+        if (bytes > budget_) {
             return;
         }
         auto old = entries_.find(layer);
@@ -183,7 +190,7 @@ public:
             entries_.emplace(layer, Entry{key, clock_, 0, nullptr, 0});
             return;
         }
-        while (bytes_ + bytes > budget && !entries_.empty()) {
+        while (bytes_ + bytes > budget_ && !entries_.empty()) {
             auto oldest = entries_.begin();
             for (auto it = entries_.begin(); it != entries_.end(); ++it) {
                 if (it->second.lastUsed < oldest->second.lastUsed) {
@@ -242,6 +249,7 @@ private:
     std::unordered_map<std::shared_ptr<Layer>, Entry> entries_;
     uint64_t clock_ = 0;
     uint64_t bytes_ = 0;
+    uint64_t budget_ = minimumBudget;
     ResourceBudget *resourceBudget_ = nullptr;
     ResourceCategory category_ = ResourceCategory::Raster;
     std::function<void(const std::shared_ptr<Resource> &)> releaseCallback_;

@@ -774,6 +774,8 @@ public:
         return {};
     }
 
+    bool blursFromInput() const override { return true; }
+
     SurfaceRef drawVariableBlur(const VariableBlurDraw &draw) override {
         BlurContext context = renderer_.blurContext();
         std::string failure;

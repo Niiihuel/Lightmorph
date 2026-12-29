@@ -347,7 +347,8 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
                    raster.pixelWidth == other.raster.pixelWidth && raster.pixelHeight == other.raster.pixelHeight &&
                    raster.valid == other.raster.valid && raster.phaseX == other.raster.phaseX &&
                    raster.phaseY == other.raster.phaseY && raster.cropX == other.raster.cropX &&
-                   raster.cropY == other.raster.cropY && renderScale == other.renderScale &&
+                   raster.cropY == other.raster.cropY && raster.spanX == other.raster.spanX &&
+                   raster.spanY == other.raster.spanY && renderScale == other.renderScale &&
                    routingSignature == other.routingSignature && mapping == other.mapping &&
                    placement == other.placement && compositesFilterOnly == other.compositesFilterOnly &&
                    opacity == other.opacity && tint == other.tint;

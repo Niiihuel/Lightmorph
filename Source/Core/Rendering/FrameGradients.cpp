@@ -109,6 +109,12 @@ void FrameBuilder::appendGradientContents(
     entry->encoding = colorEncoding();
     entry->edgeCoverage = edgeCoverage;
     entry->gradientDraw = cached.draw;
+    if (const Size pixels = context.drawablePixelSize; (pixels.width == 1 || pixels.height == 1) && isMaskOfBlurs(node)) {
+        // Stretched back, a strip's dither would be lines.
+        auto plain = std::make_shared<GradientDraw>(*cached.draw);
+        plain->noiseAmplitude = 0;
+        entry->gradientDraw = std::move(plain);
+    }
     entry->state = RenderState::Ready;
     // The fill is rounded with the layer's corners whether or not it clips to its bounds (the fill functions
     // take the layer's corner radius, radii and curve).

@@ -159,6 +159,7 @@ std::optional<FilterOutput> drawVariableBlur(
             return std::nullopt;
         }
         draw.chain = *chain;
+        draw.chain.skipsBaseLevel = backend.blursFromInput() && draw.chain.canSkipBaseLevel();
         draw.chain.fillsPart = draw.chain.canFillPart();
         draw.maxBlur = static_cast<float>(kVariableBlurSigmaScale * radius);
         draw.fillRadius = static_cast<float>(kVariableBlurSigmaScale * fillRadius);

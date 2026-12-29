@@ -47,8 +47,8 @@ struct VariableBlurChain {
     uint32_t fullWidth = 0;
     uint32_t fullHeight = 0;
     int levels = 0;
-    /// True when the smallest required blur stays at or above level 1, allowing level 0 to store
-    /// the half-resolution binomial downsample directly.
+    /// True when level 0 stores the half-resolution binomial downsample directly: the smallest required blur stays at
+    /// or above level 1, or a variable blur reads the input itself where it blurs less (`VariableBlurDraw`).
     bool skipsBaseLevel = false;
     /// Whether the chain may fill a part of a larger surface, which the pool then gives again to a chain of another
     /// size. The edge is repeated for `kVariableBlurEdge` texels past the part, as far as the level below reads, so
@@ -59,6 +59,8 @@ struct VariableBlurChain {
     uint32_t width() const { return skipsBaseLevel ? fullWidth / 2 : fullWidth; }
     uint32_t height() const { return skipsBaseLevel ? fullHeight / 2 : fullHeight; }
     int count() const { return skipsBaseLevel ? levels - 1 : levels; }
+    /// Whether level 0 can be left out: the one below is exactly half of it.
+    bool canSkipBaseLevel() const { return levels > 1 && ((fullWidth | fullHeight) & 1) == 0; }
     /// Whether a part can hold more than the first level, which the tail does not start with. The small blurs of a
     /// backdrop drawn at a quarter have odd sides.
     bool canFillPart() const { return ((width() | height()) & 1) == 0; }
@@ -133,7 +135,7 @@ struct VariableBlurDraw {
     std::shared_ptr<RenderContent> fillMask;
     bool hasMask = false;
     bool hasFillMask = false;
-    /// Pyramid layout in drawable pixels.
+    /// Pyramid layout in drawable pixels. When it skips the base level, the draw reads the input in its place.
     VariableBlurChain chain;
     PixelFormat format = PixelFormat::Invalid;
     /// Target Gaussian sigmas in pixels (`kVariableBlurSigmaScale * radius`).

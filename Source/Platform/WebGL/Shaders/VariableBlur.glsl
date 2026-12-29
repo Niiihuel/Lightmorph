@@ -36,38 +36,11 @@ vec4 combineBinomial3x3(vec4 center, vec4 cardinalSum, vec4 diagonalSum) {
     return center * 0.25 + cardinalSum * 0.125 + diagonalSum * 0.0625;
 }
 
-#if defined(LIGHTMORPH_VB_COPY)
+#if defined(LIGHTMORPH_VB_COPY) || defined(LIGHTMORPH_VB_MIRROR_COPY)
 
 uniform sampler2D chainInput;
 
 layout(std140) uniform CopyUniforms {
-    InputRegion inputRegion;
-    vec2 origin;
-    uint width;
-    uint height;
-} copyUniforms;
-
-void main() {
-    uvec2 gid = uvec2(gl_FragCoord.xy);
-    if (gid.x >= copyUniforms.width || gid.y >= copyUniforms.height) {
-        fragColor = vec4(0.0);
-        return;
-    }
-    vec2 pixel = vec2(gid) + 0.5 - copyUniforms.origin;
-    vec2 local = inputLocal(copyUniforms.inputRegion, pixel);
-    vec4 value = vec4(0.0);
-    if (all(greaterThanEqual(local, vec2(0.0))) && all(lessThan(local, vec2(1.0)))) {
-        vec2 size = vec2(textureSize(chainInput, 0));
-        value = textureLod(chainInput, inputUV(copyUniforms.inputRegion, local, size), 0.0);
-    }
-    fragColor = value;
-}
-
-#elif defined(LIGHTMORPH_VB_MIRROR_COPY)
-
-uniform sampler2D chainInput;
-
-layout(std140) uniform MirrorCopyUniforms {
     InputRegion inputRegion;
     vec2 origin;
     vec2 clampMin;
@@ -75,59 +48,82 @@ layout(std140) uniform MirrorCopyUniforms {
     uint width;
     uint height;
     int skipsBaseLevel;
-} mirrorUniforms;
+} copyUniforms;
 
-vec4 sampleMirroredTexel(vec2 index, vec2 size) {
-    vec2 pixel = index - mirrorUniforms.origin;
-    pixel = mix(pixel, 2.0 * mirrorUniforms.clampMin - pixel, lessThan(pixel, mirrorUniforms.clampMin));
-    pixel = mix(pixel, 2.0 * mirrorUniforms.clampMax - pixel, greaterThan(pixel, mirrorUniforms.clampMax));
-    pixel = clamp(pixel, mirrorUniforms.clampMin, mirrorUniforms.clampMax);
-    vec2 local = inputLocal(mirrorUniforms.inputRegion, pixel + 0.5);
-    return textureLod(chainInput, inputUV(mirrorUniforms.inputRegion, local, size), 0.0);
+#if defined(LIGHTMORPH_VB_MIRROR_COPY)
+
+vec4 sampleTexel(vec2 index, vec2 size) {
+    vec2 pixel = index - copyUniforms.origin;
+    pixel = mix(pixel, 2.0 * copyUniforms.clampMin - pixel, lessThan(pixel, copyUniforms.clampMin));
+    pixel = mix(pixel, 2.0 * copyUniforms.clampMax - pixel, greaterThan(pixel, copyUniforms.clampMax));
+    pixel = clamp(pixel, copyUniforms.clampMin, copyUniforms.clampMax);
+    vec2 local = inputLocal(copyUniforms.inputRegion, pixel + 0.5);
+    return textureLod(chainInput, inputUV(copyUniforms.inputRegion, local, size), 0.0);
 }
 
-vec4 sampleMirroredBox2x2(vec2 index, vec2 size, bool unitTexelStep) {
-    vec2 p0 = index - mirrorUniforms.origin;
-    if (unitTexelStep &&
-        all(greaterThanEqual(p0, mirrorUniforms.clampMin)) &&
-        all(lessThanEqual(p0 + vec2(1.0), mirrorUniforms.clampMax))) {
-        vec2 local = inputLocal(mirrorUniforms.inputRegion, p0 + vec2(1.0));
-        return textureLod(chainInput, inputUV(mirrorUniforms.inputRegion, local, size), 0.0);
+// Whether the texel at `first` and the next ones are the input's own.
+bool holdsBox(vec2 first) {
+    return all(greaterThanEqual(first, copyUniforms.clampMin)) && all(lessThanEqual(first + 1.0, copyUniforms.clampMax));
+}
+
+#else
+
+vec4 sampleTexel(vec2 index, vec2 size) {
+    vec2 local = inputLocal(copyUniforms.inputRegion, index + 0.5 - copyUniforms.origin);
+    if (any(lessThan(local, vec2(0.0))) || any(greaterThanEqual(local, vec2(1.0)))) {
+        return vec4(0.0);
+    }
+    return textureLod(chainInput, inputUV(copyUniforms.inputRegion, local, size), 0.0);
+}
+
+// Whether the texel at `first` and the next ones are the input's own.
+bool holdsBox(vec2 first) {
+    return all(greaterThanEqual(first + 0.5, copyUniforms.inputRegion.frameMin)) &&
+        all(lessThan(first + 1.5, copyUniforms.inputRegion.frameMax));
+}
+
+#endif
+
+vec4 sampleBox2x2(vec2 index, vec2 size, bool unitTexelStep) {
+    vec2 first = index - copyUniforms.origin;
+    if (unitTexelStep && holdsBox(first)) {
+        vec2 local = inputLocal(copyUniforms.inputRegion, first + 1.0);
+        return textureLod(chainInput, inputUV(copyUniforms.inputRegion, local, size), 0.0);
     }
     return 0.25 * (
-        sampleMirroredTexel(index, size) +
-        sampleMirroredTexel(index + vec2(1.0, 0.0), size) +
-        sampleMirroredTexel(index + vec2(0.0, 1.0), size) +
-        sampleMirroredTexel(index + vec2(1.0, 1.0), size)
+        sampleTexel(index, size) +
+        sampleTexel(index + vec2(1.0, 0.0), size) +
+        sampleTexel(index + vec2(0.0, 1.0), size) +
+        sampleTexel(index + vec2(1.0, 1.0), size)
     );
 }
 
 void main() {
     uvec2 gid = uvec2(gl_FragCoord.xy);
-    if (gid.x >= mirrorUniforms.width || gid.y >= mirrorUniforms.height) {
+    if (gid.x >= copyUniforms.width || gid.y >= copyUniforms.height) {
         fragColor = vec4(0.0);
         return;
     }
     vec2 size = vec2(textureSize(chainInput, 0));
-    if (mirrorUniforms.skipsBaseLevel == 0) {
-        fragColor = sampleMirroredTexel(vec2(gid), size);
+    if (copyUniforms.skipsBaseLevel == 0) {
+        fragColor = sampleTexel(vec2(gid), size);
         return;
     }
-    vec2 frameExtent = mirrorUniforms.inputRegion.frameMax - mirrorUniforms.inputRegion.frameMin;
-    vec2 texelExtent = (mirrorUniforms.inputRegion.atlasRect.zw - mirrorUniforms.inputRegion.atlasRect.xy) * size;
-    vec2 texelOrigin = mirrorUniforms.inputRegion.atlasRect.xy * size - mirrorUniforms.inputRegion.frameMin - mirrorUniforms.origin;
+    vec2 frameExtent = copyUniforms.inputRegion.frameMax - copyUniforms.inputRegion.frameMin;
+    vec2 texelExtent = (copyUniforms.inputRegion.atlasRect.zw - copyUniforms.inputRegion.atlasRect.xy) * size;
+    vec2 texelOrigin = copyUniforms.inputRegion.atlasRect.xy * size - copyUniforms.inputRegion.frameMin - copyUniforms.origin;
     bool unitTexelStep = all(lessThan(abs(texelExtent - frameExtent), vec2(1e-3))) &&
         all(lessThan(abs(texelOrigin - round(texelOrigin)), vec2(1e-3)));
     vec2 base = 2.0 * vec2(gid);
-    vec4 center = sampleMirroredBox2x2(base, size, unitTexelStep);
-    vec4 cardinalSum = sampleMirroredBox2x2(base + vec2(-2.0, 0.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2(2.0, 0.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2(0.0, -2.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2(0.0, 2.0), size, unitTexelStep);
-    vec4 diagonalSum = sampleMirroredBox2x2(base + vec2(-2.0, -2.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2(-2.0, 2.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2(2.0, -2.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2(2.0, 2.0), size, unitTexelStep);
+    vec4 center = sampleBox2x2(base, size, unitTexelStep);
+    vec4 cardinalSum = sampleBox2x2(base + vec2(-2.0, 0.0), size, unitTexelStep) +
+        sampleBox2x2(base + vec2(2.0, 0.0), size, unitTexelStep) +
+        sampleBox2x2(base + vec2(0.0, -2.0), size, unitTexelStep) +
+        sampleBox2x2(base + vec2(0.0, 2.0), size, unitTexelStep);
+    vec4 diagonalSum = sampleBox2x2(base + vec2(-2.0, -2.0), size, unitTexelStep) +
+        sampleBox2x2(base + vec2(-2.0, 2.0), size, unitTexelStep) +
+        sampleBox2x2(base + vec2(2.0, -2.0), size, unitTexelStep) +
+        sampleBox2x2(base + vec2(2.0, 2.0), size, unitTexelStep);
     fragColor = combineBinomial3x3(center, cardinalSum, diagonalSum);
 }
 
@@ -165,6 +161,7 @@ uniform sampler2D chain;
 uniform sampler2D chainTail;
 uniform sampler2D mask;
 uniform sampler2D fillMask;
+uniform sampler2D blurInput;
 
 layout(std140) uniform VariableBlurUniforms {
     vec4 maskAtlasRect;
@@ -175,6 +172,8 @@ layout(std140) uniform VariableBlurUniforms {
     vec4 fillMaskSampleRect;
     vec2 fillMaskFrameMin;
     vec2 fillMaskFrameMax;
+    vec4 inputAtlasRect;
+    vec4 inputSampleRect;
     vec2 inputFrameMin;
     vec2 inputFrameMax;
     vec2 chainOrigin;
@@ -192,6 +191,7 @@ layout(std140) uniform VariableBlurUniforms {
     int normalizesEdges;
     int fade;
     float tailLevel;
+    int readsInput;
 } u;
 
 float evaluateMaskCoverage(
@@ -233,6 +233,21 @@ vec4 sampleChain(vec2 position, float lod) {
     return textureLod(chain, position / u.chainTextureSize, lod);
 }
 
+// `lod` counts from the full resolution, which is the input itself where the chain starts with half of it.
+vec4 sampleBlur(vec2 pixel, float lod) {
+    vec2 position = pixel + u.chainOrigin;
+    if (u.readsInput == 0) {
+        return sampleChain(position, lod);
+    }
+    vec4 reduced = sampleChain(0.5 * position, max(lod - 1.0, 0.0));
+    if (lod >= 1.0) {
+        return reduced;
+    }
+    InputRegion region = InputRegion(u.inputAtlasRect, u.inputSampleRect, u.inputFrameMin, u.inputFrameMax);
+    vec2 uv = inputUV(region, inputLocal(region, pixel), vec2(textureSize(blurInput, 0)));
+    return mix(textureLod(blurInput, uv, 0.0), reduced, lod);
+}
+
 void main() {
     vec2 pixel = gl_FragCoord.xy;
     if (any(lessThan(pixel, u.inputFrameMin)) || any(greaterThanEqual(pixel, u.inputFrameMax))) {
@@ -250,14 +265,13 @@ void main() {
     );
     float sigma = u.maxBlur * amount;
     float lod = blurSigmaToLod(sigma);
-    vec2 chainPosition = pixel + u.chainOrigin;
-    vec4 blur = sampleChain(chainPosition, lod);
+    vec4 blur = sampleBlur(pixel, lod);
     if (u.normalizesEdges != 0) {
         blur = vec4(blur.rgb / max(0.001, blur.a), 1.0);
     }
     if (u.drawsFill != 0) {
         float fillLod = blurSigmaToLod(u.fillRadius);
-        vec4 fillSample = sampleChain(chainPosition, fillLod);
+        vec4 fillSample = sampleBlur(pixel, fillLod);
         vec3 fillColor = fillSample.rgb / max(fillSample.a, 1e-6);
         vec3 baseColor = blur.rgb / max(blur.a, 1e-6);
         float fillWeight = evaluateMaskCoverage(

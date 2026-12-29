@@ -627,7 +627,7 @@ void filteredLayerRoutesOffscreen() {
             builder.results(node) = builder.renderContentsForLayer(node, backend);
         }
     }
-    CHECK((backend.calls == std::vector<std::string>{"draw 1", "blur source", "blur", "release"}));
+    CHECK((backend.calls == std::vector<std::string>{"draw 1", "blur source", "blur", "release", "release"}));
     const auto &entries = builder.results(0);
     CHECK(entries.size() == 1 && entries[0]->layer.lock() == filtered);
     // The entry composites the filter's output, the surface made after the raster.

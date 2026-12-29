@@ -1174,6 +1174,71 @@ void checkCutByEachSide(const char *name, const std::function<void(Layer &, Poin
     }
 }
 
+/// A gradient that masks a blur is drawn as a strip of one pixel, which blurs as the whole does.
+void testMaskDrawnAsAStrip() {
+    const auto render = [](bool across, bool strip, double left, double scale, uint64_t &pixels) {
+        Fixture fixture(200, 160);
+        const uint64_t baseline = fixture.device->validationIssueCount();
+        fixture.root->setBackgroundColor({1, 1, 1, 1});
+        auto layer = Fixture::layer(Rect(left, -30, 180, 170), Color{0.2f, 0.3f, 0.9f, 1});
+        for (int index = 0; index < 9; ++index) {
+            layer->addSublayer(Fixture::layer(Rect(index * 20, index * 11, 9, 60), Color{1, index / 9.0f, 0, 1}));
+        }
+        layer->setTransform(Transform3D::scale(scale, scale));
+        // The masks do not cover the layer: nothing of it is blurred, nor filled, past their edges.
+        const auto mask = [&](Rect frame) {
+            auto result = std::make_shared<GradientLayer>();
+            result->setFrame(frame);
+            result->setColors({{0, 0, 0, 0}, {0, 0, 0, 0.8f}, {0, 0, 0, 0.1f}});
+            // An end that is not quite across from the start keeps the whole mask.
+            const double aside = strip ? 0.5 : 0.5 + 1e-5;
+            result->setStartPoint(across ? Point{0, 0.5} : Point{0.5, 0});
+            result->setEndPoint(across ? Point{1, aside} : Point{aside, 1});
+            // A strip has no dither.
+            result->setNoiseScale(strip ? 1 : 0);
+            result->setCompositesInParent(false);
+            layer->addSublayer(result);
+            return result;
+        };
+        auto blur = std::make_shared<VariableBlurFilter>();
+        blur->setRadius(6);
+        blur->setMask(mask(Rect(10, 20, 150, 120)));
+        blur->setFillRadius(9);
+        blur->setFillNormalOpacity(0.5);
+        blur->setFillMask(mask(Rect(30, 0, 100, 170)));
+        layer->setFilters({blur});
+        fixture.root->addSublayer(layer);
+        auto contents = fixture.render();
+        pixels = fixture.renderer.frameMetrics().offscreenPixels;
+        requireNoValidationIssues(baseline);
+        return contents;
+    };
+    for (const bool across : {false, true}) {
+        // On whole pixels, between them, where an edge covers a part of a pixel, and scaled.
+        for (const auto &[left, scale] : {std::pair{12.0, 1.0}, std::pair{12.4, 1.0}, std::pair{12.0, 1.3}}) {
+            uint64_t stripPixels = 0, wholePixels = 0;
+            const auto strip = render(across, true, left, scale, stripPixels);
+            const auto whole = render(across, false, left, scale, wholePixels);
+            if (!across && left != 12) {
+                CHECK_EQUAL(stripPixels, wholePixels);
+                continue;
+            }
+            CHECK(stripPixels + 20'000 < wholePixels);
+            for (uint32_t y = 0; y < 160; ++y) {
+                for (uint32_t x = 0; x < 200; ++x) {
+                    const auto rgba = whole.rgba(x, y);
+                    // That small lean may round a value of the mask to the next one.
+                    if (!nearRGBA(strip, x, y, {rgba[0], rgba[1], rgba[2], rgba[3]}, 2)) {
+                        std::fprintf(stderr, "across %d, left %g, scale %g\n", across, left, scale);
+                        CHECK(false);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
 void testFilterSourcesAreCutToWhatShows() {
     constexpr double extent = 2400;
     const auto stripes = [](Layer &layer) {
@@ -2449,6 +2514,7 @@ int main() {
         {"WidelyBlurredFieldKeepsItsEdges", testWidelyBlurredFieldKeepsItsEdges},
         {"SDFEffectsAreShadowedBlendedAndMasked", testSDFEffectsAreShadowedBlendedAndMasked},
         {"PicturesDoNotDependOnPooledTextures", testPicturesDoNotDependOnPooledTextures},
+        {"MaskDrawnAsAStrip", testMaskDrawnAsAStrip},
         {"FilterSourcesAreCutToWhatShows", testFilterSourcesAreCutToWhatShows},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
         {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},

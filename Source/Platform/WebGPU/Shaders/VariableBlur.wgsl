@@ -30,13 +30,6 @@ fn inputUV(region: InputRegion, local: vec2f, textureSize: vec2f) -> vec2f {
 struct CopyUniforms {
     input: InputRegion,
     origin: vec2f,
-    width: u32,
-    height: u32,
-}
-
-struct MirrorCopyUniforms {
-    input: InputRegion,
-    origin: vec2f,
     clampMin: vec2f,
     clampMax: vec2f,
     width: u32,
@@ -51,47 +44,43 @@ struct DownsampleUniforms {
 }
 
 @group(0) @binding(3) var<storage, read> copyUniforms: CopyUniforms;
-@group(0) @binding(4) var<storage, read> mirrorUniforms: MirrorCopyUniforms;
+@group(0) @binding(4) var<storage, read> mirrorUniforms: CopyUniforms;
 @group(0) @binding(5) var<storage, read> downsampleUniforms: DownsampleUniforms;
 
-@compute @workgroup_size(16, 16)
-fn variableBlurCopyKernel(@builtin(global_invocation_id) gid: vec3u) {
-    let u = copyUniforms;
-    if (gid.x >= u.width || gid.y >= u.height) {
-        return;
-    }
-    let pixel = vec2f(gid.xy) + 0.5 - u.origin;
-    let local = inputLocal(u.input, pixel);
-    var value = vec4f(0.0);
-    if (all(local >= vec2f(0.0)) && all(local < vec2f(1.0))) {
-        let size = vec2f(textureDimensions(chainInput));
-        value = textureSampleLevel(chainInput, chainSampler, inputUV(u.input, local, size), 0.0);
-    }
-    textureStore(chainLevel, gid.xy, value);
-}
-
-fn sampleMirroredTexel(index: vec2f, size: vec2f) -> vec4f {
-    let u = mirrorUniforms;
+// Outside the input lies its mirror for a glass, and nothing for a variable blur.
+fn sampleTexel(u: CopyUniforms, isMirrored: bool, index: vec2f, size: vec2f) -> vec4f {
     var pixel = index - u.origin;
-    pixel = select(pixel, 2.0 * u.clampMin - pixel, pixel < u.clampMin);
-    pixel = select(pixel, 2.0 * u.clampMax - pixel, pixel > u.clampMax);
-    pixel = clamp(pixel, u.clampMin, u.clampMax);
+    if (isMirrored) {
+        pixel = select(pixel, 2.0 * u.clampMin - pixel, pixel < u.clampMin);
+        pixel = select(pixel, 2.0 * u.clampMax - pixel, pixel > u.clampMax);
+        pixel = clamp(pixel, u.clampMin, u.clampMax);
+    }
     let local = inputLocal(u.input, pixel + 0.5);
+    if (!isMirrored && (any(local < vec2f(0.0)) || any(local >= vec2f(1.0)))) {
+        return vec4f(0.0);
+    }
     return textureSampleLevel(chainInput, chainSampler, inputUV(u.input, local, size), 0.0);
 }
 
-fn sampleMirroredBox2x2(index: vec2f, size: vec2f, unitTexelStep: bool) -> vec4f {
-    let u = mirrorUniforms;
-    let p0 = index - u.origin;
-    if (unitTexelStep && all(p0 >= u.clampMin) && all(p0 + vec2f(1.0) <= u.clampMax)) {
-        let local = inputLocal(u.input, p0 + vec2f(1.0));
+// Whether the texel at `first` and the next ones are the input's own.
+fn holdsBox(u: CopyUniforms, isMirrored: bool, first: vec2f) -> bool {
+    if (isMirrored) {
+        return all(first >= u.clampMin) && all(first + 1.0 <= u.clampMax);
+    }
+    return all(first + 0.5 >= u.input.frameMin) && all(first + 1.5 < u.input.frameMax);
+}
+
+fn sampleBox2x2(u: CopyUniforms, isMirrored: bool, index: vec2f, size: vec2f, unitTexelStep: bool) -> vec4f {
+    let first = index - u.origin;
+    if (unitTexelStep && holdsBox(u, isMirrored, first)) {
+        let local = inputLocal(u.input, first + 1.0);
         return textureSampleLevel(chainInput, chainSampler, inputUV(u.input, local, size), 0.0);
     }
     return 0.25 * (
-        sampleMirroredTexel(index, size) +
-        sampleMirroredTexel(index + vec2f(1.0, 0.0), size) +
-        sampleMirroredTexel(index + vec2f(0.0, 1.0), size) +
-        sampleMirroredTexel(index + vec2f(1.0, 1.0), size)
+        sampleTexel(u, isMirrored, index, size) +
+        sampleTexel(u, isMirrored, index + vec2f(1.0, 0.0), size) +
+        sampleTexel(u, isMirrored, index + vec2f(0.0, 1.0), size) +
+        sampleTexel(u, isMirrored, index + vec2f(1.0, 1.0), size)
     );
 }
 
@@ -99,15 +88,13 @@ fn combineBinomial3x3(center: vec4f, cardinalSum: vec4f, diagonalSum: vec4f) -> 
     return center * 0.25 + cardinalSum * 0.125 + diagonalSum * 0.0625;
 }
 
-@compute @workgroup_size(16, 16)
-fn variableBlurMirrorCopyKernel(@builtin(global_invocation_id) gid: vec3u) {
-    let u = mirrorUniforms;
+fn writeFirstLevel(u: CopyUniforms, isMirrored: bool, gid: vec2u) {
     if (gid.x >= u.width || gid.y >= u.height) {
         return;
     }
     let size = vec2f(textureDimensions(chainInput));
     if (u.skipsBaseLevel == 0) {
-        textureStore(chainLevel, gid.xy, sampleMirroredTexel(vec2f(gid.xy), size));
+        textureStore(chainLevel, gid, sampleTexel(u, isMirrored, vec2f(gid), size));
         return;
     }
     let frameExtent = u.input.frameMax - u.input.frameMin;
@@ -115,17 +102,27 @@ fn variableBlurMirrorCopyKernel(@builtin(global_invocation_id) gid: vec3u) {
     let texelOrigin = u.input.atlasRect.xy * size - u.input.frameMin - u.origin;
     let unitTexelStep = all(abs(texelExtent - frameExtent) < vec2f(1e-3)) &&
         all(abs(texelOrigin - round(texelOrigin)) < vec2f(1e-3));
-    let base = 2.0 * vec2f(gid.xy);
-    let center = sampleMirroredBox2x2(base, size, unitTexelStep);
-    let cardinalSum = sampleMirroredBox2x2(base + vec2f(-2.0, 0.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2f(2.0, 0.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2f(0.0, -2.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2f(0.0, 2.0), size, unitTexelStep);
-    let diagonalSum = sampleMirroredBox2x2(base + vec2f(-2.0, -2.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2f(-2.0, 2.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2f(2.0, -2.0), size, unitTexelStep) +
-        sampleMirroredBox2x2(base + vec2f(2.0, 2.0), size, unitTexelStep);
-    textureStore(chainLevel, gid.xy, combineBinomial3x3(center, cardinalSum, diagonalSum));
+    let base = 2.0 * vec2f(gid);
+    let center = sampleBox2x2(u, isMirrored, base, size, unitTexelStep);
+    let cardinalSum = sampleBox2x2(u, isMirrored, base + vec2f(-2.0, 0.0), size, unitTexelStep) +
+        sampleBox2x2(u, isMirrored, base + vec2f(2.0, 0.0), size, unitTexelStep) +
+        sampleBox2x2(u, isMirrored, base + vec2f(0.0, -2.0), size, unitTexelStep) +
+        sampleBox2x2(u, isMirrored, base + vec2f(0.0, 2.0), size, unitTexelStep);
+    let diagonalSum = sampleBox2x2(u, isMirrored, base + vec2f(-2.0, -2.0), size, unitTexelStep) +
+        sampleBox2x2(u, isMirrored, base + vec2f(-2.0, 2.0), size, unitTexelStep) +
+        sampleBox2x2(u, isMirrored, base + vec2f(2.0, -2.0), size, unitTexelStep) +
+        sampleBox2x2(u, isMirrored, base + vec2f(2.0, 2.0), size, unitTexelStep);
+    textureStore(chainLevel, gid, combineBinomial3x3(center, cardinalSum, diagonalSum));
+}
+
+@compute @workgroup_size(16, 16)
+fn variableBlurCopyKernel(@builtin(global_invocation_id) gid: vec3u) {
+    writeFirstLevel(copyUniforms, false, gid.xy);
+}
+
+@compute @workgroup_size(16, 16)
+fn variableBlurMirrorCopyKernel(@builtin(global_invocation_id) gid: vec3u) {
+    writeFirstLevel(mirrorUniforms, true, gid.xy);
 }
 
 // `kVariableBlurEdge`.
@@ -165,6 +162,8 @@ struct VariableBlurUniforms {
     fillMaskSampleRect: vec4f,
     fillMaskFrameMin: vec2f,
     fillMaskFrameMax: vec2f,
+    inputAtlasRect: vec4f,
+    inputSampleRect: vec4f,
     inputFrameMin: vec2f,
     inputFrameMax: vec2f,
     chainOrigin: vec2f,
@@ -182,6 +181,7 @@ struct VariableBlurUniforms {
     normalizesEdges: i32,
     fade: i32,
     tailLevel: f32,
+    readsInput: i32,
 }
 
 @group(0) @binding(6) var chain: texture_2d<f32>;
@@ -190,6 +190,7 @@ struct VariableBlurUniforms {
 @group(0) @binding(9) var drawSampler: sampler;
 @group(0) @binding(10) var<storage, read> u: VariableBlurUniforms;
 @group(0) @binding(11) var chainTail: texture_2d<f32>;
+@group(0) @binding(12) var blurInput: texture_2d<f32>;
 
 @vertex
 fn variableBlurVertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -236,6 +237,21 @@ fn sampleChain(position: vec2f, lod: f32) -> vec4f {
     return textureSampleLevel(chain, drawSampler, position / u.chainTextureSize, lod);
 }
 
+// `lod` counts from the full resolution, which is the input itself where the chain starts with half of it.
+fn sampleBlur(pixel: vec2f, lod: f32) -> vec4f {
+    let position = pixel + u.chainOrigin;
+    if (u.readsInput == 0) {
+        return sampleChain(position, lod);
+    }
+    let reduced = sampleChain(0.5 * position, max(lod - 1.0, 0.0));
+    if (lod >= 1.0) {
+        return reduced;
+    }
+    let region = InputRegion(u.inputAtlasRect, u.inputSampleRect, u.inputFrameMin, u.inputFrameMax);
+    let uv = inputUV(region, inputLocal(region, pixel), vec2f(textureDimensions(blurInput)));
+    return mix(textureSampleLevel(blurInput, drawSampler, uv, 0.0), reduced, lod);
+}
+
 @fragment
 fn variableBlurFragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let pixel = position.xy;
@@ -253,14 +269,13 @@ fn variableBlurFragment(@builtin(position) position: vec4f) -> @location(0) vec4
     );
     let sigma = u.maxBlur * amount;
     let lod = blurSigmaToLod(sigma);
-    let chainPosition = pixel + u.chainOrigin;
-    var blur = sampleChain(chainPosition, lod);
+    var blur = sampleBlur(pixel, lod);
     if (u.normalizesEdges != 0) {
         blur = vec4f(blur.rgb / max(0.001, blur.a), 1.0);
     }
     if (u.drawsFill != 0) {
         let fillLod = blurSigmaToLod(u.fillRadius);
-        let fillSample = sampleChain(chainPosition, fillLod);
+        let fillSample = sampleBlur(pixel, fillLod);
         let fillColor = fillSample.rgb / max(fillSample.a, 1e-6);
         let baseColor = blur.rgb / max(blur.a, 1e-6);
         let fillWeight = evaluateMaskCoverage(
