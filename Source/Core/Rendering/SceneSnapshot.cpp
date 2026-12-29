@@ -1529,13 +1529,18 @@ bool SceneSnapshot::prepareLayersIncrementally(
                 }
             }
         }
+        // What reads a layer that left keeps no tie to it, and `frameMove` would find it still.
+        const auto redrawReader = [&](NodeID node) {
+            damageNewNode(node, node);
+            previousFrame.changes[node] |= redrawn;
+        };
         // LayerOutputContent nodes whose source subtree changed.
         for (const NodeID node : outputContentNodes_) {
             const auto content = std::dynamic_pointer_cast<LayerOutputContent>(layers_[node]->content());
             const auto output = content ? content->output() : nullptr;
             const auto source = output ? output->sourceLayer() : nullptr;
             if (!source || changedSubtrees.contains(source.get())) {
-                damageNewNode(node, node);
+                redrawReader(node);
             }
         }
         // Filter sources whose source layer changed damage their consumers. A map or a mask is read as drawn, with its
@@ -1543,7 +1548,7 @@ bool SceneSnapshot::prepareLayersIncrementally(
         for (const auto &source : filterSources_) {
             if (source.source && (changedLayers.contains(source.source.get()) ||
                                      (source.filter->readsSourcesInPlace() && changedSubtrees.contains(source.source.get())))) {
-                damageNewNode(source.consumerNode, source.consumerNode);
+                redrawReader(source.consumerNode);
             }
         }
         damage_.intersect(frameExtent_);
