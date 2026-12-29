@@ -72,8 +72,8 @@ private:
         std::vector<FreeRange> freeRanges;
     };
 
-    /// Releases empty slabs, the longest unused first, until `bytes` are free or none is left.
-    void releaseEmptySlabs(uint32_t memoryTypeIndex, VkDeviceSize bytes);
+    /// Releases empty slabs of up to `largest` bytes, the longest unused first, until `bytes` are free or none is left.
+    void releaseEmptySlabs(uint32_t memoryTypeIndex, VkDeviceSize bytes, VkDeviceSize largest = VK_WHOLE_SIZE);
 
     bool trySuballocateFromSlabs(
         const VkMemoryRequirements &requirements,

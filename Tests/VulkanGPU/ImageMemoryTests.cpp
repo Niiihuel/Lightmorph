@@ -132,8 +132,14 @@ void testEmptyMemoryMakesRoomForWhatItCannotHold() {
     CHECK_EQUAL(memory.slabBytes(), 12 * kMegabyte);
     // What fits is reused.
     memory.free(larger);
-    allocate(memory, 11);
+    const ImageMemoryAllocation alike = allocate(memory, 11);
     CHECK_EQUAL(memory.slabBytes(), 12 * kMegabyte);
+    // But neither to hold much less than it has nor given back for that.
+    memory.free(alike);
+    allocate(memory, 5);
+    CHECK_EQUAL(memory.slabBytes(), 17 * kMegabyte);
+    allocate(memory, 12);
+    CHECK_EQUAL(memory.slabBytes(), 17 * kMegabyte);
 }
 
 void testEmptyMemoryIsGivenBackAfterAWhile() {

@@ -17,7 +17,7 @@ constexpr VkDeviceSize kDefaultSlabSize = 16u * 1024u * 1024u;
 constexpr VkDeviceSize kSlabSizeStep = 4u * 1024u * 1024u;
 /// Two larger images leave a hole in a slab that nothing else fills: a page of an atlas takes 5.7 MB of the 16.
 constexpr VkDeviceSize kMaxSuballocatedSize = 4u * 1024u * 1024u;
-constexpr VkDeviceSize kMaxWarmEmptyBytesPerType = 64u * 1024u * 1024u;
+constexpr VkDeviceSize kMaxWarmEmptyBytesPerType = 96u * 1024u * 1024u;
 /// Long enough for a transition that comes back to find its memory still there.
 constexpr std::chrono::seconds kEmptySlabLifetime{1};
 constexpr VkMemoryPropertyFlags kUnsupportedMemoryFlags =
@@ -96,11 +96,11 @@ VkDeviceSize ImageMemoryAllocator::slabBytes() const {
     return bytes;
 }
 
-void ImageMemoryAllocator::releaseEmptySlabs(uint32_t memoryTypeIndex, VkDeviceSize bytes) {
+void ImageMemoryAllocator::releaseEmptySlabs(uint32_t memoryTypeIndex, VkDeviceSize bytes, VkDeviceSize largest) {
     for (VkDeviceSize released = 0; released < bytes;) {
         auto oldest = slabs_.end();
         for (auto it = slabs_.begin(); it != slabs_.end(); ++it) {
-            if (it->memoryTypeIndex == memoryTypeIndex && it->activeAllocations == 0 &&
+            if (it->memoryTypeIndex == memoryTypeIndex && it->activeAllocations == 0 && it->size <= largest &&
                 (oldest == slabs_.end() || it->lastFreed < oldest->lastFreed)) {
                 oldest = it;
             }
@@ -127,6 +127,10 @@ bool ImageMemoryAllocator::trySuballocateFromSlabs(
 
     for (Slab &slab : slabs_) {
         if (!memoryTypeEligible(properties_, slab.memoryTypeIndex, requirements.memoryTypeBits, flags)) {
+            continue;
+        }
+        // A small image would hold all of the memory of the large one that left it.
+        if (!slab.shared && requirements.size < slab.size / 2) {
             continue;
         }
         for (size_t index = 0; index < slab.freeRanges.size(); ++index) {
@@ -225,8 +229,9 @@ VkResult ImageMemoryAllocator::allocateFromMemoryTypes(
                 }
             }
 
-            // None of the empty slabs holds this image, so they make room for the one that does.
-            releaseEmptySlabs(typeIndex, slabSize);
+            // None of the empty slabs holds this image, so they make room for the one that does. A much larger one
+            // stays: what left it is likely to come back in the next frame, and new memory is slow to get.
+            releaseEmptySlabs(typeIndex, slabSize, slabSize * 2);
             VkMemoryAllocateInfo slabInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
             slabInfo.allocationSize = slabSize;
             slabInfo.memoryTypeIndex = typeIndex;
