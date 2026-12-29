@@ -2188,6 +2188,11 @@ void testScrollMovesThePixelsItKeeps() {
     for (int row = 0; row < 40; ++row) {
         list->addSublayer(Fixture::layer(Rect(8, row * 20 + 4, 64, 12), row % 2 ? Color{1, 0, 0, 1} : Color{0, 0, 1, 1}));
     }
+    // Its dither moves along, though 40 pixels are not whole tiles of it.
+    auto shade = std::make_shared<GradientLayer>();
+    shade->setFrame(Rect(76, 0, 52, 800));
+    shade->setColors({Color{1, 1, 0, 1}, Color{0, 1, 1, 1}});
+    list->addSublayer(shade);
     auto header = Fixture::layer(Rect(0, 0, 128, 24), Color{0, 1, 0, 1});
     fixture.root->addSublayer(header);
     fixture.render();

@@ -9,7 +9,6 @@
 
 #include "Rendering/ContinuousCorner.h"
 #include "Rendering/FrameRects.h"
-#include "Rendering/GradientDraw.h"
 #include "Rendering/RenderContentGeometry.h"
 #include "Rendering/SceneSnapshot.h"
 #include "Scene/ShapeLayer.h"
@@ -386,14 +385,6 @@ std::optional<FrameMove> SceneSnapshot::frameMove() const {
         }
         for (const auto &[place, strip] : columns.size() <= lines.size() ? columns : lines) {
             rest.add(strip);
-        }
-    }
-    if ((by.dx | by.dy) & (kGradientNoiseWidth - 1)) {
-        // A gradient's dither is a tile laid on the frame, and stays where it is.
-        for (NodeID node = 0; node < count; ++node) {
-            if (nodes_[node].hasGradient && inGroup(node) && !motions[node].insideUnit && composition_.nodes[node].live) {
-                drawInRegion(node, frameBounds_[node]);
-            }
         }
     }
     rest.intersect(frameExtent_);

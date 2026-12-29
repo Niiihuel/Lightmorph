@@ -181,8 +181,9 @@ double median(std::vector<double> values, double quantile = 0.5) {
 }
 
 void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, int frames,
-             const std::function<std::function<void(int)>(Window &)> &build) {
-    Window window(device, 1920, 1080);
+             const std::function<std::function<void(int)>(Window &)> &build, uint32_t height = 1080) {
+    const uint32_t width = height * 16 / 9;
+    Window window(device, width, height);
     const auto step = build(window);
     std::vector<double> gpu;
     window.renderer.setCompletedFrameMetricsHandler([&](const FrameMetrics &metrics) { gpu.push_back(metrics.gpuMS); });
@@ -220,8 +221,38 @@ void measure(const char *name, const std::shared_ptr<vulkan::Device> &device, in
                 "allocations %6.0f | first frame %6.1f | layers %5llu changed %4llu drawn %4.1f%%\n",
         name, median(work), median(total), median(total, 0.95), median(analysis), median(resources), median(compose), median(encode),
         median(gpu), median(heap), first, static_cast<unsigned long long>(last.analyzedLayers),
-        static_cast<unsigned long long>(last.recomputedLayers), 100.0 * static_cast<double>(last.damageDrawnPixels) / (1920.0 * 1080.0));
+        static_cast<unsigned long long>(last.recomputedLayers), 100.0 * static_cast<double>(last.damageDrawnPixels) / (double(width) * height));
     std::fflush(stdout);
+}
+
+/// A list whose rows hold gradients, a small one each or one as large as the list behind them, that scrolls by a
+/// distance their dither tile does not divide.
+std::function<void(int)> scrollGradients(Window &window, double height, bool behind) {
+    const double unit = height / 1080, width = height * 16 / 9;
+    const auto shade = [](Layer &parent, Rect frame, Color first, Color last) {
+        auto gradient = std::make_shared<GradientLayer>();
+        gradient->setFrame(frame);
+        gradient->setColors({first, last});
+        parent.addSublayer(gradient);
+        return gradient;
+    };
+    auto content = std::make_shared<Layer>();
+    content->setFrame(Rect(0, 0, width, height * 2));
+    if (behind) {
+        shade(*content, content->bounds(), {0.98f, 0.9f, 0.85f, 1}, {0.7f, 0.8f, 0.98f, 1});
+    }
+    for (int index = 0; index < 180; ++index) {
+        auto row = box(Rect((16 + index % 6 * 316) * unit, (16 + index / 6 * 72) * unit, 300 * unit, 60 * unit), {1, 1, 1, 1});
+        row->setCornerRadius(12 * unit);
+        if (!behind) {
+            shade(*row, Rect(10 * unit, 10 * unit, 40 * unit, 40 * unit), {0.4f, 0.7f, 1, 1}, {0.1f, 0.3f, 0.9f, 1})->setCornerRadius(10 * unit);
+        }
+        row->addSublayer(box(Rect(62 * unit, 16 * unit, 180 * unit, 10 * unit), {0.2, 0.2, 0.2, 1}));
+        row->addSublayer(box(Rect(62 * unit, 36 * unit, 120 * unit, 8 * unit), {0.6, 0.6, 0.6, 1}));
+        content->addSublayer(row);
+    }
+    window.root->addSublayer(content);
+    return [=](int frame) { content->setPosition(Point(width / 2, height - frame % 25 * 10)); };
 }
 
 /// A frame of a video: every pixel is another one each time.
@@ -609,6 +640,14 @@ int main(int argc, char **argv) {
             window.root->addSublayer(content);
             return [content](int frame) { content->setPosition(Point(960, 540 - frame % 25 * 4)); };
         });
+    }
+    for (const uint32_t height : {1080u, 2160u}) {
+        if (runs("tiles")) {
+            measure("tiles", device, frames, [&](Window &window) { return scrollGradients(window, height, false); }, height);
+        }
+        if (runs("page")) {
+            measure("page", device, frames, [&](Window &window) { return scrollGradients(window, height, true); }, height);
+        }
     }
     // The clock of a bar and an icon of the dock change at once, at both ends of the screen.
     if (runs("ends")) {

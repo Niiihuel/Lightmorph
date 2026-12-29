@@ -46,6 +46,8 @@ bool traces = false;
 bool turned = false;
 /// Whether some layers are drawn smaller, through mip levels.
 bool minified = false;
+/// Whether gradients draw their dither.
+bool dithered = true;
 
 /// One step of a scene. Each has a seed of its own, so that a failure stays while others are left out.
 struct Step {
@@ -291,6 +293,7 @@ private:
             }
             map->setColors({color(), color(), color()});
             map->setEndPoint({integer(0, 1) * 1.0, 1});
+            map->setNoiseScale(dithered ? 1.0f : 0.0f);
             map->setCompositesInParent(integer(0, 3) == 0);
             auto spot = std::make_shared<Layer>();
             spot->setFrame(frame());
@@ -699,6 +702,7 @@ int main(int argc, char **argv) {
     unsigned failures = 0;
     size_t partial = 0;
     size_t moving = 0;
+    size_t undithered = 0;
     const uint64_t issues = sharedDevicePtr()->validationIssueCount();
     std::vector<unsigned> seeds;
     for (unsigned scene = 0; scene < scenes; ++scene) {
@@ -712,7 +716,16 @@ int main(int argc, char **argv) {
         const auto steps = stepsForSeed(seed);
         turned = seed % 3 == 0;
         minified = seed % 4 == 2;
-        const auto found = firstDifference(steps, partial, moving);
+        dithered = true;
+        const size_t movedBefore = moving;
+        auto found = firstDifference(steps, partial, moving);
+        if (found && moving > movedBefore) {
+            // Moved pixels keep the dither they were drawn with, which a whole redraw lays elsewhere: only such a
+            // scene is compared again, without the dither in either picture and with the same tolerance.
+            dithered = false;
+            ++undithered;
+            found = firstDifference(steps, partial, moving);
+        }
         if (!found) {
             continue;
         }
@@ -727,7 +740,8 @@ int main(int argc, char **argv) {
         }
     }
     failures += static_cast<unsigned>(rendering::sceneVerificationFailures());
-    std::printf("%zu scenes, %zu partial frames, %zu that moved pixels, %u failures\n", seeds.size(), partial, moving, failures);
+    std::printf("%zu scenes, %zu partial frames, %zu that moved pixels, %zu scenes compared without dither, %u failures\n",
+        seeds.size(), partial, moving, undithered, failures);
     if (sharedDevicePtr()->validationIssueCount() != issues) {
         std::fprintf(stderr, "Vulkan validation reported a warning or error\n");
         return 1;
