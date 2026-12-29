@@ -38,6 +38,20 @@ struct CompositeInstanceData {
 };
 static_assert(sizeof(CompositeInstanceData) == 132, "CompositeInstanceData vertex layout");
 
+/// Push constants of a quad drawn by itself (`Shaders/CompositeQuad.glsl`).
+struct CompositeQuadData {
+    std::array<float, 4> atlasRect;
+    std::array<float, 4> sampleBounds;
+    std::array<float, 4> pixelMap;
+    std::array<float, 4> edgeCoverage;
+    std::array<float, 4> tint;
+    std::array<float, 2> localSize;
+    uint32_t clipOffset;
+    uint32_t clipCount;
+    float opacity;
+};
+static_assert(sizeof(CompositeQuadData) == 100, "push constant layout of CompositeQuad, 128 bytes at most");
+
 /// Storage-buffer layout of one analytic rounded clip (`Shaders/RoundedClipCoverage.glsl`).
 struct RoundedClipData {
     std::array<float, 4> bounds;
@@ -51,7 +65,7 @@ struct RoundedClipData {
 };
 static_assert(sizeof(RoundedClipData) == 144, "std430 layout of RoundedClip");
 
-/// Storage-buffer layout of shadow draw uniforms (`Shaders/ShadowComposite.frag`).
+/// Uniform-buffer layout of shadow draw uniforms (`Shaders/ShadowComposite.frag`).
 struct ShadowParameters {
     std::array<float, 4> color;
     std::array<float, 8> coefficients;

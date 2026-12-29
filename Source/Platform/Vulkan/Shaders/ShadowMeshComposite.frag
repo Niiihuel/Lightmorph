@@ -31,7 +31,7 @@ struct ShadowParameters {
 layout(set = 1, binding = 0) uniform sampler2D primaryTexture;
 layout(set = 1, binding = 1) uniform sampler2D gaussianTexture;
 layout(set = 1, binding = 2) uniform sampler2D shadowSourceTexture;
-layout(std430, set = 1, binding = 3) readonly buffer ShadowBuffer {
+layout(std140, set = 1, binding = 3) uniform ShadowBuffer {
     ShadowParameters shadow;
 };
 

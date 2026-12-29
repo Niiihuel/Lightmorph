@@ -210,6 +210,10 @@ bool createTwoSetPipelineLayout(
     info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     info.setLayoutCount = 2;
     info.pSetLayouts = setLayouts;
+    // In every layout, so that the clips stay bound from one to the next.
+    const VkPushConstantRange quad{VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(CompositeQuadData)};
+    info.pushConstantRangeCount = 1;
+    info.pPushConstantRanges = &quad;
     return vkCreatePipelineLayout(device, &info, nullptr, &outLayout) == VK_SUCCESS;
 }
 
@@ -374,7 +378,7 @@ bool CompositePipelines::ensureInitialized() {
         {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
         {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
         {2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
-        {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+        {3, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
     };
     if (!createDescriptorSetLayout(vkDevice, shadowBindings, shadowSourceLayout_) ||
         !createTwoSetPipelineLayout(vkDevice, clipLayout_, shadowSourceLayout_, shadowPipelineLayout_)) {
@@ -1233,6 +1237,8 @@ PreparedCompositeRun prepareCompositeRun(
         uint32_t sdfKind = 0;
         uint32_t firstInstance = 0;
         uint32_t instanceCount = 0;
+        /// The first of the run's quads that the instances are drawn with, one draw each.
+        std::optional<uint32_t> firstQuad;
         bool mesh = false;
         BufferAllocation meshVertices;
         BufferAllocation meshIndices;
@@ -1246,6 +1252,7 @@ PreparedCompositeRun prepareCompositeRun(
         VkDescriptorSet clips = VK_NULL_HANDLE;
         VkPipelineLayout clipPipelineLayout = VK_NULL_HANDLE;
         std::vector<BatchDraw> batches;
+        std::vector<CompositeQuadData> quads;
         std::vector<const void *> auditReads;
         uint32_t scissorWidth = 0;
         uint32_t scissorHeight = 0;
@@ -1631,7 +1638,7 @@ PreparedCompositeRun prepareCompositeRun(
                     DescriptorBinding::combinedImageSampler(0, view, sampler),
                     DescriptorBinding::combinedImageSampler(1, view, pipelines.gaussianSampler(sampledFormat)),
                     DescriptorBinding::combinedImageSampler(2, sourceView, sourceSampler),
-                    DescriptorBinding::storageBuffer(3, parameterData),
+                    DescriptorBinding::uniformBuffer(3, parameterData),
                 }
             );
             if (batchDraw.source == VK_NULL_HANDLE) {
@@ -1640,6 +1647,9 @@ PreparedCompositeRun prepareCompositeRun(
             }
         }
 
+        if (!key.solid && !mesh && (batchKind == BatchKind::plain || batchKind == BatchKind::shadow)) {
+            batchDraw.firstQuad = static_cast<uint32_t>(draw->quads.size());
+        }
         for (const rendering::CompositeDrawItem &item : batch.items) {
             const rendering::RenderContent &content = *item.content;
             const Rect frame(
@@ -1724,6 +1734,21 @@ PreparedCompositeRun prepareCompositeRun(
             }
             data.clipCount = static_cast<uint32_t>(clips.size()) - data.clipOffset;
             instances.push_back(data);
+            if (batchDraw.firstQuad) {
+                CompositeQuadData &quad = draw->quads.emplace_back(CompositeQuadData{
+                    data.atlasRect, {}, data.pixelMap, data.edgeCoverage, data.tint, data.localSize, data.clipOffset,
+                    data.clipCount, data.opacity,
+                });
+                if (const Image *source = vulkan::image(content.surface)) {
+                    const float halfTexel[2] = {0.5f / float(source->width()), 0.5f / float(source->height())};
+                    for (size_t axis = 0; axis < 2; ++axis) {
+                        const float low = data.sampleRect[axis] + halfTexel[axis];
+                        const float high = data.sampleRect[axis + 2] - halfTexel[axis];
+                        quad.sampleBounds[axis] = std::min(low, high);
+                        quad.sampleBounds[axis + 2] = std::max(low, high);
+                    }
+                }
+            }
         }
         batchDraw.instanceCount = static_cast<uint32_t>(instances.size()) - batchDraw.firstInstance;
         if (effect) {
@@ -1882,7 +1907,15 @@ PreparedCompositeRun prepareCompositeRun(
                     0,
                     nullptr
                 );
-                vkCmdDraw(cmd, 4, batch.instanceCount, 0, batch.firstInstance);
+                if (!batch.firstQuad) {
+                    vkCmdDraw(cmd, 4, batch.instanceCount, 0, batch.firstInstance);
+                    continue;
+                }
+                for (uint32_t index = 0; index < batch.instanceCount; ++index) {
+                    vkCmdPushConstants(cmd, batch.pipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(CompositeQuadData),
+                        &draw->quads[*batch.firstQuad + index]);
+                    vkCmdDraw(cmd, 4, 1, 0, batch.firstInstance + index);
+                }
                 continue;
             }
             const auto clampedEdge = [](double value, uint32_t limit) {

@@ -8,7 +8,7 @@
 
 #include "Common.glsl"
 #include "RoundedClipCoverage.glsl"
-#include "Sampling.glsl"
+#include "CompositeQuad.glsl"
 #include "CompositeCommon.glsl"
 
 layout(constant_id = 0) const uint kVariant = 4u;
@@ -18,7 +18,6 @@ layout(constant_id = 2) const bool kMipmapped = false;
 layout(set = 1, binding = 0) uniform sampler2D sourceTexture;
 
 layout(location = 0) flat in vec4 vAtlasRect;
-layout(location = 1) flat in vec4 vSampleRect;
 layout(location = 2) flat in vec4 vPixelMap;
 layout(location = 3) flat in vec4 vEdgeCoverage;
 layout(location = 4) flat in vec4 vTint;
@@ -32,14 +31,17 @@ layout(location = 8) flat in uint vClipCount;
 layout(location = 0) out vec4 outColor;
 
 void main() {
-    vec2 t = (gl_FragCoord.xy - vPixelMap.xy) * vPixelMap.zw;
+    // Solid quads are many and small, and share a draw.
+    const vec4 pixelMap = kSolid ? vPixelMap : quad.pixelMap;
+    vec2 t = (gl_FragCoord.xy - pixelMap.xy) * pixelMap.zw;
     vec4 color;
+    vec4 drawCol;
     if (kSolid) {
         color = vAtlasRect;
+        drawCol = compositeDrawColor(vTint, vOpacity);
     } else {
-        vec2 texSize = vec2(textureSize(sourceTexture, 0));
-        vec2 rawUV = mix(vAtlasRect.xy, vAtlasRect.zw, t);
-        vec2 uv = clampUVToSampleRect(rawUV, vSampleRect, texSize);
+        vec2 rawUV = mix(quad.atlasRect.xy, quad.atlasRect.zw, t);
+        vec2 uv = clamp(rawUV, quad.sampleBounds.xy, quad.sampleBounds.zw);
         if (kMipmapped) {
             vec2 dx = dFdx(rawUV);
             vec2 dy = dFdy(rawUV);
@@ -47,12 +49,14 @@ void main() {
         } else {
             color = textureLod(sourceTexture, uv, 0.0);
         }
+        drawCol = compositeDrawColor(quad.tint, quad.opacity);
     }
-    vec4 drawCol = compositeDrawColor(vTint, vOpacity);
     if (kVariant == kCompositePlain) {
         outColor = color * drawCol;
         return;
     }
-    float coverage = evaluateCompositeCoverage(kVariant, t, vLocalSize, vEdgeCoverage, vClipOffset, vClipCount);
+    float coverage = kSolid
+        ? evaluateCompositeCoverage(kVariant, t, vLocalSize, vEdgeCoverage, vClipOffset, vClipCount)
+        : evaluateCompositeCoverage(kVariant, t, quad.localSize, quad.edgeCoverage, quad.clipOffset, quad.clipCount);
     outColor = color * (drawCol * coverage);
 }

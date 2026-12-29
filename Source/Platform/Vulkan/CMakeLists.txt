@@ -20,6 +20,7 @@ set(LIGHTMORPH_VULKAN_SHADER_INCLUDES
     "${LIGHTMORPH_VULKAN_SHADER_DIR}/ColorOperation.glsl"
     "${LIGHTMORPH_VULKAN_SHADER_DIR}/Common.glsl"
     "${LIGHTMORPH_VULKAN_SHADER_DIR}/CompositeCommon.glsl"
+    "${LIGHTMORPH_VULKAN_SHADER_DIR}/CompositeQuad.glsl"
     "${LIGHTMORPH_VULKAN_SHADER_DIR}/RoundedClipCoverage.glsl"
     "${LIGHTMORPH_VULKAN_SHADER_DIR}/Sampling.glsl"
     "${LIGHTMORPH_VULKAN_SHADER_DIR}/SDFEffect.glsl"

@@ -17,7 +17,7 @@ struct ShadowParameters {
     vec4 meshTransform;
 };
 
-layout(std430, set = 1, binding = 3) readonly buffer ShadowBuffer {
+layout(std140, set = 1, binding = 3) uniform ShadowBuffer {
     ShadowParameters shadow;
 };
 

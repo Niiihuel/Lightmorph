@@ -196,7 +196,10 @@ public:
             renderer_.composites_,
             renderer_.descriptors_,
             renderer_.uploads_,
-            renderer_.device_->capabilities().minStorageBufferOffsetAlignment
+            std::max(
+                renderer_.device_->capabilities().minStorageBufferOffsetAlignment,
+                renderer_.device_->capabilities().minUniformBufferOffsetAlignment
+            )
         );
         if (prepared.unsupportedBatches) {
             renderer_.reportEffectFailure("a composite run", "unsupported batch configuration");

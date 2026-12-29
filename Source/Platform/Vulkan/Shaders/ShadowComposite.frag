@@ -11,6 +11,7 @@
 #include "Sampling.glsl"
 #include "CompositeCommon.glsl"
 #include "AnalyticImage.glsl"
+#include "CompositeQuad.glsl"
 
 const uint kShadowSolid = 0u;
 const uint kShadowPath = 1u;
@@ -36,19 +37,9 @@ struct ShadowParameters {
 layout(set = 1, binding = 0) uniform sampler2D primaryTexture;
 layout(set = 1, binding = 1) uniform sampler2D gaussianTexture;
 layout(set = 1, binding = 2) uniform sampler2D shadowSourceTexture;
-layout(std430, set = 1, binding = 3) readonly buffer ShadowBuffer {
+layout(std140, set = 1, binding = 3) uniform ShadowBuffer {
     ShadowParameters shadow;
 };
-
-layout(location = 0) flat in vec4 vAtlasRect;
-layout(location = 1) flat in vec4 vSampleRect;
-layout(location = 2) flat in vec4 vPixelMap;
-layout(location = 3) flat in vec4 vEdgeCoverage;
-layout(location = 4) flat in vec4 vTint;
-layout(location = 5) flat in vec2 vLocalSize;
-layout(location = 6) flat in float vOpacity;
-layout(location = 7) flat in uint vClipOffset;
-layout(location = 8) flat in uint vClipCount;
 
 layout(location = 0) out vec4 outColor;
 
@@ -79,27 +70,26 @@ float gaussianLookup(vec2 uv) {
 }
 
 void main() {
-    vec2 t = (gl_FragCoord.xy - vPixelMap.xy) * vPixelMap.zw;
-    vec2 uv = mix(vAtlasRect.xy, vAtlasRect.zw, t);
-    float coverage = evaluateCompositeCoverage(kCompositeGeneral, t, vLocalSize, vEdgeCoverage, vClipOffset, vClipCount);
-    float rectangle = gaussianLookup(uv);
-    float path = texture(primaryTexture, uv).r;
-    vec2 sourceUV = mix(shadow.sourceRect.xy, shadow.sourceRect.zw, t);
-    float sourceMask = texture(shadowSourceTexture, sourceUV).r;
+    vec2 t = (gl_FragCoord.xy - quad.pixelMap.xy) * quad.pixelMap.zw;
+    vec2 uv = mix(quad.atlasRect.xy, quad.atlasRect.zw, t);
+    float coverage =
+        evaluateCompositeCoverage(kCompositeGeneral, t, quad.localSize, quad.edgeCoverage, quad.clipOffset, quad.clipCount);
     float mask = 1.0;
     if (shadow.kind == kShadowRectangle) {
-        mask = rectangle;
+        mask = gaussianLookup(uv);
     } else if (shadow.kind == kShadowRounded) {
         mask = roundedShadowCoverage(uv);
     } else if (shadow.kind == kShadowPath) {
-        mask = path;
+        mask = texture(primaryTexture, uv).r;
     }
     if (shadow.inverted != 0u) {
         mask = 1.0 - mask;
     }
-    vec4 color = shadow.color * vOpacity * mask;
+    vec4 color = shadow.color * quad.opacity * mask;
     if (shadow.punchout != 0u) {
-        float original = (shadow.sourceKind == kShadowSourceNone) ? sourceMask : shadowSourceCoverage(sourceUV);
+        vec2 sourceUV = mix(shadow.sourceRect.xy, shadow.sourceRect.zw, t);
+        float original =
+            (shadow.sourceKind == kShadowSourceNone) ? texture(shadowSourceTexture, sourceUV).r : shadowSourceCoverage(sourceUV);
         color *= 1.0 - original;
     }
     outColor = color * coverage;
