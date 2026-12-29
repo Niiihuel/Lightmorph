@@ -460,12 +460,12 @@ struct VariableBlurDownsampleUniforms {
 };
 
 /// Variable blur draw uniforms. Drawable pixel `p` reads the chain at
-/// `(p + chainOrigin) / chainSize`. Its blur radius is `maxBlur` (1.6 times the radius in pixels)
-/// times the mask's alpha at the pixel (one without a mask, zero outside the mask frame); the level
-/// of detail is `max(0, log2(r < 2 ? r / 2 + 1 : r))`, read with four samples on the diagonals at
-/// that level, `lod * tap` apart. With `normalizesEdges` the colour is divided by the blurred
-/// coverage. With `drawsFill` the fill, the chain read the same way at `fillRadius` with two
-/// samples, blends over the blur on straight colours: darken and lighten together, then normal,
+/// `(p + chainOrigin) / chainTextureSize`: the chain fills a part of its texture, and from `tailLevel`
+/// on it is in one of its own size, `chainSize`. Its blur radius is `maxBlur` (1.6 times the radius in
+/// pixels) times the mask's alpha at the pixel (one without a mask, zero outside the mask frame), which
+/// gives the level of detail. With `normalizesEdges` the colour is divided by the blurred
+/// coverage. With `drawsFill` the fill, the chain read the same way at `fillRadius`,
+/// blends over the blur on straight colours: darken and lighten together, then normal,
 /// each opacity weighted by the fill mask's alpha. With `fade` the result is scaled by
 /// `saturate(25 r - 0.5)`. Outside the input's frame the output is transparent.
 struct VariableBlurUniforms {
@@ -481,7 +481,7 @@ struct VariableBlurUniforms {
     Float2 inputFrameMax;
     Float2 chainOrigin;
     Float2 chainSize;
-    Float2 tap;
+    Float2 chainTextureSize;
     Float2 drawableSize;
     float maxBlur;
     float fillRadius;
@@ -493,6 +493,7 @@ struct VariableBlurUniforms {
     int32_t drawsFill;
     int32_t normalizesEdges;
     int32_t fade;
+    float tailLevel;
 };
 
 struct ColorMatrixDrawUniforms {

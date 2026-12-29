@@ -10,6 +10,7 @@
 #include "Metal/ShaderResources.h"
 #include "Metal/Shaders/ShaderTypes.h"
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 
 namespace lightmorph::metal {
@@ -78,38 +79,57 @@ lightmorph::rendering::SurfaceRef drawVariableBlurSurface(
     const auto &chainLayout = draw.chain;
     const int levels = chainLayout.count();
     const NSUInteger chainWidth = chainLayout.width(), chainHeight = chainLayout.height();
+    // The chain fills a part of `chain`; its levels past the last shared one, in `tail`, have their own size.
+    const int shared = chainLayout.lastSharedLevel();
+    const bool hasTail = shared < levels - 1;
+    const MTLTextureUsage chainUsage =
+        MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsagePixelFormatView;
     id<MTLTexture> chain = context.acquireTemporaryTexture(
         chainWidth,
         chainHeight,
         format,
-        MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | MTLTextureUsagePixelFormatView,
-        {.mipmapped = true}
+        chainUsage,
+        {.mipmapped = true, .fillsPart = chainLayout.fillsPart}
     );
-    if (!chain || (int)chain.mipmapLevelCount < levels) {
-        if (chain) {
-            context.releaseTemporaryTexture(chain);
+    id<MTLTexture> tail = hasTail ? context.acquireTemporaryTexture(
+        chainWidth >> shared, chainHeight >> shared, format, chainUsage, {.mipmapped = true}
+    ) : nil;
+    const auto releaseChain = [&] {
+        for (id<MTLTexture> texture : {chain, tail}) {
+            if (texture) {
+                context.releaseTemporaryTexture(texture);
+            }
         }
+    };
+    if (!chain || (int)chain.mipmapLevelCount <= shared ||
+        (hasTail && (!tail || (int)tail.mipmapLevelCount < levels - shared))) {
+        releaseChain();
         return nullptr;
     }
+    const auto levelsOf = [](id<MTLTexture> texture, NSUInteger first, NSUInteger count) {
+        return [texture newTextureViewWithPixelFormat:texture.pixelFormat
+                                          textureType:MTLTextureType2D
+                                               levels:NSMakeRange(first, count)
+                                               slices:NSMakeRange(0, 1)];
+    };
     std::vector<id<MTLTexture>> views;
-    views.reserve(levels);
-    for (int level = 0; level < levels; ++level) {
-        views.push_back([chain newTextureViewWithPixelFormat:chain.pixelFormat
-                                                 textureType:MTLTextureType2D
-                                                      levels:NSMakeRange(level, 1)
-                                                      slices:NSMakeRange(0, 1)]);
+    for (int level = 0; level <= shared; ++level) {
+        views.push_back(levelsOf(chain, level, 1));
     }
-    id<MTLTexture> sampled = [chain newTextureViewWithPixelFormat:chain.pixelFormat
-                                                      textureType:MTLTextureType2D
-                                                           levels:NSMakeRange(0, levels)
-                                                           slices:NSMakeRange(0, 1)];
+    std::vector<id<MTLTexture>> tailViews;
+    for (int level = shared; hasTail && level < levels; ++level) {
+        tailViews.push_back(levelsOf(tail, level - shared, 1));
+    }
+    id<MTLTexture> sampled = levelsOf(chain, 0, shared + 1);
+    id<MTLTexture> sampledTail = hasTail ? levelsOf(tail, 0, levels - shared) : sampled;
+    const uint32_t chainTextureWidth = (uint32_t)chain.width, chainTextureHeight = (uint32_t)chain.height;
 
     const simd_float2 chainOrigin = simd_make_float2((float)-chainLayout.originX, (float)-chainLayout.originY);
     lightmorph::shader::VariableBlurCopyUniforms copy = {};
     copy.input = inputRegion.inputRegion();
     copy.origin = chainOrigin;
-    copy.width = (uint32_t)chainWidth;
-    copy.height = (uint32_t)chainHeight;
+    copy.width = lightmorph::rendering::variableBlurExtent((uint32_t)chainWidth, chainTextureWidth);
+    copy.height = lightmorph::rendering::variableBlurExtent((uint32_t)chainHeight, chainTextureHeight);
     id<MTLTexture> inputTexture = lightmorph::metal::texture(input->surface);
     id<MTLSamplerState> inputSampler = resources->sampler(input->mipmapped);
     id<MTLSamplerState> levelSampler = resources->sampler(false);
@@ -117,38 +137,39 @@ lightmorph::rendering::SurfaceRef drawVariableBlurSurface(
         commandBuffer,
         context.frameMetrics.get(),
         {inputTexture},
-        {chain},
+        {chain, tail},
         [copyPipeline,
          downsamplePipeline,
          inputTexture,
          inputSampler,
          levelSampler,
          views,
+         tailViews,
          copy,
-         levels,
-         chainWidth,
-         chainHeight](id<MTLComputeCommandEncoder> encoder) {
+         reductions = lightmorph::rendering::variableBlurReductions(
+             chainLayout, chainTextureWidth, chainTextureHeight
+         )](id<MTLComputeCommandEncoder> encoder) {
             const MTLSize group = MTLSizeMake(16, 16, 1);
             [encoder setComputePipelineState:copyPipeline];
             [encoder setTexture:inputTexture atIndex:0];
             [encoder setTexture:views[0] atIndex:1];
             [encoder setSamplerState:inputSampler atIndex:0];
             [encoder setBytes:&copy length:sizeof(copy) atIndex:0];
-            [encoder dispatchThreadgroups:MTLSizeMake((chainWidth + 15) / 16, (chainHeight + 15) / 16, 1)
+            [encoder dispatchThreadgroups:MTLSizeMake((copy.width + 15) / 16, (copy.height + 15) / 16, 1)
                     threadsPerThreadgroup:group];
             [encoder setComputePipelineState:downsamplePipeline];
             [encoder setSamplerState:levelSampler atIndex:0];
-            for (int level = 1; level < levels; ++level) {
+            for (const auto &step : reductions) {
                 lightmorph::shader::VariableBlurDownsampleUniforms downsample = {};
-                downsample.width = (uint32_t)(chainWidth >> level);
-                downsample.height = (uint32_t)(chainHeight >> level);
-                downsample.texel = simd_make_float2(1.0f / downsample.width, 1.0f / downsample.height);
-                [encoder setTexture:views[level - 1] atIndex:0];
-                [encoder setTexture:views[level] atIndex:1];
+                downsample.width = step.width;
+                downsample.height = step.height;
+                downsample.texel = simd_make_float2(step.texel[0], step.texel[1]);
+                [encoder setTexture:(step.readsTail ? tailViews : views)[step.readLevel] atIndex:0];
+                [encoder setTexture:(step.writesTail ? tailViews : views)[step.writeLevel] atIndex:1];
                 [encoder setBytes:&downsample length:sizeof(downsample) atIndex:0];
                 [encoder
                      dispatchThreadgroups:MTLSizeMake(
-                                              (downsample.width + 15) / 16, (downsample.height + 15) / 16, 1
+                                              (step.writtenWidth + 15) / 16, (step.writtenHeight + 15) / 16, 1
                                           )
                     threadsPerThreadgroup:group];
             }
@@ -160,7 +181,8 @@ lightmorph::rendering::SurfaceRef drawVariableBlurSurface(
     uniforms.inputFrameMax = inputRegion.frameMaxPx;
     uniforms.chainOrigin = chainOrigin;
     uniforms.chainSize = simd_make_float2((float)chainWidth, (float)chainHeight);
-    uniforms.tap = simd_make_float2(0.25f / chainWidth, 0.25f / chainHeight);
+    uniforms.chainTextureSize = simd_make_float2((float)chainTextureWidth, (float)chainTextureHeight);
+    uniforms.tailLevel = hasTail ? (float)shared : FLT_MAX;
     uniforms.drawableSize = simd_make_float2((float)width, (float)height);
     uniforms.maxBlur = draw.maxBlur;
     uniforms.fillRadius = draw.fillRadius;
@@ -200,13 +222,13 @@ lightmorph::rendering::SurfaceRef drawVariableBlurSurface(
         width, height, format, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead
     );
     if (!output) {
-        context.releaseTemporaryTexture(chain);
+        releaseChain();
         return nullptr;
     }
     encodeFullScreenPass(
         {.pipeline = blurPipeline,
          .target = output,
-         .textures = {sampled, maskTexture, fillMaskTexture},
+         .textures = {sampled, maskTexture, fillMaskTexture, sampledTail},
          .sampler = resources->sampler(true),
          .uniforms = &uniforms,
          .uniformsLength = sizeof(uniforms)},
@@ -214,7 +236,7 @@ lightmorph::rendering::SurfaceRef drawVariableBlurSurface(
         commandBuffer,
         context.frameMetrics.get()
     );
-    context.releaseTemporaryTexture(chain);
+    releaseChain();
     return context.surface(output);
 }
 

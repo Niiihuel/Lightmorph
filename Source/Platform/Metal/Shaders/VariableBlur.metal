@@ -17,6 +17,8 @@ using namespace lightmorph::shader;
 
 namespace {
 
+constant uint blurEdge = 2; // kVariableBlurEdge
+
 // 9-tap separable binomial kernel [1/4, 1/2, 1/4] (x) [1/4, 1/2, 1/4].
 // Exact 1D input-level variance per octave = 0.25 (bilinear 2x2) + 2.0 (binomial) = 2.25.
 static inline half4 combineBinomial3x3(half4 center, half4 cardinalSum, half4 diagonalSum) {
@@ -100,17 +102,33 @@ static inline float blurSigmaToLod(float sigma) {
     return 0.5f * log2(1.0f + (12.0f / 11.0f) * sigma * sigma);
 }
 
+// The chain fills a part of its texture; from `tailLevel` on it is in one of its own size.
+static inline float4 sampleChain(
+    texture2d<float, access::sample> chain,
+    texture2d<float, access::sample> chainTail,
+    sampler chainSampler,
+    float2 position,
+    float lod,
+    constant VariableBlurUniforms &u
+) {
+    if (lod >= u.tailLevel) {
+        return chainTail.sample(chainSampler, position / u.chainSize, level(lod - u.tailLevel));
+    }
+    return chain.sample(chainSampler, position / u.chainTextureSize, level(lod));
+}
+
 static inline float4 applyVariableBlurFill(
     float4 baseBlur,
-    float2 uv,
+    float2 chainPosition,
     float2 pixel,
     texture2d<float, access::sample> chain,
+    texture2d<float, access::sample> chainTail,
     texture2d<float, access::sample> fillMask,
     sampler chainSampler,
     constant VariableBlurUniforms &u
 ) {
     const float fillLod = blurSigmaToLod(u.fillRadius);
-    const float4 fillSample = chain.sample(chainSampler, uv, level(fillLod));
+    const float4 fillSample = sampleChain(chain, chainTail, chainSampler, chainPosition, fillLod, u);
     const float3 fillRGB = fillSample.rgb / max(fillSample.a, 1e-6f);
     const float3 baseRGB = baseBlur.rgb / max(baseBlur.a, 1e-6f);
     const float weight = evaluateMaskAlpha(
@@ -195,10 +213,12 @@ kernel void variableBlurDownsampleKernel(
     constant VariableBlurDownsampleUniforms &u [[buffer(0)]],
     uint2 gid [[thread_position_in_grid]]
 ) {
-    if (gid.x >= u.width || gid.y >= u.height) {
+    const uint2 size = uint2(u.width, u.height);
+    // Where the texture is larger, the edge goes on for the texels that the level below reads past it.
+    if (any(gid >= min(size + blurEdge, uint2(level.get_width(), level.get_height())))) {
         return;
     }
-    const float2 center = (float2(gid) + 0.5f) * u.texel;
+    const float2 center = (float2(min(gid, size - 1u)) + 0.5f) * u.texel;
     const float2 cardinal[4] = {
         float2(-u.texel.x, 0.0f),
         float2(u.texel.x, 0.0f),
@@ -227,6 +247,7 @@ fragment float4 variableBlurFragment(
     texture2d<float, access::sample> chain [[texture(0)]],
     texture2d<float, access::sample> mask [[texture(1)]],
     texture2d<float, access::sample> fillMask [[texture(2)]],
+    texture2d<float, access::sample> chainTail [[texture(3)]],
     sampler chainSampler [[sampler(0)]],
     constant VariableBlurUniforms &u [[buffer(0)]]
 ) {
@@ -246,14 +267,14 @@ fragment float4 variableBlurFragment(
     );
     const float sigma = u.maxBlur * maskWeight;
     const float lod = blurSigmaToLod(sigma);
-    const float2 uv = (pixel + u.chainOrigin) / u.chainSize;
+    const float2 chainPosition = pixel + u.chainOrigin;
 
-    float4 blurred = chain.sample(chainSampler, uv, level(lod));
+    float4 blurred = sampleChain(chain, chainTail, chainSampler, chainPosition, lod, u);
     if (u.normalizesEdges != 0) {
         blurred = float4(blurred.rgb / max(0.001f, blurred.a), 1.0f);
     }
     if (u.drawsFill != 0) {
-        blurred = applyVariableBlurFill(blurred, uv, pixel, chain, fillMask, chainSampler, u);
+        blurred = applyVariableBlurFill(blurred, chainPosition, pixel, chain, chainTail, fillMask, chainSampler, u);
     }
     if (u.fade != 0) {
         blurred *= smoothstep(0.0f, 0.25f, sigma);

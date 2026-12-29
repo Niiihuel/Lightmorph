@@ -136,7 +136,8 @@ id<MTLTexture> TexturePool::acquireTexture(
         },
         [](id<MTLTexture> texture) { return texture.allocatedSize; },
         flags.exactSize,
-        flags.exactDimensions
+        flags.exactDimensions,
+        flags.fillsPart
     );
 }
 
