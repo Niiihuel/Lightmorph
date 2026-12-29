@@ -50,6 +50,9 @@ struct PreparedContent {
     /// content, which it does not own (`ImageContent::halved`).
     ContentHandle halved;
     std::shared_ptr<LayerContent> halvedContent;
+    /// One more than the halvings that the image's source was told of (`ImageSource::willRasterizeHalved`); 0 for
+    /// none, or once an atlas had the pixels.
+    unsigned announced = 0;
 };
 
 /// What the content storage reads from the backend's contents and has it execute.
@@ -153,6 +156,8 @@ public:
     /// The atlas of each kind.
     const ContentAtlasState &atlas(AtlasKind kind) const { return atlases_[static_cast<int>(kind)]; }
     const ContentAtlasState *atlases() const { return atlases_; }
+    /// Whether an atlas has the pixels of `content`.
+    bool holds(const ContentHandle &content) const;
     /// Forgets every atlas and dedicated slot.
     void clear();
 

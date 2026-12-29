@@ -1943,6 +1943,17 @@ PixelBounds SceneSnapshot::frameBounds(NodeID node, const Rect &rect) const {
     return framePixelBounds({ProjectionBoundsKind::Finite, rect}, frameTransforms_[node], 0, frameExtent_);
 }
 
+std::optional<Rect> SceneSnapshot::uprightFrameRect(NodeID node, const Rect &rect) const {
+    const ProjectionMatrix &m = frameTransforms_[node];
+    if (m[1] != 0 || m[2] != 0 || m[3] != 0 || m[5] != 0 || m[8] != 1) {
+        return std::nullopt;
+    }
+    const double width = rect.size.width * m[0];
+    const double height = rect.size.height * m[4];
+    return Rect(rect.origin.x * m[0] + m[6] + std::min(width, 0.0), rect.origin.y * m[4] + m[7] + std::min(height, 0.0), std::abs(width),
+        std::abs(height));
+}
+
 void SceneSnapshot::damageWholeFrame(const Layer &root, double renderScale) {
     wholeFrameInvalidated_ = false;
     updateFrameBounds(root, renderScale);

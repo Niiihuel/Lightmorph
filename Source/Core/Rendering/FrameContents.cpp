@@ -21,7 +21,7 @@ ProjectionBounds FrameBuilder::prepareContent(
     ContentBackend &backend,
     PreparedContent &prepared
 ) const {
-    prepared = {};
+    const PreparedContent last = std::exchange(prepared, {});
     prepared.edgeMask = layer->allowsEdgeAntialiasing() ? layer->edgeAntialiasingMask() : 0;
     prepared.minification = layer->minificationFilter();
     prepared.magnification = layer->magnificationFilter();
@@ -66,6 +66,7 @@ ProjectionBounds FrameBuilder::prepareContent(
             }
         }
         prepared.rastered = true;
+        prepared.announced = content == last.content ? last.announced : 0;
     }
     return projectionBoundsForRect(rect);
 }
@@ -252,6 +253,9 @@ void FrameBuilder::halveContent(size_t node, Size shown, ContentBackend &backend
     const auto image = std::dynamic_pointer_cast<ImageContent>(scene_.layers()[node]->content());
     // What was drawn last does not count: a frame draws again only what changed, and the rest is of the same raster.
     const unsigned times = image ? image->halvingsForShown(shown) : 0;
+    if (image) {
+        announceContent(node, *image, times, backend);
+    }
     auto content = times > 0 ? image->halved(times) : nullptr;
     if (content == prepared.halvedContent) {
         return;
@@ -309,6 +313,50 @@ void FrameBuilder::admitContents(ContentBackend &backend) {
         }
         const auto found = regions.find(content);
         regions[content] = united(found == regions.end() ? std::nullopt : std::optional<Rect>(found->second), *region);
+    }
+}
+
+void FrameBuilder::announceContents(ContentBackend &backend) {
+    const PixelBounds extent = scene_.frameExtent();
+    const Rect window(extent.x, extent.y, extent.width, extent.height);
+    const Rect around(window.origin.x - window.size.width, window.origin.y - window.size.height, 3 * window.size.width, 3 * window.size.height);
+    const auto touch = [](const Rect &a, const Rect &b) {
+        return a.origin.x < b.origin.x + b.size.width && b.origin.x < a.origin.x + a.size.width && a.origin.y < b.origin.y + b.size.height &&
+               b.origin.y < a.origin.y + a.size.height;
+    };
+    // Whether a layer that is outside the window itself, such as a card of a list, clips all of `shown`.
+    const auto isClippedOnItsWay = [&](NodeID node, const Rect &shown) {
+        for (NodeID above = scene_.parentNode(node); above != noNode; above = scene_.parentNode(above)) {
+            const auto &layer = *scene_.layers()[above];
+            const auto clip = layer.clipToBounds() ? scene_.uprightFrameRect(above, layer.bounds()) : std::nullopt;
+            if (clip && !touch(*clip, window) && !touch(*clip, shown)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (size_t node = 0; node < preparedContents_.size(); ++node) {
+        auto &prepared = preparedContents_[node];
+        if (!prepared.rastered || !scene_.layers()[node]->content()->isImageContent()) {
+            continue;
+        }
+        const auto image = std::dynamic_pointer_cast<ImageContent>(scene_.layers()[node]->content());
+        const auto shown = image ? scene_.uprightFrameRect(node, layerBounds(node).contentRect) : std::nullopt;
+        // What touches the window shows, or is hidden there for who knows how long.
+        if (!shown || isNullRect(*shown) || touch(*shown, window) || !touch(*shown, around) || isClippedOnItsWay(node, *shown)) {
+            continue;
+        }
+        announceContent(node, *image, prepared.minification == ContentFilter::Linear ? image->halvingsForShown(shown->size) : 0, backend);
+    }
+}
+
+void FrameBuilder::announceContent(size_t node, ImageContent &image, unsigned times, ContentBackend &backend) {
+    auto &prepared = preparedContents_[node];
+    if (contentAtlases_.holds(times > 0 ? backend.handleForContent(image.halved(times)) : prepared.content)) {
+        prepared.announced = 0;
+    } else if (image.source() && prepared.announced != times + 1) {
+        prepared.announced = times + 1;
+        image.source()->willRasterizeHalved(times);
     }
 }
 

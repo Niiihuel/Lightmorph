@@ -1468,6 +1468,10 @@ public:
     /// Admits to the atlases the contents that the frame draws, by their contexts, with the raster region that each
     /// is drawn by: one that lies outside the window, or is part of a raster drawn again, takes no texture.
     void admitContents(ContentBackend &backend);
+    /// Tells the images that are less than a window away from showing the size they will be rasterized at.
+    void announceContents(ContentBackend &backend);
+    /// Tells `image`, which node `node` shows, unless an atlas has the pixels or it was told already.
+    void announceContent(size_t node, ImageContent &image, unsigned times, ContentBackend &backend);
     /// The atlases brought up to date for the frame (`ContentAtlases::update`).
     void updateAtlases(const RenderContext &root, ContentBackend &backend);
     /// What node `node`'s own content is drawn from this frame.

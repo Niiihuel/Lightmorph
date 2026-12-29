@@ -162,6 +162,8 @@ public:
     bool reaches(NodeID node, NodeID group) const;
     /// The frame pixels `rect` of `node`'s own space covers, with a pixel around them.
     PixelBounds frameBounds(NodeID node, const Rect &rect) const;
+    /// Where `rect` of `node`'s own space lies in the frame's pixels, on or off the frame; none when it is turned.
+    std::optional<Rect> uprightFrameRect(NodeID node, const Rect &rect) const;
 
     /// `LIGHTMORPH_SCENE_VERIFY=1`: compares the prepared node table, flags and geometry with a full walk
     /// of `root` into a scratch snapshot, calling `prepareContent` for every layer of it. Returns a

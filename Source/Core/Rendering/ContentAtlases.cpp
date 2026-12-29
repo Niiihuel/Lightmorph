@@ -25,6 +25,15 @@ void ContentAtlases::clear() {
     }
 }
 
+bool ContentAtlases::holds(const ContentHandle &content) const {
+    return std::any_of(std::begin(atlases_), std::end(atlases_), [&](const ContentAtlasState &atlas) {
+        const auto shared = atlas.indices.find(content);
+        const auto own = atlas.dedicated.find(content);
+        return (shared != atlas.indices.end() && atlas.slots[shared->second].valid) ||
+               (own != atlas.dedicated.end() && own->second.slot.valid);
+    });
+}
+
 void ContentAtlases::beginFrame() {
     frameContents_.clear();
     standaloneSurfaces_.clear();

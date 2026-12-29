@@ -342,6 +342,10 @@ public:
         return true;
     }
 
+    void willRasterizeHalved(unsigned times) const override { announced.push_back(times); }
+
+    mutable std::vector<unsigned> announced;
+
 private:
     bool drawsHalved_;
     unsigned halved_;
@@ -381,6 +385,55 @@ void testAPhotoTakesTheMemoryOfWhatShows() {
     CHECK_EQUAL(pixels, uint64_t(768 * 768));
     draw(std::make_shared<LargePhoto>(true), {800, 700, 800}, &pixels);
     CHECK_EQUAL(pixels, uint64_t(0));
+}
+
+void testAPhotoIsAnnouncedBeforeItShows() {
+    const auto root = std::make_shared<Layer>();
+    root->setFrame(Rect(0, 0, kSize, kSize));
+    const auto list = std::make_shared<Layer>();
+    list->setFrame(root->bounds());
+    root->addSublayer(list);
+    const auto source = std::make_shared<LargePhoto>(true);
+    const auto photo = std::make_shared<Layer>();
+    photo->setContent(std::make_shared<ImageContent>(source));
+    photo->setContentGravity(ContentGravity::Resize);
+    photo->setBounds(Rect(0, 0, 400, 400));
+    photo->setTransform(Transform3D::scale(0.5, 0.5));
+    list->addSublayer(photo);
+    Host host(sharedDevicePtr(), root);
+    const auto mark = std::make_shared<Layer>();
+    root->addSublayer(mark);
+    mark->setBackgroundColor(Color(1, 0, 0, 1));
+    double step = 0;
+    const auto draw = [&](double y) {
+        photo->setPosition({kSize / 2.0, y});
+        mark->setFrame(Rect(++step, 0, 20, 20));
+        require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+        return source->announced;
+    };
+    using Announced = std::vector<unsigned>;
+    CHECK(draw(kSize * 3) == Announced{});
+    // Clipped by a card that is outside too, it would not show with it.
+    const auto card = std::make_shared<Layer>();
+    card->setFrame(Rect(0, kSize * 1.2, kSize, 20));
+    card->setClipToBounds(true);
+    root->addSublayer(card);
+    card->addSublayer(photo);
+    CHECK(draw(kSize / 2.0) == Announced{});
+    list->addSublayer(photo);
+    // Once, at the size it is drawn at, hidden or not.
+    photo->setCompositesInParent(false);
+    CHECK(draw(kSize * 1.8) == Announced{2});
+    photo->setCompositesInParent(true);
+    CHECK(draw(kSize * 1.5) == Announced{2});
+    draw(kSize / 2.0);
+    CHECK_EQUAL(host.renderer.frameMetrics().atlasRasterPixels, uint64_t(384 * 384));
+    // What the atlas still holds needs no pixels.
+    CHECK(draw(kSize * 1.5) == Announced{2});
+    // One that shows at once is announced before it is rasterized.
+    photo->setTransform(Transform3D::scale(1, 1));
+    CHECK((draw(kSize / 2.0) == Announced{2, 1}));
+    CHECK((draw(kSize / 2.0) == Announced{2, 1}));
 }
 
 void testTheBudgetDecidesWhatIsKept() {
@@ -432,6 +485,7 @@ int main() {
         {"AFrameWithoutMemoryIsDrawnOnceThereIs", testAFrameWithoutMemoryIsDrawnOnceThereIs},
         {"AFrameThatLackedAnImageIsDrawnAgain", testAFrameThatLackedAnImageIsDrawnAgain},
         {"APhotoTakesTheMemoryOfWhatShows", testAPhotoTakesTheMemoryOfWhatShows},
+        {"APhotoIsAnnouncedBeforeItShows", testAPhotoIsAnnouncedBeforeItShows},
         {"TheBudgetDecidesWhatIsKept", testTheBudgetDecidesWhatIsKept},
         {"LargeImagesLeaveNoHoles", testLargeImagesLeaveNoHoles},
         {"EmptyMemoryMakesRoomForWhatItCannotHold", testEmptyMemoryMakesRoomForWhatItCannotHold},

@@ -28,6 +28,8 @@ An image's source is rasterized by the thread that renders, when a frame first d
 
 A photo is often shown much smaller than it is, and its raster takes most of a page's memory. A source that says so (`ImageSource::drawsHalved`) is drawn from a raster whose sides are halved while a pixel is left for each one it is shown over, and each of its pixels is the mean of those it stands for. The default makes it from the whole raster; a decoder that can skip pixels overrides `rasterizeHalved`. The raster depends only on the size the photo is shown at, not on what was drawn before, so that a partial redraw matches the pixels around it.
 
+Making those pixels can take longer than a frame, so each frame tells the source of every image that no atlas holds yet, and that shows or is less than a window away from showing, how many times it will be halved (`ImageSource::willRasterizeHalved`). The renderer knows the size because it has the transform of every layer, hidden or outside the window too; one that is turned is not announced. The source may decode it on a thread of its own. An image is announced once for each size until an atlas has it.
+
 ## Frame Construction and Scheduling
 
 Each frame moves through four stages owned by `LightmorphCore`:

@@ -43,6 +43,10 @@ public:
     /// The image with each side halved `times` times, rounded up: every pixel is the mean of those it stands
     /// for. The default rasterizes the whole image first; a decoder that can skip pixels overrides it.
     virtual bool rasterizeHalved(unsigned times, std::vector<uint8_t> &pixels) const;
+    /// The image is about to show, or is near what does: it will be rasterized with each side halved `times` times,
+    /// in this frame or later, or not at all. A source whose pixels take long can start on them on a thread of its
+    /// own; the default does nothing. Called on the thread that renders, so it must return at once.
+    virtual void willRasterizeHalved(unsigned times) const { (void)times; }
 };
 
 /// Replaces an owning-thread-only image source with a snapshot of its pixels.

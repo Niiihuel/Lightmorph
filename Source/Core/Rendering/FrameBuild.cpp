@@ -393,6 +393,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     backend.beginComposition();
     prepareCompositionContexts(root, backend.traversal());
     admitContents(backend.contents());
+    announceContents(backend.contents());
     result.prepared = backend.clock();
     updateAtlases(root, backend.contents());
     result.atlased = backend.clock();
