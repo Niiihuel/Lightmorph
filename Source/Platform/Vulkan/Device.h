@@ -183,6 +183,10 @@ public:
     /// Defers `cleanup` until the active or most recent GPU submission completes.
     void retire(std::function<void()> cleanup, uint64_t bytes = 0);
 
+    /// Defers `cleanup` until every submission with `submission.epoch <= epoch` has completed.
+    /// Runs `cleanup` immediately when `epoch <= completedEpoch()`.
+    void retireAtEpoch(std::function<void()> cleanup, uint64_t epoch, uint64_t bytes = 0);
+
     /// Reclaims completed submissions and runs their deferred cleanups.
     void pollCompletedSubmissions();
 
@@ -196,6 +200,10 @@ public:
     /// Whether the process is close to all the memory of the GPU that the system lets it use, by what the driver says:
     /// time to keep nothing that is only there for speed. Never where the driver does not say.
     bool isShortOfMemory();
+    /// Size of the largest device-local memory heap on this GPU (0 if unavailable).
+    uint64_t deviceLocalHeapBytes() const;
+    /// Current device-local memory budget reported by `VK_EXT_memory_budget`, falling back to `deviceLocalHeapBytes()`.
+    uint64_t deviceMemoryBudgetBytes();
     /// Makes room for what did not fit, in the middle of a frame too: waits for the frames on their way, and
     /// frees what they and the holders kept.
     void releaseUnusedMemory();
@@ -208,6 +216,23 @@ public:
 
     uint64_t retiredInFlightBytes() const { return retiredInFlightBytes_; }
     size_t inFlightSubmissionCount() const { return inFlight_.size(); }
+    /// Monotonic epoch of the next outer-frame submission (`> frameEpoch_` when idle or recording).
+    uint64_t currentAllocationEpoch() const { return frameEpoch_ + 1; }
+    /// Highest frame epoch whose submissions have all completed on the GPU.
+    uint64_t completedEpoch() const {
+        if (inFlight_.empty()) {
+            return frameEpoch_;
+        }
+        return inFlight_.front().epoch > 0 ? (inFlight_.front().epoch - 1) : 0;
+    }
+    /// Epoch after which an image retired right now is guaranteed no longer used by the GPU.
+    /// Returns 0 when nothing is recording or in flight.
+    uint64_t currentRetirementEpoch() const {
+        if (activeCommandBuffer_ != VK_NULL_HANDLE) {
+            return frameEpoch_ + 1;
+        }
+        return inFlight_.empty() ? 0 : frameEpoch_;
+    }
 
     VkQueryPool acquireTimestampQueryPool(uint32_t queryCount);
     void recycleTimestampQueryPool(VkQueryPool pool, uint32_t queryCount);
@@ -222,6 +247,7 @@ private:
 
     struct InFlightSubmission {
         uint64_t serial = 0;
+        uint64_t epoch = 0;
         VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
         VkFence fence = VK_NULL_HANDLE;
         uint64_t retiredBytes = 0;
@@ -289,6 +315,8 @@ private:
     std::unordered_map<SamplerKey, VkSampler, SamplerKeyHash> samplers_;
 
     uint64_t nextSubmissionSerial_ = 0;
+    uint64_t frameEpoch_ = 0;
+    bool submittingApart_ = false;
     VkCommandBuffer activeCommandBuffer_ = VK_NULL_HANDLE;
     std::vector<StagedCleanup> activeCleanups_;
     std::vector<InFlightSubmission> inFlight_;
@@ -300,6 +328,7 @@ private:
     std::vector<std::pair<const void *, std::function<void()>>> memoryHolders_;
     PFN_vkGetPhysicalDeviceMemoryProperties2 getMemoryProperties2_ = nullptr;
     std::chrono::steady_clock::time_point budgetRead_;
+    uint64_t lastHeapBudgetBytes_ = 0;
     bool shortOfMemory_ = false;
     std::atomic<uint64_t> failedAllocations_{0};
     bool pollingSubmissions_ = false;

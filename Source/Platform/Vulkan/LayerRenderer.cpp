@@ -3236,11 +3236,12 @@ bool LayerRenderer::drawFrame() {
     destinationFormat_ = physicalDrawable->format();
     const uint64_t bpp = bytesPerPixel(destinationFormat_) ? bytesPerPixel(destinationFormat_) : 4u;
     const uint64_t drawableBytes = uint64_t(logicalExtent.width) * uint64_t(logicalExtent.height) * bpp;
-    const uint64_t totalBudget = std::clamp<uint64_t>(
-        drawableBytes * 6u,
-        50u * 1024u * 1024u,
-        256u * 1024u * 1024u
-    );
+    const uint64_t deviceBudget = device_->deviceMemoryBudgetBytes();
+    const uint64_t maxBudget = deviceBudget > 0
+        ? std::clamp<uint64_t>(deviceBudget / 4u, 32u * 1024u * 1024u, 256u * 1024u * 1024u)
+        : 256u * 1024u * 1024u;
+    const uint64_t minBudget = std::min<uint64_t>(50u * 1024u * 1024u, maxBudget);
+    const uint64_t totalBudget = std::clamp<uint64_t>(drawableBytes * 6u, minBudget, maxBudget);
     const uint64_t owned = ownedSurfaceBytes();
     pool_.setByteBudget(owned < totalBudget ? (totalBudget - owned) : (16u * 1024u * 1024u));
     const bool preRotates = output_->needsPreRotation();
@@ -3551,10 +3552,15 @@ void LayerRenderer::finishFrame() {
         }
     }
     retiredPersistentSurfaces_.clear();
+    device_->pollCompletedSubmissions();
     const uint64_t frameBytes = frameTargetImage_ ? frameTargetImage_->allocatedBytes() : 0;
     const bool isShortOfMemory = device_->isShortOfMemory();
+    const uint64_t deviceBudget = device_->deviceMemoryBudgetBytes();
+    const uint64_t idleCap = deviceBudget > 0
+        ? std::clamp<uint64_t>(deviceBudget / 16u, 8u * 1024u * 1024u, 48u * 1024u * 1024u)
+        : 48u * 1024u * 1024u;
     const TexturePool::EndFrameStatistics cleanup =
-        pool_.endFrame(isShortOfMemory ? 0 : std::min<uint64_t>(4 * frameBytes, 48 * 1024 * 1024));
+        pool_.endFrame(isShortOfMemory ? 0 : std::min<uint64_t>(4 * frameBytes, idleCap));
     frameBuilder_.setKeepsHiddenContents(!isShortOfMemory);
     if (isShortOfMemory) {
         device_->imageMemory().trimEmptySlabs();

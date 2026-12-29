@@ -1129,10 +1129,10 @@ public:
     /// its capture is its raster rect grown by its margin.
     bool windowsBackdrop(const Layer &layer, const RenderContext &context) const;
 
-    /// Whether variable blurs alone read what `node` draws: each pixel of it is how much they blur one of theirs.
+    /// Whether variable blurs or displacement maps alone read what `node` draws: each pixel is sampled across the target.
     bool isMaskOfBlurs(size_t node) const;
     /// `raster` with one pixel along the axis where all those of the mask `node` are the same, an axial gradient's
-    /// across it. The blurs stretch the strip back over `box`, the points that it covers.
+    /// across it. The consumers stretch the strip back over `box`, the points that it covers.
     RasterRect stripOfMask(size_t node, const Rect &box, double renderScale, RasterRect raster) const;
     /// The pixel rect of an offscreen layer whose bounding box (in its layer space) is
     /// `boundingBox`, in `target`: the box rounded outward on the raster space's grid, or a window of

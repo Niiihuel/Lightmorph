@@ -64,6 +64,9 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
     }
 
     VkImageCreateInfo imageInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    if (descriptor.aliasable && !descriptor.lazilyAllocated) {
+        imageInfo.flags = VK_IMAGE_CREATE_ALIAS_BIT;
+    }
     imageInfo.imageType = VK_IMAGE_TYPE_2D;
     imageInfo.format = descriptor.format;
     imageInfo.extent = {descriptor.width, descriptor.height, 1};
@@ -96,9 +99,16 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
     const VkMemoryPropertyFlags preferredFlags = descriptor.lazilyAllocated
         ? VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT
         : 0;
+    const uint64_t currentEpoch = descriptor.aliasable ? device.currentAllocationEpoch() : 0;
     const auto allocate = [&](VkMemoryPropertyFlags requiredFlags) {
         return device.imageMemory().allocate(
-            requirements, requiredFlags, preferredFlags, descriptor.lazilyAllocated, memoryAllocation
+            requirements,
+            requiredFlags,
+            preferredFlags,
+            descriptor.lazilyAllocated,
+            memoryAllocation,
+            currentEpoch,
+            descriptor.aliasable
         );
     };
     VkResult allocated = allocate(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
@@ -170,7 +180,22 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
     result->memoryAllocation_ = memoryAllocation;
     result->view_ = fullView;
     result->mipViews_ = std::move(mipViews);
-    result->mipStates_.assign(descriptor.mipLevelCount, MipState{});
+    // When this range was reclaimed from an earlier in-flight submission on the same queue, force an
+    // aliasing barrier from prior graphics/compute/transfer writes before the image's first access.
+    const MipState initialState = memoryAllocation.aliasedFromInFlight
+        ? MipState{
+              VK_IMAGE_LAYOUT_UNDEFINED,
+              VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                  VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                  VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                  VK_PIPELINE_STAGE_TRANSFER_BIT,
+              VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                  VK_ACCESS_SHADER_WRITE_BIT |
+                  VK_ACCESS_TRANSFER_WRITE_BIT,
+              VK_QUEUE_FAMILY_IGNORED,
+          }
+        : MipState{};
+    result->mipStates_.assign(descriptor.mipLevelCount, initialState);
     result->allocatedBytes_ = requirements.size;
     result->ownsImage_ = true;
     result->ownsView_ = fullView != VK_NULL_HANDLE;
@@ -461,59 +486,95 @@ Image::~Image() {
     }
     framebuffers_.clear();
     VkImage vkImage = ownsImage ? image_ : VK_NULL_HANDLE;
-    const ImageMemoryAllocation memoryAllocation = ownsImage ? memoryAllocation_ : ImageMemoryAllocation{};
+    ImageMemoryAllocation memoryAllocation = ownsImage ? memoryAllocation_ : ImageMemoryAllocation{};
     ImageMemoryAllocator *allocator = ownsImage ? &device_->imageMemory() : nullptr;
     std::shared_ptr<Image> parent = std::move(parent_);
     const VkDeviceMemory importedMemory = importedMemory_;
-    const uint64_t bytes = ownsImage ? allocatedBytes_ : 0;
+    // If this root image's last GPU access epoch has already completed on the queue (e.g. an idle
+    // pool texture or stale raster evicted several frames after its last use), destroy immediately
+    // without pinning its slab behind the current frame's fence.
+    const bool trackExactEpoch = ownsImage && root_ == this && !imported_;
+    const uint64_t lastUsed = trackExactEpoch ? lastUsedEpoch_ : 0;
+    uint32_t inFlightSlabId = 0;
+    uint64_t bytes = ownsImage ? allocatedBytes_ : 0;
+    const bool alreadyCompleted = trackExactEpoch && lastUsed <= device_->completedEpoch();
+    if (!alreadyCompleted && descriptor_.aliasable && allocator && memoryAllocation.valid() &&
+        memoryAllocation.slabId != 0) {
+        const uint64_t retiredEpoch = trackExactEpoch && lastUsed > 0
+            ? std::min(lastUsed, device_->currentRetirementEpoch())
+            : device_->currentRetirementEpoch();
+        if (retiredEpoch > 0) {
+            allocator->releaseInFlight(memoryAllocation, retiredEpoch);
+            inFlightSlabId = memoryAllocation.slabId;
+            memoryAllocation = {};
+            bytes = 0;
+        }
+    }
 
-    device_->retire(
-        [vkDevice,
-         fullView,
-         mipViews = std::move(mipViews),
-         leadingViews = std::move(leadingViews),
-         framebuffers = std::move(framebuffers),
-         auxiliaryRefs = std::move(auxiliaryRefs),
-         vkImage,
-         memoryAllocation,
-         allocator,
-         importedMemory,
-         imported = std::move(imported_),
-         parent = std::move(parent)]() mutable {
-            for (VkFramebuffer fb : framebuffers) {
-                vkDestroyFramebuffer(vkDevice, fb, nullptr);
+    auto cleanup = [vkDevice,
+                    fullView,
+                    mipViews = std::move(mipViews),
+                    leadingViews = std::move(leadingViews),
+                    framebuffers = std::move(framebuffers),
+                    auxiliaryRefs = std::move(auxiliaryRefs),
+                    vkImage,
+                    memoryAllocation,
+                    inFlightSlabId,
+                    allocator,
+                    importedMemory,
+                    imported = std::move(imported_),
+                    parent = std::move(parent)]() mutable {
+        for (VkFramebuffer fb : framebuffers) {
+            vkDestroyFramebuffer(vkDevice, fb, nullptr);
+        }
+        auxiliaryRefs.clear();
+        for (VkImageView leadingView : leadingViews) {
+            if (leadingView != VK_NULL_HANDLE && leadingView != fullView) {
+                vkDestroyImageView(vkDevice, leadingView, nullptr);
             }
-            auxiliaryRefs.clear();
-            for (VkImageView leadingView : leadingViews) {
-                if (leadingView != VK_NULL_HANDLE && leadingView != fullView) {
-                    vkDestroyImageView(vkDevice, leadingView, nullptr);
-                }
+        }
+        for (VkImageView levelView : mipViews) {
+            if (levelView != VK_NULL_HANDLE && levelView != fullView) {
+                vkDestroyImageView(vkDevice, levelView, nullptr);
             }
-            for (VkImageView levelView : mipViews) {
-                if (levelView != VK_NULL_HANDLE && levelView != fullView) {
-                    vkDestroyImageView(vkDevice, levelView, nullptr);
-                }
-            }
-            if (fullView != VK_NULL_HANDLE) {
-                vkDestroyImageView(vkDevice, fullView, nullptr);
-            }
-            if (vkImage != VK_NULL_HANDLE) {
-                vkDestroyImage(vkDevice, vkImage, nullptr);
-            }
-            if (allocator && memoryAllocation.valid()) {
-                allocator->free(memoryAllocation);
-            }
-            if (importedMemory != VK_NULL_HANDLE) {
-                vkFreeMemory(vkDevice, importedMemory, nullptr);
-            }
-            imported.reset();
-            parent.reset();
-        },
-        bytes
-    );
+        }
+        if (fullView != VK_NULL_HANDLE) {
+            vkDestroyImageView(vkDevice, fullView, nullptr);
+        }
+        if (vkImage != VK_NULL_HANDLE) {
+            vkDestroyImage(vkDevice, vkImage, nullptr);
+        }
+        if (allocator && inFlightSlabId != 0) {
+            allocator->completeInFlightRelease(inFlightSlabId);
+        }
+        if (allocator && memoryAllocation.valid()) {
+            allocator->free(memoryAllocation);
+        }
+        if (importedMemory != VK_NULL_HANDLE) {
+            vkFreeMemory(vkDevice, importedMemory, nullptr);
+        }
+        imported.reset();
+        parent.reset();
+    };
+
+    if (trackExactEpoch) {
+        device_->retireAtEpoch(std::move(cleanup), lastUsed, bytes);
+    } else {
+        device_->retire(std::move(cleanup), bytes);
+    }
+}
+
+void Image::noteUsedInCurrentEpoch() const {
+    if (root_ && root_->device_) {
+        const uint64_t epoch = root_->device_->currentAllocationEpoch();
+        if (epoch > root_->lastUsedEpoch_) {
+            root_->lastUsedEpoch_ = epoch;
+        }
+    }
 }
 
 VkImageView Image::mipView(uint32_t level) const {
+    noteUsedInCurrentEpoch();
     if (level < root_->mipViews_.size()) {
         return root_->mipViews_[level];
     }
@@ -527,6 +588,10 @@ VkFramebuffer Image::framebuffer(
 ) {
     if (!device_ || compatibleRenderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
+    }
+    noteUsedInCurrentEpoch();
+    if (auxiliary) {
+        auxiliary->noteUsedInCurrentEpoch();
     }
     Image *root = root_;
     const VkImageView auxView = auxiliary ? auxiliary->mipView(0) : VK_NULL_HANDLE;
@@ -566,12 +631,14 @@ Image::MipState Image::mipState(uint32_t level) const {
 }
 
 void Image::setMipState(uint32_t level, MipState state) {
+    noteUsedInCurrentEpoch();
     if (level < root_->mipStates_.size()) {
         root_->mipStates_[level] = state;
     }
 }
 
 void Image::setAllMipStates(MipState state) {
+    noteUsedInCurrentEpoch();
     for (MipState &entry : root_->mipStates_) {
         entry = state;
     }

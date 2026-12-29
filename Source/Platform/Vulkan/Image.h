@@ -32,6 +32,10 @@ public:
         bool lazilyAllocated = false;
         /// Needs `DeviceCapabilities::compressionLosesBlocks`, which enables the extension.
         bool uncompressed = false;
+        /// Pooled transient images opt into `VK_IMAGE_CREATE_ALIAS_BIT` so their slabs can be
+        /// reclaimed across consecutive submissions on the same queue without disabling hardware
+        /// compression (DCC/AFBC/UBWC) on persistent targets, atlases, or swapchain images.
+        bool aliasable = false;
     };
 
     struct MipState {
@@ -79,14 +83,21 @@ public:
     Image(const Image &) = delete;
     Image &operator=(const Image &) = delete;
 
-    VkImage image() const { return image_; }
-    VkImageView view() const { return view_; }
+    VkImage image() const {
+        noteUsedInCurrentEpoch();
+        return image_;
+    }
+    VkImageView view() const {
+        noteUsedInCurrentEpoch();
+        return view_;
+    }
     VkImageView mipView(uint32_t level) const;
     VkFramebuffer framebuffer(
         VkRenderPass compatibleRenderPass,
         uint32_t level = 0,
         const std::shared_ptr<Image> &auxiliary = nullptr
     );
+    void noteUsedInCurrentEpoch() const;
 
     Image *root() { return root_; }
     const Image *root() const { return root_; }
@@ -134,6 +145,8 @@ private:
     VkDeviceMemory importedMemory_ = VK_NULL_HANDLE;
     std::shared_ptr<const void> imported_;
     Image *root_ = nullptr;
+    /// Highest allocation epoch in which this root image was accessed by GPU commands (0 if never).
+    mutable uint64_t lastUsedEpoch_ = 0;
 };
 
 } // namespace lightmorph::vulkan

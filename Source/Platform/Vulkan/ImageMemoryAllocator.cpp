@@ -17,11 +17,24 @@ constexpr VkDeviceSize kDefaultSlabSize = 16u * 1024u * 1024u;
 constexpr VkDeviceSize kSlabSizeStep = 4u * 1024u * 1024u;
 /// Two larger images leave a hole in a slab that nothing else fills: a page of an atlas takes 5.7 MB of the 16.
 constexpr VkDeviceSize kMaxSuballocatedSize = 4u * 1024u * 1024u;
+constexpr VkDeviceSize kMinWarmEmptyBytesPerType = 16u * 1024u * 1024u;
 constexpr VkDeviceSize kMaxWarmEmptyBytesPerType = 96u * 1024u * 1024u;
 /// Long enough for a transition that comes back to find its memory still there.
 constexpr std::chrono::seconds kEmptySlabLifetime{1};
 constexpr VkMemoryPropertyFlags kUnsupportedMemoryFlags =
     VK_MEMORY_PROPERTY_PROTECTED_BIT | VK_MEMORY_PROPERTY_DEVICE_COHERENT_BIT_AMD;
+
+VkDeviceSize warmEmptyReserveBytes(const VkPhysicalDeviceMemoryProperties &properties, uint32_t memoryTypeIndex) {
+    if (memoryTypeIndex >= properties.memoryTypeCount) {
+        return kMinWarmEmptyBytesPerType;
+    }
+    const uint32_t heapIndex = properties.memoryTypes[memoryTypeIndex].heapIndex;
+    const VkDeviceSize heapSize = heapIndex < properties.memoryHeapCount ? properties.memoryHeaps[heapIndex].size : 0;
+    if (heapSize == 0) {
+        return kMinWarmEmptyBytesPerType;
+    }
+    return std::clamp<VkDeviceSize>(heapSize / 32u, kMinWarmEmptyBytesPerType, kMaxWarmEmptyBytesPerType);
+}
 
 VkDeviceSize alignUp(VkDeviceSize value, VkDeviceSize alignment) {
     if (alignment <= 1) {
@@ -79,7 +92,7 @@ void ImageMemoryAllocator::trimEmptySlabs() {
 void ImageMemoryAllocator::releaseIdleSlab(std::chrono::steady_clock::time_point now) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto idle = std::find_if(slabs_.begin(), slabs_.end(), [&](const Slab &slab) {
-        return slab.activeAllocations == 0 && now - slab.lastFreed > kEmptySlabLifetime;
+        return slab.activeAllocations == 0 && slab.inFlightHandles == 0 && now - slab.lastFreed > kEmptySlabLifetime;
     });
     if (idle != slabs_.end()) {
         vkFreeMemory(device_, idle->memory, nullptr);
@@ -100,8 +113,8 @@ void ImageMemoryAllocator::releaseEmptySlabs(uint32_t memoryTypeIndex, VkDeviceS
     for (VkDeviceSize released = 0; released < bytes;) {
         auto oldest = slabs_.end();
         for (auto it = slabs_.begin(); it != slabs_.end(); ++it) {
-            if (it->memoryTypeIndex == memoryTypeIndex && it->activeAllocations == 0 && it->size <= largest &&
-                (oldest == slabs_.end() || it->lastFreed < oldest->lastFreed)) {
+            if (it->memoryTypeIndex == memoryTypeIndex && it->activeAllocations == 0 && it->inFlightHandles == 0 &&
+                it->size <= largest && (oldest == slabs_.end() || it->lastFreed < oldest->lastFreed)) {
                 oldest = it;
             }
         }
@@ -118,12 +131,15 @@ bool ImageMemoryAllocator::trySuballocateFromSlabs(
     const VkMemoryRequirements &requirements,
     VkMemoryPropertyFlags flags,
     VkDeviceSize alignment,
+    uint64_t currentEpoch,
+    bool aliasable,
     ImageMemoryAllocation &outAllocation
 ) {
     Slab *bestSlab = nullptr;
     size_t bestRangeIndex = 0;
     VkDeviceSize bestAlignedOffset = 0;
     VkDeviceSize bestWaste = std::numeric_limits<VkDeviceSize>::max();
+    bool bestInFlight = true;
 
     for (Slab &slab : slabs_) {
         if (!memoryTypeEligible(properties_, slab.memoryTypeIndex, requirements.memoryTypeBits, flags)) {
@@ -135,6 +151,9 @@ bool ImageMemoryAllocator::trySuballocateFromSlabs(
         }
         for (size_t index = 0; index < slab.freeRanges.size(); ++index) {
             const FreeRange &range = slab.freeRanges[index];
+            if (range.inFlight && (!aliasable || currentEpoch == 0 || currentEpoch <= range.availableAfterEpoch)) {
+                continue;
+            }
             const VkDeviceSize alignedOffset = alignUp(range.offset, alignment);
             if (alignedOffset < range.offset) {
                 continue;
@@ -144,11 +163,16 @@ bool ImageMemoryAllocator::trySuballocateFromSlabs(
                 continue;
             }
             const VkDeviceSize waste = range.size - requirements.size;
-            if (!bestSlab || waste < bestWaste) {
+            // Prefer fence-completed ranges (zero aliasing barrier) before in-flight ranges, and
+            // tightest fit within each tier.
+            if (!bestSlab ||
+                (!range.inFlight && bestInFlight) ||
+                (range.inFlight == bestInFlight && waste < bestWaste)) {
                 bestSlab = &slab;
                 bestRangeIndex = index;
                 bestAlignedOffset = alignedOffset;
                 bestWaste = waste;
+                bestInFlight = range.inFlight;
             }
         }
     }
@@ -164,15 +188,15 @@ bool ImageMemoryAllocator::trySuballocateFromSlabs(
     const VkDeviceSize suffixSize = rangeEnd - allocEnd;
 
     if (prefixSize > 0 && suffixSize > 0) {
-        bestSlab->freeRanges[bestRangeIndex] = {chosen.offset, prefixSize};
+        bestSlab->freeRanges[bestRangeIndex] = {chosen.offset, prefixSize, chosen.availableAfterEpoch, chosen.inFlight};
         bestSlab->freeRanges.insert(
             bestSlab->freeRanges.begin() + static_cast<ptrdiff_t>(bestRangeIndex + 1),
-            FreeRange{allocEnd, suffixSize}
+            FreeRange{allocEnd, suffixSize, chosen.availableAfterEpoch, chosen.inFlight}
         );
     } else if (prefixSize > 0) {
-        bestSlab->freeRanges[bestRangeIndex] = {chosen.offset, prefixSize};
+        bestSlab->freeRanges[bestRangeIndex] = {chosen.offset, prefixSize, chosen.availableAfterEpoch, chosen.inFlight};
     } else if (suffixSize > 0) {
-        bestSlab->freeRanges[bestRangeIndex] = {allocEnd, suffixSize};
+        bestSlab->freeRanges[bestRangeIndex] = {allocEnd, suffixSize, chosen.availableAfterEpoch, chosen.inFlight};
     } else {
         bestSlab->freeRanges.erase(bestSlab->freeRanges.begin() + static_cast<ptrdiff_t>(bestRangeIndex));
     }
@@ -183,6 +207,7 @@ bool ImageMemoryAllocator::trySuballocateFromSlabs(
     outAllocation.size = requirements.size;
     outAllocation.memoryTypeIndex = bestSlab->memoryTypeIndex;
     outAllocation.slabId = bestSlab->id;
+    outAllocation.aliasedFromInFlight = chosen.inFlight;
     return true;
 }
 
@@ -191,9 +216,11 @@ VkResult ImageMemoryAllocator::allocateFromMemoryTypes(
     VkMemoryPropertyFlags flags,
     VkDeviceSize alignment,
     bool dedicated,
+    uint64_t currentEpoch,
+    bool aliasable,
     ImageMemoryAllocation &outAllocation
 ) {
-    if (!dedicated && trySuballocateFromSlabs(requirements, flags, alignment, outAllocation)) {
+    if (!dedicated && trySuballocateFromSlabs(requirements, flags, alignment, currentEpoch, aliasable, outAllocation)) {
         return VK_SUCCESS;
     }
 
@@ -246,7 +273,7 @@ VkResult ImageMemoryAllocator::allocateFromMemoryTypes(
                 slab.shared = requirements.size <= kMaxSuballocatedSize;
                 slab.activeAllocations = 1;
                 if (slabSize > requirements.size) {
-                    slab.freeRanges.push_back({requirements.size, slabSize - requirements.size});
+                    slab.freeRanges.push_back({requirements.size, slabSize - requirements.size, 0, false});
                 }
                 slabs_.push_back(std::move(slab));
                 outAllocation.memory = slabMemory;
@@ -290,7 +317,9 @@ VkResult ImageMemoryAllocator::allocate(
     VkMemoryPropertyFlags requiredFlags,
     VkMemoryPropertyFlags preferredFlags,
     bool dedicatedPreferred,
-    ImageMemoryAllocation &outAllocation
+    ImageMemoryAllocation &outAllocation,
+    uint64_t currentEpoch,
+    bool aliasable
 ) {
     outAllocation = {};
     if (device_ == VK_NULL_HANDLE || requirements.size == 0) {
@@ -307,6 +336,8 @@ VkResult ImageMemoryAllocator::allocate(
             combinedPreferred,
             alignment,
             dedicatedPreferred,
+            currentEpoch,
+            aliasable,
             outAllocation
         );
         if (preferredResult == VK_SUCCESS) {
@@ -319,6 +350,8 @@ VkResult ImageMemoryAllocator::allocate(
         requiredFlags,
         alignment,
         false,
+        currentEpoch,
+        aliasable,
         outAllocation
     );
 }
@@ -350,21 +383,23 @@ void ImageMemoryAllocator::free(const ImageMemoryAllocation &allocation) {
         allocation.offset,
         [](const FreeRange &range, VkDeviceSize offset) { return range.offset < offset; }
     );
-    auto inserted = slab.freeRanges.insert(insertPos, FreeRange{allocation.offset, allocation.size});
+    auto inserted = slab.freeRanges.insert(insertPos, FreeRange{allocation.offset, allocation.size, 0, false});
 
-    // Coalesce with the next range if contiguous.
+    // Coalesce with the next range if contiguous and compatible.
     if (inserted + 1 != slab.freeRanges.end()) {
         auto next = inserted + 1;
-        if (inserted->offset + inserted->size == next->offset) {
+        if (inserted->offset + inserted->size == next->offset && inserted->inFlight == next->inFlight) {
             inserted->size += next->size;
+            inserted->availableAfterEpoch = std::max(inserted->availableAfterEpoch, next->availableAfterEpoch);
             slab.freeRanges.erase(next);
         }
     }
-    // Coalesce with the previous range if contiguous.
+    // Coalesce with the previous range if contiguous and compatible.
     if (inserted != slab.freeRanges.begin()) {
         auto prev = inserted - 1;
-        if (prev->offset + prev->size == inserted->offset) {
+        if (prev->offset + prev->size == inserted->offset && prev->inFlight == inserted->inFlight) {
             prev->size += inserted->size;
+            prev->availableAfterEpoch = std::max(prev->availableAfterEpoch, inserted->availableAfterEpoch);
             slab.freeRanges.erase(inserted);
         }
     }
@@ -372,19 +407,125 @@ void ImageMemoryAllocator::free(const ImageMemoryAllocation &allocation) {
     if (slab.activeAllocations > 0) {
         --slab.activeAllocations;
     }
-    if (slab.activeAllocations == 0) {
+    if (slab.activeAllocations == 0 && slab.inFlightHandles == 0) {
         slab.lastFreed = std::chrono::steady_clock::now();
         const uint32_t memoryType = slab.memoryTypeIndex;
         VkDeviceSize emptyBytes = 0;
         for (const Slab &other : slabs_) {
-            if (other.memoryTypeIndex == memoryType && other.activeAllocations == 0) {
+            if (other.memoryTypeIndex == memoryType && other.activeAllocations == 0 && other.inFlightHandles == 0) {
                 emptyBytes += other.size;
             }
         }
-        // Retain a bounded LRU reserve of empty slabs per memory type to avoid kernel allocation
-        // stalls across repeated transitions, while returning older excess slabs immediately.
-        if (emptyBytes > kMaxWarmEmptyBytesPerType) {
-            releaseEmptySlabs(memoryType, emptyBytes - kMaxWarmEmptyBytesPerType);
+        // Retain a bounded LRU reserve of empty slabs per memory type scaled to heap size to avoid
+        // kernel allocation stalls across transitions while staying lean on low-RAM TVs/mobiles.
+        const VkDeviceSize maxWarm = warmEmptyReserveBytes(properties_, memoryType);
+        if (emptyBytes > maxWarm) {
+            releaseEmptySlabs(memoryType, emptyBytes - maxWarm);
+        }
+    }
+}
+
+void ImageMemoryAllocator::releaseInFlight(const ImageMemoryAllocation &allocation, uint64_t availableAfterEpoch) {
+    if (!allocation.valid() || allocation.slabId == 0) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (device_ == VK_NULL_HANDLE) {
+        return;
+    }
+    auto slabIt = std::find_if(slabs_.begin(), slabs_.end(), [&](const Slab &slab) {
+        return slab.id == allocation.slabId;
+    });
+    if (slabIt == slabs_.end()) {
+        return;
+    }
+
+    Slab &slab = *slabIt;
+    auto insertPos = std::lower_bound(
+        slab.freeRanges.begin(),
+        slab.freeRanges.end(),
+        allocation.offset,
+        [](const FreeRange &range, VkDeviceSize offset) { return range.offset < offset; }
+    );
+    auto inserted = slab.freeRanges.insert(
+        insertPos,
+        FreeRange{allocation.offset, allocation.size, availableAfterEpoch, true}
+    );
+    // Coalesce contiguous free ranges, preserving the strictest in-flight barrier requirement.
+    if (inserted + 1 != slab.freeRanges.end()) {
+        auto next = inserted + 1;
+        if (inserted->offset + inserted->size == next->offset) {
+            inserted->size += next->size;
+            inserted->availableAfterEpoch = std::max(inserted->availableAfterEpoch, next->availableAfterEpoch);
+            inserted->inFlight = inserted->inFlight || next->inFlight;
+            slab.freeRanges.erase(next);
+        }
+    }
+    if (inserted != slab.freeRanges.begin()) {
+        auto prev = inserted - 1;
+        if (prev->offset + prev->size == inserted->offset) {
+            prev->size += inserted->size;
+            prev->availableAfterEpoch = std::max(prev->availableAfterEpoch, inserted->availableAfterEpoch);
+            prev->inFlight = prev->inFlight || inserted->inFlight;
+            slab.freeRanges.erase(inserted);
+        }
+    }
+
+    if (slab.activeAllocations > 0) {
+        --slab.activeAllocations;
+    }
+    ++slab.inFlightHandles;
+    if (slab.activeAllocations == 0) {
+        slab.lastFreed = std::chrono::steady_clock::now();
+    }
+}
+
+void ImageMemoryAllocator::completeInFlightRelease(uint32_t slabId) {
+    if (slabId == 0) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (device_ == VK_NULL_HANDLE) {
+        return;
+    }
+    auto slabIt = std::find_if(slabs_.begin(), slabs_.end(), [&](const Slab &slab) {
+        return slab.id == slabId;
+    });
+    if (slabIt == slabs_.end()) {
+        return;
+    }
+
+    Slab &slab = *slabIt;
+    if (slab.inFlightHandles > 0) {
+        --slab.inFlightHandles;
+    }
+    if (slab.inFlightHandles == 0) {
+        for (FreeRange &range : slab.freeRanges) {
+            range.inFlight = false;
+            range.availableAfterEpoch = 0;
+        }
+        // Coalesce any adjacent ranges that are now both completed.
+        for (size_t index = 0; index + 1 < slab.freeRanges.size();) {
+            if (slab.freeRanges[index].offset + slab.freeRanges[index].size == slab.freeRanges[index + 1].offset) {
+                slab.freeRanges[index].size += slab.freeRanges[index + 1].size;
+                slab.freeRanges.erase(slab.freeRanges.begin() + static_cast<ptrdiff_t>(index + 1));
+            } else {
+                ++index;
+            }
+        }
+        if (slab.activeAllocations == 0) {
+            slab.lastFreed = std::chrono::steady_clock::now();
+            const uint32_t memoryType = slab.memoryTypeIndex;
+            VkDeviceSize emptyBytes = 0;
+            for (const Slab &other : slabs_) {
+                if (other.memoryTypeIndex == memoryType && other.activeAllocations == 0 && other.inFlightHandles == 0) {
+                    emptyBytes += other.size;
+                }
+            }
+            const VkDeviceSize maxWarm = warmEmptyReserveBytes(properties_, memoryType);
+            if (emptyBytes > maxWarm) {
+                releaseEmptySlabs(memoryType, emptyBytes - maxWarm);
+            }
         }
     }
 }

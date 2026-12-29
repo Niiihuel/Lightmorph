@@ -94,18 +94,41 @@ std::shared_ptr<RenderContent> FrameBuilder::drawLayerMask(
         return nullptr;
     }
     clearLayerDiagnostic(layer, LayerDiagnosticMaskTooLarge);
+    // An axial gradient mask that is constant along one axis across all covered pixels only needs a
+    // 1-pixel strip along that axis; `layerMaskTransform` and `clampUVToSampleRect` stretch it back.
+    double surfaceWidth = width;
+    double surfaceHeight = height;
+    if (drawn.size() == 1) {
+        const RenderContent &entry = *drawn.front();
+        if (entry.gradientDraw && entry.gradientDraw->function == GradientCoordinateFunction::axial &&
+            entry.roundedClips.empty() && !hasEdgeCoverage(entry.edgeCoverage) && !entry.maskDraw &&
+            !entry.deferredGroup && !entry.shadowDraw && !entry.sdfEffect && !entry.colorMatrixDraw) {
+            const Rect entryFrame = standardized(entry.frame);
+            constexpr double tolerance = 1.0 / 1024;
+            const bool coversX = entryFrame.origin.x * scale <= x + tolerance &&
+                (entryFrame.origin.x + entryFrame.size.width) * scale >= x + width - tolerance;
+            const bool coversY = entryFrame.origin.y * scale <= y + tolerance &&
+                (entryFrame.origin.y + entryFrame.size.height) * scale >= y + height - tolerance;
+            const auto &coords = entry.gradientDraw->coordinates;
+            if (coords[2] == 0.0f && coversX && width > 1.0) {
+                surfaceWidth = 1.0;
+            } else if (coords[3] == 0.0f && coversY && height > 1.0) {
+                surfaceHeight = 1.0;
+            }
+        }
+    }
     const AttributionScope attribution(recorder_, RenderPassReason::mask, layer.get());
     // The mask surface's context: the raster's, moved to the surface's pixels, with the mask node's state.
     RenderContext maskContext = rasterContext;
     maskContext.instance = scene_.composition().nodes[node].mask;
     maskContext.targetMapping = rasterContext.targetMapping.translated({x / scale, y / scale});
     maskContext.mapping.offset = {rasterContext.mapping.offset.x - x / scale, rasterContext.mapping.offset.y - y / scale};
-    maskContext.targetSize = {width / scale, height / scale};
-    maskContext.drawablePixelSize = {width, height};
+    maskContext.targetSize = {surfaceWidth / scale, surfaceHeight / scale};
+    maskContext.drawablePixelSize = {surfaceWidth, surfaceHeight};
     maskContext.opacity = 1;
     maskContext.tint = {1, 1, 1};
     maskContext.clipRect.reset();
-    maskContext.targetBounds = Rect{0, 0, width / scale, height / scale};
+    maskContext.targetBounds = Rect{0, 0, surfaceWidth / scale, surfaceHeight / scale};
     maskContext.deferredBoundsClip.reset();
     maskContext.deferredInputClip_.reset();
     maskContext.deferredInputBounds_.reset();
@@ -114,6 +137,14 @@ std::shared_ptr<RenderContent> FrameBuilder::drawLayerMask(
     moved.reserve(drawn.size());
     for (const auto &entry : drawn) {
         moved.push_back(offsetEntry(entry, -x / scale, -y / scale));
+    }
+    if (surfaceWidth != width || surfaceHeight != height) {
+        // Stretched back, a strip's dither would be lines.
+        auto strip = std::make_shared<RenderContent>(*moved.front());
+        auto plain = std::make_shared<GradientDraw>(*strip->gradientDraw);
+        plain->noiseAmplitude = 0;
+        strip->gradientDraw = std::move(plain);
+        moved.front() = std::move(strip);
     }
     const auto run = execution(maskContext);
     const SurfaceRef surface = run ? run->acquireRasterSurface() : nullptr;
@@ -126,7 +157,7 @@ std::shared_ptr<RenderContent> FrameBuilder::drawLayerMask(
     run->drawList(moved, surface, nullptr);
     if (rasterContext.frameMetrics) {
         rasterContext.frameMetrics->layerMasks += 1;
-        rasterContext.frameMetrics->layerMaskPixels += (uint64_t)width * (uint64_t)height;
+        rasterContext.frameMetrics->layerMaskPixels += (uint64_t)surfaceWidth * (uint64_t)surfaceHeight;
     }
     auto mask = std::make_shared<RenderContent>();
     mask->layer = layer;
@@ -134,7 +165,7 @@ std::shared_ptr<RenderContent> FrameBuilder::drawLayerMask(
     mask->pooled = true;
     mask->frame = {x / scale, y / scale, width / scale, height / scale};
     const auto &description = surface->description();
-    mask->atlasRect = {0, 0, width / (double)description.allocatedWidth, height / (double)description.allocatedHeight};
+    mask->atlasRect = {0, 0, surfaceWidth / (double)description.allocatedWidth, surfaceHeight / (double)description.allocatedHeight};
     mask->sampleRect = mask->atlasRect;
     mask->opacity = 1;
     mask->encoding = colorEncoding();

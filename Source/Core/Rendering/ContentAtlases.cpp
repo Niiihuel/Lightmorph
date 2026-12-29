@@ -280,6 +280,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
     ContentBackend &backend
 ) {
     const int currentSize = atlas->surface ? static_cast<int>(atlas->surface->description().allocatedWidth) : 0;
+    const int currentHeight = atlas->surface ? static_cast<int>(atlas->surface->description().allocatedHeight) : 0;
     const int sharedMaxDimension = std::min(kSharedAtlasMaxDimension, static_cast<int>(maximumTextureDimension));
     std::vector<const AtlasSlot *> held(requests.size(), nullptr);
     for (size_t index = 0; index < requests.size(); ++index) {
@@ -288,7 +289,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
             held[index] = &atlas->slots[it->second];
         }
     }
-    const auto placement = placeAtlasSlots(currentSize, requests, held, sharedMaxDimension);
+    const auto placement = placeAtlasSlots(currentSize, requests, held, sharedMaxDimension, currentHeight);
     for (const size_t skipped : placement.skipped) {
         atlasGate_.report(DiagnosticLevel::Error, "Renderer", diagnostics::message("content slot ", requests[skipped].width, "x", requests[skipped].height, " is too large; skipped"));
     }
@@ -343,7 +344,8 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
         return {};
     }
 
-    if (previous && placement.size == currentSize && !placement.repacked) {
+    const int placementHeight = placement.height > 0 ? placement.height : placement.size;
+    if (previous && placement.size == currentSize && placementHeight == currentHeight && !placement.repacked) {
         // Placed in the free space of the same texture: clear reused rects unless the content's
         // immediate rasterization writes every texel of its slot, as in a fresh atlas.
         atlas->surface = previous;
@@ -360,7 +362,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
         }
     } else {
         // Atlases live across frames, so they are allocated directly and never through the frame pool.
-        const SurfaceRef atlasSurface = backend.allocateContentSurface(kind, (size_t)placement.size, (size_t)placement.size);
+        const SurfaceRef atlasSurface = backend.allocateContentSurface(kind, (size_t)placement.size, (size_t)placementHeight);
         if (!atlasSurface) {
             // The previous texture keeps the slots it holds valid; every other request takes a
             // dedicated slot, so a failed allocation never removes content that was drawn.
@@ -392,7 +394,7 @@ std::vector<size_t> ContentAtlases::placeAtlasContents(
         }
         if (previous && !placement.repacked) {
             // Grown: kept slots keep their coordinates, so the previous atlas is copied to the origin.
-            const Rect whole{0, 0, static_cast<double>(currentSize), static_cast<double>(currentSize)};
+            const Rect whole{0, 0, static_cast<double>(currentSize), static_cast<double>(currentHeight)};
             moves.emplace_back(whole, whole);
         }
         if (!moves.empty()) {

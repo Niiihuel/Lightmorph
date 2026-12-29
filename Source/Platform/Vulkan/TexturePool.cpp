@@ -50,6 +50,7 @@ VkImageUsageFlags creationUsage(VkFormat format, TextureUsage usage, const Devic
 
 TexturePool::TexturePool(Device &device, uint64_t byteBudget)
     : device_(device) {
+    textures_.setRetainsEvictedUntilEndFrame(false);
     if (byteBudget > 0) {
         textures_.setByteBudget(byteBudget);
     }
@@ -95,7 +96,7 @@ std::shared_ptr<Image> TexturePool::acquireTexture(
         LIGHTMORPH_REPORT_ERROR("Vulkan", "a ", width, " x ", height, " image exceeds the device's limit of ", maxDimension);
         return nullptr;
     }
-    return textures_.acquire(
+    auto result = textures_.acquire(
         {width, height, static_cast<uint64_t>(format), static_cast<uint64_t>(native), flags.mipmapped, false},
         [this, flags, maxDimension](const TexturePoolKey &key) -> std::shared_ptr<Image> {
             if (key.width > maxDimension || key.height > maxDimension) {
@@ -111,6 +112,7 @@ std::shared_ptr<Image> TexturePool::acquireTexture(
             constexpr uint64_t kLargeTexturePixels = 100'000;
             descriptor.uncompressed = device_.capabilities().compressionLosesBlocks &&
                 uint64_t{descriptor.width} * descriptor.height >= kLargeTexturePixels;
+            descriptor.aliasable = true;
             return Image::create(device_, descriptor);
         },
         [](const std::shared_ptr<Image> &image) { return image->allocatedBytes(); },
@@ -118,6 +120,10 @@ std::shared_ptr<Image> TexturePool::acquireTexture(
         flags.exactDimensions,
         flags.fillsPart
     );
+    if (result) {
+        result->noteUsedInCurrentEpoch();
+    }
+    return result;
 }
 
 bool TexturePool::releaseTexture(const std::shared_ptr<Image> &image) {

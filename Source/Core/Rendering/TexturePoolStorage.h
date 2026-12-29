@@ -92,6 +92,10 @@ public:
     }
     /// 0 disables the budget.
     void setByteBudget(uint64_t bytes) { byteBudget_ = bytes; }
+    /// When false, evicted resources are dropped immediately on eviction instead of being retained
+    /// in `EndFrameStatistics::evicted` until `endFrame()`, letting backends that manage GPU
+    /// retirement inside the resource destructor reclaim memory before subsequent allocations.
+    void setRetainsEvictedUntilEndFrame(bool retain) { retainsEvictedUntilEndFrame_ = retain; }
     uint64_t byteBudget() const { return byteBudget_; }
     uint64_t residentBytes() const { return residentBytes_; }
     uint64_t inUseBytes() const { return inUseBytes_; }
@@ -171,6 +175,15 @@ public:
                 ++frameMetrics_->poolHits;
             }
             return best->resource;
+        }
+        // When the backend manages GPU lifetimes in the resource destructor, drop aged-out free
+        // entries outside the working-set window before allocating so their backing slabs can be
+        // reused immediately by `allocate(key)`.
+        if (byteBudget_ && !retainsEvictedUntilEndFrame_) {
+            const uint64_t estimatedBytes = requested * 4;
+            if (residentBytes_ + estimatedBytes > trimTargetBytes()) {
+                evictFree(residentBytes_ + estimatedBytes - trimTargetBytes(), true);
+            }
         }
         Resource resource = allocate(key);
         if (!resource) {
@@ -267,6 +280,8 @@ public:
                 return unused;
             });
         }
+        evictedCountThisFrame_ = 0;
+        evictedBytesTotalThisFrame_ = 0;
         evictedBytesThisFrame_.clear();
         return std::exchange(evictedThisFrame_, {});
     }
@@ -324,13 +339,13 @@ public:
             }
         }
         EndFrameStatistics statistics;
-        statistics.evictedTextures = evictedThisFrame_.size();
-        for (const uint64_t bytes : evictedBytesThisFrame_) {
-            statistics.evictedBytes += bytes;
-        }
+        statistics.evictedTextures = evictedCountThisFrame_;
+        statistics.evictedBytes = evictedBytesTotalThisFrame_;
         statistics.idleBytes = residentBytes_;
         statistics.evicted = std::move(evictedThisFrame_);
         statistics.evictedResourceBytes = std::move(evictedBytesThisFrame_);
+        evictedCountThisFrame_ = 0;
+        evictedBytesTotalThisFrame_ = 0;
         evictedThisFrame_.clear();
         evictedBytesThisFrame_.clear();
         return statistics;
@@ -342,6 +357,8 @@ public:
         residentBytes_ = inUseBytes_ = 0;
         peakInUseBytes_ = peakResidentBytes_ = overrunBytes_ = 0;
         recentPeaks_.fill(0);
+        evictedCountThisFrame_ = 0;
+        evictedBytesTotalThisFrame_ = 0;
         evictedThisFrame_.clear();
         evictedBytesThisFrame_.clear();
     }
@@ -407,8 +424,12 @@ private:
     }
     void drop(Resource resource, uint64_t bytes) {
         residentBytes_ -= bytes;
-        evictedThisFrame_.push_back(std::move(resource));
-        evictedBytesThisFrame_.push_back(bytes);
+        ++evictedCountThisFrame_;
+        evictedBytesTotalThisFrame_ += bytes;
+        if (retainsEvictedUntilEndFrame_) {
+            evictedThisFrame_.push_back(std::move(resource));
+            evictedBytesThisFrame_.push_back(bytes);
+        }
         if (frameMetrics_) {
             ++frameMetrics_->poolEvictions;
             frameMetrics_->poolEvictedBytes += bytes;
@@ -455,6 +476,9 @@ private:
     uint64_t overrunBytes_ = 0;
     std::vector<Resource> evictedThisFrame_;
     std::vector<uint64_t> evictedBytesThisFrame_;
+    uint64_t evictedCountThisFrame_ = 0;
+    uint64_t evictedBytesTotalThisFrame_ = 0;
+    bool retainsEvictedUntilEndFrame_ = true;
     /// In-use peaks of the most recent frames; the window covers frames still in flight.
     std::array<uint64_t, kFreeLifetimeFrames> recentPeaks_{};
 };

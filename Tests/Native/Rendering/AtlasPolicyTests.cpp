@@ -175,11 +175,40 @@ void checkDisjointInside(const AtlasPlacement &placement, const std::vector<Atla
         CHECK_GREATER_EQUAL(rect.origin.x, 0);
         CHECK_GREATER_EQUAL(rect.origin.y, 0);
         CHECK_LESS_EQUAL(rect.origin.x + rect.size.width, placement.size);
-        CHECK_LESS_EQUAL(rect.origin.y + rect.size.height, placement.size);
+        CHECK_LESS_EQUAL(rect.origin.y + rect.size.height, placement.height > 0 ? placement.height : placement.size);
         for (size_t b = a + 1; b < requests.size(); ++b) {
             CHECK_FALSE(overlaps(rect, placement.rects[b]));
         }
     }
+}
+
+void rectangularHalfHeightPacking() {
+    // Wide shallow slots pack into a half-height atlas (256x128 instead of 256x256), halving VRAM.
+    std::vector<AtlasSlotRequest> wide = {{200, 40, {200, 40}}, {200, 40, {200, 40}}};
+    const auto layout = packAtlas(wide, 4096);
+    CHECK(layout.fits);
+    CHECK_EQUAL(layout.size, 256);
+    CHECK_EQUAL(layout.height, 128);
+
+    // Incremental placement keeps the half-height atlas and grows vertically to full square when needed.
+    const auto first = placeAtlasSlots(0, wide, std::vector<const AtlasSlot *>(wide.size(), nullptr), 4096, 0);
+    CHECK(first.fits);
+    CHECK_EQUAL(first.size, 256);
+    CHECK_EQUAL(first.height, 128);
+    checkDisjointInside(first, wide);
+
+    auto slots = slotsFor(wide, first);
+    auto taller = wide;
+    taller.push_back({200, 120, {200, 120}});
+    const std::vector<const AtlasSlot *> held = {&slots[0], &slots[1], nullptr};
+    const auto grown = placeAtlasSlots(first.size, taller, held, 4096, first.height);
+    CHECK(grown.fits);
+    CHECK_FALSE(grown.repacked);
+    CHECK_EQUAL(grown.size, 256);
+    CHECK_EQUAL(grown.height, 256);
+    CHECK(grown.rects[0] == first.rects[0]);
+    CHECK(grown.rects[1] == first.rects[1]);
+    checkDisjointInside(grown, taller);
 }
 
 void placementKeepsUnchangedSlots() {
@@ -519,6 +548,7 @@ int main() {
         {"atlasKinds", atlasKinds},
         {"rebuildDecision", rebuildDecision},
         {"packing", packing},
+        {"rectangularHalfHeightPacking", rectangularHalfHeightPacking},
         {"placementKeepsUnchangedSlots", placementKeepsUnchangedSlots},
         {"placementGrowsAndRepacks", placementGrowsAndRepacks},
         {"placementSequenceKeepsInvariants", placementSequenceKeepsInvariants},

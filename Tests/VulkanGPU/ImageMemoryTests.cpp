@@ -161,6 +161,92 @@ void testEmptyMemoryIsGivenBackAfterAWhile() {
     CHECK_EQUAL(memory.slabBytes(), 5 * kMegabyte);
 }
 
+void testInFlightMemoryIsReusedByNextEpoch() {
+    ImageMemoryAllocator memory;
+    memory.initialize(sharedDevice().device(), sharedDevice().memoryProperties());
+    VkMemoryRequirements requirements{8 * kMegabyte, 64 * 1024, ~0u};
+    ImageMemoryAllocation first{};
+    require(
+        memory.allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, false, first, 1, true) == VK_SUCCESS,
+        "initial allocation failed"
+    );
+    CHECK_EQUAL(memory.slabBytes(), 8 * kMegabyte);
+    CHECK(!first.aliasedFromInFlight);
+
+    memory.releaseInFlight(first, 1);
+
+    // Same epoch or non-aliasable allocations cannot reclaim the in-flight range yet.
+    ImageMemoryAllocation sameEpoch{};
+    require(
+        memory.allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, false, sameEpoch, 1, true) == VK_SUCCESS,
+        "same-epoch allocation failed"
+    );
+    CHECK_EQUAL(memory.slabBytes(), 16 * kMegabyte);
+    CHECK(!sameEpoch.aliasedFromInFlight);
+
+    // Non-aliasable allocation at next epoch also leaves the in-flight range untouched.
+    ImageMemoryAllocation nonAliasable{};
+    require(
+        memory.allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, false, nonAliasable, 2, false) == VK_SUCCESS,
+        "non-aliasable allocation failed"
+    );
+    CHECK_EQUAL(memory.slabBytes(), 24 * kMegabyte);
+    CHECK(!nonAliasable.aliasedFromInFlight);
+
+    // Next epoch aliasable allocation reuses the in-flight slab and requests an aliasing barrier.
+    ImageMemoryAllocation reused{};
+    require(
+        memory.allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, false, reused, 2, true) == VK_SUCCESS,
+        "next-epoch aliasable allocation failed"
+    );
+    CHECK_EQUAL(reused.slabId, first.slabId);
+    CHECK(reused.aliasedFromInFlight);
+    CHECK_EQUAL(memory.slabBytes(), 24 * kMegabyte);
+
+    // Completing the fence clears the in-flight pin; once all allocations free, trim reclaims all slabs.
+    memory.completeInFlightRelease(first.slabId);
+    memory.free(sameEpoch);
+    memory.free(nonAliasable);
+    memory.free(reused);
+    memory.trimEmptySlabs();
+    CHECK_EQUAL(memory.slabBytes(), 0u);
+}
+
+void testCompletedPooledImageFreesWithoutWaitingForNewerFrame() {
+    Device &device = sharedDevice();
+    device.waitUntilIdle();
+    const uint64_t baselineIssues = device.validationIssueCount();
+    device.imageMemory().trimEmptySlabs();
+
+    Image::Descriptor desc{};
+    desc.width = 1024;
+    desc.height = 1024;
+    desc.format = VK_FORMAT_B8G8R8A8_UNORM;
+    desc.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    desc.aliasable = true;
+
+    std::shared_ptr<Image> img = Image::create(device, desc);
+    require(img != nullptr, "pooled image creation failed");
+    const uint64_t imgBytes = img->allocatedBytes();
+    CHECK(imgBytes >= 4 * kMegabyte);
+
+    // Submit epoch 1 using the image, then wait for epoch 1 to finish.
+    VkCommandBuffer cmd1 = device.beginCommands();
+    require(cmd1 != VK_NULL_HANDLE, "beginCommands failed");
+    img->noteUsedInCurrentEpoch();
+    require(device.submitCommands(cmd1, {.waitForCompletion = true}) != 0, "submitCommands failed");
+
+    // Begin epoch 2 without touching `img` and drop `img` while epoch 2 is recording.
+    VkCommandBuffer cmd2 = device.beginCommands();
+    require(cmd2 != VK_NULL_HANDLE, "beginCommands failed for epoch 2");
+    img.reset();
+    // Because epoch 1 already completed, `img` released synchronously and its empty slab can be trimmed immediately.
+    device.imageMemory().trimEmptySlabs();
+    CHECK_EQUAL(device.imageMemory().slabBytes(), 0u);
+    device.discardCommands(cmd2);
+    requireNoValidationIssues(baselineIssues);
+}
+
 constexpr uint32_t kSize = 2048;
 
 class Photo final : public ImageSource {
@@ -490,5 +576,7 @@ int main() {
         {"LargeImagesLeaveNoHoles", testLargeImagesLeaveNoHoles},
         {"EmptyMemoryMakesRoomForWhatItCannotHold", testEmptyMemoryMakesRoomForWhatItCannotHold},
         {"EmptyMemoryIsGivenBackAfterAWhile", testEmptyMemoryIsGivenBackAfterAWhile},
+        {"InFlightMemoryIsReusedByNextEpoch", testInFlightMemoryIsReusedByNextEpoch},
+        {"CompletedPooledImageFreesWithoutWaitingForNewerFrame", testCompletedPooledImageFreesWithoutWaitingForNewerFrame},
     });
 }

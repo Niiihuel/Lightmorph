@@ -88,8 +88,10 @@ bool slotNeedsRefresh(const AtlasSlot &slot, const AtlasSlotRequest &request, bo
 
 /// The packing of one atlas.
 struct AtlasLayout {
-    /// The square side in pixels; 0 when nothing was packed.
+    /// The atlas width in pixels (power of two); 0 when nothing was packed.
     int size = 0;
+    /// The atlas height in pixels (power of two, `<= size`); 0 when nothing was packed.
+    int height = 0;
     /// True when every packable request was placed.
     bool fits = false;
     /// Requests whose slot area overflows; they are not placed.
@@ -109,8 +111,10 @@ AtlasLayout packAtlas(const std::vector<AtlasSlotRequest> &requests, int maxDime
 
 /// Where this frame's requests live in an atlas that already holds slots.
 struct AtlasPlacement {
-    /// The square side in pixels; 0 when nothing was placed.
+    /// The atlas width in pixels (power of two); 0 when nothing was placed.
     int size = 0;
+    /// The atlas height in pixels (power of two, `<= size`); 0 when nothing was placed.
+    int height = 0;
     /// True when every packable request has a rect.
     bool fits = false;
     /// True when every slot was packed again: nothing of the previous atlas is kept.
@@ -138,7 +142,8 @@ AtlasPlacement placeAtlasSlots(
     int currentSize,
     const std::vector<AtlasSlotRequest> &requests,
     const std::vector<const AtlasSlot *> &held,
-    int maxDimension
+    int maxDimension,
+    int currentHeight = 0
 );
 
 /// The extent of one staging texture of a frame's atlas updates.

@@ -1289,6 +1289,25 @@ void testMaskDrawnAsAStrip() {
     }
 }
 
+void testLayerMaskDrawnAsAStripHasNoLines() {
+    Fixture fixture(64, 1024);
+    fixture.root->setBackgroundColor({0, 0, 0, 1});
+    auto card = Fixture::layer(Rect(0, 0, 64, 1024), Color{1, 1, 1, 1});
+    card->addSublayer(Fixture::layer(Rect(0, 0, 64, 512), Color{1, 1, 1, 1}));
+    auto mask = std::make_shared<GradientLayer>();
+    mask->setFrame(Rect(0, 0, 64, 1024));
+    mask->setColors({{0, 0, 0, 0.3}, {0, 0, 0, 0.36}});
+    mask->setStartPoint({0.5, 0});
+    mask->setEndPoint({0.5, 1});
+    card->setMask(mask);
+    fixture.root->addSublayer(card);
+    const ReadbackContents contents = fixture.render();
+    CHECK_EQUAL(fixture.renderer.frameMetrics().layerMaskPixels, uint64_t(1024));
+    for (uint32_t y = 1; y < 1024; ++y) {
+        CHECK(contents.rgba(32, y)[0] >= contents.rgba(32, y - 1)[0]);
+    }
+}
+
 void testFilterSourcesAreCutToWhatShows() {
     constexpr double extent = 2400;
     const auto stripes = [](Layer &layer) {
@@ -2567,6 +2586,7 @@ int main() {
         {"SDFEffectsAreShadowedBlendedAndMasked", testSDFEffectsAreShadowedBlendedAndMasked},
         {"PicturesDoNotDependOnPooledTextures", testPicturesDoNotDependOnPooledTextures},
         {"MaskDrawnAsAStrip", testMaskDrawnAsAStrip},
+        {"LayerMaskDrawnAsAStripHasNoLines", testLayerMaskDrawnAsAStripHasNoLines},
         {"FilterSourcesAreCutToWhatShows", testFilterSourcesAreCutToWhatShows},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
         {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},

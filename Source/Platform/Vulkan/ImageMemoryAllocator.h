@@ -21,6 +21,9 @@ struct ImageMemoryAllocation {
     VkDeviceSize size = 0;
     uint32_t memoryTypeIndex = 0;
     uint32_t slabId = 0;
+    /// True when this range was reclaimed from an earlier in-flight submission on the same queue,
+    /// requiring an aliasing barrier (`VK_IMAGE_LAYOUT_UNDEFINED` from prior writes) before first use.
+    bool aliasedFromInFlight = false;
 
     bool valid() const { return memory != VK_NULL_HANDLE; }
 };
@@ -50,15 +53,28 @@ public:
         VkMemoryPropertyFlags requiredFlags,
         VkMemoryPropertyFlags preferredFlags,
         bool dedicatedPreferred,
-        ImageMemoryAllocation &outAllocation
+        ImageMemoryAllocation &outAllocation,
+        uint64_t currentEpoch = 0,
+        bool aliasable = false
     );
 
     void free(const ImageMemoryAllocation &allocation);
+
+    /// Returns a slab-backed range immediately for reuse by submissions with `epoch > availableAfterEpoch`
+    /// on the same queue while keeping the slab alive until `completeInFlightRelease` fires after the
+    /// retired image's fence signals and `vkDestroyImage` completes.
+    void releaseInFlight(const ImageMemoryAllocation &allocation, uint64_t availableAfterEpoch);
+
+    /// Signals that a retired `VkImage` bound to `slabId` has been destroyed after its GPU fence completed.
+    void completeInFlightRelease(uint32_t slabId);
 
 private:
     struct FreeRange {
         VkDeviceSize offset = 0;
         VkDeviceSize size = 0;
+        /// Reclaimable only when `inFlight == false` or `currentEpoch > availableAfterEpoch`.
+        uint64_t availableAfterEpoch = 0;
+        bool inFlight = false;
     };
 
     struct Slab {
@@ -68,6 +84,9 @@ private:
         VkDeviceSize size = 0;
         bool shared = false;
         size_t activeAllocations = 0;
+        /// Number of retired `VkImage` handles still awaiting GPU fence completion before `vkDestroyImage`.
+        /// The slab's `VkDeviceMemory` is never freed while this count is non-zero.
+        size_t inFlightHandles = 0;
         std::chrono::steady_clock::time_point lastFreed;
         std::vector<FreeRange> freeRanges;
     };
@@ -79,6 +98,8 @@ private:
         const VkMemoryRequirements &requirements,
         VkMemoryPropertyFlags flags,
         VkDeviceSize alignment,
+        uint64_t currentEpoch,
+        bool aliasable,
         ImageMemoryAllocation &outAllocation
     );
 
@@ -87,6 +108,8 @@ private:
         VkMemoryPropertyFlags flags,
         VkDeviceSize alignment,
         bool dedicated,
+        uint64_t currentEpoch,
+        bool aliasable,
         ImageMemoryAllocation &outAllocation
     );
 

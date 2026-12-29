@@ -187,6 +187,21 @@ void testALargeUploadGivesItsMemoryBack() {
     requireNoValidationIssues(baseline);
 }
 
+void testWhatAFrameUsesOutlivesTheWorkSentAheadOfIt() {
+    Device &device = sharedDevice();
+    device.waitUntilIdle();
+    VkCommandBuffer frame = device.beginCommands();
+    CHECK(device.submitAhead([](VkCommandBuffer) {}));
+    bool freed = false;
+    device.retireAtEpoch([&] { freed = true; }, device.currentAllocationEpoch());
+    vkQueueWaitIdle(device.queue());
+    CHECK(device.submitAhead([](VkCommandBuffer) {}));
+    CHECK(!freed);
+    CHECK(device.submitCommands(frame) != 0);
+    device.waitUntilIdle();
+    CHECK(freed);
+}
+
 } // namespace
 
 int main() {
@@ -199,5 +214,6 @@ int main() {
         {"ReentrantRetirementInsideCleanupCallback", testReentrantRetirementInsideCleanupCallback},
         {"WorkSubmittedAheadIsNotWaitedFor", testWorkSubmittedAheadIsNotWaitedFor},
         {"ALargeUploadGivesItsMemoryBack", testALargeUploadGivesItsMemoryBack},
+        {"WhatAFrameUsesOutlivesTheWorkSentAheadOfIt", testWhatAFrameUsesOutlivesTheWorkSentAheadOfIt},
     });
 }

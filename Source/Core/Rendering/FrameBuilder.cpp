@@ -10,6 +10,7 @@
 #include "Rendering/RectGeometry.h"
 #include "Rendering/TransformClass.h"
 #include "Scene/BackdropLayer.h"
+#include "Scene/DisplacementMapFilter.h"
 #include "Scene/GlassBackgroundFilter.h"
 #include "Scene/GradientLayer.h"
 #include "Scene/MeshTransform.h"
@@ -416,7 +417,8 @@ bool FrameBuilder::isMaskOfBlurs(size_t node) const {
         !scene_.compositesInParent(node) && !isLayerOutput(node) &&
         std::ranges::none_of(scene_.filterSources(), [&](const auto &binding) {
             return scene_.resolveSource(binding.source, binding.consumerNode) == node &&
-                !dynamic_cast<const VariableBlurFilter *>(binding.filter.get());
+                !dynamic_cast<const VariableBlurFilter *>(binding.filter.get()) &&
+                !dynamic_cast<const DisplacementMapFilter *>(binding.filter.get());
         });
 }
 

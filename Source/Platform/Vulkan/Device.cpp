@@ -988,8 +988,10 @@ uint64_t Device::submitCommands(
     }
 
     const uint64_t serial = ++nextSubmissionSerial_;
+    const uint64_t submissionEpoch = submittingApart_ ? (frameEpoch_ + 1) : ++frameEpoch_;
     InFlightSubmission submission;
     submission.serial = serial;
+    submission.epoch = submissionEpoch;
     submission.commandBuffer = commandBuffer;
     submission.fence = fence;
     for (StagedCleanup &item : activeCleanups_) {
@@ -1032,11 +1034,14 @@ bool Device::submitApart(const std::function<void(VkCommandBuffer)> &record, con
     // Save active recording state so static uploads do not clobber an active frame buffer.
     VkCommandBuffer savedActive = activeCommandBuffer_;
     std::vector<StagedCleanup> savedCleanups = std::move(activeCleanups_);
+    const bool previousSubmittingApart = submittingApart_;
     activeCommandBuffer_ = VK_NULL_HANDLE;
     activeCleanups_.clear();
+    submittingApart_ = true;
 
     VkCommandBuffer cmd = beginCommands();
     if (cmd == VK_NULL_HANDLE) {
+        submittingApart_ = previousSubmittingApart;
         activeCommandBuffer_ = savedActive;
         activeCleanups_ = std::move(savedCleanups);
         return false;
@@ -1045,6 +1050,7 @@ bool Device::submitApart(const std::function<void(VkCommandBuffer)> &record, con
     VkResult result = VK_SUCCESS;
     const uint64_t serial = submitCommands(cmd, options, &result);
 
+    submittingApart_ = previousSubmittingApart;
     activeCommandBuffer_ = savedActive;
     for (StagedCleanup &item : savedCleanups) {
         activeCleanups_.push_back(std::move(item));
@@ -1072,6 +1078,47 @@ void Device::retire(std::function<void()> cleanup, uint64_t bytes) {
         return;
     }
     cleanup();
+}
+
+void Device::retireAtEpoch(std::function<void()> cleanup, uint64_t epoch, uint64_t bytes) {
+    if (!cleanup) {
+        return;
+    }
+    if (device_ == VK_NULL_HANDLE) {
+        cleanup();
+        return;
+    }
+    if (activeCommandBuffer_ == VK_NULL_HANDLE) {
+        pollCompletedSubmissions();
+    }
+    if (epoch <= completedEpoch()) {
+        cleanup();
+        return;
+    }
+    // The frame being recorded uses it, and what `submitApart` sent of the same epoch ends before.
+    if (activeCommandBuffer_ != VK_NULL_HANDLE && epoch > frameEpoch_) {
+        retire(std::move(cleanup), bytes);
+        return;
+    }
+    // Attach to the last in-flight submission belonging to `epoch` (in case a `submitApart`
+    // and the outer frame share the same epoch), or the first submission after `epoch`.
+    for (auto it = inFlight_.rbegin(); it != inFlight_.rend(); ++it) {
+        if (it->epoch == epoch) {
+            it->retiredBytes += bytes;
+            retiredInFlightBytes_ += bytes;
+            it->cleanups.push_back({std::move(cleanup), bytes});
+            return;
+        }
+    }
+    for (InFlightSubmission &submission : inFlight_) {
+        if (submission.epoch > epoch) {
+            submission.retiredBytes += bytes;
+            retiredInFlightBytes_ += bytes;
+            submission.cleanups.push_back({std::move(cleanup), bytes});
+            return;
+        }
+    }
+    retire(std::move(cleanup), bytes);
 }
 
 int Device::completionFence() {
@@ -1168,6 +1215,29 @@ bool Device::waitUntilIdle() {
     return result == VK_SUCCESS;
 }
 
+uint64_t Device::deviceLocalHeapBytes() const {
+    uint64_t largest = 0;
+    for (uint32_t index = 0; index < memoryProperties_.memoryHeapCount; ++index) {
+        const VkMemoryHeap &candidate = memoryProperties_.memoryHeaps[index];
+        if ((candidate.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && candidate.size > largest) {
+            largest = candidate.size;
+        }
+    }
+    return largest;
+}
+
+uint64_t Device::deviceMemoryBudgetBytes() {
+    #if defined( VK_EXT_memory_budget )
+    if (getMemoryProperties2_) {
+        isShortOfMemory();
+        if (lastHeapBudgetBytes_ > 0) {
+            return lastHeapBudgetBytes_;
+        }
+    }
+    #endif
+    return deviceLocalHeapBytes();
+}
+
 bool Device::isShortOfMemory() {
     #if defined( VK_EXT_memory_budget )
     // The other processes change it too. Reading it takes less than a microsecond, and a tenth of a second is a few frames.
@@ -1187,6 +1257,9 @@ bool Device::isShortOfMemory() {
             (!heap || candidate.size > memoryProperties_.memoryHeaps[*heap].size)) {
             heap = index;
         }
+    }
+    if (heap) {
+        lastHeapBudgetBytes_ = budget.heapBudget[*heap];
     }
     // It starts at nine tenths and ends at eight, so that what is given back does not come back at once.
     shortOfMemory_ = heap && budget.heapUsage[*heap] / (shortOfMemory_ ? 8 : 9) >= budget.heapBudget[*heap] / 10;

@@ -15,9 +15,11 @@ namespace {
 
 constexpr const char *kCategory = "VulkanUploadArena";
 
-/// Frames a chunk stays without use. Long enough for what is uploaded in bursts, and short enough for the
-/// chunk of a photo not to outlive it by more than a moment.
+/// Frames a standard reusable chunk stays without use.
 constexpr uint64_t kIdleFrames = 60;
+/// Oversized one-off staging chunks (for large photo or atlas uploads) are returned quickly so they
+/// do not stay mapped in CPU/GTT memory across dozens of frames.
+constexpr uint64_t kLargeChunkIdleFrames = 4;
 
 size_t alignUp(size_t value, size_t alignment) {
     if (alignment <= 1) {
@@ -182,7 +184,8 @@ BufferAllocation UploadArena::allocate(const void *data, size_t size, size_t ali
 void UploadArena::endFrame() {
     ++frame_;
     std::erase_if(poolState_->freeChunks, [&](const Chunk &chunk) {
-        const bool idle = frame_ - chunk.lastFrame > kIdleFrames;
+        const uint64_t limit = chunk.capacity > minimumChunkBytes_ ? kLargeChunkIdleFrames : kIdleFrames;
+        const bool idle = frame_ - chunk.lastFrame > limit;
         if (idle) {
             destroyChunk(chunk);
         }
