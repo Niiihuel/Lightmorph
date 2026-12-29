@@ -1813,6 +1813,7 @@ private:
     // The retained frame target and the damage a frame redraws there (FrameBuild.cpp).
     /// The frame target holds the last built frame whole (`retainedFrameGeneration_`, `retainedFrameExtent_`).
     bool retainedFrameValid_ = false;
+    bool lastFrameWhole_ = false;
     uint64_t retainedFrameGeneration_ = 0;
     PixelBounds retainedFrameExtent_{};
     std::optional<DamageRegion> drawClip_;

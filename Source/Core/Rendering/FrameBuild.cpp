@@ -310,26 +310,31 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     // Damage redraw requires a retained target holding the complete previous frame.
     const PixelBounds extent{0, 0, (int32_t)root.drawablePixelSize.width, (int32_t)root.drawablePixelSize.height};
     SurfaceRef retainedTarget = damageDrawingEnabled() && backend.retainsFrameTarget() ? backend.frameTarget() : nullptr;
-    std::optional<FrameMove> move;
+    std::optional<DamageRegion> damaged = retainedTarget ? damageDrawClip(scene_.damage(), extent) : std::nullopt;
+    std::optional<FrameMove> move = damaged ? scene_.frameMove() : std::nullopt;
+    if (move) {
+        // Moving pixels costs two copies of them, so it has to spare drawing most of the damage. While a window
+        // changes size, the scene may reach past what holds it.
+        const auto rest = damageDrawClip(move->rest, extent);
+        const auto &held = retainedTarget->description();
+        if (rest && !rest->isEmpty() && rest->rectArea() * 2 <= damaged->rectArea() && size_t(extent.width) <= held.allocatedWidth &&
+            size_t(extent.height) <= held.allocatedHeight) {
+            damaged = rest;
+        } else {
+            move.reset();
+        }
+    }
+    // While frame after frame changes whole, as when a page scrolls under glass, each goes straight into the drawable:
+    // keeping it to redraw a part of it later would cost a copy of all of it.
+    const bool whole = !damaged || damaged->rectArea() * 4 >= uint64_t(extent.width) * uint64_t(extent.height) * 3;
+    if (std::exchange(lastFrameWhole_, whole) && whole && backend.isSampleable(drawable)) {
+        retainedTarget = nullptr;
+    }
     if (retainedTarget && retainedFrameValid_ && retainedFrameGeneration_ == backend.frameTargetGeneration() &&
-        retainedFrameExtent_ == extent) {
-        drawClip_ = damageDrawClip(scene_.damage(), extent);
-        move = drawClip_ ? scene_.frameMove() : std::nullopt;
-        if (move) {
-            // Moving pixels costs two copies of them, so it has to spare drawing most of the damage. While a window
-            // changes size, the scene may reach past what holds it.
-            const auto rest = damageDrawClip(move->rest, extent);
-            const auto &held = retainedTarget->description();
-            if (rest && !rest->isEmpty() && rest->rectArea() * 2 <= drawClip_->rectArea() && size_t(extent.width) <= held.allocatedWidth &&
-                size_t(extent.height) <= held.allocatedHeight) {
-                drawClip_ = rest;
-            } else {
-                move.reset();
-            }
-        }
-        if (drawClip_ && drawClip_->covers(extent)) {
-            drawClip_.reset();
-        }
+        retainedFrameExtent_ == extent && damaged && !damaged->covers(extent)) {
+        drawClip_ = damaged;
+    } else {
+        move.reset();
     }
     retainedFrameValid_ = false;
     if (drawClip_ && drawClip_->isEmpty()) {
