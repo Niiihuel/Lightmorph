@@ -2332,13 +2332,21 @@ public:
         return drawable && (drawable->usage() & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0;
     }
 
+    const DamageRegion *drawableLacks() override {
+        const SurfaceRef &drawable = renderer_.drawable_;
+        const bool direct = drawable != renderer_.frameTarget_ && drawable != renderer_.logicalTargetSurface_;
+        return renderer_.redrawsDrawable_ && direct && isSampleable(drawable) && retainsFrameTarget()
+            ? renderer_.output_->acquiredLacks()
+            : nullptr;
+    }
+
     uint64_t frameTargetGeneration() override {
         return renderer_.frameTargetGeneration_;
     }
 
     // A pooled target covering the damage draw's placed region, in the frame target's format.
     SurfaceRef acquireFrameSurface(size_t width, size_t height) override {
-        const Image *frame = renderer_.frameTargetImage_.get();
+        const Image *frame = image(renderer_.drawable_);
         if (!frame || width == 0 || height == 0) {
             return nullptr;
         }
@@ -2461,6 +2469,8 @@ LayerRenderer::LayerRenderer(std::shared_ptr<Device> device, ThreadingMode mode)
     );
     frameBuilder_.setRendererIdentity(outputIdentity());
     frameBuilder_.setRasterCaching(true);
+    // Only a chip that draws in tiles has memory for what never leaves them.
+    redrawsDrawable_ = device_->capabilities().supportsLazilyAllocatedMemory;
     frameBuilder_.setFrameRecorder(&encoder_.frameRecorder());
     frameBuilder_.sdfSurfaceCache().setReleaseCallback([this](const SurfaceRef &surface) {
         if (surface && pool_.returnTextureFromPersistentUse(sharedImage(surface))) {

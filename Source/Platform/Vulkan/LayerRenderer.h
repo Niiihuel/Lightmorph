@@ -112,6 +112,9 @@ public:
     const FrameMetrics &frameMetrics() const { return lastFrameMetrics_; }
     void setRecordsFrameMetrics(bool records) { recordsFrameMetrics_ = records; }
     bool recordsFrameMetrics() const { return recordsFrameMetrics_; }
+    /// Whether frames redraw their damage in the output's images, without a target that keeps the last one. By
+    /// default on graphics chips that draw in tiles, whose memory is slow to copy.
+    void setRedrawsDrawable(bool redraws) { redrawsDrawable_ = redraws; }
     void setRecordsGPUTimestamps(bool records) { recordsGPUTimestamps_ = records; }
     bool recordsGPUTimestamps() const { return recordsGPUTimestamps_; }
     void setCompletedFrameMetricsHandler(std::function<void(const FrameMetrics &)> handler) {
@@ -243,6 +246,7 @@ private:
     uint64_t submittedFrames_ = 0;
     uint64_t cornerMaskRestores_ = 0;
     bool recordsFrameMetrics_ = true;
+    bool redrawsDrawable_ = false;
     bool recordsGPUTimestamps_ = false;
     std::function<void(const FrameMetrics &)> completedFrameMetricsHandler_;
     double lastAcquireMS_ = 0.0;

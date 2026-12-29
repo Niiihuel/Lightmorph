@@ -1001,6 +1001,9 @@ public:
     /// Whether `frameTarget()` retains the previous frame's pixels so damage redraw can update only
     /// changed regions. Backends returning false redraw every frame in full.
     virtual bool retainsFrameTarget() { return false; }
+    /// Where copying a frame costs more than drawing it, what the drawable lacks of the frame before: a frame then
+    /// redraws that and its damage right in the drawable. Null where frames are kept in `frameTarget()`.
+    virtual const DamageRegion *drawableLacks() { return nullptr; }
     /// Changes whenever the backend makes the frame target anew or drops it (a new size or format,
     /// released transient resources, a frame that failed on the GPU): the next frame draws whole.
     virtual uint64_t frameTargetGeneration() { return 0; }
@@ -1811,7 +1814,8 @@ private:
     bool cornerMasksReadFrameTarget_ = false;
 
     // The retained frame target and the damage a frame redraws there (FrameBuild.cpp).
-    /// The frame target holds the last built frame whole (`retainedFrameGeneration_`, `retainedFrameExtent_`).
+    /// The frame target, or the drawable but for what it lacks, holds the last built frame whole
+    /// (`retainedFrameGeneration_`, `retainedFrameExtent_`).
     bool retainedFrameValid_ = false;
     bool lastFrameWhole_ = false;
     uint64_t retainedFrameGeneration_ = 0;

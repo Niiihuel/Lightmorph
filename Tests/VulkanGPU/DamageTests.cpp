@@ -27,11 +27,13 @@
 #include "Vulkan/LayerRenderer.h"
 #include "Vulkan/RenderOutput.h"
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace lightmorph;
@@ -47,6 +49,8 @@ constexpr unsigned firstWithPhotos = 100000;
 bool traces = false;
 /// Whether the display turns the window.
 bool turned = false;
+/// Whether the window has several images, and each frame redraws what its own lacks.
+bool severalImages = false;
 /// Whether some layers are drawn smaller, through mip levels.
 bool minified = false;
 /// Whether some layers show a photo, drawn from a raster of about the size it shows at.
@@ -108,15 +112,53 @@ private:
     std::shared_ptr<vulkan::OffscreenOutput> physical_;
 };
 
+/// The output of a window with three images, each of which keeps what it showed three frames ago.
+class SeveralImages final : public vulkan::RenderOutput {
+public:
+    SeveralImages() {
+        for (auto &image : images_) {
+            image = std::make_shared<vulkan::OffscreenOutput>(*sharedDevicePtr(), kSize, kSize);
+        }
+        lacks_.fill(rendering::DamageRegion({0, 0, kSize, kSize}));
+    }
+
+    VkExtent2D pixelSize() const override { return images_[0]->pixelSize(); }
+    VkFormat format() const override { return images_[0]->format(); }
+    std::shared_ptr<vulkan::Image> acquireDrawable() override { return images_[next_]->image(); }
+    rendering::DamageRegion staleRegion(const rendering::DamageRegion &changed) override {
+        for (auto &lacks : lacks_) {
+            lacks.add(changed);
+        }
+        return std::exchange(lacks_[next_], {});
+    }
+    const rendering::DamageRegion *acquiredLacks() const override { return &lacks_[next_]; }
+    bool present() override {
+        shown_ = std::exchange(next_, (next_ + 1) % images_.size());
+        return true;
+    }
+    const std::shared_ptr<vulkan::Image> &shown() const { return images_[shown_]->image(); }
+
+private:
+    std::array<std::shared_ptr<vulkan::OffscreenOutput>, 3> images_;
+    std::array<rendering::DamageRegion, 3> lacks_;
+    size_t next_ = 0;
+    size_t shown_ = 0;
+};
+
 struct Renderer {
     std::shared_ptr<vulkan::OffscreenOutput> output;
+    std::shared_ptr<SeveralImages> images;
     vulkan::LayerRenderer renderer{sharedDevicePtr()};
 
-    explicit Renderer(const std::shared_ptr<Layer> &root, bool turned = false)
+    explicit Renderer(const std::shared_ptr<Layer> &root, bool turned = false, bool severalImages = false)
         : output(std::make_shared<vulkan::OffscreenOutput>(*sharedDevicePtr(), kSize, kSize)) {
         renderer.setLayer(root);
         if (turned) {
             renderer.setOutput(std::make_shared<TurnedOutput>(output));
+        } else if (severalImages) {
+            images = std::make_shared<SeveralImages>();
+            renderer.setOutput(images);
+            renderer.setRedrawsDrawable(true);
         } else {
             renderer.setOutput(output);
         }
@@ -125,7 +167,7 @@ struct Renderer {
     ReadbackContents render(double time) {
         renderer.setUpdateTime(time);
         renderer.renderIfNeeded();
-        auto contents = lightmorphtest::readImageLevel(*sharedDevicePtr(), *output->image());
+        auto contents = lightmorphtest::readImageLevel(*sharedDevicePtr(), images ? *images->shown() : *output->image());
         lightmorphtest::require(contents.has_value(), "the output could not be read back");
         return std::move(*contents);
     }
@@ -657,7 +699,7 @@ std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_
     // rounded to 8 bits in one blend or in two (226.5 comes out as 225 or 227), and only what changed is drawn again.
     constexpr int tolerance = 2;
     Scene scene;
-    Renderer kept(scene.root, turned);
+    Renderer kept(scene.root, turned, severalImages);
     Renderer whole(scene.root);
     int frame = 0;
     for (const Step &step : steps) {
@@ -752,6 +794,7 @@ int main(int argc, char **argv) {
     for (const unsigned seed : seeds) {
         const auto steps = stepsForSeed(seed);
         turned = seed % 3 == 0;
+        severalImages = seed % 3 == 1;
         minified = seed % 4 == 2;
         photos = seed >= firstWithPhotos;
         dithered = true;

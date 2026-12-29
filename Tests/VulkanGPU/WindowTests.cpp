@@ -232,12 +232,13 @@ int newestPlaceShown(Window &window, int places, int images) {
     return newest;
 }
 
-void everyImageHoldsAWholeFrame(bool pacedByHost) {
+void everyImageHoldsAWholeFrame(bool pacedByHost, bool redrawsDrawable = false) {
     Window window(true, pacedByHost);
     Scene scene;
     vulkan::LayerRenderer renderer(window.device);
     renderer.setRecordsFrameMetrics(true);
     renderer.setLayer(scene.root);
+    renderer.setRedrawsDrawable(redrawsDrawable);
     renderer.setOutput(window.output);
 
     constexpr int kFrames = 60;
@@ -262,6 +263,7 @@ void everyImageHoldsAWholeFrame(bool pacedByHost) {
 
 void testEveryImageHoldsAWholeFrame() { everyImageHoldsAWholeFrame(false); }
 void testEveryImageHoldsAWholeFrameWithoutWaiting() { everyImageHoldsAWholeFrame(true); }
+void testEveryImageRedrawsWhatItLacks() { everyImageHoldsAWholeFrame(true, true); }
 
 /// A list of colored rows that scrolls beneath a header, whose pixels move from frame to frame.
 void testEveryImageHoldsAWholeFrameOfAScrollingList() {
@@ -445,6 +447,7 @@ int main() {
         {"EveryImageHoldsAWholeFrame", testEveryImageHoldsAWholeFrame},
         {"EveryImageHoldsAWholeFrameOfAScrollingList", testEveryImageHoldsAWholeFrameOfAScrollingList},
         {"EveryImageHoldsAWholeFrameWithoutWaiting", testEveryImageHoldsAWholeFrameWithoutWaiting},
+        {"EveryImageRedrawsWhatItLacks", testEveryImageRedrawsWhatItLacks},
         {"AnOutputTakenUpAgainIsDrawnWhole", testAnOutputTakenUpAgainIsDrawnWhole},
         {"LateImagesGetOneMoreRefresh", testLateImagesGetOneMoreRefresh},
         {"AnImageCanWaitForItsTime", testAnImageCanWaitForItsTime},

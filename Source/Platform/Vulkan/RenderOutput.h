@@ -49,6 +49,8 @@ public:
     /// Takes note that a frame changed `changed`, and returns the region to draw into the acquired image so
     /// that it holds the whole frame. A renderer's first frame in an output changes everything.
     virtual rendering::DamageRegion staleRegion(const rendering::DamageRegion &changed) { return changed; }
+    /// What the acquired image lacks of the last frame, where it keeps what it showed; null where it does not.
+    virtual const rendering::DamageRegion *acquiredLacks() const { return nullptr; }
 
     virtual bool presentsToSwapchain() const { return false; }
     virtual bool needsPreRotation() const { return false; }
@@ -141,6 +143,9 @@ public:
     std::shared_ptr<Image> acquireDrawable() override;
     OutputStatus status() const override { return status_; }
     rendering::DamageRegion staleRegion(const rendering::DamageRegion &changed) override;
+    const rendering::DamageRegion *acquiredLacks() const override {
+        return hasAcquiredImage_ ? &staleRegions_[acquiredIndex_] : nullptr;
+    }
     bool presentsToSwapchain() const override { return true; }
     bool needsPreRotation() const override {
         return surfaceTransform_ != VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;

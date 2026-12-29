@@ -309,9 +309,23 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
 
     // Damage redraw requires a retained target holding the complete previous frame.
     const PixelBounds extent{0, 0, (int32_t)root.drawablePixelSize.width, (int32_t)root.drawablePixelSize.height};
-    SurfaceRef retainedTarget = damageDrawingEnabled() && backend.retainsFrameTarget() ? backend.frameTarget() : nullptr;
+    const DamageRegion *lacking = damageDrawingEnabled() ? backend.drawableLacks() : nullptr;
+    SurfaceRef retainedTarget = lacking                                                    ? drawable
+                                : damageDrawingEnabled() && backend.retainsFrameTarget() ? backend.frameTarget()
+                                                                                         : nullptr;
     std::optional<DamageRegion> damaged = retainedTarget ? damageDrawClip(scene_.damage(), extent) : std::nullopt;
-    std::optional<FrameMove> move = damaged ? scene_.frameMove() : std::nullopt;
+    const bool holdsLastFrame = retainedFrameValid_ && retainedFrameGeneration_ == backend.frameTargetGeneration() &&
+                                retainedFrameExtent_ == extent;
+    // What the drawable's other images lack from now on.
+    DamageRegion changed(extent);
+    if (lacking && damaged && holdsLastFrame) {
+        changed = *damaged;
+        for (const PixelBounds &rect : lacking->rects()) {
+            damaged->add(rect);
+        }
+        damaged = damageDrawClip(*damaged, extent);
+    }
+    std::optional<FrameMove> move = damaged && !lacking ? scene_.frameMove() : std::nullopt;
     if (move) {
         // Moving pixels costs two copies of them, so it has to spare drawing most of the damage. While a window
         // changes size, the scene may reach past what holds it.
@@ -326,12 +340,14 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     }
     // While frame after frame changes whole, as when a page scrolls under glass, each goes straight into the drawable:
     // keeping it to redraw a part of it later would cost a copy of all of it.
-    const bool whole = !damaged || damaged->rectArea() * 4 >= uint64_t(extent.width) * uint64_t(extent.height) * 3;
-    if (std::exchange(lastFrameWhole_, whole) && whole && backend.isSampleable(drawable)) {
+    // Where nothing is kept, a part costs its drawing and its copy, together about what twice as much costs to draw.
+    const uint64_t frameArea = uint64_t(extent.width) * uint64_t(extent.height);
+    const bool whole = !damaged || damaged->rectArea() * 4 >= frameArea * (lacking ? 2 : 3);
+    const bool wasWhole = std::exchange(lastFrameWhole_, whole);
+    if (whole && (lacking || (wasWhole && backend.isSampleable(drawable)))) {
         retainedTarget = nullptr;
     }
-    if (retainedTarget && retainedFrameValid_ && retainedFrameGeneration_ == backend.frameTargetGeneration() &&
-        retainedFrameExtent_ == extent && damaged && !damaged->covers(extent)) {
+    if (retainedTarget && holdsLastFrame && damaged && !damaged->covers(extent)) {
         drawClip_ = damaged;
     } else {
         move.reset();
@@ -507,7 +523,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
         retainedFrameGeneration_ = backend.frameTargetGeneration();
         retainedFrameExtent_ = extent;
         result.target = retainedTarget;
-        result.changed = drawClip_ ? *drawClip_ : DamageRegion(extent);
+        result.changed = drawClip_ && !lacking ? *drawClip_ : changed;
         if (moveSurface) {
             if (moveSurface == drawable) {
                 result.shown = move->region;
@@ -544,7 +560,12 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     backend.drawRootList(contents, target, backend.isSampleable(target) ? &capture : nullptr);
     releaseFrameSDFSurfaces(backend);
     result.target = target;
-    result.changed = DamageRegion(extent);
+    result.changed = changed;
+    if (lacking) {
+        retainedFrameValid_ = true;
+        retainedFrameGeneration_ = backend.frameTargetGeneration();
+        retainedFrameExtent_ = extent;
+    }
     return result;
 }
 
