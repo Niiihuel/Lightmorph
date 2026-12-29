@@ -11,12 +11,15 @@
 #include "Path/Path.h"
 #include "Scene/BackdropLayer.h"
 #include "Scene/BlurFilter.h"
+#include "Scene/DisplacementMapFilter.h"
 #include "Scene/GlassBackgroundFilter.h"
+#include "Scene/GradientLayer.h"
 #include "Scene/ImageContent.h"
 #include "Scene/SDFEffect.h"
 #include "Scene/SDFElementLayer.h"
 #include "Scene/SDFLayer.h"
 #include "Scene/ShapeLayer.h"
+#include "Scene/VariableBlurFilter.h"
 #include "Vulkan/Device.h"
 #include "Vulkan/LayerRenderer.h"
 #include "Vulkan/RenderOutput.h"
@@ -267,6 +270,18 @@ double graphicsMegabytes() {
     return kilobytes / 1024;
 }
 
+/// The same as the driver counts it for this process, which NVIDIA's tells too.
+double budgetMegabytes(const vulkan::Device &device) {
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
+    VkPhysicalDeviceMemoryProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2, &budget, {}};
+    vkGetPhysicalDeviceMemoryProperties2(device.physicalDevice(), &properties);
+    double bytes = 0;
+    for (uint32_t heap = 0; heap < properties.memoryProperties.memoryHeapCount; ++heap) {
+        bytes += static_cast<double>(budget.heapUsage[heap]);
+    }
+    return bytes / (1024 * 1024);
+}
+
 /// A telephone's window of 1440 x 3120 pixels: a list that scrolls under a bar that blurs it and a dock of glass, a
 /// sheet that comes and goes over them, and then nothing. What each of the three needs of the graphics memory.
 void measurePhone(const std::shared_ptr<vulkan::Device> &device, int frames) {
@@ -330,6 +345,138 @@ void measurePhone(const std::shared_ptr<vulkan::Device> &device, int frames) {
     device->waitUntilIdle();
     window.renderer.trimIdleResources();
     report("rest", graphicsMegabytes());
+}
+
+std::shared_ptr<Layer> cover(Rect frame, size_t pixels, uint8_t shade) {
+    auto layer = box(frame, {0, 0, 0, 1});
+    layer->setContent(std::make_shared<ImageContent>(std::make_shared<VideoPictureSource>(pixels, pixels, shade)));
+    return layer;
+}
+
+/// Opaque at its end and transparent before `start` of its height.
+std::shared_ptr<GradientLayer> fadingMap(Rect frame, double start, Color last) {
+    auto map = std::make_shared<GradientLayer>();
+    map->setFrame(frame);
+    Color first = last;
+    first.alpha = 0;
+    map->setColors({first, first, last});
+    map->setLocations(std::vector<double>{0, start, 1});
+    map->setCompositesInParent(false);
+    return map;
+}
+
+/// A page of a music application on a television: a cover as wide as the window, and so taller than it, that melts
+/// into a blur and moves away with the shelves under it.
+std::shared_ptr<Layer> televisionPage(double width, double height, uint8_t shade) {
+    const double unit = height / 1080;
+    auto page = box(Rect(0, 0, width, height * 3), {0.1, 0.1, 0.12, 1});
+    auto stage = std::make_shared<Layer>();
+    stage->setFrame(Rect(0, 0, width, width));
+    stage->setClipToBounds(true);
+    stage->addSublayer(cover(Rect(0, 0, width, width), 1536, shade));
+    const auto mask = fadingMap(Rect(0, 0, width, width), 0.3, {0, 0, 0, 1});
+    stage->addSublayer(mask);
+    auto melting = std::make_shared<VariableBlurFilter>();
+    melting->setRadius(18 * unit);
+    melting->setMask(mask);
+    melting->setNormalizesEdges(true);
+    stage->setFilters({melting});
+    page->addSublayer(stage);
+    for (int shelf = 0; shelf < 6; ++shelf) {
+        const double y = (700 + shelf * 400) * unit;
+        page->addSublayer(box(Rect(96 * unit, y, 360 * unit, 32 * unit), {1, 1, 1, 0.9}));
+        for (int index = 0; index < 8; ++index) {
+            auto item = cover(Rect((96 + index * 330) * unit, y + 56 * unit, 300 * unit, 300 * unit), 640,
+                              static_cast<uint8_t>(shade + shelf * 8 + index));
+            item->setCornerRadius(20 * unit);
+            item->setClipToBounds(true);
+            page->addSublayer(item);
+        }
+    }
+    return page;
+}
+
+/// A television's window: covers larger than it, long shelves, glass over them, a page that comes from the side and a
+/// sheet that is bent as it rises, larger than what of it shows. What each takes of the graphics memory.
+void measureTelevision(const std::shared_ptr<vulkan::Device> &device, int frames, double height) {
+    const double width = height * 16 / 9, unit = height / 1080;
+    const double before = budgetMegabytes(*device);
+    Window window(device, static_cast<uint32_t>(width), static_cast<uint32_t>(height));
+    const auto page = televisionPage(width, height, 40);
+    window.root->addSublayer(page);
+    // The top edge blurs what goes under it, more the higher.
+    auto edge = std::make_shared<BackdropLayer>();
+    edge->setFrame(Rect(0, 0, width, 220 * unit));
+    edge->setScale(0.5);
+    const auto edgeMask = fadingMap(Rect(0, 0, width, 220 * unit), 0, {0, 0, 0, 1});
+    edgeMask->setStartPoint({0.5, 1});
+    edgeMask->setEndPoint({0.5, 0});
+    edge->addSublayer(edgeMask);
+    auto edgeBlur = std::make_shared<VariableBlurFilter>();
+    edgeBlur->setRadius(8 * unit);
+    edgeBlur->setMask(edgeMask);
+    edge->setFilters({edgeBlur});
+    window.root->addSublayer(edge);
+    addGlassDock(*window.root, Rect(48 * unit, 48 * unit, 420 * unit, height - 96 * unit));
+    addGlassDock(*window.root, Rect(560 * unit, height - 168 * unit, 1200 * unit, 120 * unit));
+
+    std::vector<double> gpu;
+    window.renderer.setCompletedFrameMetricsHandler([&](const FrameMetrics &metrics) { gpu.push_back(metrics.gpuMS); });
+    const auto report = [&](const char *phase, double most, uint64_t offscreen, uint64_t inUse, uint64_t retired) {
+        const FrameMetrics &last = window.renderer.frameMetrics();
+        std::printf("tv%4.0f %-6s %6.1f MB, most %6.1f | pool %6.1f in use %6.1f retired %6.1f groups %5.1f Mpx | "
+                    "atlas %5.1f rasters %5.1f | gpu %6.3f p95 %6.3f\n",
+            height, phase, budgetMegabytes(*device) - before, most - before, last.poolResidentBytes * 1e-6,
+            inUse * 1e-6, retired * 1e-6, offscreen * 1e-6, (last.atlasBytes + last.dedicatedSlotBytes) * 1e-6,
+            last.rasterCacheBytes * 1e-6, median(gpu), median(gpu, 0.95));
+        std::fflush(stdout);
+        gpu.clear();
+    };
+    const auto play = [&](const char *phase, const std::function<void(int)> &step) {
+        double most = 0;
+        uint64_t offscreen = 0, inUse = 0, retired = 0;
+        for (int frame = 0; frame < frames; ++frame) {
+            step(frame);
+            window.renderer.renderIfNeeded();
+            most = std::max(most, budgetMegabytes(*device));
+            offscreen = std::max(offscreen, window.renderer.frameMetrics().offscreenPixels);
+            inUse = std::max(inUse, window.renderer.frameMetrics().poolPeakInUseBytes);
+            retired = std::max(retired, window.renderer.frameMetrics().poolRetiredInFlightBytes);
+            while (device->inFlightSubmissionCount() > 2) {
+                device->pollCompletedSubmissions();
+            }
+        }
+        device->waitUntilIdle();
+        report(phase, most, offscreen, inUse, retired);
+    };
+    const auto swing = [](int frame, int length) {
+        return std::abs(((frame % (2 * length)) - length) / static_cast<double>(length));
+    };
+    play("scroll", [&](int frame) {
+        page->setPosition(Point(width / 2, height * 1.5 - (1 - swing(frame, 60)) * 1800 * unit));
+    });
+    page->setPosition(Point(width / 2, height * 1.5));
+    const auto next = televisionPage(width, height, 120);
+    window.root->insertSublayer(next, 1);
+    play("push", [&](int frame) { next->setPosition(Point(width * (0.5 + swing(frame, 40)), height * 1.5)); });
+    next->removeFromSuperlayer();
+    auto sheet = std::make_shared<Layer>();
+    sheet->setFrame(Rect(0, 0, width, height * 2));
+    sheet->addSublayer(cover(Rect(0, 0, width, height * 2), 1024, 200));
+    const auto bend = fadingMap(Rect(0, 0, width, height * 2), 0, {0.8f, 0.2f, 0, 1});
+    sheet->addSublayer(bend);
+    auto displacement = std::make_shared<DisplacementMapFilter>();
+    displacement->setMap(bend);
+    displacement->setAmount(24 * unit);
+    sheet->setFilters({displacement});
+    window.root->addSublayer(sheet);
+    play("sheet", [&](int frame) { sheet->setPosition(Point(width / 2, height * (2 - swing(frame, 40)))); });
+    sheet->removeFromSuperlayer();
+    play("still", [&](int frame) { window.root->setBackgroundColor({0.95, 0.95, frame % 2 ? 0.97f : 0.96f, 1}); });
+    window.renderer.trimIdleResources();
+    device->waitUntilIdle();
+    window.renderer.trimIdleResources();
+    report("rest", budgetMegabytes(*device), 0, 0, 0);
 }
 
 /// A window that opens: a rounded clip with a title bar and rows in it.
@@ -559,6 +706,11 @@ int main(int argc, char **argv) {
     // A telephone's window, and the memory that it takes.
     if (runs("phone")) {
         measurePhone(device, frames);
+    }
+    // A television's, at both of its sizes.
+    if (runs("television")) {
+        measureTelevision(device, frames, 1080);
+        measureTelevision(device, frames, 2160);
     }
     if (runs("windows")) {
         measureWindows(device);
