@@ -55,6 +55,14 @@ uint8_t renderOpacityByte(double opacity) {
     return static_cast<uint8_t>(static_cast<float>(value * 255.0f) + 0.5f);
 }
 
+/// Whether a filter paints all the bounds of what `layer` holds, and not only around what is drawn there.
+bool fillsContentBounds(const Layer &layer) {
+    return std::ranges::any_of(layer.filters(), [](const auto &filter) {
+        const auto *variable = dynamic_cast<const VariableBlurFilter *>(filter.get());
+        return variable && variable->normalizesEdges();
+    });
+}
+
 /// What `updateComposition` reads of a layer that `nodeFlags` does not hold. An opacity counts by whether
 /// it draws; how it adds up along the tree is the culling's (`keepsCulling_`).
 uint16_t compositionInputs(const Layer &layer, double opacity) {
@@ -1501,7 +1509,8 @@ bool SceneSnapshot::prepareLayersIncrementally(
                               previousBounds != frameBounds_[newNode] || moved;
                 }
             }
-            if (!changed && previousBounds != frameBounds_[newNode] && outputRegionReadsOtherLayers(*layers_[newNode])) {
+            if (!changed && previousBounds != frameBounds_[newNode] &&
+                (fillsContentBounds(*layers_[newNode]) || outputRegionReadsOtherLayers(*layers_[newNode]))) {
                 changed = true;
             }
             if (changed) {
@@ -1529,9 +1538,11 @@ bool SceneSnapshot::prepareLayersIncrementally(
                 damageNewNode(node, node);
             }
         }
-        // Filter sources whose source layer changed damage their consumers.
+        // Filter sources whose source layer changed damage their consumers. A map or a mask is read as drawn, with its
+        // sublayers.
         for (const auto &source : filterSources_) {
-            if (source.source && changedLayers.contains(source.source.get())) {
+            if (source.source && (changedLayers.contains(source.source.get()) ||
+                                     (source.filter->readsSourcesInPlace() && changedSubtrees.contains(source.source.get())))) {
                 damageNewNode(source.consumerNode, source.consumerNode);
             }
         }
@@ -2123,8 +2134,9 @@ void SceneSnapshot::damageChangedNodes(const std::vector<uint8_t> &changes, cons
         } else if (nodes_[node].readsMipLevels() && changedSubtrees.contains(layers_[node].get())) {
             damageNode(node);
         } else if (node < previousBounds.size() && previousBounds[node] != frameBounds_[node] &&
-                   outputRegionReadsOtherLayers(*layers_[node])) {
-            // Bounded by another layer's field or placement, it moved without a change of its own.
+                   (fillsContentBounds(*layers_[node]) || outputRegionReadsOtherLayers(*layers_[node]))) {
+            // Bounded by another layer's field or placement, it moved without a change of its own; or its sublayers
+            // moved the bounds that it fills.
             damageNode(node);
         }
     }
@@ -2686,7 +2698,7 @@ uint64_t SceneSnapshot::routeSignature(NodeID node) const {
     uint64_t signature = static_cast<uint64_t>(entry.route);
     for (const bool bit : {entry.live, entry.groupsOpacity, entry.projected, entry.mapped, entry.deferredComposite,
              entry.deferredProjection, entry.meshed, entry.mask != noNode, flags.groupsBlending, flags.restoresUnitScale,
-             flags.drawsBackdropMesh, flags.masksCornersInPlace, flags.drawsOwnRoundedShapes}) {
+             flags.drawsBackdropMesh, flags.masksCornersInPlace, flags.drawsOwnRoundedShapes, bool(failed_[node])}) {
         signature = signature << 1 | (bit ? 1 : 0);
     }
     // A projection samples the group's surface, whose end cuts the edges that lie on it; a rounded shape's
