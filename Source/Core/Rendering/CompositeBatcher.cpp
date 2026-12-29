@@ -12,8 +12,7 @@ void CompositeBatcher::append(const std::shared_ptr<RenderContent> &content) {
     instances_.clear();
     appendCompositeInstances(
         {content->frame.size, &content->roundedClips, hasEdgeCoverage(content->edgeCoverage), renderScale_},
-        variants_ && !content->sdfEffect && !content->shadowDraw && !content->colorMatrixDraw && !content->gradientDraw &&
-            !content->maskDraw,
+        variants_ && !content->sdfEffect && !content->shadowDraw && !content->colorMatrixDraw && !content->maskDraw,
         instances_
     );
     const bool solid = content->solidColor.has_value();

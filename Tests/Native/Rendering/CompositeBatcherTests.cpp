@@ -4,6 +4,7 @@
 //
 
 #include "Rendering/CompositeBatcher.h"
+#include "Rendering/GradientDraw.h"
 #include "Rendering/Shadow/ShadowDraw.h"
 #include "Support/TestSupport.h"
 
@@ -83,6 +84,29 @@ void shadowMeshesKeepTheirEntry() {
     CHECK(batcher.batches()[1].key.shadowMeshEntry == b.get());
 }
 
+// Within its rounded clip a gradient is drawn without it, as an image is.
+void gradientsAreSplit() {
+    SurfaceRegistry registry;
+    auto gradient = entry(makeSurface(registry, std::make_shared<int>(1)), {0, 0, 200, 100});
+    gradient->gradientDraw = std::make_shared<GradientDraw>();
+    RoundedClip clip;
+    clip.center = {100, 50};
+    clip.halfSize = {100, 50};
+    clip.radii = {12, 12, 12, 12};
+    gradient->roundedClips = {clip};
+    CompositeBatcher batcher;
+    batcher.append(gradient);
+    size_t whole = 0;
+    size_t clipped = 0;
+    for (const auto &batch : batcher.batches()) {
+        CHECK(batch.key.gradientDraw == gradient->gradientDraw);
+        for (const auto &item : batch.items) {
+            ++(item.instance.clips == 0 ? whole : clipped);
+        }
+    }
+    CHECK(whole > 0 && clipped > 0);
+}
+
 // `takeRun` moves the batches in draw order into the storage with the entry counts and leaves the
 // batcher empty.
 void takeRunMovesBatchesAndCounts() {
@@ -117,6 +141,7 @@ int main() {
         {"batchesShareTheBackendObject", batchesShareTheBackendObject},
         {"solidFillsAndOpacity", solidFillsAndOpacity},
         {"shadowMeshesKeepTheirEntry", shadowMeshesKeepTheirEntry},
+        {"gradientsAreSplit", gradientsAreSplit},
         {"takeRunMovesBatchesAndCounts", takeRunMovesBatchesAndCounts},
     });
 }
