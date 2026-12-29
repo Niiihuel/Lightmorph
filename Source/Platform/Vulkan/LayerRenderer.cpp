@@ -156,6 +156,10 @@ public:
         return open_.has_value();
     }
 
+    bool drawsTargetInOnePass() const override {
+        return renderer_.drawsTargetInOnePass_;
+    }
+
     void drawCompositeRun(CompositeBatcher &batcher, CompositeRun &run, LoadAction load) override {
         FrameEncoder &encoder = renderer_.encoder_;
         std::vector<CompositeBatch> &storage = encoder.frameRecorder().compositeBatches();
@@ -2507,6 +2511,7 @@ LayerRenderer::LayerRenderer(std::shared_ptr<Device> device, ThreadingMode mode)
     frameBuilder_.setRasterCaching(true);
     // Only a chip that draws in tiles has memory for what never leaves them.
     redrawsDrawable_ = device_->capabilities().supportsLazilyAllocatedMemory;
+    drawsTargetInOnePass_ = redrawsDrawable_;
     frameBuilder_.setFrameRecorder(&encoder_.frameRecorder());
     frameBuilder_.sdfSurfaceCache().setReleaseCallback([this](const SurfaceRef &surface) {
         if (surface && pool_.returnTextureFromPersistentUse(sharedImage(surface))) {

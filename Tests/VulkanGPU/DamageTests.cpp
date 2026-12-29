@@ -159,6 +159,7 @@ struct Renderer {
             images = std::make_shared<SeveralImages>();
             renderer.setOutput(images);
             renderer.setRedrawsDrawable(true);
+            renderer.setDrawsTargetInOnePass(true);
         } else {
             renderer.setOutput(output);
         }

@@ -70,6 +70,24 @@ std::optional<PixelBounds> targetPixelBoundsForRect(
     return PixelBounds{x0, y0, x1 - x0, y1 - y0};
 }
 
+/// `content` to be drawn once more: its surface is returned by who draws it last.
+std::shared_ptr<RenderContent> borrowed(const std::shared_ptr<RenderContent> &content) {
+    if (!content->pooled) {
+        return content;
+    }
+    auto copy = std::make_shared<RenderContent>(*content);
+    copy->pooled = false;
+    return copy;
+}
+
+/// Whether a group that masks its corners can be drawn once more: it returns no surface, and draws none.
+bool drawsOnlyPlainEntries(const DeferredGroup &group) {
+    return std::all_of(group.children.begin(), group.children.end(), [](const auto &child) {
+        return child && !child->pooled && !child->maskDraw && !child->referencedOutput &&
+            (!child->deferredGroup || (child->deferredGroup->masksCorners && drawsOnlyPlainEntries(*child->deferredGroup)));
+    });
+}
+
 bool intersectsBounds(PixelBounds a, PixelBounds b) {
     return !isEmptyPixelBounds(intersectedPixelBounds(a, b));
 }
@@ -1350,6 +1368,103 @@ void FrameBuilder::drawList(const DrawListRequest &request, DrawListBackend &bac
             skippedWrites.push_back(*bounds);
         }
     };
+
+    // A pass that something reads halfway ends there: its target goes out to memory, and the pass that goes on loads what it
+    // draws over. Where that is slow, what each group reads is drawn apart first, and then the target in one pass.
+    const auto resolveGroupsApart = [&] {
+        // What the list draws beneath a group, with each earlier group as what it gave.
+        ContentList beneath;
+        beneath.reserve(contents.size());
+        uint64_t pixelsApart = 0;
+        for (const auto &content : contents) {
+            if (!content || content->referencedOutput || content->maskDraw ||
+                needsTransparentSource(content->compositingMode) || content->transparentSourceClip.has_value()) {
+                return;
+            }
+            const auto &group = content->deferredGroup;
+            if (!group || group->masksCorners) {
+                if (group && !drawsOnlyPlainEntries(*group)) {
+                    return;
+                }
+                beneath.push_back(borrowed(content));
+                continue;
+            }
+            std::shared_ptr<RenderContent> output;
+            if (const auto early = retainedEarly.find(group.get()); early != retainedEarly.end()) {
+                output = early->second;
+            } else {
+                const GroupTargetRelation info = inspectDeferredGroup(*content, *group, group->layer.lock());
+                if (!content->compositesInParent || info.unboundedBarrier || info.samplesDestination || info.inPass ||
+                    group->projection || hasNestedGroup(*group) || info.listCapture != capture ||
+                    (info.readsTarget && !info.readBounds)) {
+                    return;
+                }
+                CaptureTarget apart;
+                if (info.readsTarget) {
+                    PixelBounds region = intersectedPixelBounds(*info.readBounds, targetBounds);
+                    // Edges are smoothed with derivatives, which the GPU takes in squares of two by two pixels: from an
+                    // even origin they are the target's, and so is every pixel.
+                    region.width += region.x & 1;
+                    region.height += region.y & 1;
+                    region.x &= ~1;
+                    region.y &= ~1;
+                    pixelsApart += uint64_t(std::max(region.width, 0)) * uint64_t(std::max(region.height, 0));
+                    if (isEmptyPixelBounds(region) || pixelsApart > targetArea / 2) {
+                        return;
+                    }
+                    ContentList read;
+                    for (const auto &entry : beneath) {
+                        const auto drawn = targetPixelBoundsForRect(entry->frame, translation, surfaceOrigin, renderScale, 1);
+                        if (!drawn || intersectsBounds(*drawn, region)) {
+                            read.push_back(entry);
+                        }
+                    }
+                    const SurfaceRef surface = backend.acquireTargetSurface(size_t(region.width), size_t(region.height));
+                    if (!surface) {
+                        return;
+                    }
+                    apart = {surface, capture->pixelSize, capture->offset, true,
+                        {region.x, region.y, region.x + region.width, region.y + region.height}, capture->destination()};
+                    const AttributionScope attribution(recorder_, RenderPassReason::backdrop, group->layer.lock().get());
+                    DrawListRequest nested;
+                    nested.contents = &read;
+                    nested.target = surface;
+                    nested.capture = &apart;
+                    backend.drawNestedList(nested, GroupSurfaceLayout{surface, {region.x, region.y},
+                        {int32_t(capture->pixelSize.width), int32_t(capture->pixelSize.height)}});
+                    if (metrics) {
+                        metrics->accumulatedCaptures += 1;
+                    }
+                }
+                const CaptureTarget *groupCapture = apart.surface ? &apart : capture;
+                if (group->capturesBackdrop) {
+                    captureBackdrop(*group, *groupCapture, backend);
+                }
+                output = drawDeferredGroup(group, groupCapture, target, false, backend);
+                if (apart.surface) {
+                    if (output && sameSurface(output->surface, apart.surface)) {
+                        output->pooled = true;
+                    } else {
+                        backend.releaseSurface(apart.surface);
+                    }
+                }
+                retainedEarly[group.get()] = output;
+            }
+            if (output && output->state == RenderState::Ready && output->encoding.kind == RenderContentKind::Color) {
+                if (output->maskDraw) {
+                    return;
+                }
+                const auto drawn = std::make_shared<RenderContent>(*output);
+                copyRoundedClips(*content, *drawn);
+                drawn->pooled = false;
+                beneath.push_back(drawn);
+            }
+        }
+    };
+    if (backend.drawsTargetInOnePass() && loadAction == LoadAction::clear && !backend.hasOpenPass() && capturesTarget &&
+        !drawsGroupSurface && !capturesPreviousContents && atOrigin) {
+        resolveGroupsApart();
+    }
 
     for (size_t index = 0; index < contents.size(); ++index) {
         if (wavefrontDone[index]) {

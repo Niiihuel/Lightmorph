@@ -115,6 +115,9 @@ public:
     /// Whether frames redraw their damage in the output's images, without a target that keeps the last one. By
     /// default on graphics chips that draw in tiles, whose memory is slow to copy.
     void setRedrawsDrawable(bool redraws) { redrawsDrawable_ = redraws; }
+    /// Whether what a backdrop reads of a frame drawn whole is drawn apart, for the frame to be one pass. By default on
+    /// the same chips.
+    void setDrawsTargetInOnePass(bool once) { drawsTargetInOnePass_ = once; }
     void setRecordsGPUTimestamps(bool records) { recordsGPUTimestamps_ = records; }
     bool recordsGPUTimestamps() const { return recordsGPUTimestamps_; }
     void setCompletedFrameMetricsHandler(std::function<void(const FrameMetrics &)> handler) {
@@ -247,6 +250,7 @@ private:
     uint64_t cornerMaskRestores_ = 0;
     bool recordsFrameMetrics_ = true;
     bool redrawsDrawable_ = false;
+    bool drawsTargetInOnePass_ = false;
     bool recordsGPUTimestamps_ = false;
     std::function<void(const FrameMetrics &)> completedFrameMetricsHandler_;
     double lastAcquireMS_ = 0.0;

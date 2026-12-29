@@ -783,6 +783,9 @@ public:
     virtual void drawCompositeRun(CompositeBatcher &batcher, CompositeRun &run, LoadAction load) = 0;
     /// Ends the open pass, if any.
     virtual void endPass() = 0;
+    /// Whether what a group reads of a frame's target is drawn apart, so that one pass draws the target
+    /// (a GPU that draws in tiles, for which each pass more is a copy out to memory and back).
+    virtual bool drawsTargetInOnePass() const { return false; }
     /// Returns a pooled surface; its readers' passes have all been recorded.
     virtual void releaseSurface(const SurfaceRef &surface) = 0;
     /// The bytes the backend allocated for `surface`.

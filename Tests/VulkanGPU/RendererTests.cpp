@@ -160,6 +160,41 @@ void testAFillOfTheTargetIsClearedWith() {
     }
 }
 
+void testWhatABackdropReadsIsDrawnApart() {
+    std::optional<ReadbackContents> usual;
+    for (const bool once : {false, true}) {
+        Fixture fixture(128, 64);
+        const uint64_t baseline = fixture.device->validationIssueCount();
+        fixture.renderer.setDrawsTargetInOnePass(once);
+        fixture.root->setBackgroundColor({1, 1, 1, 1});
+        // An odd corner, and a round one beneath each backdrop: its edge tells where the pixels were laid.
+        for (const double x : {3.0, 65.0}) {
+            auto round = Fixture::layer(Rect(x, 5, 27, 31), Color{1, 0, 0, 1});
+            round->setCornerRadius(9);
+            fixture.root->addSublayer(round);
+            auto backdrop = std::make_shared<BackdropLayer>();
+            backdrop->setFrame(Rect(x + 2, 13, 21, 17));
+            auto blur = std::make_shared<BlurFilter>();
+            blur->setRadius(3);
+            backdrop->setFilters({blur});
+            fixture.root->addSublayer(backdrop);
+            fixture.root->addSublayer(Fixture::layer(Rect(x + 6, 17, 5, 5), Color{0, 0, 1, 1}));
+        }
+        const ReadbackContents contents = fixture.render();
+        const auto segments = fixture.renderer.frameMetrics().frameTargetSegments;
+        CHECK(once ? segments == 1 : segments > 1);
+        if (!usual) {
+            usual = contents;
+        }
+        for (uint32_t y = 0; y < 64; ++y) {
+            for (uint32_t x = 0; x < 128; ++x) {
+                CHECK(contents.rgba(x, y) == usual->rgba(x, y));
+            }
+        }
+        requireNoValidationIssues(baseline);
+    }
+}
+
 void testRoundedBackgroundIsClipped() {
     Fixture fixture;
     const uint64_t baseline = fixture.device->validationIssueCount();
@@ -2498,6 +2533,7 @@ int main() {
         {"EmptyRootClearsTheOutput", testEmptyRootClearsTheOutput},
         {"SolidLayersCompositeInOrder", testSolidLayersCompositeInOrder},
         {"AFillOfTheTargetIsClearedWith", testAFillOfTheTargetIsClearedWith},
+        {"WhatABackdropReadsIsDrawnApart", testWhatABackdropReadsIsDrawnApart},
         {"RoundedBackgroundIsClipped", testRoundedBackgroundIsClipped},
         {"GroupOpacityDrawsOffscreen", testGroupOpacityDrawsOffscreen},
         {"UnregisteredExternalFilterReportsDiagnostic", testUnregisteredExternalFilterReportsDiagnostic},
