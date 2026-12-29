@@ -19,7 +19,7 @@
 
 /// Renders a four-color raster (a content that is not stored as a mip chain, unlike a standalone
 /// image) with a black child in a 64 x 48 pt frame under `transform` at scale 2 and returns the
-/// frame's blit count, less the frame's copy into the drawable (a mip chain costs one blit). For an affine transform it also checks the
+/// frame's blit count (a mip chain costs one blit). For an affine transform it also checks the
 /// color at each quadrant's center and the child's through the transform. The projected layer
 /// samples with `filter` as its minification filter.
 - (uint64_t)_renderWithTransform:(CATransform3D)transform name:(const char *)name filter:(LightmorphLayerContentFilter)filter {
@@ -51,10 +51,10 @@
     } else {
         XCTAssertGreaterThan(metrics.projectionPasses, 0u, @"%s", name);
     }
-    // Every frame ends with one blit, its copy from the retained frame target into the drawable; the rest
-    // build the projection's mip chain.
+    // The second whole frame in a row goes straight into the drawable, without a copy: every blit builds the
+    // projection's mip chain.
     if (!affine) {
-        return metrics.blitEncoders - 1;
+        return metrics.blitEncoders;
     }
     struct Sample { CGPoint local; simd_float4 color; };
     const Sample samples[] = {
@@ -68,7 +68,7 @@
         const double rootY = 60 + x * transform.m12 + y * transform.m22;
         LightmorphAssertPixel(harness.output, (NSUInteger)(rootX * 2), (NSUInteger)(rootY * 2), sample.color, .02);
     }
-    return metrics.blitEncoders - 1;
+    return metrics.blitEncoders;
 }
 
 - (void)testNonMinifyingAffineProjectionsSampleDirectly {

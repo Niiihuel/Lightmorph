@@ -238,7 +238,7 @@ static LightmorphTestHarness *frameTargetHarness(LightmorphLayer *root, CGFloat 
     XCTAssertTrue(display.withinGate(), @"max %d levels, p99.9 %d", display.worst().maxLevels, display.worst().p999Levels);
 }
 
-// A sampleable drawable is drawn through the retained frame target too: the drawable keeps nothing between
+// The first frame of a sampleable drawable is drawn through the retained frame target too: the drawable keeps nothing between
 // frames, and the target holds what a frame that redraws its damage draws over.
 - (void)testSampleableDrawableIsDrawnThroughTheRetainedFrameTarget {
     LIGHTMORPH_REQUIRE_METAL();

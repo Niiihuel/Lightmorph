@@ -423,14 +423,14 @@ static LightmorphLayer *solid(CGRect frame, simd_float4 color = LightmorphRed) {
     [harness render];
     const auto metrics = [harness.renderer _lastFrameMetrics];
     // The group raster and the root composite: one encoder each, one descriptor each, and no compute
-    // work for solid contents already in the atlas; the one blit is the frame's copy from the retained
-    // frame target into the drawable.
+    // work for solid contents already in the atlas. The second whole frame in a row goes straight into
+    // the drawable, without a copy.
     XCTAssertEqual(metrics.renderEncoders, 2u);
     XCTAssertEqual(metrics.passDescriptors, 2u);
     XCTAssertEqual(metrics.filterNodesInDestination, 1u);
-    XCTAssertEqual(metrics.blitEncoders, 1u);
+    XCTAssertEqual(metrics.blitEncoders, 0u);
     XCTAssertEqual(metrics.computeEncoders, 0u);
-    XCTAssertEqual(metrics.blitPixels, 64u * 64u);
+    XCTAssertEqual(metrics.blitPixels, 0u);
     XCTAssertEqual(metrics.bufferAllocations, 0u);
     XCTAssertEqual(metrics.textureAllocations, 0u);
     XCTAssertEqual(metrics.compositePasses, 2u);
@@ -489,10 +489,11 @@ static LightmorphLayer *solid(CGRect frame, simd_float4 color = LightmorphRed) {
     panel.position = CGPointMake(panel.position.x + 1, panel.position.y);
     [harness render];
     const auto metrics = [harness.renderer _lastFrameMetrics];
-    // A frame that redraws its damage copies the drawn region into the retained frame target first.
+    // A frame that redraws its damage copies the drawn region into the retained frame target, and that into the
+    // drawable. The second whole frame in a row goes straight into the drawable.
     const bool redrewDamage = metrics.damageDrawnPixels < 384u * 192u;
-    XCTAssertEqual(metrics.blitEncoders, redrewDamage ? 2u : 1u);
-    XCTAssertEqual(metrics.blitPixels, (redrewDamage ? metrics.damageDrawnPixels : 0u) + 384u * 192u);
+    XCTAssertEqual(metrics.blitEncoders, redrewDamage ? 2u : 0u);
+    XCTAssertEqual(metrics.blitPixels, redrewDamage ? metrics.damageDrawnPixels + 384u * 192u : 0u);
     // The glass reads its group's chain, built in one compute
     // encoder: no MPS and no Gaussian pass. On a GPU with image blocks the group's capture is the
     // compute form's dispatch, which the chain's dispatches join in
@@ -610,7 +611,7 @@ static LightmorphLayer *solid(CGRect frame, simd_float4 color = LightmorphRed) {
 
 /// Pass records reconcile with the encoder and draw counters: one record per encoder, every
 /// record attributed, and the composite draws account for every composite instance.
-static void assertPassRecordsReconcile(const lightmorph::FrameMetrics &metrics) {
+static void assertPassRecordsReconcile(const lightmorph::FrameMetrics &metrics, bool copiesFrame) {
     XCTAssertTrue(metrics.recordsPasses);
     XCTAssertEqual(metrics.passes.size(), metrics.renderEncoders + metrics.blitEncoders + metrics.computeEncoders);
     uint64_t recordedDraws = 0;
@@ -644,9 +645,9 @@ static void assertPassRecordsReconcile(const lightmorph::FrameMetrics &metrics) 
     XCTAssertEqual(compositeDraws, metrics.compositeDrawCalls);
     XCTAssertEqual(compositeInstances, metrics.compositeInstances);
     XCTAssertFalse(metrics.passes.empty());
-    // A frame is drawn into the retained frame target and ends with its copy into the drawable.
-    XCTAssertEqual(metrics.passes.back().kind, lightmorph::EncoderKind::blit);
-    XCTAssertEqual(metrics.passes.back().reason, lightmorph::RenderPassReason::copy);
+    // A frame ends with its copy from the retained frame target, or was drawn straight into the drawable.
+    XCTAssertEqual(metrics.passes.back().kind, copiesFrame ? lightmorph::EncoderKind::blit : lightmorph::EncoderKind::render);
+    XCTAssertEqual(metrics.passes.back().reason, copiesFrame ? lightmorph::RenderPassReason::copy : lightmorph::RenderPassReason::final);
     const auto lines = lightmorph::passDescriptions(metrics);
     const auto recordLines = std::count_if(lines.begin(), lines.end(), [](const std::string &line) {
         return line.starts_with("LIGHTMORPH_PASS ") || line.starts_with("LIGHTMORPH_DRAW ");
@@ -718,11 +719,10 @@ static void assertPassRecordsReconcile(const lightmorph::FrameMetrics &metrics) 
     [harness.renderer _setRecordsPasses:YES];
     [harness render];
     const auto metrics = [harness.renderer _lastFrameMetrics];
-    assertPassRecordsReconcile(metrics);
+    assertPassRecordsReconcile(metrics, false);
     if (!getenv("LIGHTMORPH_POISON_RELEASED")) {   // poisoning adds one clear pass per release
-        XCTAssertEqual(metrics.passes.size(), 3u, @"the group raster, the root composite and the frame's copy");
+        XCTAssertEqual(metrics.passes.size(), 2u, @"the group raster and the root composite");
     }
-    XCTAssertEqual(metrics.passes.back().reason, lightmorph::RenderPassReason::copy);
     const auto &filterTotals = metrics.reasons[static_cast<size_t>(lightmorph::RenderPassReason::filter)];
     XCTAssertEqual(filterTotals.surfaces, 1u, @"the group raster, the matrix's input surface");
     XCTAssertEqual(filterTotals.validPixels, 32u * 32u, @"the raster renders the group's extent");
@@ -788,11 +788,11 @@ static void assertPassRecordsReconcile(const lightmorph::FrameMetrics &metrics) 
     [harness.renderer _setRecordsFrameMetrics:YES];
     [harness.renderer _setRecordsPasses:YES];
     [harness render];
-    assertPassRecordsReconcile([harness.renderer _lastFrameMetrics]);
+    assertPassRecordsReconcile([harness.renderer _lastFrameMetrics], true);
     portal.position = CGPointMake(92, 31);
     [harness render];
     const auto metrics = [harness.renderer _lastFrameMetrics];
-    assertPassRecordsReconcile(metrics);
+    assertPassRecordsReconcile(metrics, false);
     const auto passes = [&](lightmorph::RenderPassReason reason) {
         return std::count_if(metrics.passes.begin(), metrics.passes.end(), [&](const auto &pass) { return pass.reason == reason; });
     };
