@@ -2937,11 +2937,12 @@ BlurContext LayerRenderer::blurContext() {
         [this](size_t width, size_t height, VkFormat format, TextureUsage usage) {
             return acquireSurface(width, height, format, usage);
         },
-        [this](size_t width, size_t height, VkFormat format, TextureUsage usage) {
+        [this](size_t width, size_t height, VkFormat format, TextureUsage usage, bool fillsPart) {
             if (format == VK_FORMAT_UNDEFINED) {
                 return SurfaceRef{};
             }
-            auto acquired = pool_.acquireTexture(width, height, format, usage, {.mipmapped = true});
+            auto acquired =
+                pool_.acquireTexture(width, height, format, usage, {.mipmapped = true, .fillsPart = fillsPart});
             if (!acquired) {
                 return SurfaceRef{};
             }

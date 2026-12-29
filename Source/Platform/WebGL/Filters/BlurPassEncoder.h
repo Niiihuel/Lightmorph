@@ -29,8 +29,8 @@ struct BlurContext {
     const DeviceCapabilities &capabilities;
     /// A pooled surface of at least this size, format and usage; null when none can be acquired.
     std::function<rendering::SurfaceRef(size_t width, size_t height, TextureFormat format, TextureUsage usage)> acquire;
-    /// A pooled surface of exactly this size with a full mipmap chain.
-    std::function<rendering::SurfaceRef(size_t width, size_t height, TextureFormat format, TextureUsage usage)> acquireMipmapped;
+    /// A pooled surface of exactly this size, or with `fillsPart` of at least it, with a full mipmap chain.
+    std::function<rendering::SurfaceRef(size_t width, size_t height, TextureFormat format, TextureUsage usage, bool fillsPart)> acquireMipmapped;
     std::function<void(const rendering::SurfaceRef &surface)> release;
     /// The surface of a texture that is not pooled (a view of a chain's levels).
     std::function<rendering::SurfaceRef(const std::shared_ptr<Texture> &texture)> surface;

@@ -83,6 +83,12 @@ struct BackdropChain {
     std::array<float, 2> size{};
     /// One half when the chain has no base level.
     float scale = 1;
+    /// The size of `texture`: larger than `size` when the chain fills a part of it.
+    std::array<float, 2> textureSize{};
+    /// The chain from level `tailLevel` on, in a surface of its own, when it goes on past the levels of `sampled`.
+    SurfaceRef tail;
+    SurfaceRef sampledTail;
+    int tailLevel = 0;
 };
 
 /// The group's retained capture surface, filter output, and blur mip chain.

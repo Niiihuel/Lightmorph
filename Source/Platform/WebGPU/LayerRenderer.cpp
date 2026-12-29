@@ -1926,8 +1926,12 @@ BlurContext LayerRenderer::blurContext() {
         [this](size_t width, size_t height, WGPUTextureFormat format, TextureUsage usage) {
             return acquireSurface(width, height, format, usage);
         },
-        [this](size_t width, size_t height, WGPUTextureFormat format, TextureUsage usage) {
-            return surfaces_.checkOut(pool_.acquireTexture(width, height, format, usage, {.mipmapped = true}), width, height);
+        [this](size_t width, size_t height, WGPUTextureFormat format, TextureUsage usage, bool fillsPart) {
+            return surfaces_.checkOut(
+                pool_.acquireTexture(width, height, format, usage, {.mipmapped = true, .fillsPart = fillsPart}),
+                width,
+                height
+            );
         },
         [this](const SurfaceRef &surface) { releaseSurface(surface); },
         [this](const std::shared_ptr<Texture> &texture) { return surfaces_.surface(texture); },

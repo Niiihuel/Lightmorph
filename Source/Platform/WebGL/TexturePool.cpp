@@ -83,7 +83,8 @@ std::shared_ptr<Texture> TexturePool::acquireTexture(
         },
         [](const std::shared_ptr<Texture> &texture) { return texture->allocatedBytes(); },
         flags.exactSize,
-        flags.exactDimensions
+        flags.exactDimensions,
+        flags.fillsPart
     );
 }
 

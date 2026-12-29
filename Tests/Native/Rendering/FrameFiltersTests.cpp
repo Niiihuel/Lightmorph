@@ -253,6 +253,30 @@ void variableBlurChainSkipsLevels() {
     CHECK(!lightmorph::rendering::variableBlurChain(request));
 }
 
+// A chain of 4160 x 2816 in a surface of 4352 x 3072: 4160 halves exactly six times, so its last levels go in a surface
+// of their own, which starts with the sixth again.
+void variableBlurFillsAPartOfASurface() {
+    lightmorph::rendering::VariableBlurChain chain;
+    chain.fullWidth = 4160;
+    chain.fullHeight = 2816;
+    chain.levels = 9;
+    CHECK(chain.lastSharedLevel() == 8);
+    chain.fillsPart = true;
+    CHECK(chain.lastSharedLevel() == 6);
+    const auto steps = lightmorph::rendering::variableBlurReductions(chain, 4352, 3072);
+    CHECK(steps.size() == 9);
+    CHECK(!steps[0].readsTail && !steps[0].writesTail && steps[0].readLevel == 0 && steps[0].writeLevel == 1);
+    CHECK(steps[0].width == 2080 && steps[0].writtenWidth == 2082 && steps[0].texel[0] == 1.0f / 2176);
+    CHECK(!steps[5].writesTail && steps[5].width == 65 && steps[5].height == 44 && steps[5].writtenHeight == 46);
+    CHECK(!steps[6].readsTail && steps[6].writesTail && steps[6].readLevel == 5 && steps[6].writeLevel == 0);
+    CHECK(steps[6].width == 65 && steps[6].writtenWidth == 65 && steps[6].texel[0] == 1.0f / 68);
+    CHECK(steps[7].readsTail && steps[7].readLevel == 0 && steps[7].writeLevel == 1);
+    CHECK(steps[7].width == 32 && steps[7].texel[0] == 1.0f / 32);
+    CHECK(steps[8].readLevel == 1 && steps[8].writeLevel == 2 && steps[8].width == 16 && steps[8].height == 11);
+    // Nothing is written past a surface that has no more than the chain.
+    CHECK(lightmorph::rendering::variableBlurReductions(chain, 4160, 2816)[0].writtenWidth == 2080);
+}
+
 /// A shape surface's field over the raster context's 64 × 64 pixels.
 std::shared_ptr<RenderContent> fieldContent(Surfaces &surfaces) {
     auto field = std::make_shared<RenderContent>();
@@ -618,6 +642,7 @@ int main() {
         {"lastMatrixDrawsIntoTheDestination", lastMatrixDrawsIntoTheDestination},
         {"variableBlurRunsInCore", variableBlurRunsInCore},
         {"variableBlurChainSkipsLevels", variableBlurChainSkipsLevels},
+        {"variableBlurFillsAPartOfASurface", variableBlurFillsAPartOfASurface},
         {"glassBackgroundSelectsItsSource", glassBackgroundSelectsItsSource},
         {"glassForegroundMapsItsSourceSurface", glassForegroundMapsItsSourceSurface},
         {"colorFilterReportsTransparentPadding", colorFilterReportsTransparentPadding},

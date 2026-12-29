@@ -142,11 +142,8 @@ layout(std140) uniform DownsampleUniforms {
 } downsampleUniforms;
 
 void main() {
-    uvec2 gid = uvec2(gl_FragCoord.xy);
-    if (gid.x >= downsampleUniforms.width || gid.y >= downsampleUniforms.height) {
-        fragColor = vec4(0.0);
-        return;
-    }
+    // Where the texture is larger, the edge goes on for the texels that the level below reads past it.
+    uvec2 gid = min(uvec2(gl_FragCoord.xy), uvec2(downsampleUniforms.width, downsampleUniforms.height) - 1u);
     vec2 centerUV = (vec2(gid) + 0.5) * downsampleUniforms.texel;
     vec2 stepX = vec2(downsampleUniforms.texel.x, 0.0);
     vec2 stepY = vec2(0.0, downsampleUniforms.texel.y);
@@ -165,6 +162,7 @@ void main() {
 #else
 
 uniform sampler2D chain;
+uniform sampler2D chainTail;
 uniform sampler2D mask;
 uniform sampler2D fillMask;
 
@@ -181,7 +179,7 @@ layout(std140) uniform VariableBlurUniforms {
     vec2 inputFrameMax;
     vec2 chainOrigin;
     vec2 chainSize;
-    vec2 tap;
+    vec2 chainTextureSize;
     vec2 drawableSize;
     float maxBlur;
     float fillRadius;
@@ -193,6 +191,7 @@ layout(std140) uniform VariableBlurUniforms {
     int drawsFill;
     int normalizesEdges;
     int fade;
+    float tailLevel;
 } u;
 
 float evaluateMaskCoverage(
@@ -226,6 +225,14 @@ float blurSigmaToLod(float sigma) {
     return 0.5 * log2(1.0 + (12.0 / 11.0) * sigma * sigma);
 }
 
+// The chain fills a part of its texture; from `tailLevel` on it is in one of its own size.
+vec4 sampleChain(vec2 position, float lod) {
+    if (lod >= u.tailLevel) {
+        return textureLod(chainTail, position / u.chainSize, lod - u.tailLevel);
+    }
+    return textureLod(chain, position / u.chainTextureSize, lod);
+}
+
 void main() {
     vec2 pixel = gl_FragCoord.xy;
     if (any(lessThan(pixel, u.inputFrameMin)) || any(greaterThanEqual(pixel, u.inputFrameMax))) {
@@ -243,14 +250,14 @@ void main() {
     );
     float sigma = u.maxBlur * amount;
     float lod = blurSigmaToLod(sigma);
-    vec2 uv = (pixel + u.chainOrigin) / u.chainSize;
-    vec4 blur = textureLod(chain, uv, lod);
+    vec2 chainPosition = pixel + u.chainOrigin;
+    vec4 blur = sampleChain(chainPosition, lod);
     if (u.normalizesEdges != 0) {
         blur = vec4(blur.rgb / max(0.001, blur.a), 1.0);
     }
     if (u.drawsFill != 0) {
         float fillLod = blurSigmaToLod(u.fillRadius);
-        vec4 fillSample = textureLod(chain, uv, fillLod);
+        vec4 fillSample = sampleChain(chainPosition, fillLod);
         vec3 fillColor = fillSample.rgb / max(fillSample.a, 1e-6);
         vec3 baseColor = blur.rgb / max(blur.a, 1e-6);
         float fillWeight = evaluateMaskCoverage(

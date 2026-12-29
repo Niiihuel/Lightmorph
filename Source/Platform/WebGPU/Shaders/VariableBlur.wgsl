@@ -128,13 +128,18 @@ fn variableBlurMirrorCopyKernel(@builtin(global_invocation_id) gid: vec3u) {
     textureStore(chainLevel, gid.xy, combineBinomial3x3(center, cardinalSum, diagonalSum));
 }
 
+// `kVariableBlurEdge`.
+const kEdge = 2u;
+
 @compute @workgroup_size(16, 16)
 fn variableBlurDownsampleKernel(@builtin(global_invocation_id) gid: vec3u) {
     let u = downsampleUniforms;
-    if (gid.x >= u.width || gid.y >= u.height) {
+    let size = vec2u(u.width, u.height);
+    // Where the texture is larger, the edge goes on for the texels that the level below reads past it.
+    if (any(gid.xy >= min(size + kEdge, textureDimensions(chainLevel)))) {
         return;
     }
-    let centerUV = (vec2f(gid.xy) + 0.5) * u.texel;
+    let centerUV = (vec2f(min(gid.xy, size - 1u)) + 0.5) * u.texel;
     let stepX = vec2f(u.texel.x, 0.0);
     let stepY = vec2f(0.0, u.texel.y);
     let center = textureSampleLevel(chainInput, chainSampler, centerUV, 0.0);
@@ -164,7 +169,7 @@ struct VariableBlurUniforms {
     inputFrameMax: vec2f,
     chainOrigin: vec2f,
     chainSize: vec2f,
-    tap: vec2f,
+    chainTextureSize: vec2f,
     drawableSize: vec2f,
     maxBlur: f32,
     fillRadius: f32,
@@ -176,6 +181,7 @@ struct VariableBlurUniforms {
     drawsFill: i32,
     normalizesEdges: i32,
     fade: i32,
+    tailLevel: f32,
 }
 
 @group(0) @binding(6) var chain: texture_2d<f32>;
@@ -183,6 +189,7 @@ struct VariableBlurUniforms {
 @group(0) @binding(8) var fillMask: texture_2d<f32>;
 @group(0) @binding(9) var drawSampler: sampler;
 @group(0) @binding(10) var<storage, read> u: VariableBlurUniforms;
+@group(0) @binding(11) var chainTail: texture_2d<f32>;
 
 @vertex
 fn variableBlurVertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -221,6 +228,14 @@ fn blurSigmaToLod(sigma: f32) -> f32 {
     return 0.5 * log2(1.0 + (12.0 / 11.0) * sigma * sigma);
 }
 
+// The chain fills a part of its texture; from `tailLevel` on it is in one of its own size.
+fn sampleChain(position: vec2f, lod: f32) -> vec4f {
+    if (lod >= u.tailLevel) {
+        return textureSampleLevel(chainTail, drawSampler, position / u.chainSize, lod - u.tailLevel);
+    }
+    return textureSampleLevel(chain, drawSampler, position / u.chainTextureSize, lod);
+}
+
 @fragment
 fn variableBlurFragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let pixel = position.xy;
@@ -238,14 +253,14 @@ fn variableBlurFragment(@builtin(position) position: vec4f) -> @location(0) vec4
     );
     let sigma = u.maxBlur * amount;
     let lod = blurSigmaToLod(sigma);
-    let uv = (pixel + u.chainOrigin) / u.chainSize;
-    var blur = textureSampleLevel(chain, drawSampler, uv, lod);
+    let chainPosition = pixel + u.chainOrigin;
+    var blur = sampleChain(chainPosition, lod);
     if (u.normalizesEdges != 0) {
         blur = vec4f(blur.rgb / max(0.001, blur.a), 1.0);
     }
     if (u.drawsFill != 0) {
         let fillLod = blurSigmaToLod(u.fillRadius);
-        let fillSample = textureSampleLevel(chain, drawSampler, uv, fillLod);
+        let fillSample = sampleChain(chainPosition, fillLod);
         let fillColor = fillSample.rgb / max(fillSample.a, 1e-6);
         let baseColor = blur.rgb / max(blur.a, 1e-6);
         let fillWeight = evaluateMaskCoverage(

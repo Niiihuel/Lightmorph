@@ -13,6 +13,8 @@ layout(set = 0, binding = 0) uniform sampler2D chain;
 layout(set = 0, binding = 1) uniform sampler2D mask;
 layout(set = 0, binding = 2) uniform sampler2D fillMask;
 
+layout(set = 0, binding = 4) uniform sampler2D chainTail;
+
 layout(std430, set = 0, binding = 3) readonly buffer VariableBlurUniformBuffer {
     vec4 maskAtlasRect;
     vec4 maskSampleRect;
@@ -26,7 +28,7 @@ layout(std430, set = 0, binding = 3) readonly buffer VariableBlurUniformBuffer {
     vec2 inputFrameMax;
     vec2 chainOrigin;
     vec2 chainSize;
-    vec2 tap;
+    vec2 chainTextureSize;
     vec2 drawableSize;
     float maxBlur;
     float fillRadius;
@@ -38,8 +40,8 @@ layout(std430, set = 0, binding = 3) readonly buffer VariableBlurUniformBuffer {
     int drawsFill;
     int normalizesEdges;
     int fade;
+    float tailLevel;
     int padding0;
-    int padding1;
 } u;
 
 layout(location = 0) out vec4 outColor;
@@ -75,6 +77,14 @@ float blurSigmaToLod(float sigma) {
     return 0.5 * log2(1.0 + (12.0 / 11.0) * sigma * sigma);
 }
 
+// The chain fills a part of its image; from `tailLevel` on it is in one of its own size.
+vec4 sampleChain(vec2 position, float lod) {
+    if (lod >= u.tailLevel) {
+        return textureLod(chainTail, position / u.chainSize, lod - u.tailLevel);
+    }
+    return textureLod(chain, position / u.chainTextureSize, lod);
+}
+
 void main() {
     vec2 pixel = gl_FragCoord.xy;
     if (any(lessThan(pixel, u.inputFrameMin)) || any(greaterThanEqual(pixel, u.inputFrameMax))) {
@@ -92,14 +102,14 @@ void main() {
     );
     float sigma = u.maxBlur * amount;
     float lod = blurSigmaToLod(sigma);
-    vec2 uv = (pixel + u.chainOrigin) / u.chainSize;
-    vec4 blur = textureLod(chain, uv, lod);
+    vec2 chainPosition = pixel + u.chainOrigin;
+    vec4 blur = sampleChain(chainPosition, lod);
     if (u.normalizesEdges != 0) {
         blur = vec4(blur.rgb / max(0.001, blur.a), 1.0);
     }
     if (u.drawsFill != 0) {
         float fillLod = blurSigmaToLod(u.fillRadius);
-        vec4 fillSample = textureLod(chain, uv, fillLod);
+        vec4 fillSample = sampleChain(chainPosition, fillLod);
         vec3 fillColor = fillSample.rgb / max(fillSample.a, 1e-6);
         vec3 baseColor = blur.rgb / max(blur.a, 1e-6);
         float fillWeight = evaluateMaskCoverage(

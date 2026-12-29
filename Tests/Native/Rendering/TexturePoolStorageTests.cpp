@@ -237,6 +237,23 @@ void tieredBucketingAndExpandedBestFit() {
     const auto reused = storage.acquire({450, 600, 1, 1}, allocate, bytes);
     CHECK(reused == large && metrics->poolHits == 1);
 }
+
+void mipmappedRequestsThatFillAPart() {
+    Storage storage;
+    const auto acquire = [&](size_t width, size_t height, bool fillsPart) {
+        return storage.acquire({width, height, 1, 1, true}, allocate, bytes, false, false, fillsPart);
+    };
+    // Exact, as mipmaps made by the hardware want it, and with levels that do not halve as those of a part do.
+    const auto uneven = acquire(700, 300, false);
+    CHECK(*uneven == 700ull * 300ull * 8ull);
+    storage.release({700, 300, 1, 1, true}, uneven);
+    // 576->640, 256: the uneven one covers it, but does not serve.
+    const auto part = acquire(576, 256, true);
+    CHECK(part != uneven && *part == 640ull * 256ull * 8ull);
+    storage.release({640, 256, 1, 1, true}, part);
+    CHECK(acquire(576, 256, false) != part);
+    CHECK(acquire(512, 192, true) == part);
+}
 } // namespace
 
 int main() {
@@ -248,6 +265,7 @@ int main() {
          {"boundedIdleReserve", boundedIdleReserve},
          {"lruEvictionOrder", lruEvictionOrder},
          {"midFrameReleaseSurvivesAcquireEviction", midFrameReleaseSurvivesAcquireEviction},
-         {"tieredBucketingAndExpandedBestFit", tieredBucketingAndExpandedBestFit}}
+         {"tieredBucketingAndExpandedBestFit", tieredBucketingAndExpandedBestFit},
+         {"mipmappedRequestsThatFillAPart", mipmappedRequestsThatFillAPart}}
     );
 }

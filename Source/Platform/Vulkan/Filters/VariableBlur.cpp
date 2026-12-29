@@ -5,6 +5,7 @@
 
 #include "Vulkan/Filters/VariableBlur.h"
 #include "Vulkan/PixelFormat.h"
+#include <cfloat>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -87,7 +88,7 @@ struct DrawUniforms {
     std::array<float, 2> inputFrameMax{};
     std::array<float, 2> chainOrigin{};
     std::array<float, 2> chainSize{};
-    std::array<float, 2> tap{};
+    std::array<float, 2> chainTextureSize{};
     std::array<float, 2> drawableSize{};
     float maxBlur = 0;
     float fillRadius = 0;
@@ -99,7 +100,8 @@ struct DrawUniforms {
     int32_t drawsFill = 0;
     int32_t normalizesEdges = 0;
     int32_t fade = 0;
-    std::array<int32_t, 2> padding{};
+    float tailLevel = 0;
+    int32_t padding = 0;
 };
 static_assert(sizeof(DrawUniforms) == 192, "std430 layout of VariableBlurUniforms");
 
@@ -206,15 +208,16 @@ bool VariableBlurPipelines::ensureInitialized() {
         return false;
     }
 
-    VkDescriptorSetLayoutBinding drawBindings[4]{};
+    VkDescriptorSetLayoutBinding drawBindings[5]{};
     drawBindings[0] = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     drawBindings[1] = {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     drawBindings[2] = {2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     drawBindings[3] = {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    drawBindings[4] = {4, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
 
     VkDescriptorSetLayoutCreateInfo drawSetInfo{};
     drawSetInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    drawSetInfo.bindingCount = 4;
+    drawSetInfo.bindingCount = 5;
     drawSetInfo.pBindings = drawBindings;
     if (vkCreateDescriptorSetLayout(device_.device(), &drawSetInfo, nullptr, &drawLayout_) != VK_SUCCESS) {
         return false;
@@ -380,20 +383,29 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
         return std::nullopt;
     }
 
-    const SurfaceRef chain = context.acquireMipmapped(
-        width,
-        height,
-        format,
-        TextureUsage::ShaderRead | TextureUsage::ShaderWrite
-    );
-    Image *chainImage = image(chain);
-    if (!chainImage || static_cast<int>(chainImage->mipLevelCount()) < count) {
-        if (chain) {
-            context.release(chain);
+    const TextureUsage usage = TextureUsage::ShaderRead | TextureUsage::ShaderWrite;
+    const int shared = layout.lastSharedLevel();
+    const SurfaceRef chain = context.acquireMipmapped(width, height, format, usage, layout.fillsPart);
+    const SurfaceRef tail = shared < count - 1
+        ? context.acquireMipmapped(width >> shared, height >> shared, format, usage, false)
+        : nullptr;
+    const auto fail = [&](const char *reason) {
+        for (const SurfaceRef &surface : {chain, tail}) {
+            if (surface) {
+                context.release(surface);
+            }
         }
-        failure = "the chain's image could not be allocated";
+        failure = reason;
         return std::nullopt;
+    };
+    Image *chainImage = image(chain);
+    Image *tailImage = image(tail);
+    if (!chainImage || static_cast<int>(chainImage->mipLevelCount()) <= shared ||
+        (shared < count - 1 && (!tailImage || static_cast<int>(tailImage->mipLevelCount()) < count - shared))) {
+        return fail("the chain's image could not be allocated");
     }
+    const uint32_t writtenWidth = rendering::variableBlurExtent(width, chainImage->width());
+    const uint32_t writtenHeight = rendering::variableBlurExtent(height, chainImage->height());
 
     const std::array<float, 2> origin = {
         static_cast<float>(-layout.originX),
@@ -414,14 +426,12 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
         CopyUniforms uniforms;
         uniforms.input = source.region;
         uniforms.origin = origin;
-        uniforms.width = width;
-        uniforms.height = height;
+        uniforms.width = writtenWidth;
+        uniforms.height = writtenHeight;
         copyData = upload(context, &uniforms, sizeof(uniforms));
     }
     if (!copyData) {
-        context.release(chain);
-        failure = "upload memory is exhausted";
-        return std::nullopt;
+        return fail("upload memory is exhausted");
     }
 
     const VkFilter inputFilter = device_.capabilities().supportsLinearFiltering(input->format())
@@ -458,74 +468,66 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
         DescriptorBinding::storageBuffer(2, copyData),
     });
     if (copySet == VK_NULL_HANDLE) {
-        context.release(chain);
-        failure = "descriptor memory is exhausted";
-        return std::nullopt;
+        return fail("descriptor memory is exhausted");
     }
     dispatches.push_back({
         copyPipeline,
         copySet,
-        (width + 15) / 16,
-        (height + 15) / 16,
+        (writtenWidth + 15) / 16,
+        (writtenHeight + 15) / 16,
     });
 
-    for (int level = 1; level < count; ++level) {
+    for (const auto &step : rendering::variableBlurReductions(layout, chainImage->width(), chainImage->height())) {
         DownsampleUniforms uniforms;
-        uniforms.width = width >> level;
-        uniforms.height = height >> level;
-        if (uniforms.width == 0 || uniforms.height == 0) {
-            break;
-        }
-        uniforms.texel = {
-            1.0f / static_cast<float>(uniforms.width),
-            1.0f / static_cast<float>(uniforms.height),
-        };
+        uniforms.texel = step.texel;
+        uniforms.width = step.width;
+        uniforms.height = step.height;
         const BufferAllocation data = upload(context, &uniforms, sizeof(uniforms));
         if (!data) {
-            context.release(chain);
-            failure = "upload memory is exhausted";
-            return std::nullopt;
+            return fail("upload memory is exhausted");
         }
         const VkDescriptorSet levelSet = context.descriptors.allocate(kernelLayout_, {
             DescriptorBinding::combinedImageSampler(
                 0,
-                chainImage->mipView(static_cast<uint32_t>(level - 1)),
+                (step.readsTail ? tailImage : chainImage)->mipView(step.readLevel),
                 chainLevelSampler,
                 VK_IMAGE_LAYOUT_GENERAL
             ),
             DescriptorBinding::storageImage(
                 1,
-                chainImage->mipView(static_cast<uint32_t>(level)),
+                (step.writesTail ? tailImage : chainImage)->mipView(step.writeLevel),
                 VK_IMAGE_LAYOUT_GENERAL
             ),
             DescriptorBinding::storageBuffer(2, data),
         });
         if (levelSet == VK_NULL_HANDLE) {
-            context.release(chain);
-            failure = "descriptor memory is exhausted";
-            return std::nullopt;
+            return fail("descriptor memory is exhausted");
         }
         dispatches.push_back({
             downsamplePipeline,
             levelSet,
-            (uniforms.width + 15) / 16,
-            (uniforms.height + 15) / 16,
+            (step.writtenWidth + 15) / 16,
+            (step.writtenHeight + 15) / 16,
         });
     }
 
     VkPipelineLayout pipeLayout = kernelPipelineLayout_;
     const void *inputRoot = input->root();
     const void *chainRoot = chainImage->root();
+    const void *tailRoot = tailImage ? tailImage->root() : nullptr;
     context.encoder.addComputeDispatch(
         {source.input},
-        {chain},
-        [dispatches = std::move(dispatches), pipeLayout, inputRoot, chainRoot](
+        {chain, tail},
+        [dispatches = std::move(dispatches), pipeLayout, inputRoot, chainRoot, tailRoot](
             VkCommandBuffer cmd,
             AuditRecord *audit
         ) {
             if (audit) {
                 audit->reads.push_back(inputRoot);
                 audit->writes.push_back(chainRoot);
+                if (tailRoot) {
+                    audit->writes.push_back(tailRoot);
+                }
             }
             for (size_t index = 0; index < dispatches.size(); ++index) {
                 if (index > 0) {
@@ -556,14 +558,19 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
 
     rendering::BackdropChain result;
     result.texture = chain;
-    result.sampled = context.surface(Image::leadingLevels(sharedImage(chain), static_cast<uint32_t>(count)));
+    result.sampled = context.surface(Image::leadingLevels(sharedImage(chain), static_cast<uint32_t>(shared + 1)));
     result.origin = origin;
     result.size = {static_cast<float>(width), static_cast<float>(height)};
     result.scale = layout.skipsBaseLevel ? 0.5f : 1.0f;
-    if (!result.sampled) {
-        context.release(chain);
-        failure = "the chain's levels could not be viewed";
-        return std::nullopt;
+    result.textureSize = {static_cast<float>(chainImage->width()), static_cast<float>(chainImage->height())};
+    if (tail) {
+        result.tail = tail;
+        result.sampledTail =
+            context.surface(Image::leadingLevels(sharedImage(tail), static_cast<uint32_t>(count - shared)));
+        result.tailLevel = shared;
+    }
+    if (!result.sampled || (tail && !result.sampledTail)) {
+        return fail("the chain's levels could not be viewed");
     }
     return result;
 }
@@ -616,12 +623,20 @@ SurfaceRef VariableBlurPipelines::draw(
         return nullptr;
     }
 
+    const auto releaseChain = [&] {
+        context.release(chain->texture);
+        if (chain->tail) {
+            context.release(chain->tail);
+        }
+    };
+
     DrawUniforms uniforms;
     uniforms.inputFrameMin = source.region.frameMin;
     uniforms.inputFrameMax = source.region.frameMax;
     uniforms.chainOrigin = chain->origin;
     uniforms.chainSize = chain->size;
-    uniforms.tap = {0.25f / chain->size[0], 0.25f / chain->size[1]};
+    uniforms.chainTextureSize = chain->textureSize;
+    uniforms.tailLevel = chain->tail ? static_cast<float>(chain->tailLevel) : FLT_MAX;
     uniforms.drawableSize = {static_cast<float>(width), static_cast<float>(height)};
     uniforms.maxBlur = draw.maxBlur;
     uniforms.fillRadius = draw.fillRadius;
@@ -664,13 +679,15 @@ SurfaceRef VariableBlurPipelines::draw(
         ? context.acquire(width, height, format, TextureUsage::RenderTarget | TextureUsage::ShaderRead)
         : nullptr;
     Image *sampledImage = image(chain->sampled);
+    const SurfaceRef sampledTail = chain->tail ? chain->sampledTail : chain->sampled;
+    Image *tailImage = image(sampledTail);
     Image *maskImage = image(maskSurface);
     Image *fillMaskImage = image(fillMaskSurface);
     if (!output || !sampledImage || !maskImage || !fillMaskImage) {
         if (output) {
             context.release(output);
         }
-        context.release(chain->texture);
+        releaseChain();
         failure = uniformData ? "the output could not be allocated" : "upload memory is exhausted";
         return nullptr;
     }
@@ -689,16 +706,18 @@ SurfaceRef VariableBlurPipelines::draw(
         DescriptorBinding::combinedImageSampler(1, maskImage->view(), samplerFor(maskImage->format(), false)),
         DescriptorBinding::combinedImageSampler(2, fillMaskImage->view(), samplerFor(fillMaskImage->format(), false)),
         DescriptorBinding::storageBuffer(3, uniformData),
+        DescriptorBinding::combinedImageSampler(4, tailImage->view(), samplerFor(tailImage->format(), true)),
     });
     if (set == VK_NULL_HANDLE) {
         context.release(output);
-        context.release(chain->texture);
+        releaseChain();
         failure = "descriptor memory is exhausted";
         return nullptr;
     }
 
     VkPipelineLayout pipeLayout = drawPipelineLayout_;
     const void *sampledRoot = sampledImage->root();
+    const void *tailRoot = tailImage->root();
     const void *maskRoot = maskImage->root();
     const void *fillMaskRoot = fillMaskImage->root();
     const size_t operation = context.encoder.beginDraw({
@@ -713,14 +732,15 @@ SurfaceRef VariableBlurPipelines::draw(
     const SurfaceRef sampled = chain->sampled;
     context.encoder.addDraw(
         operation,
-        {sampled, maskSurface, fillMaskSurface},
-        [pipeline, pipeLayout, set, sampledRoot, maskRoot, fillMaskRoot](
+        {sampled, sampledTail, maskSurface, fillMaskSurface},
+        [pipeline, pipeLayout, set, sampledRoot, tailRoot, maskRoot, fillMaskRoot](
             VkCommandBuffer cmd,
             const DrawTarget &,
             AuditRecord *audit
         ) {
             if (audit) {
                 audit->reads.push_back(sampledRoot);
+                audit->reads.push_back(tailRoot);
                 audit->reads.push_back(maskRoot);
                 audit->reads.push_back(fillMaskRoot);
             }
@@ -730,7 +750,7 @@ SurfaceRef VariableBlurPipelines::draw(
         }
     );
     context.encoder.endDraw(operation);
-    context.release(chain->texture);
+    releaseChain();
     return output;
 }
 

@@ -259,7 +259,7 @@ if(LIGHTMORPH_VULKAN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/Tests/VulkanGPU/Shaders/EncodedContentTest.frag"
             VERBATIM
         )
-        set(LIGHTMORPH_VULKAN_TEST_TOPICS Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent VideoFrame Damage PipelinePreparation RenderThread)
+        set(LIGHTMORPH_VULKAN_TEST_TOPICS Device TexturePool FrameEncoder DeclarationAudit Renderer EncodedContent VideoFrame Damage PipelinePreparation RenderThread VariableBlur)
         if(NOT ANDROID)
             # Its windows are headless surfaces, and Android's output takes an ANativeWindow.
             list(APPEND LIGHTMORPH_VULKAN_TEST_TOPICS Window)
@@ -317,7 +317,7 @@ elseif(LIGHTMORPH_WEBGPU)
     add_subdirectory(Source/Platform/WebGPU)
     if(BUILD_TESTING)
         # These tests run on the GPU: they need an adapter (Dawn's Metal, Vulkan or D3D12 backend).
-        foreach(topic Device TexturePool FrameEncoder Composite Renderer EncodedContent)
+        foreach(topic Device TexturePool FrameEncoder Composite Renderer EncodedContent VariableBlur)
             add_executable(WebGPU${topic}Tests Tests/WebGPU/${topic}Tests.cpp)
             target_link_libraries(WebGPU${topic}Tests PRIVATE LightmorphWebGPU LightmorphTestSupport)
             add_test(NAME WebGPU${topic}Tests COMMAND WebGPU${topic}Tests)
@@ -348,6 +348,7 @@ if(LIGHTMORPH_WEBGL)
             Tests/WebGL/RendererTests.cpp
             Tests/WebGL/EncodedContentTests.cpp
             Tests/WebGL/VideoFrameTests.cpp
+            Tests/WebGL/VariableBlurTests.cpp
         )
         target_link_libraries(LightmorphWebGLTests PRIVATE LightmorphWebGL LightmorphTestSupport)
         set_target_properties(LightmorphWebGLTests PROPERTIES SUFFIX ".html" CXX_EXTENSIONS OFF)

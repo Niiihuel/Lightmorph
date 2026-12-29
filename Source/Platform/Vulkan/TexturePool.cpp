@@ -115,7 +115,8 @@ std::shared_ptr<Image> TexturePool::acquireTexture(
         },
         [](const std::shared_ptr<Image> &image) { return image->allocatedBytes(); },
         flags.exactSize,
-        flags.exactDimensions
+        flags.exactDimensions,
+        flags.fillsPart
     );
 }
 

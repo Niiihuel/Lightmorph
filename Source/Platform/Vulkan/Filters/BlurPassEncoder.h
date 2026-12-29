@@ -30,7 +30,7 @@ struct BlurContext {
     UploadArena &uploads;
     Device &device;
     std::function<rendering::SurfaceRef(size_t width, size_t height, VkFormat format, TextureUsage usage)> acquire;
-    std::function<rendering::SurfaceRef(size_t width, size_t height, VkFormat format, TextureUsage usage)> acquireMipmapped;
+    std::function<rendering::SurfaceRef(size_t width, size_t height, VkFormat format, TextureUsage usage, bool fillsPart)> acquireMipmapped;
     std::function<void(const rendering::SurfaceRef &surface)> release;
     std::function<rendering::SurfaceRef(const std::shared_ptr<Image> &image)> surface;
 };

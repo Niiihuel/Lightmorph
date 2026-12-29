@@ -7,6 +7,7 @@
 #include "WebGL/ShaderSources.h"
 #include "WebGL/Texture.h"
 #include <algorithm>
+#include <cfloat>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -20,6 +21,7 @@ namespace {
 constexpr uint32_t kChainUnit = 0;
 constexpr uint32_t kMaskUnit = 1;
 constexpr uint32_t kFillMaskUnit = 2;
+constexpr uint32_t kChainTailUnit = 3;
 constexpr uint32_t kParameterBinding = 0;
 
 struct CopyUniforms {
@@ -62,7 +64,7 @@ struct DrawUniforms {
     std::array<float, 2> inputFrameMax{};
     std::array<float, 2> chainOrigin{};
     std::array<float, 2> chainSize{};
-    std::array<float, 2> tap{};
+    std::array<float, 2> chainTextureSize{};
     std::array<float, 2> drawableSize{};
     float maxBlur = 0;
     float fillRadius = 0;
@@ -74,7 +76,8 @@ struct DrawUniforms {
     int32_t drawsFill = 0;
     int32_t normalizesEdges = 0;
     int32_t fade = 0;
-    std::array<int32_t, 2> padding{};
+    float tailLevel = 0;
+    int32_t padding = 0;
 };
 static_assert(sizeof(DrawUniforms) == 192, "std140 layout of VariableBlurUniforms");
 
@@ -105,6 +108,7 @@ ProgramCache::Builder variableBlurBuilder(uint32_t kind) {
             description.fragment = shaderSource(true, {}, {kCommonShader, kSamplingShader, kVariableBlurShader});
             description.samplers = {
                 {"chain", kChainUnit},
+                {"chainTail", kChainTailUnit},
                 {"mask", kMaskUnit},
                 {"fillMask", kFillMaskUnit},
             };
@@ -190,20 +194,29 @@ std::optional<rendering::BackdropChain> VariableBlurPrograms::buildChain(
         failure = "the chain holds no texel";
         return std::nullopt;
     }
-    const SurfaceRef chain = context.acquireMipmapped(
-        width,
-        height,
-        format,
-        TextureUsage::RenderTarget | TextureUsage::ShaderRead
-    );
-    Texture *chainTexture = texture(chain);
-    if (!chainTexture || static_cast<int>(chainTexture->mipLevelCount()) < count) {
-        if (chain) {
-            context.release(chain);
+    const TextureUsage usage = TextureUsage::RenderTarget | TextureUsage::ShaderRead;
+    const int shared = layout.lastSharedLevel();
+    const SurfaceRef chain = context.acquireMipmapped(width, height, format, usage, layout.fillsPart);
+    const SurfaceRef tail = shared < count - 1
+        ? context.acquireMipmapped(width >> shared, height >> shared, format, usage, false)
+        : nullptr;
+    const auto fail = [&](const char *reason) {
+        for (const SurfaceRef &surface : {chain, tail}) {
+            if (surface) {
+                context.release(surface);
+            }
         }
-        failure = "the chain's texture could not be allocated";
+        failure = reason;
         return std::nullopt;
+    };
+    Texture *chainTexture = texture(chain);
+    Texture *tailTexture = texture(tail);
+    if (!chainTexture || static_cast<int>(chainTexture->mipLevelCount()) <= shared ||
+        (shared < count - 1 && (!tailTexture || static_cast<int>(tailTexture->mipLevelCount()) < count - shared))) {
+        return fail("the chain's texture could not be allocated");
     }
+    const uint32_t writtenWidth = rendering::variableBlurExtent(width, chainTexture->width());
+    const uint32_t writtenHeight = rendering::variableBlurExtent(height, chainTexture->height());
     const std::array<float, 2> origin = {static_cast<float>(-layout.originX), static_cast<float>(-layout.originY)};
     UploadAllocation copyData;
     if (source.mirrored) {
@@ -220,52 +233,41 @@ std::optional<rendering::BackdropChain> VariableBlurPrograms::buildChain(
         CopyUniforms uniforms;
         uniforms.inputRegion = source.region;
         uniforms.origin = origin;
-        uniforms.width = width;
-        uniforms.height = height;
+        uniforms.width = writtenWidth;
+        uniforms.height = writtenHeight;
         copyData = uploadUniforms(context.uploads, context.capabilities, &uniforms, sizeof(uniforms));
     }
     if (!copyData) {
-        context.release(chain);
-        failure = "upload memory is exhausted";
-        return std::nullopt;
+        return fail("upload memory is exhausted");
     }
 
     struct LevelPass {
-        uint32_t level = 0;
-        uint32_t width = 0;
-        uint32_t height = 0;
+        rendering::VariableBlurReduction step;
         UploadAllocation uniforms;
     };
     std::vector<LevelPass> levels;
-    for (int level = 1; level < count; ++level) {
+    for (const auto &step : rendering::variableBlurReductions(layout, chainTexture->width(), chainTexture->height())) {
         DownsampleUniforms uniforms;
-        uniforms.width = width >> level;
-        uniforms.height = height >> level;
-        if (uniforms.width == 0 || uniforms.height == 0) {
-            break;
-        }
-        uniforms.texel = {
-            1.0f / static_cast<float>(uniforms.width),
-            1.0f / static_cast<float>(uniforms.height),
-        };
+        uniforms.texel = step.texel;
+        uniforms.width = step.width;
+        uniforms.height = step.height;
         const UploadAllocation data = uploadUniforms(context.uploads, context.capabilities, &uniforms, sizeof(uniforms));
         if (!data) {
-            context.release(chain);
-            failure = "upload memory is exhausted";
-            return std::nullopt;
+            return fail("upload memory is exhausted");
         }
-        levels.push_back({static_cast<uint32_t>(level), uniforms.width, uniforms.height, data});
+        levels.push_back({step, data});
     }
 
     const SurfaceRef inputSurface = source.input;
     const SurfaceRef chainSurface = chain;
     const GLuint linear = linear_;
     const GLuint vertexArray = context.device.emptyVertexArray();
-    const uint32_t activeLevels = static_cast<uint32_t>(count);
+    const uint32_t activeLevels = static_cast<uint32_t>(shared + 1);
     context.encoder.appendNativeBlit(
         {source.input},
-        {chain},
-        [copyProgram, downsampleProgram, inputSurface, chainSurface, copyData, levels = std::move(levels), width, height, activeLevels, linear, vertexArray](
+        {chain, tail},
+        [copyProgram, downsampleProgram, inputSurface, chainSurface, tail, copyData, levels = std::move(levels),
+         writtenWidth, writtenHeight, activeLevels, linear, vertexArray](
             StateCache &state
         ) {
             Texture *target = texture(chainSurface);
@@ -285,22 +287,26 @@ std::optional<rendering::BackdropChain> VariableBlurPrograms::buildChain(
             );
             state.bindDrawFramebuffer(target->framebuffer(0));
             target->recordWrite();
-            state.setViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+            state.setViewport(0, 0, static_cast<GLsizei>(writtenWidth), static_cast<GLsizei>(writtenHeight));
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
             if (!levels.empty()) {
                 state.useProgram(downsampleProgram->name());
                 for (const LevelPass &pass : levels) {
-                    target->setSampledLevels(kChainUnit, pass.level - 1, pass.level - 1);
+                    Texture *from = pass.step.readsTail ? texture(tail) : target;
+                    Texture *to = pass.step.writesTail ? texture(tail) : target;
+                    from->setSampledLevels(kChainUnit, pass.step.readLevel, pass.step.readLevel);
                     state.bindUniformBuffer(
                         kParameterBinding,
                         pass.uniforms.buffer,
                         static_cast<GLintptr>(pass.uniforms.offset),
                         static_cast<GLsizeiptr>(pass.uniforms.size)
                     );
-                    state.bindDrawFramebuffer(target->framebuffer(pass.level));
-                    target->recordWrite();
-                    state.setViewport(0, 0, static_cast<GLsizei>(pass.width), static_cast<GLsizei>(pass.height));
+                    state.bindDrawFramebuffer(to->framebuffer(pass.step.writeLevel));
+                    to->recordWrite();
+                    state.setViewport(
+                        0, 0, static_cast<GLsizei>(pass.step.writtenWidth), static_cast<GLsizei>(pass.step.writtenHeight)
+                    );
                     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
                 }
             }
@@ -315,10 +321,15 @@ std::optional<rendering::BackdropChain> VariableBlurPrograms::buildChain(
     result.origin = origin;
     result.size = {static_cast<float>(width), static_cast<float>(height)};
     result.scale = layout.skipsBaseLevel ? 0.5f : 1.0f;
-    if (!result.sampled) {
-        context.release(chain);
-        failure = "the chain's levels could not be viewed";
-        return std::nullopt;
+    result.textureSize = {static_cast<float>(chainTexture->width()), static_cast<float>(chainTexture->height())};
+    if (tail) {
+        result.tail = tail;
+        result.sampledTail =
+            context.surface(Texture::leadingLevels(sharedTexture(tail), static_cast<uint32_t>(count - shared)));
+        result.tailLevel = shared;
+    }
+    if (!result.sampled || (tail && !result.sampledTail)) {
+        return fail("the chain's levels could not be viewed");
     }
     return result;
 }
@@ -369,12 +380,20 @@ SurfaceRef VariableBlurPrograms::draw(
     if (!chain) {
         return nullptr;
     }
+    const auto releaseChain = [&] {
+        context.release(chain->texture);
+        if (chain->tail) {
+            context.release(chain->tail);
+        }
+    };
+    const SurfaceRef sampledTail = chain->tail ? chain->sampledTail : chain->sampled;
     DrawUniforms uniforms;
     uniforms.inputFrameMin = source.region.frameMin;
     uniforms.inputFrameMax = source.region.frameMax;
     uniforms.chainOrigin = chain->origin;
     uniforms.chainSize = chain->size;
-    uniforms.tap = {0.25f / chain->size[0], 0.25f / chain->size[1]};
+    uniforms.chainTextureSize = chain->textureSize;
+    uniforms.tailLevel = chain->tail ? static_cast<float>(chain->tailLevel) : FLT_MAX;
     uniforms.drawableSize = {static_cast<float>(width), static_cast<float>(height)};
     uniforms.maxBlur = draw.maxBlur;
     uniforms.fillRadius = draw.fillRadius;
@@ -416,7 +435,7 @@ SurfaceRef VariableBlurPrograms::draw(
         ? context.acquire(width, height, format, TextureUsage::RenderTarget | TextureUsage::ShaderRead)
         : nullptr;
     if (!output) {
-        context.release(chain->texture);
+        releaseChain();
         failure = uniformData ? "the output could not be allocated" : "upload memory is exhausted";
         return nullptr;
     }
@@ -432,8 +451,8 @@ SurfaceRef VariableBlurPrograms::draw(
     });
     context.encoder.addDraw(
         operation,
-        {sampled, maskSurface, fillMaskSurface},
-        [drawProgram, sampled, maskSurface, fillMaskSurface, uniformData, mipmap, linear, vertexArray](
+        {sampled, sampledTail, maskSurface, fillMaskSurface},
+        [drawProgram, sampled, sampledTail, maskSurface, fillMaskSurface, uniformData, mipmap, linear, vertexArray](
             StateCache &state,
             const DrawTarget &
         ) {
@@ -441,6 +460,8 @@ SurfaceRef VariableBlurPrograms::draw(
             state.setBlend(BlendState::disabled());
             texture(sampled)->bindForSampling(kChainUnit);
             state.bindSampler(kChainUnit, mipmap);
+            texture(sampledTail)->bindForSampling(kChainTailUnit);
+            state.bindSampler(kChainTailUnit, mipmap);
             texture(maskSurface)->bindForSampling(kMaskUnit);
             state.bindSampler(kMaskUnit, linear);
             texture(fillMaskSurface)->bindForSampling(kFillMaskUnit);
@@ -456,7 +477,7 @@ SurfaceRef VariableBlurPrograms::draw(
         }
     );
     context.encoder.endDraw(operation);
-    context.release(chain->texture);
+    releaseChain();
     return output;
 }
 

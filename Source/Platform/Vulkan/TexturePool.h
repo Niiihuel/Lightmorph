@@ -26,6 +26,8 @@ struct TexturePoolFlags {
     bool exactSize = false;
     /// Exact requested pixel dimensions without bucket rounding or best-fit substitution.
     bool exactDimensions = false;
+    /// The caller fills a part, at the origin, of a mipmapped image that may be larger.
+    bool fillsPart = false;
 };
 
 /// Returns the `VkImageUsageFlags` a pooled image is created with for `usage`: render-target and

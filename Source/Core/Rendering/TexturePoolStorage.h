@@ -17,8 +17,9 @@
 namespace lightmorph::rendering {
 
 // Backend format and usage values are equality keys only; storage never interprets them.
-// `mipmapped` resources are allocated at their exact size (mip generation must not see padding)
-// and never satisfy a plain request; `cpuWritable` resources are never folded with GPU-only ones.
+// `mipmapped` resources are allocated at their exact size (mip generation must not see padding), unless
+// the request says that it fills a part of them, and never satisfy a plain request; `cpuWritable`
+// resources are never folded with GPU-only ones.
 struct TexturePoolKey {
     size_t width;
     size_t height;
@@ -119,7 +120,8 @@ public:
         Allocate allocate,
         AllocatedBytes allocatedBytes,
         bool matchBucketSize = false,
-        bool exactDimensions = false
+        bool exactDimensions = false,
+        bool fillsPart = false
     ) {
         if (key.width == 0 || key.height == 0) {
             return {};
@@ -127,14 +129,15 @@ public:
         if (frameMetrics_) {
             ++frameMetrics_->poolAcquisitions;
         }
-        if (!key.mipmapped && !exactDimensions) {
+        const bool exact = exactDimensions || (key.mipmapped && !fillsPart);
+        if (!exact) {
             key.width = pooledTextureDimension(key.width);
             key.height = pooledTextureDimension(key.height);
         }
         auto &entries = pool_[classOf(key)];
         // Best fit: the smallest free resource that covers the request within a 2.25x area cap
         // (1.5x per side). Consumers already tolerate oversize resources because bucketing
-        // oversizes them. Mipmapped resources must match exactly. Among fits, a resource this
+        // oversizes them. Mipmapped resources must match exactly, unless `fillsPart`. Among fits, a resource this
         // frame already used (released mid-frame) comes first, so a frame recycles the few it
         // needs at once instead of touching every idle resource of the class; the untouched ones
         // are then trimmed at frame end.
@@ -145,8 +148,12 @@ public:
             if (entry.inUse || entry.width < key.width || entry.height < key.height) {
                 continue;
             }
+            // The levels of a part halve as those of the whole only where its sides are on the grid.
+            if (fillsPart && (entry.width | entry.height) % kTextureAllocationGrid != 0) {
+                continue;
+            }
             const uint64_t area = static_cast<uint64_t>(entry.width) * entry.height;
-            if ((key.mipmapped || matchBucketSize || exactDimensions) ? area != requested : area * 4 > requested * 9) {
+            if ((matchBucketSize || exact) ? area != requested : area * 4 > requested * 9) {
                 continue;
             }
             const bool touched = entry.lastUsedFrame == currentFrame_;

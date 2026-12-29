@@ -25,6 +25,8 @@ struct TexturePoolFlags {
     bool exactSize = false;
     /// Exact requested pixel dimensions without bucket rounding or best-fit substitution.
     bool exactDimensions = false;
+    /// The caller fills a part, at the origin, of a mipmapped texture that may be larger.
+    bool fillsPart = false;
 };
 
 /// The usages a pooled texture is created with for a request of `usage`. WebGPU fixes usages at creation, so every texture gets every usage its pool class

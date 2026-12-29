@@ -9,6 +9,8 @@
 #define LIGHTMORPH_STORAGE_FORMAT rgba8
 #endif
 
+#define LIGHTMORPH_BLUR_EDGE 2u // kVariableBlurEdge
+
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
 layout(set = 0, binding = 0) uniform sampler2D chainInput;
@@ -27,10 +29,12 @@ vec4 combineBinomial3x3(vec4 center, vec4 cardinalSum, vec4 diagonalSum) {
 
 void main() {
     uvec2 gid = gl_GlobalInvocationID.xy;
-    if (gid.x >= downsampleUniforms.width || gid.y >= downsampleUniforms.height) {
+    uvec2 size = uvec2(downsampleUniforms.width, downsampleUniforms.height);
+    // Where the image is larger, the edge goes on for the texels that the level below reads past it.
+    if (any(greaterThanEqual(gid, min(size + LIGHTMORPH_BLUR_EDGE, uvec2(imageSize(chainLevel)))))) {
         return;
     }
-    vec2 centerUV = (vec2(gid) + 0.5) * downsampleUniforms.texel;
+    vec2 centerUV = (vec2(min(gid, size - 1u)) + 0.5) * downsampleUniforms.texel;
     vec2 stepX = vec2(downsampleUniforms.texel.x, 0.0);
     vec2 stepY = vec2(0.0, downsampleUniforms.texel.y);
     vec4 center = textureLod(chainInput, centerUV, 0.0);

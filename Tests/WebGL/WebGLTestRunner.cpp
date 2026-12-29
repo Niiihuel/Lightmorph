@@ -181,6 +181,7 @@ int main() {
     lightmorphtest::registerRendererTests(cases);
     lightmorphtest::registerEncodedContentTests(cases);
     lightmorphtest::registerVideoFrameTests(cases);
+    lightmorphtest::registerVariableBlurTests(cases);
 
     for (const lightmorphtest::NamedSuiteCase &test : cases) {
         beginTest(test.suite, test.name);

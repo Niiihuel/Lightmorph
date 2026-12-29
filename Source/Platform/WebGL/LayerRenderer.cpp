@@ -2140,9 +2140,9 @@ BlurContext LayerRenderer::blurContext() {
         [this](size_t width, size_t height, TextureFormat format, TextureUsage usage) {
             return acquireSurface(width, height, format, usage);
         },
-        [this](size_t width, size_t height, TextureFormat format, TextureUsage usage) {
+        [this](size_t width, size_t height, TextureFormat format, TextureUsage usage, bool fillsPart) {
             return surfaces_.checkOut(
-                pool_.acquireTexture(width, height, format, usage, {.mipmapped = true}),
+                pool_.acquireTexture(width, height, format, usage, {.mipmapped = true, .fillsPart = fillsPart}),
                 width,
                 height
             );

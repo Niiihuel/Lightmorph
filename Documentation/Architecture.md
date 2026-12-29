@@ -41,6 +41,8 @@ A group that is drawn offscreen takes a texture for the part of it that can reac
 
 Drawn whole are what a `LayerOutput` publishes, a group that holds a backdrop, a projected or meshed layer, and the sources of a filter that does not promise to read them in place (`Filter::readsSourcesInPlace`).
 
+A variable blur's levels fill a part of a surface that may be larger (`VariableBlurChain::fillsPart`), so that the pool gives the same one again while the blur's region grows or moves. Every level repeats its edge for two texels past the part, which is as far as the next one reads, so nothing that the surface held before enters. The levels after the one whose sides no longer halve exactly go in a small surface of their own size. `VulkanVariableBlurTests`, `WebGPUVariableBlurTests` and the WebGL tests compare it with a surface of the blur's own size. Other mipmapped surfaces, whose levels the hardware makes or the glass mirrors at the edge, have their exact size.
+
 ## Damage and Retention
 
 When a backend supplies a retained frame target, `FrameBuilder` tracks dirty regions across frames and restricts redraws to the damaged area expanded by filter/backdrop reach. Backdrop groups similarly retain their captured and filtered buffers across frames when nothing beneath them changed.

@@ -6,6 +6,7 @@
 #include "WebGPU/Filters/VariableBlur.h"
 #include "WebGPU/PixelFormat.h"
 #include "WebGPU/ShaderSources.h"
+#include <cfloat>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -59,7 +60,7 @@ struct DrawUniforms {
     std::array<float, 2> inputFrameMax{};
     std::array<float, 2> chainOrigin{};
     std::array<float, 2> chainSize{};
-    std::array<float, 2> tap{};
+    std::array<float, 2> chainTextureSize{};
     std::array<float, 2> drawableSize{};
     float maxBlur = 0;
     float fillRadius = 0;
@@ -71,7 +72,8 @@ struct DrawUniforms {
     int32_t drawsFill = 0;
     int32_t normalizesEdges = 0;
     int32_t fade = 0;
-    std::array<int32_t, 2> padding{};
+    float tailLevel = 0;
+    int32_t padding = 0;
 };
 static_assert(sizeof(DrawUniforms) == 192, "WGSL's storage layout of VariableBlurUniforms");
 
@@ -173,7 +175,7 @@ VariableBlurPipelines::VariableBlurPipelines(WGPUDevice device) : device_(device
     // Each kernel's layout is made with its pipeline (`kernel`): the storage texture's format is the layout's.
     makeLayout(
         {sampled(6, WGPUShaderStage_Fragment), sampled(7, WGPUShaderStage_Fragment), sampled(8, WGPUShaderStage_Fragment),
-            filtering(9, WGPUShaderStage_Fragment), storage(10, WGPUShaderStage_Fragment)},
+            filtering(9, WGPUShaderStage_Fragment), storage(10, WGPUShaderStage_Fragment), sampled(11, WGPUShaderStage_Fragment)},
         drawLayout_,
         drawPipelineLayout_
     );
@@ -403,15 +405,29 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
         failure = "the chain holds no texel";
         return std::nullopt;
     }
-    const SurfaceRef chain = context.acquireMipmapped(width, height, format, TextureUsage::ShaderRead | TextureUsage::ShaderWrite);
-    Texture *chainTexture = texture(chain);
-    if (!chainTexture || static_cast<int>(chainTexture->mipLevelCount()) < count) {
-        if (chain) {
-            context.release(chain);
+    const TextureUsage usage = TextureUsage::ShaderRead | TextureUsage::ShaderWrite;
+    const int shared = layout.lastSharedLevel();
+    const SurfaceRef chain = context.acquireMipmapped(width, height, format, usage, layout.fillsPart);
+    const SurfaceRef tail = shared < count - 1
+        ? context.acquireMipmapped(width >> shared, height >> shared, format, usage, false)
+        : nullptr;
+    const auto fail = [&](const char *reason) {
+        for (const SurfaceRef &surface : {chain, tail}) {
+            if (surface) {
+                context.release(surface);
+            }
         }
-        failure = "the chain's texture could not be allocated";
+        failure = reason;
         return std::nullopt;
+    };
+    Texture *chainTexture = texture(chain);
+    Texture *tailTexture = texture(tail);
+    if (!chainTexture || static_cast<int>(chainTexture->mipLevelCount()) <= shared ||
+        (shared < count - 1 && (!tailTexture || static_cast<int>(tailTexture->mipLevelCount()) < count - shared))) {
+        return fail("the chain's texture could not be allocated");
     }
+    const uint32_t writtenWidth = rendering::variableBlurExtent(width, chainTexture->width());
+    const uint32_t writtenHeight = rendering::variableBlurExtent(height, chainTexture->height());
     const std::array<float, 2> origin = {static_cast<float>(-layout.originX), static_cast<float>(-layout.originY)};
     // The first level.
     UploadAllocation copyData;
@@ -429,14 +445,12 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
         CopyUniforms uniforms;
         uniforms.input = source.region;
         uniforms.origin = origin;
-        uniforms.width = width;
-        uniforms.height = height;
+        uniforms.width = writtenWidth;
+        uniforms.height = writtenHeight;
         copyData = upload(context, &uniforms, sizeof(uniforms));
     }
     if (!copyData) {
-        context.release(chain);
-        failure = "upload memory is exhausted";
-        return std::nullopt;
+        return fail("upload memory is exhausted");
     }
     const uint32_t uniformBinding = 3 + static_cast<uint32_t>(first);
     WGPUComputePipeline copyPipeline = copyKernel->pipeline.get();
@@ -456,56 +470,50 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
         return 4;
     });
     if (!copyGroup) {
-        context.release(chain);
-        failure = "a variable blur bind group could not be created";
-        return std::nullopt;
+        return fail("a variable blur bind group could not be created");
     }
     const uint32_t copyOffset = static_cast<uint32_t>(copyData.offset);
-    const uint32_t groupsX = (width + 15) / 16;
-    const uint32_t groupsY = (height + 15) / 16;
+    const uint32_t groupsX = (writtenWidth + 15) / 16;
+    const uint32_t groupsY = (writtenHeight + 15) / 16;
     context.encoder.addComputeDispatch({source.input}, {chain}, [copyPipeline, copyGroup, copyOffset, groupsX, groupsY](WGPUComputePassEncoder pass) {
         wgpuComputePassEncoderSetPipeline(pass, copyPipeline);
         wgpuComputePassEncoderSetBindGroup(pass, 0, copyGroup->get(), 1, &copyOffset);
         wgpuComputePassEncoderDispatchWorkgroups(pass, groupsX, groupsY, 1);
     });
     // Each further level from the one above, sampled linearly at level 0 of its own view.
-    for (int level = 1; level < count; ++level) {
+    for (const auto &step : rendering::variableBlurReductions(layout, chainTexture->width(), chainTexture->height())) {
+        Texture *from = step.readsTail ? tailTexture : chainTexture;
+        Texture *to = step.writesTail ? tailTexture : chainTexture;
         DownsampleUniforms uniforms;
-        uniforms.width = width >> level;
-        uniforms.height = height >> level;
-        if (uniforms.width == 0 || uniforms.height == 0) {
-            break;
-        }
-        uniforms.texel = {1.0f / static_cast<float>(uniforms.width), 1.0f / static_cast<float>(uniforms.height)};
+        uniforms.texel = step.texel;
+        uniforms.width = step.width;
+        uniforms.height = step.height;
         const UploadAllocation data = upload(context, &uniforms, sizeof(uniforms));
         if (!data) {
-            context.release(chain);
-            failure = "upload memory is exhausted";
-            return std::nullopt;
+            return fail("upload memory is exhausted");
         }
         BindGroupKey downsampleKey;
         downsampleKey.layout = reinterpret_cast<uintptr_t>(downsampleKernel->layout.get());
-        downsampleKey.words[0] = chainTexture->id();
-        downsampleKey.words[1] = static_cast<uint64_t>(level - 1);
-        downsampleKey.words[2] = static_cast<uint64_t>(level);
+        downsampleKey.words[0] = from->id();
+        downsampleKey.words[1] = step.readLevel;
+        downsampleKey.words[2] = step.writeLevel;
         downsampleKey.words[3] = data.bufferId;
         downsampleKey.words[4] = data.size;
+        downsampleKey.words[5] = to->id();
         auto group = bindGroups_.get(device_, downsampleKernel->layout.get(), downsampleKey, [&](WGPUBindGroupEntry (&entries)[10]) -> size_t {
-            entries[0] = textureEntry(0, chainTexture->levelView(static_cast<uint32_t>(level - 1)));
-            entries[1] = textureEntry(1, chainTexture->levelView(static_cast<uint32_t>(level)));
+            entries[0] = textureEntry(0, from->levelView(step.readLevel));
+            entries[1] = textureEntry(1, to->levelView(step.writeLevel));
             entries[2] = samplerEntry(2, linear_.get());
             entries[3] = staticBufferEntry(5, data);
             return 4;
         });
         if (!group) {
-            context.release(chain);
-            failure = "a variable blur bind group could not be created";
-            return std::nullopt;
+            return fail("a variable blur bind group could not be created");
         }
         const uint32_t downsampleOffset = static_cast<uint32_t>(data.offset);
-        const uint32_t x = (uniforms.width + 15) / 16;
-        const uint32_t y = (uniforms.height + 15) / 16;
-        context.encoder.addComputeDispatch({}, {chain}, [downsamplePipeline, group, downsampleOffset, x, y](WGPUComputePassEncoder pass) {
+        const uint32_t x = (step.writtenWidth + 15) / 16;
+        const uint32_t y = (step.writtenHeight + 15) / 16;
+        context.encoder.addComputeDispatch({}, {step.writesTail ? tail : chain}, [downsamplePipeline, group, downsampleOffset, x, y](WGPUComputePassEncoder pass) {
             wgpuComputePassEncoderSetPipeline(pass, downsamplePipeline);
             wgpuComputePassEncoderSetBindGroup(pass, 0, group->get(), 1, &downsampleOffset);
             wgpuComputePassEncoderDispatchWorkgroups(pass, x, y, 1);
@@ -513,14 +521,19 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
     }
     rendering::BackdropChain result;
     result.texture = chain;
-    result.sampled = context.surface(Texture::leadingLevels(sharedTexture(chain), static_cast<uint32_t>(count)));
+    result.sampled = context.surface(Texture::leadingLevels(sharedTexture(chain), static_cast<uint32_t>(shared + 1)));
     result.origin = origin;
     result.size = {static_cast<float>(width), static_cast<float>(height)};
     result.scale = layout.skipsBaseLevel ? 0.5f : 1.0f;
-    if (!result.sampled) {
-        context.release(chain);
-        failure = "the chain's levels could not be viewed";
-        return std::nullopt;
+    result.textureSize = {static_cast<float>(chainTexture->width()), static_cast<float>(chainTexture->height())};
+    if (tail) {
+        result.tail = tail;
+        result.sampledTail =
+            context.surface(Texture::leadingLevels(sharedTexture(tail), static_cast<uint32_t>(count - shared)));
+        result.tailLevel = shared;
+    }
+    if (!result.sampled || (tail && !result.sampledTail)) {
+        return fail("the chain's levels could not be viewed");
     }
     return result;
 }
@@ -562,12 +575,20 @@ SurfaceRef VariableBlurPipelines::draw(
     if (!chain) {
         return nullptr;
     }
+    const auto releaseChain = [&] {
+        context.release(chain->texture);
+        if (chain->tail) {
+            context.release(chain->tail);
+        }
+    };
+    const SurfaceRef sampledTail = chain->tail ? chain->sampledTail : chain->sampled;
     DrawUniforms uniforms;
     uniforms.inputFrameMin = source.region.frameMin;
     uniforms.inputFrameMax = source.region.frameMax;
     uniforms.chainOrigin = chain->origin;
     uniforms.chainSize = chain->size;
-    uniforms.tap = {0.25f / chain->size[0], 0.25f / chain->size[1]};
+    uniforms.chainTextureSize = chain->textureSize;
+    uniforms.tailLevel = chain->tail ? static_cast<float>(chain->tailLevel) : FLT_MAX;
     uniforms.drawableSize = {static_cast<float>(width), static_cast<float>(height)};
     uniforms.maxBlur = draw.maxBlur;
     uniforms.fillRadius = draw.fillRadius;
@@ -608,7 +629,7 @@ SurfaceRef VariableBlurPipelines::draw(
     const UploadAllocation uniformData = upload(context, &uniforms, sizeof(uniforms));
     const SurfaceRef output = uniformData ? context.acquire(width, height, format, TextureUsage::RenderTarget | TextureUsage::ShaderRead) : nullptr;
     if (!output) {
-        context.release(chain->texture);
+        releaseChain();
         failure = uniformData ? "the output could not be allocated" : "upload memory is exhausted";
         return nullptr;
     }
@@ -622,30 +643,32 @@ SurfaceRef VariableBlurPipelines::draw(
     drawKey.words[2] = fillMaskTexture->id();
     drawKey.words[3] = uniformData.bufferId;
     drawKey.words[4] = uniformData.size;
+    drawKey.words[5] = texture(sampledTail)->id();
     auto group = bindGroups_.get(device_, drawLayout_.get(), drawKey, [&](WGPUBindGroupEntry (&entries)[10]) -> size_t {
         entries[0] = textureEntry(6, sampledTexture->view());
         entries[1] = textureEntry(7, maskTexture->view());
         entries[2] = textureEntry(8, fillMaskTexture->view());
         entries[3] = samplerEntry(9, mipmap_.get());
         entries[4] = staticBufferEntry(10, uniformData);
-        return 5;
+        entries[5] = textureEntry(11, texture(sampledTail)->view());
+        return 6;
     });
     if (!group) {
         context.release(output);
-        context.release(chain->texture);
+        releaseChain();
         failure = "a variable blur bind group could not be created";
         return nullptr;
     }
     const uint32_t drawOffset = static_cast<uint32_t>(uniformData.offset);
     const size_t operation = context.encoder.beginDraw({output, rendering::LoadAction::clear, rendering::StoreAction::store, {0, 0, 0, 0}});
     const SurfaceRef sampled = chain->sampled;
-    context.encoder.addDraw(operation, {sampled, maskSurface, fillMaskSurface}, [pipeline, group, drawOffset](WGPURenderPassEncoder pass, const DrawTarget &) {
+    context.encoder.addDraw(operation, {sampled, sampledTail, maskSurface, fillMaskSurface}, [pipeline, group, drawOffset](WGPURenderPassEncoder pass, const DrawTarget &) {
         wgpuRenderPassEncoderSetPipeline(pass, pipeline);
         wgpuRenderPassEncoderSetBindGroup(pass, 0, group->get(), 1, &drawOffset);
         wgpuRenderPassEncoderDraw(pass, 4, 1, 0, 0);
     });
     context.encoder.endDraw(operation);
-    context.release(chain->texture);
+    releaseChain();
     return output;
 }
 

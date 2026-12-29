@@ -60,6 +60,38 @@ std::optional<VariableBlurChain> variableBlurChain(const VariableBlurChainReques
     return chain;
 }
 
+std::vector<VariableBlurReduction> variableBlurReductions(
+    const VariableBlurChain &chain, uint32_t surfaceWidth, uint32_t surfaceHeight
+) {
+    const int shared = chain.lastSharedLevel();
+    const bool hasTail = shared < chain.count() - 1;
+    std::vector<VariableBlurReduction> result;
+    for (int step = 1; step < chain.count() + (hasTail ? 1 : 0); ++step) {
+        VariableBlurReduction reduction;
+        reduction.writesTail = step > shared;
+        // The tail starts with the last shared level again.
+        const int level = reduction.writesTail ? step - 1 : step;
+        reduction.readsTail = level > shared;
+        reduction.width = chain.width() >> level;
+        reduction.height = chain.height() >> level;
+        if (reduction.width == 0 || reduction.height == 0) {
+            break;
+        }
+        reduction.readLevel = static_cast<uint32_t>(level - 1 - (reduction.readsTail ? shared : 0));
+        reduction.writeLevel = static_cast<uint32_t>(level - (reduction.writesTail ? shared : 0));
+        reduction.texel = {
+            1.0f / static_cast<float>(reduction.readsTail ? reduction.width : surfaceWidth >> level),
+            1.0f / static_cast<float>(reduction.readsTail ? reduction.height : surfaceHeight >> level),
+        };
+        reduction.writtenWidth =
+            reduction.writesTail ? reduction.width : variableBlurExtent(reduction.width, surfaceWidth >> level);
+        reduction.writtenHeight =
+            reduction.writesTail ? reduction.height : variableBlurExtent(reduction.height, surfaceHeight >> level);
+        result.push_back(reduction);
+    }
+    return result;
+}
+
 std::optional<FilterOutput> drawVariableBlur(
     const VariableBlurFilter &filter,
     const FilterInputs &inputs,
@@ -127,6 +159,7 @@ std::optional<FilterOutput> drawVariableBlur(
             return std::nullopt;
         }
         draw.chain = *chain;
+        draw.chain.fillsPart = true;
         draw.maxBlur = static_cast<float>(kVariableBlurSigmaScale * radius);
         draw.fillRadius = static_cast<float>(kVariableBlurSigmaScale * fillRadius);
         double darken = filter.fillDarkenOpacity();

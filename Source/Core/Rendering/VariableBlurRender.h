@@ -8,9 +8,13 @@
 #include "Rendering/RenderContent.h"
 #include "Rendering/TextureDescriptor.h"
 #include "Scene/VariableBlurFilter.h"
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace lightmorph::rendering {
 
@@ -20,6 +24,8 @@ inline constexpr double kVariableBlurSigmaScale = 2.0;
 inline constexpr double kVariableBlurOutset = 3.0;
 /// Maximum power-of-two grid alignment exponent for pyramid bounds (2^6 = 64 px).
 inline constexpr int kVariableBlurAlignmentLevels = 6;
+/// Texels that a level reads past the edge of the one above.
+inline constexpr uint32_t kVariableBlurEdge = 2;
 
 /// Continuous mip level corresponding to Gaussian standard deviation `sigma` (in pixels)
 /// for a 9-tap separable binomial [1,2,1]/4 mip pyramid (sigma^2(L) = 3/4 * (4^L - 1)).
@@ -44,12 +50,49 @@ struct VariableBlurChain {
     /// True when the smallest required blur stays at or above level 1, allowing level 0 to store
     /// the half-resolution binomial downsample directly.
     bool skipsBaseLevel = false;
+    /// Whether the chain may fill a part of a larger surface, which the pool then gives again to a chain of another
+    /// size. The edge is repeated for `kVariableBlurEdge` texels past the part, as far as the level below reads, so
+    /// that what lies beyond never enters.
+    bool fillsPart = false;
 
     /// The surface's level-0 size and its level count.
     uint32_t width() const { return skipsBaseLevel ? fullWidth / 2 : fullWidth; }
     uint32_t height() const { return skipsBaseLevel ? fullHeight / 2 : fullHeight; }
     int count() const { return skipsBaseLevel ? levels - 1 : levels; }
+    /// The last level that a part of a larger surface can hold: up to it every size halves exactly, in the part and
+    /// in the surface, whose sides are multiples of 64. Where a size was rounded down its level is read stretched, so
+    /// that one and those after it need a surface of the chain's own size, which starts with a copy of this level.
+    int lastSharedLevel() const {
+        return fillsPart
+            ? std::min(count() - 1, std::countr_zero(width() | height() | 1u << kVariableBlurAlignmentLevels))
+            : count() - 1;
+    }
 };
+
+/// How much of a side of `allocated` texels a level that uses `used` of them writes: its edge too, where there is more.
+inline uint32_t variableBlurExtent(uint32_t used, uint32_t allocated) {
+    return std::min(used + kVariableBlurEdge, allocated);
+}
+
+/// One level made from the one above. The levels after the last shared one lie in a surface of their own, the tail.
+struct VariableBlurReduction {
+    bool readsTail = false;
+    bool writesTail = false;
+    uint32_t readLevel = 0;
+    uint32_t writeLevel = 0;
+    /// The level's size, and with its edge.
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint32_t writtenWidth = 0;
+    uint32_t writtenHeight = 0;
+    /// A texel of the level, in the coordinates of the surface that it reads.
+    std::array<float, 2> texel{};
+};
+
+/// The reductions of `chain` in order, in a surface of `surfaceWidth` x `surfaceHeight` texels.
+std::vector<VariableBlurReduction> variableBlurReductions(
+    const VariableBlurChain &chain, uint32_t surfaceWidth, uint32_t surfaceHeight
+);
 
 /// Parameters describing a mip-pyramid layout request for `variableBlurChain`.
 struct VariableBlurChainRequest {
