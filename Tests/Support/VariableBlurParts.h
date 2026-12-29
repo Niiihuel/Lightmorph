@@ -73,6 +73,8 @@ void compareVariableBlurParts(Host &host, unsigned firstSeed, unsigned draws, bo
         request.side = std::max(width, height);
         request.anchorX = integer(0, 300);
         request.anchorY = integer(0, 300);
+        // A backdrop's buffer may be a half or a quarter of the window, and its small blurs have odd sides.
+        request.alignmentShift = -integer(0, 2);
         request.largest = radius;
         draw.chain = *rendering::variableBlurChain(request);
         draw.format = format;
@@ -87,7 +89,7 @@ void compareVariableBlurParts(Host &host, unsigned firstSeed, unsigned draws, bo
         for (size_t &spare : host.spare) {
             spare = size_t(integer(0, 4)) * 64;
         }
-        draw.chain.fillsPart = true;
+        draw.chain.fillsPart = draw.chain.canFillPart();
         tails += draw.chain.lastSharedLevel() < draw.chain.count() - 1 ? 1 : 0;
         const std::vector<uint8_t> part = host.draw(draw, kWidth, kHeight);
         CHECK_EQUAL(own.size(), part.size());

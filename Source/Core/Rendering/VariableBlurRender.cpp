@@ -159,7 +159,7 @@ std::optional<FilterOutput> drawVariableBlur(
             return std::nullopt;
         }
         draw.chain = *chain;
-        draw.chain.fillsPart = true;
+        draw.chain.fillsPart = draw.chain.canFillPart();
         draw.maxBlur = static_cast<float>(kVariableBlurSigmaScale * radius);
         draw.fillRadius = static_cast<float>(kVariableBlurSigmaScale * fillRadius);
         double darken = filter.fillDarkenOpacity();

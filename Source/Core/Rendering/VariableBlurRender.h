@@ -59,6 +59,9 @@ struct VariableBlurChain {
     uint32_t width() const { return skipsBaseLevel ? fullWidth / 2 : fullWidth; }
     uint32_t height() const { return skipsBaseLevel ? fullHeight / 2 : fullHeight; }
     int count() const { return skipsBaseLevel ? levels - 1 : levels; }
+    /// Whether a part can hold more than the first level, which the tail does not start with. The small blurs of a
+    /// backdrop drawn at a quarter have odd sides.
+    bool canFillPart() const { return ((width() | height()) & 1) == 0; }
     /// The last level that a part of a larger surface can hold: up to it every size halves exactly, in the part and
     /// in the surface, whose sides are multiples of 64. Where a size was rounded down its level is read stretched, so
     /// that one and those after it need a surface of the chain's own size, which starts with a copy of this level.
