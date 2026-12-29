@@ -1402,12 +1402,13 @@ void FrameBuilder::drawList(const DrawListRequest &request, DrawListBackend &bac
                 CaptureTarget apart;
                 if (info.readsTarget) {
                     PixelBounds region = intersectedPixelBounds(*info.readBounds, targetBounds);
-                    // Edges are smoothed with derivatives, which the GPU takes in squares of two by two pixels: from an
-                    // even origin they are the target's, and so is every pixel.
-                    region.width += region.x & 1;
-                    region.height += region.y & 1;
-                    region.x &= ~1;
-                    region.y &= ~1;
+                    // Edges are smoothed with derivatives, which the GPU takes in squares of two by two pixels, and gradients
+                    // are dithered in tiles: from a multiple of them each is the target's, and so is every pixel.
+                    const int32_t step = surfaceStep(0, DamageRegion(region));
+                    region.width += region.x % step;
+                    region.height += region.y % step;
+                    region.x -= region.x % step;
+                    region.y -= region.y % step;
                     pixelsApart += uint64_t(std::max(region.width, 0)) * uint64_t(std::max(region.height, 0));
                     if (isEmptyPixelBounds(region) || pixelsApart > targetArea / 2) {
                         return;
@@ -1451,13 +1452,19 @@ void FrameBuilder::drawList(const DrawListRequest &request, DrawListBackend &bac
                 retainedEarly[group.get()] = output;
             }
             if (output && output->state == RenderState::Ready && output->encoding.kind == RenderContentKind::Color) {
-                if (output->maskDraw) {
+                // Drawing the group made its shadow, which lies beneath what comes next as well.
+                const auto &shadow = group->shadow;
+                if (output->maskDraw || (shadow && (shadow->maskDraw || needsTransparentSource(shadow->compositingMode)))) {
                     return;
                 }
-                const auto drawn = std::make_shared<RenderContent>(*output);
-                copyRoundedClips(*content, *drawn);
-                drawn->pooled = false;
-                beneath.push_back(drawn);
+                for (const auto &part : {group->shadowAfter ? output : shadow, group->shadowAfter ? shadow : output}) {
+                    if (part) {
+                        const auto drawn = std::make_shared<RenderContent>(*part);
+                        copyRoundedClips(*content, *drawn);
+                        drawn->pooled = false;
+                        beneath.push_back(drawn);
+                    }
+                }
             }
         }
     };
