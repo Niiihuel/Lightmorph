@@ -96,13 +96,23 @@ std::shared_ptr<Image> Image::create(Device &device, const Descriptor &descripto
     const VkMemoryPropertyFlags preferredFlags = descriptor.lazilyAllocated
         ? VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT
         : 0;
-    if (device.imageMemory().allocate(
-            requirements,
-            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-            preferredFlags,
-            descriptor.lazilyAllocated,
-            memoryAllocation
-        ) != VK_SUCCESS) {
+    const auto allocate = [&](VkMemoryPropertyFlags requiredFlags) {
+        return device.imageMemory().allocate(
+            requirements, requiredFlags, preferredFlags, descriptor.lazilyAllocated, memoryAllocation
+        );
+    };
+    VkResult allocated = allocate(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (allocated == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+        device.releaseUnusedMemory();
+        allocated = allocate(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    }
+    if (allocated == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+        // A card with memory of its own reaches the system's too, slowly.
+        // shortcut: the image stays there until it is freed, move it back if a card is seen to live close to its limit
+        allocated = allocate(0);
+    }
+    if (allocated != VK_SUCCESS) {
+        device.noteFailedAllocation();
         vkDestroyImage(device.device(), vkImage, nullptr);
         LIGHTMORPH_REPORT_ERROR(kCategory, "image memory allocation failed for VkImage");
         return nullptr;

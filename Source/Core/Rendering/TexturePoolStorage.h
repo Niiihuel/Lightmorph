@@ -11,6 +11,7 @@
 #include <array>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace lightmorph::rendering {
@@ -246,6 +247,21 @@ public:
         residentBytes_ += bytes;
         peakResidentBytes_ = std::max(peakResidentBytes_, residentBytes_);
         return true;
+    }
+
+    /// Drops, in the middle of a frame, the entries it has not used. The caller owns what is returned.
+    std::vector<Resource> dropUnused() {
+        for (auto &pair : pool_) {
+            std::erase_if(pair.second, [&](const Entry &entry) {
+                const bool unused = !entry.inUse && entry.lastUsedFrame != currentFrame_;
+                if (unused) {
+                    drop(entry.resource, entry.bytes);
+                }
+                return unused;
+            });
+        }
+        evictedBytesThisFrame_.clear();
+        return std::exchange(evictedThisFrame_, {});
     }
 
     /// Frames a free entry survives unused before eviction (a surface unused for three subsequent

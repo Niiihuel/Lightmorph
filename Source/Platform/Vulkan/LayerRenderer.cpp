@@ -2541,6 +2541,7 @@ void LayerRenderer::discardExpiredResources() {
 
 void LayerRenderer::trimIdleResources() {
     discardExpiredResources();
+    encoder_.releaseAuxiliaryAttachments();
     pool_.purge();
     videoFrames_.purge();
     uploads_.purge();
@@ -3116,6 +3117,20 @@ void LayerRenderer::populateFrameMetrics(FrameMetrics &metrics, double frameStar
 }
 
 bool LayerRenderer::renderFrame() {
+    const auto failures = [this] { return device_ ? device_->failedAllocations() : 0; };
+    const uint64_t before = failures();
+    const bool rendered = drawFrame();
+    const bool lacksImages = failures() != before;
+    if (std::exchange(lacksImages_, lacksImages) || !lacksImages) {
+        return rendered;
+    }
+    // Drawn again with all that the renderer keeps given back. Once: where that is not enough, trying at every frame
+    // would neither end nor help.
+    releaseTransientResources();
+    return drawFrame() || rendered;
+}
+
+bool LayerRenderer::drawFrame() {
     if (!device_ || !output_) {
         return false;
     }
@@ -3476,9 +3491,15 @@ void LayerRenderer::finishFrame() {
     }
     retiredPersistentSurfaces_.clear();
     const uint64_t frameBytes = frameTargetImage_ ? frameTargetImage_->allocatedBytes() : 0;
+    const bool isShortOfMemory = device_->isShortOfMemory();
     const TexturePool::EndFrameStatistics cleanup =
-        pool_.endFrame(std::min<uint64_t>(4 * frameBytes, 48 * 1024 * 1024));
-    device_->imageMemory().releaseIdleSlab(std::chrono::steady_clock::now());
+        pool_.endFrame(isShortOfMemory ? 0 : std::min<uint64_t>(4 * frameBytes, 48 * 1024 * 1024));
+    frameBuilder_.setKeepsHiddenContents(!isShortOfMemory);
+    if (isShortOfMemory) {
+        device_->imageMemory().trimEmptySlabs();
+    } else {
+        device_->imageMemory().releaseIdleSlab(std::chrono::steady_clock::now());
+    }
     if (activeMetrics_) {
         activeMetrics_->poolIdleBytes = cleanup.idleBytes;
         activeMetrics_->poolEvictions = cleanup.evictedTextures;

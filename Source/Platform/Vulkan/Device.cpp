@@ -628,6 +628,16 @@ bool Device::initialize(const Options &options) {
     }
     #endif
 
+    #if defined( VK_EXT_memory_budget )
+    if (application.apiVersion >= VK_API_VERSION_1_1 && properties.apiVersion >= VK_API_VERSION_1_1 &&
+        hasExtension(deviceExtensions, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
+        enabledDeviceExtensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+        getMemoryProperties2_ = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties2>(
+            vkGetInstanceProcAddr(instance_, "vkGetPhysicalDeviceMemoryProperties2")
+        );
+    }
+    #endif
+
     std::shared_ptr<VideoDecodingDevice> decoding;
     if (application.apiVersion >= VK_API_VERSION_1_3 && properties.apiVersion >= VK_API_VERSION_1_3) {
         decoding = supportedVideoDecoding(physicalDevice_, queueFamilyIndex_, deviceExtensions);
@@ -1156,6 +1166,54 @@ bool Device::waitUntilIdle() {
         runCleanups(activeCleanups_);
     }
     return result == VK_SUCCESS;
+}
+
+bool Device::isShortOfMemory() {
+    #if defined( VK_EXT_memory_budget )
+    // The other processes change it too. Reading it takes less than a microsecond, and a tenth of a second is a few frames.
+    const auto now = std::chrono::steady_clock::now();
+    if (!getMemoryProperties2_ || now - budgetRead_ < std::chrono::milliseconds(100)) {
+        return shortOfMemory_;
+    }
+    budgetRead_ = now;
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
+    VkPhysicalDeviceMemoryProperties2 memory{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2, &budget};
+    getMemoryProperties2_(physicalDevice_, &memory);
+    // The images are in the largest heap of the GPU's own.
+    std::optional<uint32_t> heap;
+    for (uint32_t index = 0; index < memoryProperties_.memoryHeapCount; ++index) {
+        const VkMemoryHeap &candidate = memoryProperties_.memoryHeaps[index];
+        if ((candidate.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) &&
+            (!heap || candidate.size > memoryProperties_.memoryHeaps[*heap].size)) {
+            heap = index;
+        }
+    }
+    // It starts at nine tenths and ends at eight, so that what is given back does not come back at once.
+    shortOfMemory_ = heap && budget.heapUsage[*heap] / (shortOfMemory_ ? 8 : 9) >= budget.heapBudget[*heap] / 10;
+    #endif
+    return shortOfMemory_;
+}
+
+void Device::releaseUnusedMemory() {
+    // What the frame being recorded has let go is still used by its commands, and stays.
+    const VkCommandBuffer savedActive = activeCommandBuffer_;
+    activeCommandBuffer_ = VK_NULL_HANDLE;
+    std::vector<StagedCleanup> savedCleanups = std::exchange(activeCleanups_, {});
+    waitUntilIdle();
+    for (const auto &[holder, release] : memoryHolders_) {
+        release();
+    }
+    imageMemory_.trimEmptySlabs();
+    activeCommandBuffer_ = savedActive;
+    activeCleanups_ = std::move(savedCleanups);
+}
+
+void Device::addMemoryHolder(const void *holder, std::function<void()> release) {
+    memoryHolders_.emplace_back(holder, std::move(release));
+}
+
+void Device::removeMemoryHolder(const void *holder) {
+    std::erase_if(memoryHolders_, [&](const auto &entry) { return entry.first == holder; });
 }
 
 void Device::runCleanups(std::vector<StagedCleanup> &cleanups) {

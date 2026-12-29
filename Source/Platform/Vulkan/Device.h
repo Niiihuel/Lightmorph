@@ -9,6 +9,7 @@
 #include "Vulkan/VideoDecoding.h"
 #include <vulkan/vulkan.h>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -192,6 +193,19 @@ public:
     /// Waits for all in-flight submissions and the renderer's queue, then runs all deferred cleanups.
     bool waitUntilIdle();
 
+    /// Whether the process is close to all the memory of the GPU that the system lets it use, by what the driver says:
+    /// time to keep nothing that is only there for speed. Never where the driver does not say.
+    bool isShortOfMemory();
+    /// Makes room for what did not fit, in the middle of a frame too: waits for the frames on their way, and
+    /// frees what they and the holders kept.
+    void releaseUnusedMemory();
+    /// How many images and buffers there was no memory for, even after that.
+    uint64_t failedAllocations() const { return failedAllocations_; }
+    void noteFailedAllocation() { ++failedAllocations_; }
+    /// `release` drops the images that `holder` keeps and the frame being recorded has not used.
+    void addMemoryHolder(const void *holder, std::function<void()> release);
+    void removeMemoryHolder(const void *holder);
+
     uint64_t retiredInFlightBytes() const { return retiredInFlightBytes_; }
     size_t inFlightSubmissionCount() const { return inFlight_.size(); }
 
@@ -283,6 +297,11 @@ private:
     PFN_vkGetFenceFdKHR getFenceFd_ = nullptr;
     std::vector<std::pair<uint32_t, VkQueryPool>> freeTimestampPools_;
     uint64_t retiredInFlightBytes_ = 0;
+    std::vector<std::pair<const void *, std::function<void()>>> memoryHolders_;
+    PFN_vkGetPhysicalDeviceMemoryProperties2 getMemoryProperties2_ = nullptr;
+    std::chrono::steady_clock::time_point budgetRead_;
+    bool shortOfMemory_ = false;
+    std::atomic<uint64_t> failedAllocations_{0};
     bool pollingSubmissions_ = false;
 };
 

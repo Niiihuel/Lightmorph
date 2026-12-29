@@ -3,10 +3,21 @@
 //  Copyright (c) 2026 niihuel. All rights reserved.
 //
 
-// How much memory images hold: what is asked of the device, and what is given back.
+// How much memory images hold: what is asked of the device, what is given back, and what happens where there is no
+// more. The calls that give memory and tell how much there is are the test's.
 
 #include "Support/VulkanTestSupport.h"
+#include "Scene/BlurFilter.h"
+#include "Scene/ImageContent.h"
+#include "Vulkan/LayerRenderer.h"
 #include <chrono>
+#include <cstring>
+#include <dlfcn.h>
+#include <limits>
+#include <mutex>
+#include <thread>
+#include <unordered_map>
+#include <utility>
 
 using namespace lightmorph;
 using namespace lightmorph::vulkan;
@@ -15,6 +26,80 @@ using namespace lightmorphtest;
 namespace {
 
 constexpr VkDeviceSize kMegabyte = 1024 * 1024;
+constexpr VkDeviceSize kNoLimit = std::numeric_limits<VkDeviceSize>::max();
+
+/// What the memory given out may reach, of any kind and of the GPU's own.
+VkDeviceSize limit = kNoLimit;
+VkDeviceSize ownLimit = kNoLimit;
+std::mutex allocationsMutex;
+std::unordered_map<VkDeviceMemory, std::pair<VkDeviceSize, bool>> allocations;
+unsigned refusals = 0;
+
+VkPhysicalDeviceMemoryProperties memoryProperties;
+/// Percentage of the budget that is used; what the driver says when 0.
+unsigned usedBudget = 0;
+
+template <typename Function>
+Function loader(const char *name) {
+    return reinterpret_cast<Function>(dlsym(RTLD_NEXT, name));
+}
+
+std::pair<VkDeviceSize, VkDeviceSize> given() {
+    VkDeviceSize all = 0;
+    VkDeviceSize own = 0;
+    for (const auto &[memory, allocation] : allocations) {
+        all += allocation.first;
+        own += allocation.second ? allocation.first : 0;
+    }
+    return {all, own};
+}
+
+VKAPI_ATTR void VKAPI_CALL readMemory(VkPhysicalDevice physicalDevice, VkPhysicalDeviceMemoryProperties2 *properties) {
+    loader<PFN_vkGetPhysicalDeviceMemoryProperties2>("vkGetPhysicalDeviceMemoryProperties2")(physicalDevice, properties);
+    auto *budget = static_cast<VkPhysicalDeviceMemoryBudgetPropertiesEXT *>(properties->pNext);
+    if (usedBudget && budget && budget->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT) {
+        for (uint32_t heap = 0; heap < properties->memoryProperties.memoryHeapCount; ++heap) {
+            budget->heapBudget[heap] = 1000 * kMegabyte;
+            budget->heapUsage[heap] = usedBudget * 10 * kMegabyte;
+        }
+    }
+}
+
+} // namespace
+
+// These take the place of the loader's for the backend, which is linked into the test.
+extern "C" {
+VKAPI_ATTR VkResult VKAPI_CALL vkAllocateMemory(
+    VkDevice device, const VkMemoryAllocateInfo *info, const VkAllocationCallbacks *callbacks, VkDeviceMemory *memory
+) {
+    std::lock_guard lock(allocationsMutex);
+    const bool own = memoryProperties.memoryTypes[info->memoryTypeIndex].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    const auto [all, ownBytes] = given();
+    if ((limit != kNoLimit && all + info->allocationSize > limit) ||
+        (own && ownLimit != kNoLimit && ownBytes + info->allocationSize > ownLimit)) {
+        ++refusals;
+        return VK_ERROR_OUT_OF_DEVICE_MEMORY;
+    }
+    const VkResult result = loader<PFN_vkAllocateMemory>("vkAllocateMemory")(device, info, callbacks, memory);
+    if (result == VK_SUCCESS) {
+        allocations[*memory] = {info->allocationSize, own};
+    }
+    return result;
+}
+VKAPI_ATTR void VKAPI_CALL vkFreeMemory(VkDevice device, VkDeviceMemory memory, const VkAllocationCallbacks *callbacks) {
+    std::lock_guard lock(allocationsMutex);
+    allocations.erase(memory);
+    loader<PFN_vkFreeMemory>("vkFreeMemory")(device, memory, callbacks);
+}
+VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetInstanceProcAddr(VkInstance instance, const char *name) {
+    if (std::strcmp(name, "vkGetPhysicalDeviceMemoryProperties2") == 0) {
+        return reinterpret_cast<PFN_vkVoidFunction>(readMemory);
+    }
+    return loader<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr")(instance, name);
+}
+}
+
+namespace {
 
 /// The memory of `megabytes` of images, straight from the allocator.
 ImageMemoryAllocation allocate(ImageMemoryAllocator &memory, VkDeviceSize megabytes) {
@@ -70,10 +155,217 @@ void testEmptyMemoryIsGivenBackAfterAWhile() {
     CHECK_EQUAL(memory.slabBytes(), 5 * kMegabyte);
 }
 
+constexpr uint32_t kSize = 2048;
+
+class Photo final : public ImageSource {
+public:
+    explicit Photo(uint8_t seed) : seed_(seed) {}
+    Size pixelSize() const override { return {600, 600}; }
+    bool rasterize(size_t width, size_t height, Size, std::vector<uint8_t> &pixels) const override {
+        pixels.resize(width * height * 4);
+        for (size_t index = 0; index < pixels.size(); ++index) {
+            pixels[index] = index % 4 == 3 ? 255 : uint8_t((index / 4 / 16 + index / width / 64) * 40 + seed_);
+        }
+        return true;
+    }
+
+private:
+    uint8_t seed_;
+};
+
+/// Pictures and a blur, which grows with each step: at the last one its images do not fit in what the first ones used.
+struct Scene {
+    std::shared_ptr<Layer> root = std::make_shared<Layer>();
+    std::vector<std::shared_ptr<Layer>> photos;
+    std::shared_ptr<Layer> blurred = std::make_shared<Layer>();
+    std::shared_ptr<Layer> mark = std::make_shared<Layer>();
+
+    Scene() {
+        root->setFrame(Rect(0, 0, kSize, kSize));
+        root->setBackgroundColor({1, 1, 1, 1});
+        for (int index = 0; index < 3; ++index) {
+            photos.push_back(std::make_shared<Layer>());
+            photos.back()->setContent(std::make_shared<ImageContent>(std::make_shared<Photo>(uint8_t(index * 50))));
+            root->addSublayer(photos.back());
+        }
+        blurred->setBackgroundColor({0, 0, 1, 1});
+        const auto blur = std::make_shared<BlurFilter>();
+        blur->setRadius(6);
+        blurred->setFilters({blur});
+        root->addSublayer(blurred);
+        mark->setBackgroundColor({1, 0, 0, 1});
+        root->addSublayer(mark);
+        show(0);
+    }
+    void show(int step) {
+        for (int index = 0; index < 3; ++index) {
+            // Out of the window at some steps.
+            photos[index]->setFrame(Rect(80 + index * 400, 80 + (step == index ? 4000 : step * 60), 600, 600));
+        }
+        blurred->setFrame(Rect(100, 600, 300 + step * 530, 300 + step * 330));
+        mark->setFrame(Rect(0, 0, 20, 20));
+    }
+};
+
+/// Takes the limits away while it lives, and those that the test sets are gone once it ends.
+struct Unlimited {
+    VkDeviceSize all = std::exchange(limit, kNoLimit);
+    VkDeviceSize own = std::exchange(ownLimit, kNoLimit);
+    ~Unlimited() {
+        limit = all;
+        ownLimit = own;
+    }
+};
+
+struct Host {
+    std::shared_ptr<Device> device;
+    std::shared_ptr<OffscreenOutput> output;
+    vulkan::LayerRenderer renderer;
+
+    Host(const std::shared_ptr<Device> &shared, const std::shared_ptr<Layer> &root)
+        : device(shared), output(std::make_shared<OffscreenOutput>(*device, kSize, kSize)), renderer(device) {
+        renderer.setRenderScale(1);
+        renderer.setLayer(root);
+        renderer.setOutput(output);
+    }
+    std::vector<uint8_t> picture() {
+        // The memory that the test reads with is not what it is about.
+        const Unlimited unlimited;
+        const auto contents = readImageLevel(*device, *output->image());
+        require(contents.has_value(), "the output could not be read back");
+        return contents->bytes;
+    }
+};
+
+/// The steps as they look with all the memory they need.
+std::vector<std::vector<uint8_t>> expectedPictures() {
+    std::vector<std::vector<uint8_t>> pictures;
+    Scene scene;
+    Host host(sharedDevicePtr(), scene.root);
+    for (int step = 0; step < 4; ++step) {
+        scene.show(step);
+        require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+        pictures.push_back(host.picture());
+    }
+    return pictures;
+}
+
+void testFramesAreWholeWhenTheGPURunsOutOfMemory() {
+    const Unlimited restored;
+    const auto expected = expectedPictures();
+    const uint64_t issues = sharedDevice().validationIssueCount();
+    const uint64_t failures = sharedDevice().failedAllocations();
+    Scene scene;
+    Host host(sharedDevicePtr(), scene.root);
+    require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+    CHECK(host.picture() == expected[0]);
+    host.renderer.trimIdleResources();
+    refusals = 0;
+    ownLimit = given().second;
+    for (int step = 1; step < 4; ++step) {
+        scene.show(step);
+        CHECK(host.renderer.renderIfNeeded());
+        CHECK(host.picture() == expected[step]);
+    }
+    ownLimit = kNoLimit;
+    CHECK(refusals > 0);
+    CHECK_EQUAL(sharedDevice().failedAllocations(), failures);
+    requireNoValidationIssues(issues);
+}
+
+void testAFrameWithoutMemoryIsDrawnOnceThereIs() {
+    const Unlimited restored;
+    const auto expected = expectedPictures();
+    Scene scene;
+    Host host(sharedDevicePtr(), scene.root);
+    require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+    ScopedDiagnosticSink silence([](const Diagnostic &) {});
+    limit = 0;
+    const uint64_t failures = sharedDevice().failedAllocations();
+    scene.show(3);
+    host.renderer.trimIdleResources();
+    // It ends, whether it could show something or not.
+    for (int attempt = 0; attempt < 3 && host.renderer.needsRedraw(); ++attempt) {
+        host.renderer.renderIfNeeded();
+    }
+    CHECK(sharedDevice().failedAllocations() > failures);
+    limit = kNoLimit;
+    scene.show(2);
+    for (int attempt = 0; attempt < 3 && host.renderer.needsRedraw(); ++attempt) {
+        CHECK(host.renderer.renderIfNeeded());
+    }
+    CHECK(!host.renderer.needsRedraw());
+    CHECK(host.picture() == expected[2]);
+}
+
+void testAFrameThatLackedAnImageIsDrawnAgain() {
+    const Unlimited restored;
+    const auto expected = expectedPictures();
+    Scene scene;
+    Host host(sharedDevicePtr(), scene.root);
+    for (int step = 0; step < 3; ++step) {
+        scene.show(step);
+        require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+    }
+    // What the renderer keeps is enough for the next frame, but only once it lets all of it go.
+    limit = given().first;
+    scene.show(3);
+    for (int attempt = 0; attempt < 3 && host.renderer.needsRedraw(); ++attempt) {
+        CHECK(host.renderer.renderIfNeeded());
+    }
+    limit = kNoLimit;
+    CHECK(host.picture() == expected[3]);
+}
+
+void testTheBudgetDecidesWhatIsKept() {
+    Device &device = sharedDevice();
+    const auto isShort = [&](unsigned percentage) {
+        usedBudget = percentage;
+        std::this_thread::sleep_for(std::chrono::milliseconds(110));
+        return device.isShortOfMemory();
+    };
+    if (!isShort(95)) {
+        usedBudget = 0;
+        std::printf("the driver does not tell its budget\n");
+        return;
+    }
+    CHECK(isShort(85));
+    CHECK(!isShort(75));
+    CHECK(!isShort(85));
+
+    const auto expected = expectedPictures();
+    Scene scene;
+    Host host(sharedDevicePtr(), scene.root);
+    const auto draw = [&] {
+        for (int step = 0; step < 4; ++step) {
+            scene.show(step);
+            CHECK(host.renderer.renderIfNeeded());
+            CHECK(host.picture() == expected[step]);
+        }
+        // Nothing large is drawn again. What that leaves empty stays for a second.
+        for (int frame = 1; frame < 9; ++frame) {
+            scene.mark->setFrame(Rect(frame, 0, 20, 20));
+            CHECK(host.renderer.renderIfNeeded());
+            device.waitUntilIdle();
+        }
+        return device.imageMemory().slabBytes();
+    };
+    const VkDeviceSize plenty = draw();
+    CHECK(isShort(95));
+    CHECK(draw() < plenty / 2);
+    CHECK(!isShort(50));
+    usedBudget = 0;
+}
+
 } // namespace
 
 int main() {
+    vkGetPhysicalDeviceMemoryProperties(sharedDevice().physicalDevice(), &memoryProperties);
     return runTests({
+        {"FramesAreWholeWhenTheGPURunsOutOfMemory", testFramesAreWholeWhenTheGPURunsOutOfMemory},
+        {"AFrameWithoutMemoryIsDrawnOnceThereIs", testAFrameWithoutMemoryIsDrawnOnceThereIs},
+        {"AFrameThatLackedAnImageIsDrawnAgain", testAFrameThatLackedAnImageIsDrawnAgain},
+        {"TheBudgetDecidesWhatIsKept", testTheBudgetDecidesWhatIsKept},
         {"LargeImagesLeaveNoHoles", testLargeImagesLeaveNoHoles},
         {"EmptyMemoryMakesRoomForWhatItCannotHold", testEmptyMemoryMakesRoomForWhatItCannotHold},
         {"EmptyMemoryIsGivenBackAfterAWhile", testEmptyMemoryIsGivenBackAfterAWhile},

@@ -53,6 +53,11 @@ TexturePool::TexturePool(Device &device, uint64_t byteBudget)
     if (byteBudget > 0) {
         textures_.setByteBudget(byteBudget);
     }
+    device_.addMemoryHolder(this, [this] { textures_.dropUnused(); });
+}
+
+TexturePool::~TexturePool() {
+    device_.removeMemoryHolder(this);
 }
 
 std::shared_ptr<Image> TexturePool::acquireTexture(

@@ -69,13 +69,16 @@ bool UploadArena::allocateChunk(size_t minimumBytes, Chunk &outChunk) {
         : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
 
     VkDeviceMemory memory = VK_NULL_HANDLE;
-    if (allocateDeviceMemory(
-            device_.device(),
-            device_.memoryProperties(),
-            requirements,
-            memoryFlags,
-            memory
-        ) != VK_SUCCESS) {
+    const auto allocate = [&] {
+        return allocateDeviceMemory(device_.device(), device_.memoryProperties(), requirements, memoryFlags, memory);
+    };
+    VkResult allocated = allocate();
+    if (allocated == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+        device_.releaseUnusedMemory();
+        allocated = allocate();
+    }
+    if (allocated != VK_SUCCESS) {
+        device_.noteFailedAllocation();
         vkDestroyBuffer(device_.device(), buffer, nullptr);
         LIGHTMORPH_REPORT_ERROR(kCategory, "allocateDeviceMemory failed for VkBuffer");
         return false;

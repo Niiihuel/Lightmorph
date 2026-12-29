@@ -46,6 +46,7 @@ public:
     };
 
     explicit TexturePool(Device &device, uint64_t byteBudget = 0);
+    ~TexturePool();
     TexturePool(const TexturePool &) = delete;
     TexturePool &operator=(const TexturePool &) = delete;
 

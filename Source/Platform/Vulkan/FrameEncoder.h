@@ -237,6 +237,7 @@ public:
     bool encodeAll(const char *occasion);
     void finishFrame(bool transitionToPresentLayout);
     void discard();
+    void releaseAuxiliaryAttachments() { auxiliaryAttachments_.clear(); }
 
     static void transitionImageLevels(
         VkCommandBuffer commandBuffer,

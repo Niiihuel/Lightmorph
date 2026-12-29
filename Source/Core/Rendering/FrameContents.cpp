@@ -294,7 +294,7 @@ void FrameBuilder::updateAtlases(const RenderContext &root, ContentBackend &back
     // Two windows of them, so that scrolling back a little rasterizes nothing again.
     const double windows = 2 * root.drawablePixelSize.width * root.drawablePixelSize.height;
     HiddenContents hidden;
-    hidden.texels = std::max<uint64_t>(uint64_t(std::max(windows, 0.0)), 2048 * 2048);
+    hidden.texels = keepsHiddenContents_ ? std::max<uint64_t>(uint64_t(std::max(windows, 0.0)), 2048 * 2048) : 0;
     hidden.collectShown = [this, &backend](PointerSet &shown) {
         const DamageRegion window(scene_.frameExtent());
         for (size_t node = 0; node < scene_.layers().size(); ++node) {

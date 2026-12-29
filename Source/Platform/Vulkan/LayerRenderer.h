@@ -143,6 +143,7 @@ private:
     void rootLayerDidChange() override;
     void layerDidChange(Layer &layer, LayerChange change) override;
     bool renderFrame() override;
+    bool drawFrame();
     void finishFrame();
     void restoreUnsubmittedFrame();
 
@@ -179,6 +180,8 @@ private:
     SurfaceTable surfaces_;
     DescriptorArena descriptors_;
     FrameEncoder encoder_;
+    /// The last frame was drawn without images that there was no memory for.
+    bool lacksImages_ = false;
 
     CompositePipelines composites_;
     ProjectionPipelines projections_;

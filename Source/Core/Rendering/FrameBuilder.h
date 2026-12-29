@@ -1450,6 +1450,8 @@ public:
     ContentAtlases &contentAtlases() { return contentAtlases_; }
     /// `false` draws every content from a raster, none from a solid fill (`LIGHTMORPH_SOLID_FILLS=0`).
     void setSolidFillsEnabled(bool enabled) { solidFillsEnabled_ = enabled; }
+    /// `false`, when memory runs short, keeps no content that the window does not show.
+    void setKeepsHiddenContents(bool keeps) { keepsHiddenContents_ = keeps; }
     /// Prepares `layer`'s content at `renderScale` into `prepared` and returns its content bounds in
     /// its layer space: an SDF layer's or output reference's own bounds (`intrinsicContentBounds`),
     /// else its rasterizer's: drawn from a solid fill when it is one color, otherwise from a raster;
@@ -1788,6 +1790,7 @@ private:
     std::vector<PreparedContent> preparedContents_;
     bool hasEncodedContent_ = false;
     bool solidFillsEnabled_ = true;
+    bool keepsHiddenContents_ = true;
     /// A corner mask this frame draws into the frame's own target, which then copies the drawable.
     bool cornerMasksReadFrameTarget_ = false;
 
