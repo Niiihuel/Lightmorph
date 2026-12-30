@@ -439,7 +439,9 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
         }
         // What a layer changes in its context is for its sublayers: one without any reads it as it is.
         const bool isLeaf = composition.children.empty() && !composition.rastersOffscreen() && !composition.projected;
-        std::shared_ptr<RenderContext> local = isLeaf ? context : std::make_shared<RenderContext>(*context);
+        std::optional<RenderContext> changed;
+        std::shared_ptr<RenderContext> offscreen;
+        RenderContext *local = isLeaf ? context.get() : &changed.emplace(*context);
         if (composition.projected) {
             local->mapping = {};
             local->clipRect.reset();
@@ -508,7 +510,8 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
             }
             const auto inheritedTint = local->tint;
             const RasterRect raster = offscreenRaster(layer, boundingBox, *local);
-            local = offscreenContextForLayer(node, *local);
+            offscreen = offscreenContextForLayer(node, *local);
+            local = offscreen.get();
             if (!local) {
                 continue;
             }

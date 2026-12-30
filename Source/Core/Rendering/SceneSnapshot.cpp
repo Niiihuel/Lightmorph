@@ -1615,9 +1615,14 @@ bool SceneSnapshot::prepareLayersIncrementally(
         const bool moves = composes || (changes[node] & changeBit(LayerChange::Layout)) != 0 ||
                            !sameBounds(previous.boundingBox, geometry_[node].boundingBox) ||
                            !sameBounds(previous.contentRect, contentRect);
+        // Only a layer that draws more than one entry composes otherwise once translucent, as a group.
+        SceneNode composedFlags = previousFlags;
+        if (keepsConservativeComposition_ && conservativeComposition_.nodes[node].drawnEntries < 2) {
+            composedFlags.translucent = walkNodes_[node].translucent;
+        }
         // A scale's factors are not in the flags (`admitUnitScaleRestorations`), and a filter that changes
         // may read another layer than before.
-        keepsConservativeComposition_ = keepsConservativeComposition_ && sameInputs && walkNodes_[node] == previousFlags &&
+        keepsConservativeComposition_ = keepsConservativeComposition_ && sameInputs && walkNodes_[node] == composedFlags &&
                                         (changes[node] & changeBit(LayerChange::Filters)) == 0 && layer->filters().empty() &&
                                         !(composes && walkNodes_[node].transformClass == TransformClass::Rectilinear) &&
                                         !(moves && compositionReadsGeometry_);
@@ -1630,6 +1635,10 @@ bool SceneSnapshot::prepareLayersIncrementally(
     keepsCulling_ = keepsCulling_ && keepsConservativeComposition_;
     if (!keepsConservativeComposition_) {
         nodes_ = walkNodes_;
+    } else {
+        for (const NodeID node : recomputedNodeList_) {
+            nodes_[node].translucent = previousNodes_[node].translucent = walkNodes_[node].translucent;
+        }
     }
     failed_ = walkFailed_;
     hasReferences_ = walkHasReferences_;

@@ -558,6 +558,25 @@ void opacityChangesTheRoute() {
         "overlapping translucent children move the group offscreen");
 }
 
+/// A layer that draws one entry is no group: turning translucent leaves the composition as it was, and a layer that
+/// comes to draw two while translucent becomes one.
+void aSingleEntryFadesInTheSameComposition() {
+    Scene scene;
+    auto caret = makeLayer({0, 0, 40, 40}, {30, 30});
+    scene.root->addSublayer(caret);
+    scene.root->addSublayer(makeLayer({0, 0, 20, 20}, {80, 80}));
+    scene.frame();
+    for (const double opacity : {0.5, 1.0, 0.25}) {
+        caret->setOpacity(opacity);
+        require(scene.frame(), "an opacity change reuses the table");
+        require(!scene.snapshot.compositionChanged(), "and the composition");
+        require(scene.snapshot.nodes()[scene.node(caret)].translucent == (opacity < 1), "whose flag follows the opacity");
+    }
+    caret->addSublayer(makeLayer({0, 0, 20, 20}, {10, 10}));
+    scene.frame();
+    require(scene.snapshot.composition().nodes[scene.node(caret)].groupsOpacity, "a second entry makes it a group");
+}
+
 void filterSourceSwitch() {
     Scene scene;
     auto first = makeLayer({0, 0, 20, 20}, {10, 10});
@@ -755,6 +774,7 @@ int main(int argc, char **argv) {
         portalsKeepTurnedVibrantLayersDeferred();
         colorOnlyChangeKeepsExtents();
         opacityChangesTheRoute();
+        aSingleEntryFadesInTheSameComposition();
         filterSourceSwitch();
         ancestorTransform();
         filterSupportGrowsTheAncestor();

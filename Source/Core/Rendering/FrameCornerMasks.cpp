@@ -21,8 +21,9 @@ namespace {
 
 /// `entry` with `clip` (centered in the list's points) on what it draws: on the entry itself, or on
 /// the children of a group that draws them in place.
-std::shared_ptr<RenderContent> entryWithRoundedClip(const std::shared_ptr<RenderContent> &entry, const RoundedClip &clip) {
-    auto copy = std::make_shared<RenderContent>(*entry);
+std::shared_ptr<RenderContent> entryWithRoundedClip(std::shared_ptr<RenderContent> entry, const RoundedClip &clip) {
+    // One that only the caller held, and handed over, takes the clip itself.
+    auto copy = entry.use_count() == 1 ? entry : std::make_shared<RenderContent>(*entry);
     if (const auto &group = entry->deferredGroup; group && group->drawsChildrenInPlace()) {
         auto clipped = std::make_shared<DeferredGroup>(*group);
         for (auto *children : {&clipped->children, &clipped->roundedChildren}) {
@@ -269,16 +270,12 @@ ContentList FrameBuilder::clipEntriesToRoundedBounds(
     }
     // `own` maps the background's own clip, centered in target points. `keepsOwnShape`: the background
     // keeps its own rounded shape and takes the mapped clip as well.
-    const auto clipped = [&](
-                             const RoundedClip &entryClip,
-                             const std::function<RoundedClip(const RoundedClip &)> &own,
-                             bool keepsOwnShape = false
-                         ) {
+    const auto clipped = [&](ContentList contents, const RoundedClip &entryClip, const auto &own, bool keepsOwnShape = false) {
         ContentList entries;
         entries.reserve(contents.size());
         for (size_t index = 0; index < contents.size(); ++index) {
             if (!ownClips[index]) {
-                entries.push_back(entryWithRoundedClip(contents[index], entryClip));
+                entries.push_back(entryWithRoundedClip(std::move(contents[index]), entryClip));
                 continue;
             }
             auto entry = std::make_shared<RenderContent>(*contents[index]);
@@ -371,22 +368,22 @@ ContentList FrameBuilder::clipEntriesToRoundedBounds(
             ContentList entries;
             entries.reserve(contents.size());
             for (size_t index = 0; index < contents.size(); ++index) {
-                const auto &entry = contents[index];
+                auto &entry = contents[index];
                 if (ownClips[index] || !entry ||
                     (!entry->projectedCorners && rectStrictlyInsideRoundedClip(*clip, entry->frame, renderScale))) {
-                    entries.push_back(entry);
+                    entries.push_back(std::move(entry));
                 } else {
-                    entries.push_back(entryWithRoundedClip(entry, *clip));
+                    entries.push_back(entryWithRoundedClip(std::move(entry), *clip));
                 }
             }
             return entries;
         }
         if (!corners || ownShapes) {
-            return clipped(*clip, [](const auto &own) {
+            return clipped(std::move(contents), *clip, [](const auto &own) {
                 return own;
             });
         }
-        return clipped(childClip(*clip), childClip);
+        return clipped(std::move(contents), childClip(*clip), childClip);
     }
     auto group = std::make_shared<DeferredGroup>();
     group->layer = layer;
@@ -395,20 +392,20 @@ ContentList FrameBuilder::clipEntriesToRoundedBounds(
     group->cornerMask = cornerInput;
     group->maskedCorners = maskedCorners;
     if (masksAfterContents && programmableBlending) {
-        group->children = clipped(childClip(*clip), childClip, layer->hasExplicitCornerRadii());
+        group->children = clipped(contents, childClip(*clip), childClip, layer->hasExplicitCornerRadii());
     } else if (masksAfterContents) {
         // The restore covers the edges within a corner's quad: the background's own clip leaves them to it, or an
         // edge between pixels would be softened twice there, and once where `directRoundedClip` draws it.
-        group->children = clipped(childClip(*clip), [&](const auto &own) {
+        group->children = clipped(contents, childClip(*clip), [&](const auto &own) {
             return withMaskRegions(own, regions);
         });
     } else {
         group->cornerRegions = regions;
-        group->children = clipped(withMaskRegions(*clip, regions), [&](const auto &own) {
+        group->children = clipped(contents, withMaskRegions(*clip, regions), [&](const auto &own) {
             return withMaskRegions(own, regions);
         });
     }
-    group->roundedChildren = clipped(*clip, [](const auto &own) {
+    group->roundedChildren = clipped(std::move(contents), *clip, [](const auto &own) {
         return own;
     });
     group->context = context;
