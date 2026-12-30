@@ -1308,6 +1308,91 @@ void testLayerMaskDrawnAsAStripHasNoLines() {
     }
 }
 
+/// A photo with something else in each pixel, or that changes little from one to the next, and which vouches or not for
+/// being opaque.
+class TestPhoto final : public ImageSource {
+public:
+    TestPhoto(size_t side, bool smooth, bool opaque) : side_(side), smooth_(smooth), opaque_(opaque) {}
+    Size pixelSize() const override { return {double(side_), double(side_)}; }
+    bool isOpaque() const override { return opaque_; }
+    bool rasterize(size_t width, size_t height, Size, std::vector<uint8_t> &pixels) const override {
+        pixels.resize(width * height * 4);
+        uint32_t state = 7;
+        for (size_t index = 0; index < pixels.size(); ++index) {
+            state = state * 1664525 + 1013904223;
+            const double x = double(index / 4 % width) / width, y = double(index / 4 / width) / height;
+            const double wave = std::sin(9 * x + index % 4) * std::cos(7 * y - index % 4);
+            pixels[index] = index % 4 == 3 ? 255 : smooth_ ? uint8_t(127.5 + 127 * wave) : uint8_t(state >> 24);
+        }
+        return true;
+    }
+
+private:
+    size_t side_;
+    bool smooth_;
+    bool opaque_;
+};
+
+// The filter of a photo that is all that its layer shows reads it from its own texture, and no group is drawn: the same
+// picture as with one, whether the photo is enlarged or made smaller, whole or cut by the window, with its edges on the
+// pixels' or not.
+void testAFilterReadsThePhotoThatFillsItsLayer() {
+    enum { Blur, Still, Bend };
+    for (const int kind : {Blur, Still, Bend}) {
+        for (const size_t side : {90u, 700u}) {
+            for (const Rect place : {Rect(0, 0, 256, 256), Rect(-31, -57, 400, 400), Rect(20.5, 12.25, 300, 200), Rect(40, 30, 180, 200)}) {
+                std::vector<uint8_t> pictures[2];
+                uint64_t groups[2]{};
+                for (const bool opaque : {false, true}) {
+                    Fixture fixture(256, 256);
+                    fixture.root->setBackgroundColor({0.2f, 0.4f, 0.1f, 1});
+                    auto stage = std::make_shared<Layer>();
+                    stage->setFrame(place);
+                    stage->setClipToBounds(kind != Bend);
+                    const Rect all(0, 0, place.size.width, place.size.height);
+                    stage->addSublayer(Fixture::layer(all, Color{1, 0, 1, 1}));
+                    auto photo = std::make_shared<Layer>();
+                    photo->setFrame(all);
+                    photo->setContent(std::make_shared<ImageContent>(std::make_shared<TestPhoto>(side, kind == Bend, opaque)));
+                    stage->addSublayer(photo);
+                    auto mask = std::make_shared<GradientLayer>();
+                    mask->setFrame(all);
+                    mask->setColors(kind == Bend ? std::vector<Color>{{0.9f, 0.1f, 1, 1}, {0.1f, 0.8f, 1, 1}}
+                                                 : std::vector<Color>{{0, 0, 0, 0}, {0, 0, 0, 1}});
+                    mask->setCompositesInParent(false);
+                    stage->addSublayer(mask);
+                    if (kind == Bend) {
+                        auto bend = std::make_shared<DisplacementMapFilter>();
+                        bend->setMap(mask);
+                        bend->setAmount(13);
+                        bend->setOffset({0.5, 0.5});
+                        stage->setFilters({bend});
+                    } else {
+                        auto blur = std::make_shared<VariableBlurFilter>();
+                        blur->setRadius(kind == Blur ? 9 : 0);
+                        blur->setMask(mask);
+                        blur->setNormalizesEdges(true);
+                        stage->setFilters({blur});
+                    }
+                    fixture.root->addSublayer(stage);
+                    pictures[opaque] = fixture.render().bytes;
+                    groups[opaque] = fixture.renderer.frameMetrics().offscreenGroups;
+                }
+                // A blur of nothing hands its input on, and a displacement of a photo with more pixels than its group, or
+                // with an edge inside one, needs the group.
+                const bool skips = kind == Blur || (kind == Bend && side == 90 && place.origin.x == std::floor(place.origin.x));
+                CHECK_EQUAL(groups[true] + (skips ? 1 : 0), groups[false]);
+                int worst = 0;
+                for (size_t index = 0; index < pictures[0].size(); ++index) {
+                    worst = std::max(worst, std::abs(int(pictures[0][index]) - int(pictures[1][index])));
+                }
+                // The group rounds the photo to 8 bits once more.
+                CHECK(worst <= (skips ? 3 : 0));
+            }
+        }
+    }
+}
+
 void testFilterSourcesAreCutToWhatShows() {
     constexpr double extent = 2400;
     const auto stripes = [](Layer &layer) {
@@ -2587,6 +2672,7 @@ int main() {
         {"PicturesDoNotDependOnPooledTextures", testPicturesDoNotDependOnPooledTextures},
         {"MaskDrawnAsAStrip", testMaskDrawnAsAStrip},
         {"LayerMaskDrawnAsAStripHasNoLines", testLayerMaskDrawnAsAStripHasNoLines},
+        {"AFilterReadsThePhotoThatFillsItsLayer", testAFilterReadsThePhotoThatFillsItsLayer},
         {"FilterSourcesAreCutToWhatShows", testFilterSourcesAreCutToWhatShows},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
         {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},

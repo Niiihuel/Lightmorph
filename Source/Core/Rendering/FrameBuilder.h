@@ -185,6 +185,9 @@ public:
     /// is missing or a pass is not executable.
     virtual SurfaceRef drawVariableBlur(const VariableBlurDraw &draw) = 0;
 
+    /// Whether a displacement map's draw ends its input where it says (`DisplacementMapDraw::inputEnds`).
+    // shortcut: only Vulkan does, the others draw the group; add it to their shaders where they can be tested.
+    virtual bool displacesPictures() const { return false; }
     /// Executes a pointwise filter's draw (`PointwiseFilterDraw`) into a new pooled surface of the context's
     /// drawable size. Null when a resource is missing.
     virtual SurfaceRef drawPointwiseFilter(const PointwiseFilterDraw &draw) = 0;

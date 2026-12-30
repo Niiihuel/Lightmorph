@@ -978,7 +978,9 @@ std::shared_ptr<RenderContent> FrameBuilder::ownContentForLayer(size_t node, con
         const Rect &slotRect = source.slotRect;
         const Size &contentSize = source.slotContentSize;
         encoding = source.encoding;
-        if (!source.window && source.encoding.kind == RenderContentKind::Color && source.rendersOpaque) {
+        // A texture of its own holds a window of the content, which most often is all of it.
+        const bool holdsAll = !source.window || *source.window == contentRasterExtent(contentSize);
+        if (holdsAll && source.encoding.kind == RenderContentKind::Color && source.rendersOpaque) {
             opaqueSurface = surface->id();
         }
         atlasRect = {slotRect.origin.x / textureWidth, slotRect.origin.y / textureHeight,

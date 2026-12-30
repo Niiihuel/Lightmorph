@@ -1292,6 +1292,7 @@ public:
     }
 
     bool blursFromInput() const override { return true; }
+    bool displacesPictures() const override { return true; }
 
     SurfaceRef drawVariableBlur(const VariableBlurDraw &draw) override {
         BlurContext context = renderer_.blurContext();

@@ -50,6 +50,8 @@ struct VibrantColorMatrixDraw {
 struct DisplacementMapDraw {
     std::array<float, 2> amount{};
     bool hasMap = false;
+    /// Past the input's frame there is nothing, with the edge between two pixels that a group would give it.
+    bool inputEnds = false;
 };
 
 /// `LuminanceCurveMapFilter`'s pass: the Horner cubic coefficients of `values` and the binary16-rounded

@@ -12,7 +12,9 @@
 #include "Rendering/SDFField.h"
 #include "Rendering/SceneCommit.h"
 #include "Rendering/SourceSurface.h"
+#include "Rendering/VariableBlurRender.h"
 #include "Scene/BlurFilter.h"
+#include "Scene/DisplacementMapFilter.h"
 #include "Scene/LuminanceCurveMapFilter.h"
 #include "Scene/PortalLayer.h"
 #include "Scene/SDFLayer.h"
@@ -65,6 +67,72 @@ std::shared_ptr<RenderContent> chainContentForLayer(
     content->encoding = encoding;
     content->state = stateForEncoding(encoding);
     return content;
+}
+
+/// The opaque picture that is all that a group would hold, for the first filter of its chain to read from the picture's own
+/// texture, with no group: a variable blur reads at the pixels' centers, where the group holds what the picture gives, and
+/// a displacement between them. Null where the filter needs the group, and where it may hand its input on, which outlives
+/// the frame.
+static std::shared_ptr<RenderContent> pictureInPlaceOfGroup(
+    const ContentList &children, const FilterChain &chain, const RenderContext &context, const FilterChainBackend &backend
+) {
+    const auto *filter = chain.nodes.empty() ? nullptr : chain.nodes.front().filter.get();
+    const auto *blur = dynamic_cast<const VariableBlurFilter *>(filter);
+    const bool displaces = dynamic_cast<const DisplacementMapFilter *>(filter) && backend.displacesPictures();
+    if (!(blur && variableBlurReach(*blur, 0) > 0) && !displaces) {
+        return nullptr;
+    }
+    // What lies under an opaque cover does not show; a filter's mask is in the list but is not drawn.
+    const auto last = std::find_if(children.rbegin(), children.rend(), [](const auto &child) { return child->compositesInParent; });
+    if (last == children.rend()) {
+        return nullptr;
+    }
+    const RenderContent &entry = **last;
+    const Rect &frame = entry.frame;
+    if (entry.state != RenderState::Ready || !entry.samplesOpaqueSurface() || entry.encoding.kind != RenderContentKind::Color ||
+        entry.opacity != 1 || entry.tint != std::array<float, 3>{1, 1, 1} ||
+        entry.compositingMode != CompositingMode::SourceOver || entry.projectedCorners || !entry.roundedClips.empty() ||
+        hasEdgeCoverage(entry.edgeCoverage) || entry.solidColor || entry.sdfElement || entry.sdfEffect ||
+        entry.sdfEffectDraw || entry.colorMatrix || entry.colorMatrixDraw || entry.destinationColorMatrix ||
+        entry.shadowDraw || entry.gradientDraw || entry.maskDraw || entry.deferredGroup ||
+        entry.minificationFilter != ContentFilter::Linear || entry.magnificationFilter != ContentFilter::Linear ||
+        !(frame.size.width > 0) || !(frame.size.height > 0)) {
+        return nullptr;
+    }
+    const Size &target = context.targetSize;
+    constexpr double hair = 1.0 / 1024;
+    const double scale = context.renderScale;
+    const Rect whole = entry.atlasRect;
+    const auto picture = std::make_shared<RenderContent>(entry);
+    picture->pooled = false;
+    if (displaces) {
+        const auto onGrid = [&](double edge) { return std::abs(edge * scale - std::round(edge * scale)) < hair; };
+        const auto &texture = entry.surface->description();
+        // Between its pixels a group holds what lies between those of the picture, unless it has fewer.
+        if (!onGrid(minX(frame)) || !onGrid(minY(frame)) || !onGrid(maxX(frame)) || !onGrid(maxY(frame)) ||
+            whole.size.width * texture.allocatedWidth > frame.size.width * scale + hair ||
+            whole.size.height * texture.allocatedHeight > frame.size.height * scale + hair ||
+            std::any_of(std::next(last), children.rend(), [&](const auto &under) {
+                const Rect &hidden = under->frame;
+                return under->compositesInParent && (under->deferredGroup || minX(hidden) < minX(frame) - hair ||
+                    minY(hidden) < minY(frame) - hair || maxX(hidden) > maxX(frame) + hair || maxY(hidden) > maxY(frame) + hair);
+            })) {
+            return nullptr;
+        }
+        picture->endsAtFrame = true;
+        return picture;
+    }
+    // A blur that normalizes its edges fills the pixels that those of the picture only touch.
+    const double tolerance = (blur->normalizesEdges() ? 1 - hair : hair) / scale;
+    if (minX(frame) > tolerance || minY(frame) > tolerance || maxX(frame) < target.width - tolerance ||
+        maxY(frame) < target.height - tolerance) {
+        return nullptr;
+    }
+    const double perPointX = whole.size.width / frame.size.width, perPointY = whole.size.height / frame.size.height;
+    picture->atlasRect = {whole.origin.x - frame.origin.x * perPointX, whole.origin.y - frame.origin.y * perPointY,
+        target.width * perPointX, target.height * perPointY};
+    picture->frame = {0, 0, target.width, target.height};
+    return picture;
 }
 
 std::optional<ProjectionBounds> intrinsicContentBounds(const Layer &layer, double renderScale) {
@@ -753,8 +821,14 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
             // full-sized allocation and an empty render pass.
             result = chainContentForLayer(layer, transparent, colorEncoding(), *childContext, false);
             result->atlasRect = result->sampleRect = {0, 0, 1, 1};
+        } else if (execution = backend.rasterExecution(*childContext); auto picture =
+                pictureInPlaceOfGroup(childContents, layerFilterChain(node), *childContext, *execution)) {
+            result = std::move(picture);
+            if (context.frameMetrics) {
+                context.frameMetrics->offscreenGroups -= 1;
+                context.frameMetrics->offscreenPixels -= (uint64_t)raster.pixelWidth * (uint64_t)raster.pixelHeight;
+            }
         } else {
-            execution = backend.rasterExecution(*childContext);
             const SurfaceRef surface = execution->acquireRasterSurface();
             if (!surface) {
                 if (isSharedProducer && node < sharedOffscreenResults_.size()) {

@@ -249,6 +249,7 @@ std::optional<FilterOutput> drawPointwiseFilter(
             // The map's vectors are in the layer's space; under an axis-aligned scale
             // a displacement spans the scale times as many pixels along each axis.
             DisplacementMapDraw values;
+            values.inputEnds = input->endsAtFrame;
             values.amount = {
                 (float)(displacement.amount() * context.renderScale * context.mapping.scaleX),
                 (float)(displacement.amount() * context.renderScale * context.mapping.scaleY),

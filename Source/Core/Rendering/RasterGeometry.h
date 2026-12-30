@@ -6,6 +6,7 @@
 #pragma once
 
 #include "Scene/Layer.h"
+#include <algorithm>
 #include <cmath>
 
 namespace lightmorph::rendering {
@@ -39,7 +40,8 @@ struct RasterRect {
 
 /// Round target-space edges outward to the pixel grid. The caller supplies standardized edges
 /// and the backend's dimension limit. Preserve the arithmetic order: rounding the extent alone
-/// or adding an epsilon changes subpixel alignment and can drop an edge pixel.
+/// changes subpixel alignment and can drop an edge pixel. An edge that arithmetic leaves a hair off a pixel's is that
+/// one (`framePixels`): a group that scrolls would take a pixel more, and with it a larger texture.
 inline RasterRect rasterRectForEdges(
     double minX,
     double minY,
@@ -49,14 +51,15 @@ inline RasterRect rasterRectForEdges(
     double maxDimension
 ) {
     RasterRect result;
-    result.pixelMinX = std::floor(minX * renderScale);
-    result.pixelMinY = std::floor(minY * renderScale);
-    result.pixelWidth = std::ceil(maxX * renderScale) - result.pixelMinX;
-    result.pixelHeight = std::ceil(maxY * renderScale) - result.pixelMinY;
+    constexpr double hair = 1e-6;
+    result.pixelMinX = std::floor(minX * renderScale + hair);
+    result.pixelMinY = std::floor(minY * renderScale + hair);
+    result.pixelWidth = std::ceil(maxX * renderScale - hair) - result.pixelMinX;
+    result.pixelHeight = std::ceil(maxY * renderScale - hair) - result.pixelMinY;
     result.valid = result.pixelWidth >= 1 && result.pixelHeight >= 1 &&
         result.pixelWidth <= maxDimension && result.pixelHeight <= maxDimension;
-    result.phaseX = minX * renderScale - result.pixelMinX;
-    result.phaseY = minY * renderScale - result.pixelMinY;
+    result.phaseX = std::max(0.0, minX * renderScale - result.pixelMinX);
+    result.phaseY = std::max(0.0, minY * renderScale - result.pixelMinY);
     return result;
 }
 

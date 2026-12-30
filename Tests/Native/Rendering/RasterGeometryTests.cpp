@@ -19,7 +19,7 @@ bool same(double a, double b) {
 }
 
 // Raster pixel alignment: floor the near edges and ceil the far edges in that arithmetic order,
-// including null, infinite, flipped, and adjacent-representable boxes at integer boundaries.
+// including null, infinite and flipped boxes.
 void matchesPreviousPixelAlignment() {
     const double infinity = std::numeric_limits<double>::infinity();
     const double largest = std::numeric_limits<double>::max();
@@ -37,9 +37,6 @@ void matchesPreviousPixelAlignment() {
         {-1.25, -2.5, 9.25, 18.25},
         {8, 16, 16, 32},
         {0, 0, 16384, 16384},
-        {0, 0, std::nextafter(16384.0, infinity), 1},
-        {std::nextafter(1.0, -infinity), 0, std::nextafter(1.0, -infinity) + 1, 1},
-        {std::nextafter(1.0, infinity), 0, std::nextafter(1.0, infinity) + 1, 1},
         {1e15, -1e15, 1e15 + 16, -1e15 + 32},
         {nan, 0, nan, 1},
     };
@@ -58,6 +55,24 @@ void matchesPreviousPixelAlignment() {
             CHECK(same(actual.pixelHeight, h));
         }
     }
+}
+
+/// An edge that arithmetic leaves a hair off a pixel's, to either side, takes that pixel's and no more; one that is off by
+/// what shows still rounds outward.
+void aHairIsNoPixel() {
+    const double infinity = std::numeric_limits<double>::infinity();
+    for (const double hair : {std::nextafter(1.0, -infinity) - 1, std::nextafter(1.0, infinity) - 1, 2.3e-13, -2.3e-13}) {
+        const RasterRect raster = rasterRectForEdges(1 + hair, 2 + hair, 3841 + hair, 2162 + hair, 1, 16384);
+        CHECK_EQUAL(raster.pixelMinX, 1);
+        CHECK_EQUAL(raster.pixelMinY, 2);
+        CHECK_EQUAL(raster.pixelWidth, 3840);
+        CHECK_EQUAL(raster.pixelHeight, 2160);
+        CHECK(raster.phaseX >= 0 && raster.phaseX < 1e-6 && raster.phaseY >= 0 && raster.phaseY < 1e-6);
+    }
+    CHECK(rasterRectForEdges(0, 0, std::nextafter(16384.0, infinity), 1, 1, 16384).valid);
+    const RasterRect outward = rasterRectForEdges(0.999, 0, 2.001, 1, 1, 16384);
+    CHECK_EQUAL(outward.pixelMinX, 0);
+    CHECK_EQUAL(outward.pixelWidth, 3);
 }
 
 /// A raster's phase is where its unrounded near edge lies in its first pixel. Rasters moved by
@@ -91,5 +106,6 @@ int main() {
     return lightmorphtest::runTests({
         {"matchesPreviousPixelAlignment", matchesPreviousPixelAlignment},
         {"phaseSurvivesWholePixelMoves", phaseSurvivesWholePixelMoves},
+        {"aHairIsNoPixel", aHairIsNoPixel},
     });
 }

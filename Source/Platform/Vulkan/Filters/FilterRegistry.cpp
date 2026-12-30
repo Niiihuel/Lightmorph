@@ -66,7 +66,7 @@ struct DisplacementParameters {
     std::array<float, 2> mapFrameMax{};
     std::array<float, 2> amount{};
     int32_t hasMap = 0;
-    int32_t padding = 0;
+    int32_t inputEnds = 0;
 };
 static_assert(sizeof(DisplacementParameters) == 112, "std430 layout of DisplacementParameters");
 
@@ -264,6 +264,7 @@ rendering::SurfaceRef drawPointwiseFilter(const rendering::PointwiseFilterDraw &
                 parameters.input = inputRegion;
                 parameters.amount = values.amount;
                 parameters.hasMap = values.hasMap ? 1 : 0;
+                parameters.inputEnds = values.inputEnds ? 1 : 0;
                 parameters.mapAtlasRect = secondaryRegion.atlasRect;
                 parameters.mapSampleRect = secondaryRegion.sampleRect;
                 parameters.mapFrameMin = secondaryRegion.frameMin;

@@ -53,6 +53,8 @@ struct RenderContent : RenderContentGeometry {
     /// is still this surface (a copy that replaces the surface, such as a filter's output, loses it)
     /// and the entry samples color. Solid fills state their alpha in `solidColor` instead.
     SurfaceID opaqueSurface;
+    /// A picture that a displacement reads in place of its group: past its frame there is nothing, and not its last pixels.
+    bool endsAtFrame = false;
     /// Whether `opaqueSurface` vouches for `surface`.
     bool samplesOpaqueSurface() const { return surface && opaqueSurface.isValid() && opaqueSurface == surface->id(); }
     /// The surface is a transient pool texture produced for this frame; the pass that consumes it

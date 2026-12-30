@@ -220,7 +220,7 @@ layout(std430, set = 0, binding = 2) readonly buffer DisplacementBuffer {
     vec2 mapFrameMax;
     vec2 amount;
     int hasMap;
-    int padding;
+    int inputEnds;
 } displacement;
 
 bool finiteValue(float value) {
@@ -249,7 +249,14 @@ void main() {
     vec2 samplePosition = p + displacement.amount * clamp(vector.rg, vec2(-1.0), vec2(1.0));
     vec2 size = vec2(textureSize(inputTexture, 0));
     vec2 uv = inputUV(displacement.inputRegion, inputLocal(displacement.inputRegion, samplePosition), size);
-    outColor = textureLod(inputTexture, uv, 0.0) * saturate(vector.b);
+    float coverage = saturate(vector.b);
+    if (displacement.inputEnds != 0) {
+        // As between the last pixel of a group and the transparent one after it.
+        vec2 inside = min(samplePosition - displacement.inputRegion.frameMin, displacement.inputRegion.frameMax - samplePosition);
+        vec2 edge = clamp(inside + 0.5, 0.0, 1.0);
+        coverage *= edge.x * edge.y;
+    }
+    outColor = textureLod(inputTexture, uv, 0.0) * coverage;
 }
 
 #elif LIGHTMORPH_FILTER_KIND == 5
