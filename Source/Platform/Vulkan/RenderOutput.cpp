@@ -15,6 +15,7 @@
 
 #if defined(__ANDROID__)
 #include <android/native_window.h>
+#include <malloc.h>
 #include <vulkan/vulkan_android.h>
 #endif
 
@@ -499,7 +500,20 @@ bool WindowOutput::recreateSwapchain() {
 
     dropAcquiredImage();
     VkSwapchainKHR newSwapchain = VK_NULL_HANDLE;
+    #if defined(__ANDROID__)
+    // shortcut: it leaves off what an application had turned on for itself, which cannot be asked, and does nothing
+    // before Android 12. Draw through an image of the engine's own if an older one is seen to end there.
+    const bool zeroesHeap = device_.capabilities().leavesWindowImagesUnset;
+    if (zeroesHeap) {
+        mallopt(M_BIONIC_ZERO_INIT, 1);
+    }
+    #endif
     const VkResult created = device_.noting(vkCreateSwapchainKHR(device_.device(), &createInfo, nullptr, &newSwapchain));
+    #if defined(__ANDROID__)
+    if (zeroesHeap) {
+        mallopt(M_BIONIC_ZERO_INIT, 0);
+    }
+    #endif
     // The old one is retired even when the new one cannot be made.
     retireSwapchain();
     if (created != VK_SUCCESS) {

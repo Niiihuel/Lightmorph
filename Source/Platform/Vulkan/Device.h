@@ -69,6 +69,9 @@ struct DeviceCapabilities {
     /// The driver swaps the channels of what a buffer brings to a BGRA image in a temporary as large as the whole
     /// image, however small the copy: 12 ms of the CPU for 4096 x 4096 on the Adreno 830, and nothing for RGBA.
     bool copiesBGRAThroughTemporary = false;
+    /// The driver leaves a field of a window's images as the heap gave it, and follows it as a pointer when a
+    /// descriptor set that reads one is bound: one start in four ended there (Mali-G52, r44p1, Android 14).
+    bool leavesWindowImagesUnset = false;
     /// Images can be made over the DMA buffers of other devices and programs, such as a video decoder's.
     bool importsDMABuffers = false;
     /// Images can be made over Android's hardware buffers.

@@ -562,12 +562,15 @@ bool Device::initialize(const Options &options) {
 
     // What the driver offers is above. What it is trusted with is here.
     constexpr uint32_t kQualcomm = 0x5143;
+    constexpr uint32_t kArm = 0x13B5;
     capabilities_.copiesBGRAThroughTemporary = properties.vendorID == kQualcomm;
     if (properties.vendorID == kQualcomm && capabilities_.ownReads == OwnReads::ordered) {
         // Its draws read what was there before the pass drew (Adreno 830): masked corners showed what they cover.
         capabilities_.ownReads = OwnReads::barriers;
     }
     capabilities_.ownReadsNeedSecondSubpass = properties.vendorID == kQualcomm;
+    // Any version of the driver may do it, and what avoids it costs nothing.
+    capabilities_.leavesWindowImagesUnset = properties.vendorID == kArm;
     if (const char *value = std::getenv("LIGHTMORPH_OWN_READS")) {
         const std::string_view name(value);
         if (name == "none") {
