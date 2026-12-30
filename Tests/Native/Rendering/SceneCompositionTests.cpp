@@ -941,9 +941,9 @@ static void rectilinearRouting() {
         [](auto &nodes) { nodes[3].minifiesTrilinearly = true; },
         "trilinear minification keeps the container projected"
     );
-    projects(
-        [](auto &nodes) { nodes[2].antialiasesEdges = true; },
-        "antialiased edges keep the container projected"
+    require(
+        build([](auto &nodes) { nodes[2].antialiasesEdges = true; }).nodes[1].mapped,
+        "antialiased edges draw under the mapping"
     );
     std::vector<SceneNode> bound = {child(noNode, false), child(0, false), child(1), child(0)};
     bound[1].transformClass = TransformClass::Rectilinear;

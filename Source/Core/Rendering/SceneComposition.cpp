@@ -252,7 +252,7 @@ SceneComposition buildSceneComposition(
         const bool capturesDestination = !backdrop || (!projectsItself && !capturesInside);
         const bool draws = capturesDestination && filtersCarry &&
                            !(output.route == RenderRoute::Field && output.containsBackdrop) && !bindingBlocked[i] &&
-                           !projectsItself && !input.minifiesTrilinearly && !input.antialiasesEdges && !input.meshed;
+                           !projectsItself && !input.minifiesTrilinearly && !input.meshed;
         bool scaled = draws;
         for (NodeID child : output.children) {
             scaled = scaled && (!composition.nodes[child].live || drawsUnderScale[child]);
