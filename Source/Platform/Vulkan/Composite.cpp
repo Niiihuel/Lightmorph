@@ -4,6 +4,7 @@
 //
 
 #include "Vulkan/Composite.h"
+#include "Vulkan/Filters/VariableBlur.h"
 #include "Diagnostics/Diagnostics.h"
 #include "Rendering/GradientDraw.h"
 #include "Rendering/HalfPrecision.h"
@@ -89,28 +90,6 @@ uint64_t pipelineKey(
             (solid ? 1ull : 0ull)) |
            mipBit);
     return (static_cast<uint64_t>(passMode) << 48) | (static_cast<uint64_t>(format) << 10) | kind;
-}
-
-void fillColorBlendState(
-    VkPipelineColorBlendStateCreateInfo &colorBlend,
-    VkPipelineColorBlendAttachmentState (&attachments)[2],
-    const VkPipelineColorBlendAttachmentState &primary,
-    RenderPassMode passMode,
-    OwnReads ownReads
-) {
-    attachments[0] = primary;
-    attachments[1] = {};
-    attachments[1].blendEnable = VK_FALSE;
-    attachments[1].colorWriteMask = 0;
-    colorBlend = {};
-    colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    if (passMode != RenderPassMode::standard && ownReads == OwnReads::ordered) {
-        #if defined( VK_EXT_rasterization_order_attachment_access )
-        colorBlend.flags = VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
-        #endif
-    }
-    colorBlend.attachmentCount = passMode == RenderPassMode::cornerMaskAttachment ? 2u : 1u;
-    colorBlend.pAttachments = attachments;
 }
 
 std::array<float, 4> floats(double a, double b, double c, double d) {
@@ -1212,6 +1191,28 @@ VkImageView CompositePipelines::transparentView() {
     return transparent_ ? transparent_->view() : VK_NULL_HANDLE;
 }
 
+void fillColorBlendState(
+    VkPipelineColorBlendStateCreateInfo &colorBlend,
+    VkPipelineColorBlendAttachmentState (&attachments)[2],
+    const VkPipelineColorBlendAttachmentState &primary,
+    RenderPassMode passMode,
+    OwnReads ownReads
+) {
+    attachments[0] = primary;
+    attachments[1] = {};
+    attachments[1].blendEnable = VK_FALSE;
+    attachments[1].colorWriteMask = 0;
+    colorBlend = {};
+    colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    if (passMode != RenderPassMode::standard && ownReads == OwnReads::ordered) {
+        #if defined( VK_EXT_rasterization_order_attachment_access )
+        colorBlend.flags = VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
+        #endif
+    }
+    colorBlend.attachmentCount = passMode == RenderPassMode::cornerMaskAttachment ? 2u : 1u;
+    colorBlend.pAttachments = attachments;
+}
+
 PreparedCompositeRun prepareCompositeRun(
     const rendering::CompositeRun &run,
     std::span<const rendering::CompositeBatch> batches,
@@ -1233,6 +1234,7 @@ PreparedCompositeRun prepareCompositeRun(
         colorMatrix,
         gradient,
         mask,
+        blur,
         sdfEffect,
     };
 
@@ -1252,6 +1254,9 @@ PreparedCompositeRun prepareCompositeRun(
         uint32_t instanceCount = 0;
         /// The first of the run's quads that the instances are drawn with, one draw each.
         std::optional<uint32_t> firstQuad;
+        std::shared_ptr<const VariableBlurPass> blur;
+        /// The pixels of the target that the blur is drawn in.
+        VkRect2D blurScissor{};
         bool mesh = false;
         BufferAllocation meshVertices;
         BufferAllocation meshIndices;
@@ -1341,6 +1346,11 @@ PreparedCompositeRun prepareCompositeRun(
             batchKind = BatchKind::gradient;
             pipeline = pipelines.gradientPipeline(format, key.compositingMode);
             pipelineLayout = pipelines.gradientPipelineLayout();
+        } else if (key.blurDraw) {
+            const auto &blur = *static_cast<const VariableBlurPass *>(key.blurDraw.get());
+            batchKind = BatchKind::blur;
+            pipeline = blur.pipelines->drawPipeline(format);
+            pipelineLayout = blur.pipelines->drawPipelineLayout();
         } else if (key.maskDraw) {
             batchKind = BatchKind::mask;
             pipeline = pipelines.maskedPipeline(format, key.compositingMode, key.mipmapped);
@@ -1505,6 +1515,38 @@ PreparedCompositeRun prepareCompositeRun(
             if (batchDraw.source == VK_NULL_HANDLE) {
                 ++prepared.unsupportedBatches;
                 continue;
+            }
+        } else if (key.blurDraw) {
+            batchDraw.blur = std::static_pointer_cast<const VariableBlurPass>(key.blurDraw);
+            const rendering::RenderContent &content = *batch.items.front().content;
+            const Rect &shown = content.atlasRect;
+            // The pixels whose centers the entry's frame holds, and where the whole raster begins, clips aside.
+            const auto edge = [&](double point, double offset, double origin) {
+                return std::ceil(rendering::subpixelPosition(static_cast<float>((point + offset) * renderScale - origin)) - 0.5);
+            };
+            const double left = std::max(edge(content.frame.origin.x, translation.x, originX), 0.0);
+            const double top = std::max(edge(content.frame.origin.y, translation.y, originY), 0.0);
+            const double right = std::max(edge(content.frame.origin.x + content.frame.size.width, translation.x, originX), left);
+            const double bottom = std::max(edge(content.frame.origin.y + content.frame.size.height, translation.y, originY), top);
+            batchDraw.blurScissor = {{static_cast<int32_t>(left), static_cast<int32_t>(top)},
+                {static_cast<uint32_t>(right - left), static_cast<uint32_t>(bottom - top)}};
+            const auto start = [&](double point, double offset, double origin, double skipped) {
+                return static_cast<float>(std::round((point - skipped + offset) * renderScale - origin));
+            };
+            batchDraw.source = batchDraw.blur->pipelines->bindings(
+                *batchDraw.blur,
+                {start(content.frame.origin.x, translation.x, originX, shown.origin.x / shown.size.width * content.frame.size.width),
+                 start(content.frame.origin.y, translation.y, originY, shown.origin.y / shown.size.height * content.frame.size.height)},
+                descriptors,
+                uploads
+            );
+            if (batchDraw.source == VK_NULL_HANDLE) {
+                ++prepared.unsupportedBatches;
+                continue;
+            }
+            for (const rendering::SurfaceRef &read : batchDraw.blur->reads()) {
+                prepared.reads.push_back(read);
+                draw->auditReads.push_back(vulkan::image(read)->root());
             }
         } else if (const auto &mask = key.maskDraw) {
             struct LayerMaskParameters {
@@ -1843,16 +1885,19 @@ PreparedCompositeRun prepareCompositeRun(
         const VkBuffer instanceBuf = draw->instances.buffer;
         const VkDeviceSize instanceOff = draw->instances.offset;
         vkCmdBindVertexBuffers(cmd, 0, 1, &instanceBuf, &instanceOff);
-        vkCmdBindDescriptorSets(
-            cmd,
-            VK_PIPELINE_BIND_POINT_GRAPHICS,
-            draw->clipPipelineLayout,
-            0,
-            1,
-            &draw->clips,
-            0,
-            nullptr
-        );
+        const auto bindClips = [&] {
+            vkCmdBindDescriptorSets(
+                cmd,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                draw->clipPipelineLayout,
+                0,
+                1,
+                &draw->clips,
+                0,
+                nullptr
+            );
+        };
+        bindClips();
 
         const auto resolvePipeline = [&](const BatchDraw &batch) -> VkPipeline {
             if (target.passMode == RenderPassMode::standard || !draw->pipelines) {
@@ -1897,6 +1942,8 @@ PreparedCompositeRun prepareCompositeRun(
                         batch.mipmapped,
                         target.passMode
                     );
+                case BatchKind::blur:
+                    return batch.blur->pipelines->drawPipeline(target.format, target.passMode);
                 case BatchKind::sdfEffect:
                     return draw->pipelines->sdfEffectPipeline(
                         target.format,
@@ -1911,6 +1958,29 @@ PreparedCompositeRun prepareCompositeRun(
         for (const BatchDraw &batch : draw->batches) {
             const VkPipeline activePipeline = resolvePipeline(batch);
             if (activePipeline == VK_NULL_HANDLE) {
+                continue;
+            }
+            if (batch.blur) {
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, activePipeline);
+                vkCmdBindDescriptorSets(
+                    cmd,
+                    VK_PIPELINE_BIND_POINT_GRAPHICS,
+                    batch.pipelineLayout,
+                    0,
+                    1,
+                    &batch.source,
+                    0,
+                    nullptr
+                );
+                const auto [x, y, blurWidth, blurHeight] = rendering::intersectedPixelBounds(
+                    {batch.blurScissor.offset.x, batch.blurScissor.offset.y, static_cast<int32_t>(batch.blurScissor.extent.width),
+                     static_cast<int32_t>(batch.blurScissor.extent.height)},
+                    {0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height)}
+                );
+                setScissor(cmd, target, {{x, y}, {static_cast<uint32_t>(blurWidth), static_cast<uint32_t>(blurHeight)}});
+                vkCmdDraw(cmd, 4, 1, 0, 0);
+                setScissor(cmd, target, runScissor);
+                bindClips();
                 continue;
             }
             if (!batch.mesh) {

@@ -1394,6 +1394,74 @@ void testAFilterReadsThePhotoThatFillsItsLayer() {
     }
 }
 
+// A blur over an opaque photo is drawn where it shows, with no surface of its own, and into one when it would be the same
+// again: byte for byte the same picture, clipped or not, under glass, in a group and past the window's edges.
+void testABlurDrawnInPlaceMatchesItsSurface() {
+    enum { Plain, Clipped, Grouped, UnderBackdrop, Filled, Rounded };
+    for (const int kind : {Plain, Clipped, Grouped, UnderBackdrop, Filled, Rounded}) {
+        for (const Rect place : {Rect(0, 0, 256, 256), Rect(-31, -57, 400, 400), Rect(20.5, 12.25, 300, 200), Rect(40, 30, 150, 170)}) {
+            std::vector<uint8_t> pictures[2];
+            for (const bool again : {false, true}) {
+                Fixture fixture(256, 256);
+                fixture.root->setBackgroundColor({0.2f, 0.4f, 0.1f, 1});
+                auto stage = std::make_shared<Layer>();
+                stage->setFrame(place);
+                stage->setClipToBounds(true);
+                const Rect all(0, 0, place.size.width, place.size.height);
+                auto photo = std::make_shared<Layer>();
+                photo->setFrame(all);
+                photo->setContent(std::make_shared<ImageContent>(std::make_shared<TestPhoto>(300, false, true)));
+                stage->addSublayer(photo);
+                auto mask = std::make_shared<GradientLayer>();
+                mask->setFrame(all);
+                mask->setColors({{0, 0, 0, 0}, {0, 0, 0, 1}});
+                mask->setCompositesInParent(false);
+                stage->addSublayer(mask);
+                auto blur = std::make_shared<VariableBlurFilter>();
+                blur->setRadius(9);
+                blur->setMask(mask);
+                blur->setNormalizesEdges(true);
+                if (kind == Filled) {
+                    blur->setFillRadius(20);
+                    blur->setFillNormalOpacity(0.5);
+                    blur->setFillMask(mask);
+                }
+                stage->setFilters({blur});
+                auto holder = Fixture::layer(Rect(0, 0, 256, 256));
+                if (kind == Clipped || kind == Rounded) {
+                    holder->setFrame(Rect(17, 9, 201, 180));
+                    holder->setClipToBounds(true);
+                    holder->setCornerRadius(kind == Rounded ? 30 : 0);
+                }
+                if (kind == Grouped) {
+                    holder->setOpacity(0.6);
+                    holder->addSublayer(Fixture::layer(Rect(5, 5, 90, 90), Color{0, 0, 1, 1}));
+                }
+                holder->addSublayer(stage);
+                holder->addSublayer(Fixture::layer(Rect(60, 70, 40, 30), Color{1, 0.5f, 0, 0.7f}));
+                fixture.root->addSublayer(holder);
+                if (kind == UnderBackdrop) {
+                    auto glass = std::make_shared<BackdropLayer>();
+                    glass->setFrame(Rect(80, 90, 120, 100));
+                    auto soft = std::make_shared<BlurFilter>();
+                    soft->setRadius(6);
+                    glass->setFilters({soft});
+                    fixture.root->addSublayer(glass);
+                }
+                auto veil = Fixture::layer(Rect(0, 0, 256, 256), Color{again ? 0.0f : 1.0f, 0, 1, 0.1f});
+                fixture.root->addSublayer(veil);
+                if (again) {
+                    fixture.render();
+                    veil->setBackgroundColor({1, 0, 1, 0.1f});
+                }
+                pictures[again] = fixture.render().bytes;
+                CHECK_EQUAL(fixture.renderer.frameMetrics().filterNodesInDestination, again || kind == Rounded ? 0u : 1u);
+            }
+            CHECK(pictures[0] == pictures[1]);
+        }
+    }
+}
+
 // A blur that normalizes its edges leaves no pixel of its layer transparent: it hides what lies under it, but not where it
 // fades, keeps its edges or ends inside of what it is over.
 void testANormalizedBlurHidesWhatLiesUnderIt() {
@@ -2713,6 +2781,7 @@ int main() {
         {"MaskDrawnAsAStrip", testMaskDrawnAsAStrip},
         {"LayerMaskDrawnAsAStripHasNoLines", testLayerMaskDrawnAsAStripHasNoLines},
         {"AFilterReadsThePhotoThatFillsItsLayer", testAFilterReadsThePhotoThatFillsItsLayer},
+        {"ABlurDrawnInPlaceMatchesItsSurface", testABlurDrawnInPlaceMatchesItsSurface},
         {"ANormalizedBlurHidesWhatLiesUnderIt", testANormalizedBlurHidesWhatLiesUnderIt},
         {"FilterSourcesAreCutToWhatShows", testFilterSourcesAreCutToWhatShows},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},

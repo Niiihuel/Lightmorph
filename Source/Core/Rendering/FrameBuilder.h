@@ -184,6 +184,9 @@ public:
     /// surface of the context's drawable size; a transparent one for `draw.transparent`. Null when a resource
     /// is missing or a pass is not executable.
     virtual SurfaceRef drawVariableBlur(const VariableBlurDraw &draw) = 0;
+    /// Executes a variable blur's chain alone, for the blur to be drawn in the pass that composites it. Null where the
+    /// backend cannot: the blur is then drawn into a surface.
+    virtual std::optional<FilterOutput> prepareVariableBlur(const VariableBlurDraw &) { return std::nullopt; }
 
     /// Whether a displacement map's draw ends its input where it says (`DisplacementMapDraw::inputEnds`).
     // shortcut: only Vulkan does, the others draw the group; add it to their shaders where they can be tested.
@@ -390,13 +393,15 @@ std::optional<FilterOutput> drawGlassForeground(
 
 /// Executes a layer's variable blur over `inputs` in `backend`: lays out the mip chain in Core
 /// (`variableBlurChain`) and invokes `drawVariableBlur`. Returns the input unchanged when no radius
-/// or fill is drawn, or none on failure (`diagnostics` reports once per condition). Implemented in
+/// or fill is drawn, or none on failure (`diagnostics` reports once per condition). With `inPlace`, an opaque output
+/// is left to the pass that composites it where the backend can (`prepareVariableBlur`). Implemented in
 /// Rendering/VariableBlurRender.cpp.
 std::optional<FilterOutput> drawVariableBlur(
     const VariableBlurFilter &filter,
     const FilterInputs &inputs,
     FilterChainBackend &backend,
-    DiagnosticGate &diagnostics
+    DiagnosticGate &diagnostics,
+    bool inPlace = false
 );
 
 /// A backdrop buffer whose group's merged filters a chain runs: what the chain's Gaussian blur reads from it and
@@ -1531,8 +1536,13 @@ public:
         FilterChainBackend &backend,
         Point chainOrigin = {},
         bool destination = false,
-        BackdropFiltering *backdrop = nullptr
+        BackdropFiltering *backdrop = nullptr,
+        bool blursInPlace = false
     );
+    /// Whether the variable blur that is all the chain of `node` can be drawn where it is composited: its entry is drawn once,
+    /// opaque and on the target's pixels, and nothing else reads it.
+    bool drawsBlurInPlace(size_t node, const RasterRect &raster, double opacity, const RenderContext &context,
+        const ContextMapping &placement) const;
     void prepareSourceSurfaces(const ContentList &contents, const CaptureTarget &capture, double renderScale);
 
     /// The color node `node`'s layer output carries: the layer's opacity, and the fold's color where

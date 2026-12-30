@@ -45,6 +45,8 @@ namespace {
 constexpr uint32_t kSize = 160;
 /// The scenes from this seed on have photos.
 constexpr unsigned firstWithPhotos = 100000;
+/// And from this one on, photos that melt: opaque ones under a blur that is drawn where they show.
+constexpr unsigned firstWithMelting = 2000000;
 
 bool traces = false;
 /// Whether the display turns the window.
@@ -55,6 +57,9 @@ bool severalImages = false;
 bool minified = false;
 /// Whether some layers show a photo, drawn from a raster of about the size it shows at.
 bool photos = false;
+/// Whether half of the layers added are photos that melt, and the frames that drew such a blur in place.
+bool melting = false;
+size_t inPlace = 0;
 /// How far past its window the scene ends: a part of a pixel while the window changes size, or what is left of
 /// dividing the window's pixels by an odd scale.
 double overflow = 0;
@@ -66,6 +71,7 @@ class Photo final : public ImageSource {
 public:
     explicit Photo(Size size) : size_(size) {}
     Size pixelSize() const override { return size_; }
+    bool isOpaque() const override { return melting; }
     bool drawsHalved() const override { return true; }
     bool rasterize(size_t width, size_t height, Size, std::vector<uint8_t> &pixels) const override {
         pixels.resize(width * height * 4);
@@ -188,7 +194,9 @@ public:
 
     void apply(const Step &step) {
         random_.seed(step.seed);
-        if (step.kind == Step::Kind::Add) {
+        if (step.kind == Step::Kind::Add && melting && integer(0, 1)) {
+            addMelting();
+        } else if (step.kind == Step::Kind::Add) {
             add();
         } else if (step.kind == Step::Kind::List) {
             addList();
@@ -346,6 +354,33 @@ private:
         trace(5, *field);
         trace(2, *portal);
         trace(9, *shapes);
+    }
+
+    /// An opaque photo that blurs towards one of its sides, and may end past the window.
+    void addMelting() {
+        auto stage = std::make_shared<Layer>();
+        stage->setFrame(Rect(integer(-80, 80), integer(-80, 80), integer(30, 260), integer(30, 260)));
+        stage->setClipToBounds(true);
+        const Rect all(0, 0, stage->bounds().size.width, stage->bounds().size.height);
+        auto photo = std::make_shared<Layer>();
+        photo->setFrame(all);
+        photo->setContent(std::make_shared<ImageContent>(std::make_shared<Photo>(Size{integer(20, 300) * 1.0, integer(20, 300) * 1.0})));
+        stage->addSublayer(photo);
+        auto map = std::make_shared<GradientLayer>();
+        map->setFrame(all);
+        map->setColors({{0, 0, 0, 0}, {0, 0, 0, 1}});
+        map->setEndPoint({integer(0, 1) * 1.0, 1});
+        map->setNoiseScale(0);
+        map->setCompositesInParent(false);
+        stage->addSublayer(map);
+        auto melt = std::make_shared<VariableBlurFilter>();
+        melt->setRadius(integer(1, 9));
+        melt->setMask(map);
+        melt->setNormalizesEdges(true);
+        stage->setFilters({melt});
+        (rows_ && integer(0, 1) ? rows_ : root)->addSublayer(stage);
+        layers_.insert(layers_.end(), {stage, map});
+        trace(10, *stage);
     }
 
     /// A layer or a backdrop bent or blurred by a map, often larger than the window, that lies in it, before it or
@@ -716,6 +751,7 @@ std::optional<std::string> firstDifference(const std::vector<Step> &steps, size_
         const auto actual = kept.render(time);
         const auto drawn = kept.renderer.frameMetrics().damageDrawnPixels;
         const auto shifted = kept.renderer.frameMetrics().movedPixels;
+        inPlace += melting && kept.renderer.frameMetrics().filterNodesInDestination ? 1 : 0;
         partial += drawn < uint64_t{kSize} * kSize ? 1 : 0;
         moving += shifted ? 1 : 0;
         whole.renderer.setNeedsRedraw();
@@ -794,6 +830,7 @@ int main(int argc, char **argv) {
         seeds.insert(seeds.end(), {704, 1028, 1050, 1122, 1452, 2260, 3738, 5236, 11092, 40108, 40538, 60226, 70228});
         for (unsigned scene = 0; scene < 30; ++scene) {
             seeds.push_back(firstWithPhotos + scene);
+            seeds.push_back(firstWithMelting + scene);
         }
     }
     for (const unsigned seed : seeds) {
@@ -804,6 +841,7 @@ int main(int argc, char **argv) {
         severalImages = seed % 3 == 1 && overflow < 0.25;
         minified = seed % 4 == 2;
         photos = seed >= firstWithPhotos;
+        melting = seed >= firstWithMelting;
         dithered = true;
         const size_t movedBefore = moving;
         auto found = firstDifference(steps, partial, moving);
@@ -828,8 +866,9 @@ int main(int argc, char **argv) {
         }
     }
     failures += static_cast<unsigned>(rendering::sceneVerificationFailures());
-    std::printf("%zu scenes, %zu partial frames, %zu that moved pixels, %zu scenes compared without dither, %u failures\n",
-        seeds.size(), partial, moving, undithered, failures);
+    std::printf("%zu scenes, %zu partial frames, %zu that moved pixels, %zu scenes compared without dither, "
+                "%zu frames with a blur drawn in place, %u failures\n",
+        seeds.size(), partial, moving, undithered, inPlace, failures);
     if (sharedDevicePtr()->validationIssueCount() != issues) {
         std::fprintf(stderr, "Vulkan validation reported a warning or error\n");
         return 1;

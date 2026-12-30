@@ -26,6 +26,55 @@ struct VariableBlurChainSource {
     std::array<float, 2> clampMax{};
 };
 
+struct VariableBlurUniforms {
+    std::array<float, 4> maskAtlasRect{};
+    std::array<float, 4> maskSampleRect{};
+    std::array<float, 2> maskFrameMin{};
+    std::array<float, 2> maskFrameMax{};
+    std::array<float, 4> fillMaskAtlasRect{};
+    std::array<float, 4> fillMaskSampleRect{};
+    std::array<float, 2> fillMaskFrameMin{};
+    std::array<float, 2> fillMaskFrameMax{};
+    std::array<float, 4> inputAtlasRect{};
+    std::array<float, 4> inputSampleRect{};
+    std::array<float, 2> inputFrameMin{};
+    std::array<float, 2> inputFrameMax{};
+    std::array<float, 2> chainOrigin{};
+    std::array<float, 2> chainSize{};
+    std::array<float, 2> chainTextureSize{};
+    /// Where the blur's raster begins in the target.
+    std::array<float, 2> targetOrigin{};
+    float maxBlur = 0;
+    float fillRadius = 0;
+    float darkenOpacity = 0;
+    float lightenOpacity = 0;
+    float normalOpacity = 0;
+    int32_t hasMask = 0;
+    int32_t hasFillMask = 0;
+    int32_t drawsFill = 0;
+    int32_t normalizesEdges = 0;
+    int32_t fade = 0;
+    float tailLevel = 0;
+    int32_t readsInput = 0;
+};
+static_assert(sizeof(VariableBlurUniforms) == 224, "std430 layout of VariableBlurUniforms");
+
+class VariableBlurPipelines;
+
+/// A variable blur whose chain is encoded, to be drawn into any pass that follows (`RenderContent::blurDraw`).
+struct VariableBlurPass {
+    VariableBlurPipelines *pipelines = nullptr;
+    VariableBlurUniforms uniforms;
+    rendering::BackdropChain chain;
+    rendering::SurfaceRef input;
+    rendering::SurfaceRef mask;
+    rendering::SurfaceRef fillMask;
+
+    std::array<rendering::SurfaceRef, 5> reads() const {
+        return {chain.sampled, chain.tail ? chain.sampledTail : chain.sampled, mask, fillMask, input};
+    }
+};
+
 /// Compute mip-chain builders and fragment draw pipeline for variable blur and glass (`Shaders/VariableBlur*`).
 class VariableBlurPipelines {
 public:
@@ -65,6 +114,23 @@ public:
         std::string &failure
     );
 
+    /// Encodes the chain of `draw`, which is not transparent, for the blur to be drawn later. Its surfaces are the caller's to release.
+    std::optional<VariableBlurPass> prepareDraw(
+        BlurContext &context,
+        const rendering::VariableBlurDraw &draw,
+        double renderScale,
+        std::string &failure
+    );
+    /// What a draw of `pass` binds, for its raster to begin at `targetOrigin` in the target; null when memory is exhausted.
+    VkDescriptorSet bindings(
+        const VariableBlurPass &pass,
+        std::array<float, 2> targetOrigin,
+        DescriptorArena &descriptors,
+        UploadArena &uploads
+    );
+    VkPipeline drawPipeline(VkFormat format, RenderPassMode mode = RenderPassMode::standard);
+    VkPipelineLayout drawPipelineLayout() const { return drawPipelineLayout_; }
+
 private:
     enum class Kernel : uint32_t {
         copy = 0,
@@ -74,9 +140,8 @@ private:
 
     bool ensureInitialized();
     VkPipeline kernelPipeline(Kernel kind, VkFormat storageFormat);
-    VkPipeline drawPipeline(VkFormat format);
     VkPipeline makeKernelPipeline(Kernel kind, VkFormat storageFormat);
-    VkPipeline makeDrawPipeline(VkFormat format);
+    VkPipeline makeDrawPipeline(VkFormat format, RenderPassMode mode);
 
     Device &device_;
     FrameEncoder &encoder_;

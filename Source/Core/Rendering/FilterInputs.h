@@ -47,6 +47,8 @@ struct FilterOutput {
     bool hasClearPadding = false;
     /// Every pixel of the logical drawable is opaque.
     bool opaque = false;
+    /// Set when `surface` is not the output but the chain that the output is drawn from (`RenderContent::blurDraw`).
+    std::shared_ptr<const void> blurDraw;
 };
 
 } // namespace lightmorph::rendering

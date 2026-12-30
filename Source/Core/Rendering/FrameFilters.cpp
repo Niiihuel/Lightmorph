@@ -362,6 +362,36 @@ bool FrameBuilder::compositesFilterResultOnly(size_t node) const {
     });
 }
 
+bool FrameBuilder::drawsBlurInPlace(
+    size_t node, const RasterRect &raster, double opacity, const RenderContext &context, const ContextMapping &placement
+) const {
+    const auto &layer = scene_.layers()[node];
+    const auto &nodes = scene_.nodes();
+    const auto &composition = scene_.composition().nodes;
+    const auto &chain = layerFilterChain(node);
+    if (chain.nodes.size() != 1 || chain.nodes.front().colorMatrix ||
+        !dynamic_cast<const VariableBlurFilter *>(chain.nodes.front().filter.get()) || opacity != 1 ||
+        context.tint != std::array<float, 3>{1, 1, 1} || layer->compositingMode() != CompositingMode::SourceOver ||
+        nodes[node].hasMask || nodes[node].hasImageShadow || !compositesFilterResultOnly(node) || !resultIsReadOnlyInPlace(node) ||
+        rastersInLayerSpace(context)) {
+        return false;
+    }
+    // The blur's draw has no rounded corners, and a projection reads its layers' surfaces.
+    for (NodeID above = node; above != noNode; above = scene_.parentNode(above)) {
+        if (nodes[above].clipsRoundedBounds || composition[above].projected || composition[above].meshed) {
+            return false;
+        }
+        if (above != node && composition[above].rastersOffscreen()) {
+            break;
+        }
+    }
+    // The second time that it would be the same, it is drawn into a surface, which the cache keeps.
+    const auto &state = scene_.rasterCacheState(node);
+    return !state.eligible || (drawClip_ && culledIn(node)) ||
+        rasterCache_.missReason(layer, {state.revision, raster, context.renderScale, state.routingSignature,
+            state.readsTargetPixelGrid ? std::optional(placement) : std::nullopt}) != RasterCacheMiss::pending;
+}
+
 std::shared_ptr<RenderContent> FrameBuilder::emitColorMatrix(
     const FilterChainNode &node,
     const std::shared_ptr<Layer> &layer,
@@ -401,7 +431,8 @@ std::shared_ptr<RenderContent> FrameBuilder::renderFilterNodes(
     FilterChainBackend &backend,
     Point chainOrigin,
     bool destination,
-    BackdropFiltering *backdrop
+    BackdropFiltering *backdrop,
+    bool blursInPlace
 ) {
     const RenderContext &rasterContext = backend.context();
     // Surfaces the chain must never release or draw over: its input when it is not the chain's own
@@ -526,7 +557,7 @@ std::shared_ptr<RenderContent> FrameBuilder::renderFilterNodes(
             }
         };
         if (const auto *variableBlur = dynamic_cast<const VariableBlurFilter *>(filter.get())) {
-            runInCore([&] { return drawVariableBlur(*variableBlur, inputs, backend, variableBlurGate_); });
+            runInCore([&] { return drawVariableBlur(*variableBlur, inputs, backend, variableBlurGate_, blursInPlace); });
         } else if (const auto *glass = dynamic_cast<const GlassBackgroundFilter *>(filter.get())) {
             runInCore([&] { return drawGlassBackground(*glass, inputs, backend, glassBackgroundGate_); });
         } else if (const auto *foreground = dynamic_cast<const GlassForegroundFilter *>(filter.get())) {
@@ -582,6 +613,13 @@ std::shared_ptr<RenderContent> FrameBuilder::renderFilterNodes(
             produced->sourceSurfaceSize = inputSurfaceSize;
             if (output->opaque && !backdrop) {
                 produced->opaqueSurface = output->surface->id();
+            }
+            if (output->blurDraw) {
+                produced->blurDraw = output->blurDraw;
+                if (rasterContext.frameMetrics) {
+                    rasterContext.frameMetrics->filterNodesInDestination += 1;
+                }
+                produced->atlasRect = produced->sampleRect = {0, 0, 1, 1};
             }
             if (backdrop && backdrop->reducedOutput && objectOf(backdrop->reducedOutput) == objectOf(output->surface)) {
                 // A reduced output covers `outputRect` at `finalScale` relative to `bufferRect`.
@@ -738,6 +776,7 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
     std::unique_ptr<RasterExecution> execution;
     // The surface the layer's subtree is drawn into.
     SurfaceRef drawn;
+    bool readsPicture = false;
     // The chain value: the layer's own raster, then each filter's output.
     std::shared_ptr<RenderContent> result;
     const bool isSharedConsumer = node < sharedOffscreenSource_.size() && sharedOffscreenSource_[node] != noNode;
@@ -827,6 +866,7 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
         } else if (execution = backend.rasterExecution(*childContext); auto picture =
                 pictureInPlaceOfGroup(childContents, layerFilterChain(node), *childContext, *execution)) {
             result = std::move(picture);
+            readsPicture = true;
             if (context.frameMetrics) {
                 context.frameMetrics->offscreenGroups -= 1;
                 context.frameMetrics->offscreenPixels -= (uint64_t)raster.pixelWidth * (uint64_t)raster.pixelHeight;
@@ -862,7 +902,9 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
         // does not draw into the destination.
         // Combining a mask requires its input as a surface too, so the last node draws into one.
         result = renderFilterNodes(
-            chain, layer, result, *execution, {}, compositesFilterResultOnly(node) && !imageShadow && !masked
+            chain, layer, result, *execution, {}, compositesFilterResultOnly(node) && !imageShadow && !masked, nullptr,
+            readsPicture && !isSharedProducer &&
+                drawsBlurInPlace(node, raster, effectiveOpacity, context, childContext->targetMapping)
         );
         if (!result) {
             if (isSharedProducer && node < sharedOffscreenResults_.size()) {
@@ -874,7 +916,10 @@ ContentList FrameBuilder::renderOffscreenLayer(size_t node, double effectiveOpac
         if (drawn && objectOf(result->surface) != objectOf(drawn)) {
             execution->releaseSurface(drawn);
         }
-        releaseFilterSources(node, result->surface, *execution);
+        // A blur still to be drawn reads its masks then: they stay until the frame ends.
+        if (!result->blurDraw) {
+            releaseFilterSources(node, result->surface, *execution);
+        }
     }
     publishLayerOutput(node, result, *childContext, [&](const OutputCopy &copy) {
         if (!execution) {

@@ -32,7 +32,8 @@ layout(std430, set = 0, binding = 3) readonly buffer VariableBlurUniformBuffer {
     vec2 chainOrigin;
     vec2 chainSize;
     vec2 chainTextureSize;
-    vec2 drawableSize;
+    // Where the blur's raster begins in the target.
+    vec2 targetOrigin;
     float maxBlur;
     float fillRadius;
     float darkenOpacity;
@@ -106,7 +107,7 @@ vec4 sampleBlur(vec2 pixel, float lod) {
 }
 
 void main() {
-    vec2 pixel = gl_FragCoord.xy;
+    vec2 pixel = gl_FragCoord.xy - u.targetOrigin;
     if (any(lessThan(pixel, u.inputFrameMin)) || any(greaterThanEqual(pixel, u.inputFrameMax))) {
         outColor = vec4(0.0);
         return;

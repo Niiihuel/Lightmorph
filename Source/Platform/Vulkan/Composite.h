@@ -246,6 +246,15 @@ struct PreparedCompositeRun {
     uint32_t unsupportedBatches = 0;
 };
 
+/// The blend state of a pipeline that draws in a pass of `passMode`: `primary` for the target, and nothing written to the rest.
+void fillColorBlendState(
+    VkPipelineColorBlendStateCreateInfo &colorBlend,
+    VkPipelineColorBlendAttachmentState (&attachments)[2],
+    const VkPipelineColorBlendAttachmentState &primary,
+    RenderPassMode passMode,
+    OwnReads ownReads
+);
+
 PreparedCompositeRun prepareCompositeRun(
     const rendering::CompositeRun &run,
     std::span<const rendering::CompositeBatch> batches,

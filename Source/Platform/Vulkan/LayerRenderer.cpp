@@ -1294,6 +1294,17 @@ public:
     bool blursFromInput() const override { return true; }
     bool displacesPictures() const override { return true; }
 
+    std::optional<FilterOutput> prepareVariableBlur(const VariableBlurDraw &draw) override {
+        BlurContext context = renderer_.blurContext();
+        std::string failure;
+        auto pass = renderer_.variableBlurs_.prepareDraw(context, draw, layout_.renderScale, failure);
+        if (!pass) {
+            return std::nullopt;
+        }
+        const SurfaceRef chain = pass->chain.texture;
+        return FilterOutput{chain, colorEncoding(), false, false, std::make_shared<const VariableBlurPass>(std::move(*pass))};
+    }
+
     SurfaceRef drawVariableBlur(const VariableBlurDraw &draw) override {
         BlurContext context = renderer_.blurContext();
         std::string failure;

@@ -96,7 +96,8 @@ std::optional<FilterOutput> drawVariableBlur(
     const VariableBlurFilter &filter,
     const FilterInputs &inputs,
     FilterChainBackend &backend,
-    DiagnosticGate &diagnostics
+    DiagnosticGate &diagnostics,
+    bool inPlace
 ) {
     const auto input = inputs.result;
     if (!input || !input->surface || input->encoding.kind != RenderContentKind::Color) {
@@ -176,16 +177,23 @@ std::optional<FilterOutput> drawVariableBlur(
         draw.normalizesEdges = filter.normalizesEdges();
         draw.fade = filter.fade();
     }
-    SurfaceRef output = backend.drawVariableBlur(draw);
-    if (!output) {
-        return std::nullopt;
-    }
-    diagnostics.reset();
     // Normalized, every pixel whose center the input holds has an alpha of one.
     const Rect &frame = input->frame;
     const double half = 0.5 / renderScale;
     const bool opaque = draw.normalizesEdges && !draw.fade && minX(frame) <= half && minY(frame) <= half &&
         maxX(frame) > context.targetSize.width - half && maxY(frame) > context.targetSize.height - half;
+    if (inPlace && opaque) {
+        if (auto prepared = backend.prepareVariableBlur(draw)) {
+            diagnostics.reset();
+            prepared->opaque = true;
+            return prepared;
+        }
+    }
+    SurfaceRef output = backend.drawVariableBlur(draw);
+    if (!output) {
+        return std::nullopt;
+    }
+    diagnostics.reset();
     return FilterOutput{output, colorEncoding(), false, opaque};
 }
 

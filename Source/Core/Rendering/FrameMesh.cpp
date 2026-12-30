@@ -230,7 +230,7 @@ ContentList FrameBuilder::renderMeshedLayer(
     std::shared_ptr<RenderContent> source = contents.front();
     bool producedSource = false;
     const bool plainRaster = contents.size() == 1 && source->surface && !source->solidColor && !source->deferredGroup &&
-                             !source->referencedOutput && !source->gradientDraw && !source->maskDraw && source->roundedClips.empty() &&
+                             !source->referencedOutput && !source->gradientDraw && !source->maskDraw && !source->blurDraw && source->roundedClips.empty() &&
                              !hasEdgeCoverage(source->edgeCoverage) && source->state == RenderState::Ready;
     if (!plainRaster) {
         Rect box = nullRect();

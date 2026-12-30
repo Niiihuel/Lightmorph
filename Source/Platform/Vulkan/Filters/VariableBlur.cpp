@@ -4,6 +4,7 @@
 //
 
 #include "Vulkan/Filters/VariableBlur.h"
+#include "Vulkan/Composite.h"
 #include "Vulkan/PixelFormat.h"
 #include <cfloat>
 #include <cstring>
@@ -66,38 +67,6 @@ struct DownsampleUniforms {
     uint32_t height = 0;
 };
 static_assert(sizeof(DownsampleUniforms) == 16, "std430 layout of DownsampleUniforms");
-
-struct DrawUniforms {
-    std::array<float, 4> maskAtlasRect{};
-    std::array<float, 4> maskSampleRect{};
-    std::array<float, 2> maskFrameMin{};
-    std::array<float, 2> maskFrameMax{};
-    std::array<float, 4> fillMaskAtlasRect{};
-    std::array<float, 4> fillMaskSampleRect{};
-    std::array<float, 2> fillMaskFrameMin{};
-    std::array<float, 2> fillMaskFrameMax{};
-    std::array<float, 4> inputAtlasRect{};
-    std::array<float, 4> inputSampleRect{};
-    std::array<float, 2> inputFrameMin{};
-    std::array<float, 2> inputFrameMax{};
-    std::array<float, 2> chainOrigin{};
-    std::array<float, 2> chainSize{};
-    std::array<float, 2> chainTextureSize{};
-    std::array<float, 2> drawableSize{};
-    float maxBlur = 0;
-    float fillRadius = 0;
-    float darkenOpacity = 0;
-    float lightenOpacity = 0;
-    float normalOpacity = 0;
-    int32_t hasMask = 0;
-    int32_t hasFillMask = 0;
-    int32_t drawsFill = 0;
-    int32_t normalizesEdges = 0;
-    int32_t fade = 0;
-    float tailLevel = 0;
-    int32_t readsInput = 0;
-};
-static_assert(sizeof(DrawUniforms) == 224, "std430 layout of VariableBlurUniforms");
 
 BufferAllocation upload(BlurContext &context, const void *bytes, size_t size) {
     const size_t alignedSize = (size + 15) & ~size_t{15};
@@ -264,17 +233,17 @@ VkPipeline VariableBlurPipelines::makeKernelPipeline(Kernel kind, VkFormat stora
     return created;
 }
 
-VkPipeline VariableBlurPipelines::drawPipeline(VkFormat format) {
+VkPipeline VariableBlurPipelines::drawPipeline(VkFormat format, RenderPassMode mode) {
     if (format == VK_FORMAT_UNDEFINED ||
         !ensureInitialized() ||
         !device_.capabilities().supportsFormat(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false)) {
         return VK_NULL_HANDLE;
     }
-    return draws_.find(static_cast<uint64_t>(format), [&] { return makeDrawPipeline(format); });
+    return draws_.find((static_cast<uint64_t>(mode) << 32) | static_cast<uint64_t>(format), [&] { return makeDrawPipeline(format, mode); });
 }
 
-VkPipeline VariableBlurPipelines::makeDrawPipeline(VkFormat format) {
-    VkRenderPass renderPass = encoder_.compatibleRenderPass(format);
+VkPipeline VariableBlurPipelines::makeDrawPipeline(VkFormat format, RenderPassMode mode) {
+    VkRenderPass renderPass = encoder_.compatibleRenderPass(format, mode);
     if (renderPass == VK_NULL_HANDLE) {
         return VK_NULL_HANDLE;
     }
@@ -312,18 +281,15 @@ VkPipeline VariableBlurPipelines::makeDrawPipeline(VkFormat format) {
     multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
     multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
 
-    VkPipelineColorBlendAttachmentState colorAttachment{};
-    colorAttachment.blendEnable = VK_FALSE;
-    colorAttachment.colorWriteMask =
+    VkPipelineColorBlendAttachmentState primary{};
+    primary.colorWriteMask =
         VK_COLOR_COMPONENT_R_BIT |
         VK_COLOR_COMPONENT_G_BIT |
         VK_COLOR_COMPONENT_B_BIT |
         VK_COLOR_COMPONENT_A_BIT;
-
+    VkPipelineColorBlendAttachmentState blendAttachments[2]{};
     VkPipelineColorBlendStateCreateInfo colorBlend{};
-    colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    colorBlend.attachmentCount = 1;
-    colorBlend.pAttachments = &colorAttachment;
+    fillColorBlendState(colorBlend, blendAttachments, primary, mode, device_.capabilities().ownReads);
 
     const VkDynamicState dynamicStates[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamicState{};
@@ -344,7 +310,7 @@ VkPipeline VariableBlurPipelines::makeDrawPipeline(VkFormat format) {
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = drawPipelineLayout_;
     pipelineInfo.renderPass = renderPass;
-    pipelineInfo.subpass = 0;
+    pipelineInfo.subpass = encoder_.drawingSubpass(mode);
 
     VkPipeline created = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(device_.device(), device_.pipelineCache(), 1, &pipelineInfo, nullptr, &created) != VK_SUCCESS) {
@@ -560,44 +526,20 @@ std::optional<rendering::BackdropChain> VariableBlurPipelines::buildChain(
     return result;
 }
 
-SurfaceRef VariableBlurPipelines::draw(
+std::optional<VariableBlurPass> VariableBlurPipelines::prepareDraw(
     BlurContext &context,
     const rendering::VariableBlurDraw &draw,
-    size_t width,
-    size_t height,
     double renderScale,
     std::string &failure
 ) {
     const VkFormat format = imageFormat(draw.format, device_.capabilities());
-    if (format == VK_FORMAT_UNDEFINED || width == 0 || height == 0) {
-        failure = "the variable blur's format or size is invalid";
-        return nullptr;
-    }
-    if (draw.transparent) {
-        const SurfaceRef output = context.acquire(
-            width,
-            height,
-            format,
-            TextureUsage::RenderTarget | TextureUsage::ShaderRead
-        );
-        if (output) {
-            context.encoder.endDraw(context.encoder.beginDraw({
-                output,
-                rendering::LoadAction::clear,
-                rendering::StoreAction::store,
-                {0, 0, 0, 0},
-            }));
-        }
-        return output;
-    }
     if (!draw.input || !draw.input->surface) {
         failure = "the variable blur has no input";
-        return nullptr;
+        return std::nullopt;
     }
-    VkPipeline pipeline = drawPipeline(format);
-    if (pipeline == VK_NULL_HANDLE) {
+    if (drawPipeline(format) == VK_NULL_HANDLE) {
         failure = "variable blur pipelines are unavailable";
-        return nullptr;
+        return std::nullopt;
     }
 
     VariableBlurChainSource source;
@@ -605,17 +547,10 @@ SurfaceRef VariableBlurPipelines::draw(
     inputRegion(*draw.input, renderScale, source.region);
     const auto chain = buildChain(context, source, draw.chain, format, failure);
     if (!chain) {
-        return nullptr;
+        return std::nullopt;
     }
 
-    const auto releaseChain = [&] {
-        context.release(chain->texture);
-        if (chain->tail) {
-            context.release(chain->tail);
-        }
-    };
-
-    DrawUniforms uniforms;
+    VariableBlurUniforms uniforms;
     uniforms.inputAtlasRect = source.region.atlasRect;
     uniforms.inputSampleRect = source.region.sampleRect;
     uniforms.inputFrameMin = source.region.frameMin;
@@ -624,7 +559,6 @@ SurfaceRef VariableBlurPipelines::draw(
     uniforms.chainSize = chain->size;
     uniforms.chainTextureSize = chain->textureSize;
     uniforms.tailLevel = chain->tail ? static_cast<float>(chain->tailLevel) : FLT_MAX;
-    uniforms.drawableSize = {static_cast<float>(width), static_cast<float>(height)};
     uniforms.maxBlur = draw.maxBlur;
     uniforms.fillRadius = draw.fillRadius;
     uniforms.darkenOpacity = draw.darkenOpacity;
@@ -661,88 +595,119 @@ SurfaceRef VariableBlurPipelines::draw(
             fillMaskSurface = draw.fillMask->surface;
         }
     }
+    return VariableBlurPass{this, uniforms, *chain, source.input, maskSurface, fillMaskSurface};
+}
 
-    const BufferAllocation uniformData = upload(context, &uniforms, sizeof(uniforms));
-    const SurfaceRef output = uniformData
-        ? context.acquire(width, height, format, TextureUsage::RenderTarget | TextureUsage::ShaderRead)
-        : nullptr;
-    Image *sampledImage = image(chain->sampled);
-    const SurfaceRef sampledTail = chain->tail ? chain->sampledTail : chain->sampled;
-    Image *tailImage = image(sampledTail);
-    Image *maskImage = image(maskSurface);
-    Image *inputImage = image(source.input);
-    Image *fillMaskImage = image(fillMaskSurface);
-    if (!output || !sampledImage || !maskImage || !fillMaskImage || !inputImage) {
-        if (output) {
-            context.release(output);
-        }
-        releaseChain();
-        failure = uniformData ? "the output could not be allocated" : "upload memory is exhausted";
-        return nullptr;
+VkDescriptorSet VariableBlurPipelines::bindings(
+    const VariableBlurPass &pass,
+    std::array<float, 2> targetOrigin,
+    DescriptorArena &descriptors,
+    UploadArena &uploads
+) {
+    VariableBlurUniforms uniforms = pass.uniforms;
+    uniforms.targetOrigin = targetOrigin;
+    const BufferAllocation uniformData =
+        uploads.allocate(&uniforms, sizeof(uniforms), device_.capabilities().minStorageBufferOffsetAlignment);
+    const auto reads = pass.reads();
+    if (!uniformData || !std::all_of(reads.begin(), reads.end(), [](const SurfaceRef &read) { return image(read); })) {
+        return VK_NULL_HANDLE;
     }
-
-    const auto samplerFor = [&](VkFormat imgFormat, bool mipmapped) {
-        const bool canLinear = device_.capabilities().supportsLinearFiltering(imgFormat);
+    const auto sampled = [&](uint32_t binding, const SurfaceRef &surface, bool mipmapped) {
+        const Image *source = image(surface);
+        const bool canLinear = device_.capabilities().supportsLinearFiltering(source->format());
         const VkFilter filter = canLinear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
         const VkSamplerMipmapMode mipMode = (mipmapped && canLinear)
             ? VK_SAMPLER_MIPMAP_MODE_LINEAR
             : VK_SAMPLER_MIPMAP_MODE_NEAREST;
-        return device_.sampler(filter, filter, mipMode, !mipmapped);
+        return DescriptorBinding::combinedImageSampler(
+            binding, source->view(), device_.sampler(filter, filter, mipMode, !mipmapped)
+        );
     };
-
-    const VkDescriptorSet set = context.descriptors.allocate(drawLayout_, {
-        DescriptorBinding::combinedImageSampler(0, sampledImage->view(), samplerFor(sampledImage->format(), true)),
-        DescriptorBinding::combinedImageSampler(1, maskImage->view(), samplerFor(maskImage->format(), false)),
-        DescriptorBinding::combinedImageSampler(2, fillMaskImage->view(), samplerFor(fillMaskImage->format(), false)),
+    return descriptors.allocate(drawLayout_, {
+        sampled(0, reads[0], true),
+        sampled(1, pass.mask, false),
+        sampled(2, pass.fillMask, false),
         DescriptorBinding::storageBuffer(3, uniformData),
-        DescriptorBinding::combinedImageSampler(4, tailImage->view(), samplerFor(tailImage->format(), true)),
-        DescriptorBinding::combinedImageSampler(5, inputImage->view(), samplerFor(inputImage->format(), false)),
+        sampled(4, reads[1], true),
+        sampled(5, pass.input, false),
     });
-    if (set == VK_NULL_HANDLE) {
-        context.release(output);
-        releaseChain();
-        failure = "descriptor memory is exhausted";
+}
+
+SurfaceRef VariableBlurPipelines::draw(
+    BlurContext &context,
+    const rendering::VariableBlurDraw &draw,
+    size_t width,
+    size_t height,
+    double renderScale,
+    std::string &failure
+) {
+    const VkFormat format = imageFormat(draw.format, device_.capabilities());
+    if (format == VK_FORMAT_UNDEFINED || width == 0 || height == 0) {
+        failure = "the variable blur's format or size is invalid";
         return nullptr;
     }
-
-    VkPipelineLayout pipeLayout = drawPipelineLayout_;
-    const void *sampledRoot = sampledImage->root();
-    const void *tailRoot = tailImage->root();
-    const void *maskRoot = maskImage->root();
-    const void *fillMaskRoot = fillMaskImage->root();
-    const void *inputRoot = inputImage->root();
-    const size_t operation = context.encoder.beginDraw({
-        output,
-        rendering::LoadAction::clear,
-        rendering::StoreAction::store,
-        {0, 0, 0, 0},
-        static_cast<uint32_t>(width),
-        static_cast<uint32_t>(height),
-        true,
-    });
-    const SurfaceRef sampled = chain->sampled;
-    context.encoder.addDraw(
-        operation,
-        {sampled, sampledTail, maskSurface, fillMaskSurface, source.input},
-        [pipeline, pipeLayout, set, sampledRoot, tailRoot, maskRoot, fillMaskRoot, inputRoot](
-            VkCommandBuffer cmd,
-            const DrawTarget &,
-            AuditRecord *audit
-        ) {
-            if (audit) {
-                audit->reads.push_back(sampledRoot);
-                audit->reads.push_back(tailRoot);
-                audit->reads.push_back(maskRoot);
-                audit->reads.push_back(fillMaskRoot);
-                audit->reads.push_back(inputRoot);
-            }
-            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeLayout, 0, 1, &set, 0, nullptr);
-            vkCmdDraw(cmd, 4, 1, 0, 0);
+    if (draw.transparent) {
+        const SurfaceRef output = context.acquire(
+            width,
+            height,
+            format,
+            TextureUsage::RenderTarget | TextureUsage::ShaderRead
+        );
+        if (output) {
+            context.encoder.endDraw(context.encoder.beginDraw({
+                output,
+                rendering::LoadAction::clear,
+                rendering::StoreAction::store,
+                {0, 0, 0, 0},
+            }));
         }
-    );
-    context.encoder.endDraw(operation);
-    releaseChain();
+        return output;
+    }
+    const auto pass = prepareDraw(context, draw, renderScale, failure);
+    if (!pass) {
+        return nullptr;
+    }
+    const VkDescriptorSet set = bindings(*pass, {}, context.descriptors, context.uploads);
+    const SurfaceRef output = set != VK_NULL_HANDLE
+        ? context.acquire(width, height, format, TextureUsage::RenderTarget | TextureUsage::ShaderRead)
+        : nullptr;
+    if (output) {
+        const auto reads = pass->reads();
+        const size_t operation = context.encoder.beginDraw({
+            output,
+            rendering::LoadAction::clear,
+            rendering::StoreAction::store,
+            {0, 0, 0, 0},
+            static_cast<uint32_t>(width),
+            static_cast<uint32_t>(height),
+            true,
+        });
+        std::array<const void *, 5> roots;
+        std::transform(reads.begin(), reads.end(), roots.begin(), [](const SurfaceRef &read) { return image(read)->root(); });
+        context.encoder.addDraw(
+            operation,
+            reads,
+            [pipeline = drawPipeline(format), pipeLayout = drawPipelineLayout_, set, roots](
+                VkCommandBuffer cmd,
+                const DrawTarget &,
+                AuditRecord *audit
+            ) {
+                if (audit) {
+                    audit->reads.insert(audit->reads.end(), roots.begin(), roots.end());
+                }
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeLayout, 0, 1, &set, 0, nullptr);
+                vkCmdDraw(cmd, 4, 1, 0, 0);
+            }
+        );
+        context.encoder.endDraw(operation);
+    } else {
+        failure = set != VK_NULL_HANDLE ? "the output could not be allocated" : "upload or descriptor memory is exhausted";
+    }
+    context.release(pass->chain.texture);
+    if (pass->chain.tail) {
+        context.release(pass->chain.tail);
+    }
     return output;
 }
 

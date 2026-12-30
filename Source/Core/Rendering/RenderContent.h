@@ -78,6 +78,9 @@ struct RenderContent : RenderContentGeometry {
     std::shared_ptr<const GradientDraw> gradientDraw;
     /// The layer's mask this entry's composite multiplies by (`LayerMaskDraw`); null without one.
     std::shared_ptr<const LayerMaskDraw> maskDraw;
+    /// The blur this entry draws where it is composited (`FilterChainBackend::prepareVariableBlur`), a value of the backend's:
+    /// its surface is the blur's chain, its texture rect the part of the blur's raster that it shows, in unit coordinates.
+    std::shared_ptr<const void> blurDraw;
     /// The group a barrier entry draws; shared across copies of the entry.
     std::shared_ptr<DeferredGroup> deferredGroup;
     /// For an entry whose compositing mode needs a transparent source (`needsTransparentSource`:

@@ -54,6 +54,8 @@ struct CompositeBatchKey {
     /// The mask the instances are multiplied by (`RenderContent::maskDraw`), compared by identity: each
     /// masked entry samples its own.
     std::shared_ptr<const LayerMaskDraw> maskDraw;
+    /// The blur the entry draws (`RenderContent::blurDraw`), compared by identity.
+    std::shared_ptr<const void> blurDraw;
 
     bool operator==(const CompositeBatchKey &other) const {
         return texture == other.texture && mipmapped == other.mipmapped && compositingMode == other.compositingMode &&
@@ -61,6 +63,7 @@ struct CompositeBatchKey {
             variant == other.variant && solid == other.solid && opaque == other.opaque &&
             sdfEffectDraw == other.sdfEffectDraw && shadowDraw == other.shadowDraw &&
             shadowMeshEntry == other.shadowMeshEntry && gradientDraw == other.gradientDraw && maskDraw == other.maskDraw &&
+            blurDraw == other.blurDraw &&
             (colorMatrixDraw == other.colorMatrixDraw ||
                 (colorMatrixDraw && other.colorMatrixDraw && *colorMatrixDraw == *other.colorMatrixDraw));
     }

@@ -151,13 +151,16 @@ void FrameBuilder::rememberRaster(
     if (scene_.nodes()[node].hasMask) {
         return;
     }
-    const uint64_t bytes = backend.allocatedBytes(result->surface);
+    // A blur drawn in place has no surface to keep: what one would take, for the cache to expect it.
+    const uint64_t bytes = result->blurDraw
+        ? 4 * uint64_t{pooledTextureDimension((size_t)raster.pixelWidth)} * pooledTextureDimension((size_t)raster.pixelHeight)
+        : backend.allocatedBytes(result->surface);
     rasterCache_.store(
         layer,
         {state.revision, raster, scale, state.routingSignature, state.readsTargetPixelGrid ? std::optional(placement) : std::nullopt},
         bytes,
         [&]() -> std::shared_ptr<RenderContent> {
-            if (!backend.retainSurfaceForCache(result->surface)) {
+            if (result->blurDraw || !backend.retainSurfaceForCache(result->surface)) {
                 return nullptr;
             }
             return std::make_shared<RenderContent>(*result);

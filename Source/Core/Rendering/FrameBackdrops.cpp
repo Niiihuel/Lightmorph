@@ -39,7 +39,7 @@ bool canReuseDirectVibrantCoverage(const RenderContent &child) {
         child.encoding.kind != RenderContentKind::Color || !child.surface || child.solidColor.has_value()) {
         return false;
     }
-    if (child.gradientDraw || child.colorMatrixDraw || child.maskDraw || child.shadowDraw || child.sdfEffect ||
+    if (child.gradientDraw || child.colorMatrixDraw || child.maskDraw || child.blurDraw || child.shadowDraw || child.sdfEffect ||
         child.deferredGroup || child.referencedOutput) {
         return false;
     }
