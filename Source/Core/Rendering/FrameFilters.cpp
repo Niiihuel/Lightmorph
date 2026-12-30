@@ -89,7 +89,7 @@ static std::shared_ptr<RenderContent> pictureInPlaceOfGroup(
     }
     const RenderContent &entry = **last;
     const Rect &frame = entry.frame;
-    if (entry.state != RenderState::Ready || !entry.samplesOpaqueSurface() || entry.encoding.kind != RenderContentKind::Color ||
+    if (entry.state != RenderState::Ready || !entry.samplesOpaqueSurface() || entry.pooled || entry.encoding.kind != RenderContentKind::Color ||
         entry.opacity != 1 || entry.tint != std::array<float, 3>{1, 1, 1} ||
         entry.compositingMode != CompositingMode::SourceOver || entry.projectedCorners || !entry.roundedClips.empty() ||
         hasEdgeCoverage(entry.edgeCoverage) || entry.solidColor || entry.sdfElement || entry.sdfEffect ||
@@ -580,6 +580,9 @@ std::shared_ptr<RenderContent> FrameBuilder::renderFilterNodes(
             const auto inputSurfaceSize = result->sourceSurfaceSize;
             auto produced = chainContentForLayer(layer, output->surface, output->encoding, rasterContext, !backend.isPlaceholderSurface(output->surface));
             produced->sourceSurfaceSize = inputSurfaceSize;
+            if (output->opaque && !backdrop) {
+                produced->opaqueSurface = output->surface->id();
+            }
             if (backdrop && backdrop->reducedOutput && objectOf(backdrop->reducedOutput) == objectOf(output->surface)) {
                 // A reduced output covers `outputRect` at `finalScale` relative to `bufferRect`.
                 const auto &description = output->surface->description();

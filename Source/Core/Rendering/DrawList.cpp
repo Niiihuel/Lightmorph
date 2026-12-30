@@ -184,10 +184,9 @@ std::vector<bool> occludedDrawListEntries(const ContentList &contents, Point tra
             content->state == RenderState::Failed;
         const bool draws = content->compositesInParent && content->state == RenderState::Ready &&
             content->encoding.kind == RenderContentKind::Color;
-        entry.covers = !entry.barrier && draws && content->solidColor && (*content->solidColor)[3] == 1.0 &&
-                       content->opacity == 1.0 &&
-                       content->compositingMode == CompositingMode::SourceOver &&
-                       content->roundedClips.empty() && !hasEdgeCoverage(content->edgeCoverage) && !content->maskDraw;
+        entry.covers = !entry.barrier && draws && compositeEntryIsOpaque(*content) && content->roundedClips.empty() &&
+                       !hasEdgeCoverage(content->edgeCoverage) && !content->projectedCorners && !content->gradientDraw &&
+                       !content->shadowDraw && !content->sdfEffect && !content->sdfEffectDraw;
         hasCover |= entry.covers;
         entries.push_back(entry);
     }

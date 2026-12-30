@@ -101,14 +101,23 @@ vec4 combineBinomial3x3(vec4 center, vec4 cardinalSum, vec4 diagonalSum) {
     return center * 0.25 + cardinalSum * 0.125 + diagonalSum * 0.0625;
 }
 
+// The boxes that a workgroup reads, one texel around its own: neighbours share most of theirs.
+const uint kTile = 18u;
+shared vec4 boxes[kTile * kTile];
+
+vec4 box(ivec2 offset) {
+    uvec2 at = uvec2(ivec2(gl_LocalInvocationID.xy) + 1 + offset);
+    return boxes[at.y * kTile + at.x];
+}
+
 void main() {
     uvec2 gid = gl_GlobalInvocationID.xy;
-    if (gid.x >= copyUniforms.width || gid.y >= copyUniforms.height) {
-        return;
-    }
+    bool written = gid.x < copyUniforms.width && gid.y < copyUniforms.height;
     vec2 size = vec2(textureSize(chainInput, 0));
     if (copyUniforms.skipsBaseLevel == 0) {
-        imageStore(chainLevel, ivec2(gid), sampleTexel(vec2(gid), size));
+        if (written) {
+            imageStore(chainLevel, ivec2(gid), sampleTexel(vec2(gid), size));
+        }
         return;
     }
     vec2 frameExtent = copyUniforms.inputRegion.frameMax - copyUniforms.inputRegion.frameMin;
@@ -116,15 +125,15 @@ void main() {
     vec2 texelOrigin = copyUniforms.inputRegion.atlasRect.xy * size - copyUniforms.inputRegion.frameMin - copyUniforms.origin;
     bool unitTexelStep = all(lessThan(abs(texelExtent - frameExtent), vec2(1e-3))) &&
         all(lessThan(abs(texelOrigin - round(texelOrigin)), vec2(1e-3)));
-    vec2 base = 2.0 * vec2(gid);
-    vec4 center = sampleBox2x2(base, size, unitTexelStep);
-    vec4 cardinalSum = sampleBox2x2(base + vec2(-2.0, 0.0), size, unitTexelStep) +
-        sampleBox2x2(base + vec2(2.0, 0.0), size, unitTexelStep) +
-        sampleBox2x2(base + vec2(0.0, -2.0), size, unitTexelStep) +
-        sampleBox2x2(base + vec2(0.0, 2.0), size, unitTexelStep);
-    vec4 diagonalSum = sampleBox2x2(base + vec2(-2.0, -2.0), size, unitTexelStep) +
-        sampleBox2x2(base + vec2(-2.0, 2.0), size, unitTexelStep) +
-        sampleBox2x2(base + vec2(2.0, -2.0), size, unitTexelStep) +
-        sampleBox2x2(base + vec2(2.0, 2.0), size, unitTexelStep);
-    imageStore(chainLevel, ivec2(gid), combineBinomial3x3(center, cardinalSum, diagonalSum));
+    vec2 first = vec2(gl_WorkGroupID.xy * gl_WorkGroupSize.xy) - 1.0;
+    for (uint index = gl_LocalInvocationIndex; index < kTile * kTile; index += gl_WorkGroupSize.x * gl_WorkGroupSize.y) {
+        boxes[index] = sampleBox2x2(2.0 * (first + vec2(index % kTile, index / kTile)), size, unitTexelStep);
+    }
+    barrier();
+    if (!written) {
+        return;
+    }
+    vec4 cardinalSum = box(ivec2(-1, 0)) + box(ivec2(1, 0)) + box(ivec2(0, -1)) + box(ivec2(0, 1));
+    vec4 diagonalSum = box(ivec2(-1, -1)) + box(ivec2(-1, 1)) + box(ivec2(1, -1)) + box(ivec2(1, 1));
+    imageStore(chainLevel, ivec2(gid), combineBinomial3x3(box(ivec2(0, 0)), cardinalSum, diagonalSum));
 }

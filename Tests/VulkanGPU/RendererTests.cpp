@@ -33,6 +33,7 @@
 #include "Scene/VariableBlurFilter.h"
 #include "Scene/VibrantColorMatrixFilter.h"
 #include "Vulkan/Contents/ContentRegistry.h"
+#include "Rendering/Occlusion.h"
 #include "Vulkan/Filters/FilterRegistry.h"
 #include "Vulkan/LayerRenderer.h"
 #include <algorithm>
@@ -1393,6 +1394,45 @@ void testAFilterReadsThePhotoThatFillsItsLayer() {
     }
 }
 
+// A blur that normalizes its edges leaves no pixel of its layer transparent: it hides what lies under it, but not where it
+// fades, keeps its edges or ends inside of what it is over.
+void testANormalizedBlurHidesWhatLiesUnderIt() {
+    enum { Whole, Fades, KeepsEdges, Inside };
+    for (const int kind : {Whole, Fades, KeepsEdges, Inside}) {
+        std::vector<uint8_t> pictures[2];
+        for (const bool culls : {false, true}) {
+            rendering::setOcclusionCullingEnabled(culls);
+            Fixture fixture(128, 128);
+            fixture.root->setBackgroundColor({1, 1, 1, 1});
+            fixture.root->addSublayer(Fixture::layer(Rect(0, 0, 128, 128), Color{0.9f, 0, 0.6f, 1}));
+            auto stage = std::make_shared<Layer>();
+            stage->setFrame(kind == Inside ? Rect(10.25, 9.5, 90, 90) : Rect(0, 0, 128, 128));
+            stage->setClipToBounds(true);
+            stage->addSublayer(Fixture::layer(Rect(0, 0, 128, 60), Color{0, 0.4f, 0.9f, 1}));
+            stage->addSublayer(Fixture::layer(Rect(30, 40, 40, 88), Color{0.1f, 0.8f, 0, 1}));
+            stage->addSublayer(Fixture::layer(Rect(0, 60, 128, 68), Color{0.7f, 0.7f, 0, 1}));
+            auto mask = std::make_shared<GradientLayer>();
+            mask->setFrame(Rect(0, 0, 128, 128));
+            mask->setColors({{0, 0, 0, 0}, {0, 0, 0, 1}});
+            mask->setCompositesInParent(false);
+            stage->addSublayer(mask);
+            auto blur = std::make_shared<VariableBlurFilter>();
+            blur->setRadius(8);
+            blur->setMask(mask);
+            blur->setNormalizesEdges(kind != KeepsEdges);
+            blur->setFade(kind == Fades);
+            stage->setFilters({blur});
+            fixture.root->addSublayer(stage);
+            pictures[culls] = fixture.render().bytes;
+            if (culls) {
+                CHECK_EQUAL(fixture.renderer.frameMetrics().occludedEntries, uint64_t(kind == Whole ? 2 : 1));
+            }
+        }
+        CHECK(pictures[0] == pictures[1]);
+    }
+    rendering::setOcclusionCullingEnabled(true);
+}
+
 void testFilterSourcesAreCutToWhatShows() {
     constexpr double extent = 2400;
     const auto stripes = [](Layer &layer) {
@@ -2673,6 +2713,7 @@ int main() {
         {"MaskDrawnAsAStrip", testMaskDrawnAsAStrip},
         {"LayerMaskDrawnAsAStripHasNoLines", testLayerMaskDrawnAsAStripHasNoLines},
         {"AFilterReadsThePhotoThatFillsItsLayer", testAFilterReadsThePhotoThatFillsItsLayer},
+        {"ANormalizedBlurHidesWhatLiesUnderIt", testANormalizedBlurHidesWhatLiesUnderIt},
         {"FilterSourcesAreCutToWhatShows", testFilterSourcesAreCutToWhatShows},
         {"PortalLayerOutputAndRasterCache", testPortalLayerOutputAndRasterCache},
         {"FadingGroupKeepsItsRaster", testFadingGroupKeepsItsRaster},

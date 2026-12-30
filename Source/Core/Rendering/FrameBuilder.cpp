@@ -126,6 +126,7 @@ std::shared_ptr<RenderContent> entryCompositing(
     entry->minificationFilter = result->minificationFilter;
     entry->magnificationFilter = result->magnificationFilter;
     entry->pooled = result->pooled;
+    entry->opaqueSurface = result->opaqueSurface;
     entry->sdfElement = result->sdfElement;
     entry->sdfEffect = result->sdfEffect;
     entry->sdfEffectDraw = result->sdfEffectDraw;

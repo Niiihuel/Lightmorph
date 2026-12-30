@@ -45,6 +45,8 @@ struct FilterOutput {
     lightmorph::ContentEncoding encoding = lightmorph::colorEncoding();
     /// The producer wrote transparent black outside the logical drawable, including allocation padding.
     bool hasClearPadding = false;
+    /// Every pixel of the logical drawable is opaque.
+    bool opaque = false;
 };
 
 } // namespace lightmorph::rendering

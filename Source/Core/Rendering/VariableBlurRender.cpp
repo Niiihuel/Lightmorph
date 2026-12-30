@@ -181,7 +181,12 @@ std::optional<FilterOutput> drawVariableBlur(
         return std::nullopt;
     }
     diagnostics.reset();
-    return FilterOutput{output, colorEncoding()};
+    // Normalized, every pixel whose center the input holds has an alpha of one.
+    const Rect &frame = input->frame;
+    const double half = 0.5 / renderScale;
+    const bool opaque = draw.normalizesEdges && !draw.fade && minX(frame) <= half && minY(frame) <= half &&
+        maxX(frame) > context.targetSize.width - half && maxY(frame) > context.targetSize.height - half;
+    return FilterOutput{output, colorEncoding(), false, opaque};
 }
 
 } // namespace lightmorph::rendering
