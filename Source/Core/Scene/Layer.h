@@ -143,6 +143,11 @@ class Layer : public std::enable_shared_from_this<Layer> {
         return commitRevision_;
     }
 
+    /// Advances with the commit revision of this layer and of every layer below it.
+    uint64_t subtreeCommitRevision() const {
+        return subtreeCommitRevision_;
+    }
+
     /// A layer of this type with this layer's render ID and intrinsic content kind but no other
     /// state: the render copy of this layer, or the frozen copy of its state. A subclass that
     /// does not override it cannot be committed.
@@ -599,7 +604,9 @@ class Layer : public std::enable_shared_from_this<Layer> {
     ChangeObservers<LayerChange> changeObservers_;
     ChangeObservers<Layer &, LayerChange> renderingObservers_;
     uint64_t renderID_;
+    void advanceCommitRevision();
     uint64_t commitRevision_ = 0;
+    uint64_t subtreeCommitRevision_ = 0;
     std::array<uint64_t, kLayerChangeKindCount> changeCounts_{};
     uint64_t rasterRevision_ = 0;
     uint64_t localRevision_ = 0;

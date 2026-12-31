@@ -136,26 +136,48 @@ std::shared_ptr<SceneCommit> SceneCommitBuilder::build(const std::shared_ptr<Lay
     auto commit = std::make_shared<SceneCommit>();
     commit->version = ++version_;
     commit->root = root ? root->renderID() : 0;
-    ++visit_;
-    pendingTrees_.clear();
     newOutputs_.clear();
-    if (root) {
-        visitLayer(root, *commit);
+    skippedSubtrees_ = 0;
+    structureChanged_ = false;
+    skipsUnchanged_ = std::exchange(entriesAreWhole_, false);
+    visitTrees(root, *commit);
+    const bool readsTheSame = reads_ == previousReads_;
+    previousReads_.swap(reads_);
+    if (skipsUnchanged_) {
+        if (!structureChanged_ && readsTheSame) {
+            entriesAreWhole_ = true;
+            return commit;
+        }
+        // What is no longer reached is what a walk of everything does not find.
+        skipsUnchanged_ = false;
+        skippedSubtrees_ = 0;
+        visitTrees(root, *commit);
     }
-    // Visiting a tree can reach another one; the list grows while it is walked.
-    for (size_t index = 0; index < pendingTrees_.size(); ++index) {
-        const auto tree = pendingTrees_[index];
-        visitLayer(tree, *commit);
-    }
-    pendingTrees_.clear();
     collectRemoved(layers_, visit_, commit->removedLayers);
     collectRemoved(filters_, visit_, commit->removedFilters);
     collectRemoved(contents_, visit_, commit->removedContents);
     collectRemoved(outputs_, visit_, commit->removedOutputs);
+    entriesAreWhole_ = true;
     return commit;
 }
 
+void SceneCommitBuilder::visitTrees(const std::shared_ptr<Layer> &root, SceneCommit &commit) {
+    ++visit_;
+    pendingTrees_.clear();
+    reads_.assign(1, commit.root);
+    if (root) {
+        visitLayer(root, commit);
+    }
+    // Visiting a tree can reach another one; the list grows while it is walked.
+    for (size_t index = 0; index < pendingTrees_.size(); ++index) {
+        const auto tree = pendingTrees_[index];
+        visitLayer(tree, commit);
+    }
+    pendingTrees_.clear();
+}
+
 void SceneCommitBuilder::reset() {
+    entriesAreWhole_ = false;
     layers_.clear();
     filters_.clear();
     contents_.clear();
@@ -181,27 +203,37 @@ void SceneCommitBuilder::applyPreparationReports(const std::vector<PreparationRe
 }
 
 uint64_t SceneCommitBuilder::referenceID(const std::shared_ptr<Layer> &layer) {
+    reads_.push_back(layer ? layer->renderID() : 0);
     if (!layer) {
         return 0;
     }
+    auto topmost = topmostLayer(layer);
+    reads_.push_back(topmost->renderID());
     const auto iterator = layers_.find(layer->renderID());
     if (iterator == layers_.end() || iterator->second.visit != visit_) {
-        pendingTrees_.push_back(topmostLayer(layer));
+        pendingTrees_.push_back(std::move(topmost));
     }
     return layer->renderID();
 }
 
-void SceneCommitBuilder::visitLayer(const std::shared_ptr<Layer> &layer, SceneCommit &commit) {
+bool SceneCommitBuilder::visitLayer(const std::shared_ptr<Layer> &layer, SceneCommit &commit) {
     auto [iterator, inserted] = layers_.try_emplace(layer->renderID());
-    if (!inserted && iterator->second.visit == visit_) {
-        return;
+    auto &entry = iterator->second;
+    const uint64_t subtreeRevision = layer->subtreeCommitRevision();
+    if (!inserted && entry.visit == visit_) {
+        return entry.selfContained;
     }
-    iterator->second.visit = visit_;
+    if (!inserted && skipsUnchanged_ && entry.selfContained && entry.subtreeRevision == subtreeRevision) {
+        ++skippedSubtrees_;
+        return true;
+    }
+    entry.visit = visit_;
+    bool selfContained = layer->filters().empty();
     for (const auto &sublayer : layer->sublayers()) {
-        visitLayer(sublayer, commit);
+        selfContained &= visitLayer(sublayer, commit);
     }
     if (const auto &mask = layer->mask()) {
-        visitLayer(mask, commit);
+        selfContained &= visitLayer(mask, commit);
     }
     for (const auto &filter : layer->filters()) {
         visitFilter(filter, commit);
@@ -213,10 +245,17 @@ void SceneCommitBuilder::visitLayer(const std::shared_ptr<Layer> &layer, SceneCo
     for (const auto &reference : referenced) {
         references.push_back(referenceID(reference));
     }
-    // The entry may have moved while the sublayers were visited.
-    auto &entry = layers_.at(layer->renderID());
+    const auto &counts = layer->changeCounts();
+    const uint64_t structureChanges =
+        counts[static_cast<size_t>(LayerChange::Hierarchy)] + counts[static_cast<size_t>(LayerChange::Filters)];
+    structureChanged_ |= inserted || entry.structureChanges != structureChanges || entry.content != contentID;
+    entry.structureChanges = structureChanges;
+    entry.content = contentID;
+    entry.selfContained = selfContained && referenced.empty() &&
+        !dynamic_cast<const LayerOutputContent *>(layer->content().get());
+    entry.subtreeRevision = subtreeRevision;
     if (!inserted && entry.revision == layer->commitRevision()) {
-        return;
+        return entry.selfContained;
     }
     entry.model = layer;
     entry.revision = layer->commitRevision();
@@ -248,6 +287,7 @@ void SceneCommitBuilder::visitLayer(const std::shared_ptr<Layer> &layer, SceneCo
     record.references = std::move(references);
     record.changeCounts = layer->changeCounts();
     commit.layers.push_back(std::move(record));
+    return entry.selfContained;
 }
 
 void SceneCommitBuilder::visitFilter(const std::shared_ptr<Filter> &filter, SceneCommit &commit) {
@@ -313,6 +353,7 @@ uint64_t SceneCommitBuilder::visitContent(const std::shared_ptr<LayerContent> &c
     if (outputContent && outputContent->output()) {
         const auto &output = outputContent->output();
         outputID = output->renderID();
+        reads_.push_back(outputID);
         auto [outputIterator, outputInserted] = outputs_.try_emplace(outputID);
         const bool outputVisited = !outputInserted && outputIterator->second.visit == visit_;
         outputIterator->second.visit = visit_;
@@ -475,6 +516,7 @@ void RenderTree::apply(const SceneCommit &commit) {
             const auto value = content(record.content);
             if (copy.content() != value) {
                 copy.setContent(value);
+                seenPreparationChanges_.reset();
             }
         }
         std::vector<std::shared_ptr<Layer>> references;
@@ -597,6 +639,7 @@ void RenderTree::clear() {
     outputs_.clear();
     outputRevisions_.clear();
     reportedStates_.clear();
+    seenPreparationChanges_.reset();
     root_ = 0;
 }
 
@@ -636,6 +679,11 @@ std::vector<std::shared_ptr<Layer>> resolvedSourceLayers(const Filter &filter, c
 
 std::vector<PreparationReport> RenderTree::takePreparationReports() {
     std::vector<PreparationReport> reports;
+    const uint64_t changes = LayerContent::preparationChanges();
+    if (seenPreparationChanges_ == changes) {
+        return reports;
+    }
+    seenPreparationChanges_ = changes;
     for (const auto &[id, copy] : layers_) {
         const auto &value = copy->content();
         if (!value) {

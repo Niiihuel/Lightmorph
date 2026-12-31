@@ -13,6 +13,7 @@
 #include "Scene/SDFLayer.h"
 #include "Scene/ShapeLayer.h"
 #include <memory>
+#include <random>
 #include <string>
 #include <thread>
 #include <typeinfo>
@@ -638,6 +639,124 @@ void owningThreadSourcesAreRasterizedIntoTheCommit() {
     require(kept->rasterizations == 0 && sharedCopy && sharedCopy->source() == kept, "a synchronous commit keeps the source");
 }
 
+/// Whatever changes, the render tree is the model's and holds nothing that the model no longer reaches.
+void randomChangesAreMirrored() {
+    size_t skipped = 0;
+    for (unsigned seed = 0; seed < 400; ++seed) {
+        std::mt19937 random(seed);
+        const auto below = [&](size_t count) { return size_t(random() % count); };
+        Scene scene;
+        std::vector<std::shared_ptr<Layer>> layers{scene.root};
+        std::vector<std::shared_ptr<Layer>> outside;
+        std::vector<std::shared_ptr<LayerContent>> contents;
+        std::vector<std::shared_ptr<Filter>> filters;
+        std::vector<std::shared_ptr<LayerOutput>> outputs;
+        const auto any = [&] { return layers[below(layers.size())]; };
+        const auto attach = [&](const std::shared_ptr<Layer> &layer) {
+            const auto parent = any();
+            if (layer != scene.root && !parent->isDescendantOfLayer(layer.get())) {
+                parent->insertSublayer(layer, below(4));
+            }
+        };
+        for (int index = 0; index < 24; ++index) {
+            std::shared_ptr<Layer> layer = index % 6 ? std::make_shared<Layer>() : std::make_shared<PortalLayer>();
+            if (index % 8 == 7) {
+                outside.push_back(layer);
+            } else {
+                attach(layer);
+            }
+            layers.push_back(layer);
+        }
+        for (int step = 0; step < 40; ++step) {
+            for (size_t count = below(3); count > 0; --count) {
+                const auto layer = any();
+                switch (below(14)) {
+                case 0: attach(layer); break;
+                case 1: layer->removeFromSuperlayer(); break;
+                case 2: layer->setName(std::to_string(step)); break;
+                case 3: layer->setBackgroundColor(Color(below(5) / 4.0, 0, 0, 1)); break;
+                case 4: {
+                    auto blur = std::make_shared<BlurFilter>();
+                    filters.push_back(blur);
+                    layer->setFilters({blur});
+                    break;
+                }
+                case 5: layer->setFilters({}); break;
+                case 6:
+                    contents.push_back(std::make_shared<ImageContent>(std::make_shared<SolidImage>()));
+                    layer->setContent(contents.back());
+                    break;
+                case 7: layer->setContent(contents.empty() || below(2) ? nullptr : contents[below(contents.size())]); break;
+                case 8:
+                    if (!contents.empty()) {
+                        contents[below(contents.size())]->didChange();
+                    }
+                    break;
+                case 9:
+                    if (const auto portal = std::dynamic_pointer_cast<PortalLayer>(layer)) {
+                        portal->setSourceLayer(below(3) ? any() : nullptr);
+                    }
+                    break;
+                case 10: {
+                    const auto mask = any();
+                    if (below(2)) {
+                        layer->setMask(nullptr);
+                    } else if (mask != scene.root && !layer->isDescendantOfLayer(mask.get())) {
+                        layer->setMask(mask);
+                    }
+                    break;
+                }
+                case 11:
+                    // One that only the model holds is destroyed, and what reads it is not told of another value.
+                    if (layer != scene.root && layers.size() > 8) {
+                        std::erase(layers, layer);
+                        std::erase(outside, layer);
+                    }
+                    break;
+                case 12:
+                    if (!outside.empty()) {
+                        outputs.push_back(std::make_shared<LayerOutput>(outside[below(outside.size())], LayerOutputUpdateMode::Manual));
+                        contents.push_back(std::make_shared<LayerOutputContent>(outputs.back()));
+                        layer->setContent(contents.back());
+                    }
+                    break;
+                default: layer->setOpacity(below(5) / 4.0); break;
+                }
+            }
+            scene.commit();
+            scene.requireMirrored();
+            SceneCommitBuilder fresh;
+            const auto whole = fresh.build(scene.root);
+            require(scene.tree.layerCount() == whole->layers.size(), "the tree has the layers that the model reaches");
+            require(scene.builder.layerCount() == whole->layers.size(), "the builder forgets what the model no longer reaches");
+            const auto reached = [](const auto &records, uint64_t id) {
+                return std::any_of(records.begin(), records.end(), [id](const auto &record) { return record.id == id; });
+            };
+            for (const auto &layer : layers) {
+                const auto copy = scene.tree.layer(layer->renderID());
+                require(static_cast<bool>(copy) == reached(whole->layers, layer->renderID()), "the tree has just what is reached");
+                if (copy && !layer->superlayer()) {
+                    requireMirrors(*layer, *copy);
+                }
+            }
+            for (const auto &content : contents) {
+                const bool held = static_cast<bool>(scene.tree.content(content->renderID()));
+                require(held == reached(whole->contents, content->renderID()), "the tree has the contents that are reached");
+            }
+            for (const auto &filter : filters) {
+                const bool held = static_cast<bool>(scene.tree.filter(filter->renderID()));
+                require(held == reached(whole->filters, filter->renderID()), "the tree has the filters that are reached");
+            }
+            for (const auto &output : outputs) {
+                const bool held = static_cast<bool>(scene.tree.output(output->renderID()));
+                require(held == reached(whole->outputs, output->renderID()), "the tree has the outputs that are reached");
+            }
+            skipped += scene.builder.skippedSubtrees();
+        }
+    }
+    require(skipped > 10000, "subtrees where nothing changed are not walked");
+}
+
 } // namespace
 
 int main() {
@@ -661,5 +780,6 @@ int main() {
         {"mergedCommitsEqualSequentialCommits", mergedCommitsEqualSequentialCommits},
         {"resetCommitsEverything", resetCommitsEverything},
         {"owningThreadSourcesAreRasterizedIntoTheCommit", owningThreadSourcesAreRasterizedIntoTheCommit},
+        {"randomChangesAreMirrored", randomChangesAreMirrored},
     });
 }

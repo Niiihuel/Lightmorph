@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -109,7 +110,8 @@ struct PreparationReport {
 /// Builds commits from the model on the owning thread. The walk reaches the root's tree and
 /// every tree a portal, a filter source or a layer output reads, and records each layer whose
 /// commit revision moved, each filter and content whose revision moved, and every object the
-/// previous commit had that the model no longer reaches.
+/// previous commit had that the model no longer reaches. A subtree where nothing changed, and that
+/// reads nothing outside itself, is not walked unless something may have been removed.
 class SceneCommitBuilder {
 public:
     /// The commit that brings a render tree holding every earlier commit up to `root`'s model.
@@ -127,6 +129,9 @@ public:
     /// Layers the last commit reached.
     size_t layerCount() const { return layers_.size(); }
 
+    /// Subtrees the last commit did not walk, as nothing in them changed.
+    size_t skippedSubtrees() const { return skippedSubtrees_; }
+
     /// The layer outputs the last commit carried for the first time (owning thread).
     const std::vector<std::weak_ptr<LayerOutput>> &newOutputs() const { return newOutputs_; }
 
@@ -138,6 +143,12 @@ private:
         std::weak_ptr<Layer> model;
         uint64_t revision = 0;
         uint64_t visit = 0;
+        uint64_t subtreeRevision = 0;
+        uint64_t content = 0;
+        /// The reported changes of the sublayers, the mask or the filters.
+        uint64_t structureChanges = 0;
+        /// Nothing in the subtree has a filter or names another layer, which may change unreported.
+        bool selfContained = false;
     };
 
     struct Entry {
@@ -148,7 +159,9 @@ private:
         std::vector<uint64_t> references;
     };
 
-    void visitLayer(const std::shared_ptr<Layer> &layer, SceneCommit &commit);
+    void visitTrees(const std::shared_ptr<Layer> &root, SceneCommit &commit);
+    /// Whether the layer's subtree is self-contained.
+    bool visitLayer(const std::shared_ptr<Layer> &layer, SceneCommit &commit);
     void visitFilter(const std::shared_ptr<Filter> &filter, SceneCommit &commit);
     uint64_t visitContent(const std::shared_ptr<LayerContent> &content, SceneCommit &commit);
     uint64_t referenceID(const std::shared_ptr<Layer> &layer);
@@ -160,6 +173,14 @@ private:
     /// Trees outside the root's that this commit reaches, by their topmost layer.
     std::vector<std::shared_ptr<Layer>> pendingTrees_;
     std::vector<std::weak_ptr<LayerOutput>> newOutputs_;
+    /// What the walk read by name, in order, with the trees it lies in.
+    std::vector<uint64_t> reads_;
+    std::vector<uint64_t> previousReads_;
+    /// The entries are those of the last whole walk and what changed since.
+    bool entriesAreWhole_ = false;
+    bool skipsUnchanged_ = false;
+    bool structureChanged_ = false;
+    size_t skippedSubtrees_ = 0;
     uint64_t visit_ = 0;
     uint64_t version_ = 0;
     bool sharesModelObjects_ = true;
@@ -200,6 +221,8 @@ private:
     std::unordered_map<uint64_t, std::shared_ptr<LayerOutput>> outputs_;
     std::unordered_map<uint64_t, uint64_t> outputRevisions_;
     std::unordered_map<uint64_t, RenderState> reportedStates_;
+    /// `LayerContent::preparationChanges` when the states were last looked at; none after a layer took another content.
+    std::optional<uint64_t> seenPreparationChanges_;
     uint64_t root_ = 0;
 };
 

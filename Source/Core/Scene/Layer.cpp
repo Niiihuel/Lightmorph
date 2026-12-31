@@ -39,7 +39,14 @@ void Layer::setName(std::optional<std::string> name) {
         return;
     }
     name_ = std::move(name);
+    advanceCommitRevision();
+}
+
+void Layer::advanceCommitRevision() {
     ++commitRevision_;
+    for (Layer *layer = this; layer; layer = layer->superlayer_) {
+        ++layer->subtreeCommitRevision_;
+    }
 }
 
 std::shared_ptr<Layer> Layer::makeRenderCopy() const {
@@ -107,7 +114,7 @@ bool Layer::setBackgroundColor(Color color) {
     }
     backgroundColor_ = color;
     // The background layer reports the change, and it is not a sublayer a commit walks.
-    ++commitRevision_;
+    advanceCommitRevision();
     if (backgroundLayer_) {
         static_cast<ShapeLayer &>(*backgroundLayer_).setFillColor(color);
         return true;
@@ -269,7 +276,7 @@ void Layer::forwardChange(Layer &changed, LayerChange change, bool notifiesChang
 
 void Layer::notifyChange(LayerChange change) {
     const auto lifetime = weak_from_this().lock();
-    ++commitRevision_;
+    advanceCommitRevision();
     ++changeCounts_[static_cast<size_t>(change)];
     RetainedAncestors ancestors;
     retainAncestors(ancestors);

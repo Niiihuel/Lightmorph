@@ -7,6 +7,7 @@
 #include "Scene/Layer.h"
 #include "Rendering/RenderState.h"
 #include <algorithm>
+#include <atomic>
 
 namespace lightmorph {
 inline constexpr Size emptyContentSize = {-1, -1};
@@ -36,7 +37,14 @@ public:
     virtual bool requiresHighPrecisionTexture() const { return false; }
     /// The outcome of the last preparation by a renderer; `Ready` until one fails or finds nothing.
     virtual RenderState preparationState() const { return preparationState_; }
-    void setPreparationState(RenderState state) { preparationState_ = state; }
+    void setPreparationState(RenderState state) {
+        if (preparationState_ != state) {
+            preparationState_ = state;
+            preparationChanges_.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+    /// Advances when the state of any content changes: with the same count there is none to look for.
+    static uint64_t preparationChanges() { return preparationChanges_.load(std::memory_order_relaxed); }
     void setChangeHandler(std::function<void(bool)> handler) { changeObservers_.set(this, std::move(handler)); }
     void addChangeObserver(const void *owner, std::function<void(bool)> handler) { changeObservers_.set(owner, std::move(handler)); }
     void removeChangeObserver(const void *owner) { changeObservers_.remove(owner); }
@@ -77,6 +85,7 @@ private:
     std::vector<std::weak_ptr<Layer>> layers_;
     ChangeObservers<bool> changeObservers_;
     RenderState preparationState_ = RenderState::Ready;
+    static inline std::atomic<uint64_t> preparationChanges_{0};
 };
 std::shared_ptr<LayerContent> contentForLayer(const std::shared_ptr<Layer> &layer);
 } // namespace lightmorph
