@@ -70,9 +70,9 @@ public:
         return available;
     }
     bool bindRenderer(const std::shared_ptr<void> &identity) {
-        if (!bound_) {
+        // One that is gone draws it no more: the host made another, for a device that was lost.
+        if (renderer_.expired()) {
             renderer_ = identity;
-            bound_ = true;
         }
         const bool matches = renderer_.lock() == identity;
         if (!matches) {
@@ -90,7 +90,6 @@ private:
     DiagnosticGate rendererGate_;
     DiagnosticGate sourceGate_;
     std::optional<Size> capturedSize_;
-    bool bound_ = false;
     bool notifying_ = false;
 };
 

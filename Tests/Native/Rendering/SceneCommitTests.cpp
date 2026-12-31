@@ -360,6 +360,17 @@ void refusedOutputsAreRefusedByTheRenderCopy() {
     require(!scene.tree.output(second->renderID())->bindRenderer(renderer), "a merged commit keeps the older commit's refusals");
 }
 
+// A host makes another renderer for a device that was lost.
+void anOutputGoesToAnotherRendererOnlyOnceItsOwnIsGone() {
+    LayerOutput output(makeLayer({0, 0, 20, 20}, {10, 10}, "source"), LayerOutputUpdateMode::Live);
+    auto first = std::make_shared<int>(0);
+    const auto second = std::make_shared<int>(0);
+    require(output.bindRenderer(first), "the first renderer draws the output");
+    require(!output.bindRenderer(second), "another renderer draws the output of one that lives");
+    first.reset();
+    require(output.bindRenderer(second), "the next renderer does not draw the output of one that is gone");
+}
+
 // Only a manual output's content takes its size from the captured size, so only a manual output
 // reports a new one: a live output whose captured size moves under a scale asks for no frame.
 void onlyManualOutputsReportTheirCapturedSize() {
@@ -640,6 +651,7 @@ int main() {
         {"copiesReportChangesToTheirObservers", copiesReportChangesToTheirObservers},
         {"valuelessChangesAreReplayed", valuelessChangesAreReplayed},
         {"refusedOutputsAreRefusedByTheRenderCopy", refusedOutputsAreRefusedByTheRenderCopy},
+        {"anOutputGoesToAnotherRendererOnlyOnceItsOwnIsGone", anOutputGoesToAnotherRendererOnlyOnceItsOwnIsGone},
         {"onlyManualOutputsReportTheirCapturedSize", onlyManualOutputsReportTheirCapturedSize},
         {"removalAndReparenting", removalAndReparenting},
         {"filterReferencesResolveToRenderCopies", filterReferencesResolveToRenderCopies},

@@ -141,10 +141,24 @@ void testANewDeviceDrawsTheSceneOfTheLostOne() {
     CHECK(reference.picture() == drawn);
 }
 
+// NVIDIA's driver for Wayland loses the windows of the others when one of several instances is destroyed.
+void testDevicesShareTheirInstance() {
+    vulkan::Device::Options options;
+    options.enablesSurfaceExtensions = false;
+    const auto first = vulkan::Device::create(options);
+    const auto second = vulkan::Device::create(options);
+    require(first && second, "no device was made");
+    CHECK(first->device() != second->device());
+    CHECK(first->instance() == second->instance());
+}
+
 } // namespace
 
 int main() {
     // Keeps the driver loaded, whose own allocations are otherwise taken for leaks.
     sharedDevicePtr();
-    return runTests({{"ANewDeviceDrawsTheSceneOfTheLostOne", testANewDeviceDrawsTheSceneOfTheLostOne}});
+    return runTests({
+        {"ANewDeviceDrawsTheSceneOfTheLostOne", testANewDeviceDrawsTheSceneOfTheLostOne},
+        {"DevicesShareTheirInstance", testDevicesShareTheirInstance},
+    });
 }

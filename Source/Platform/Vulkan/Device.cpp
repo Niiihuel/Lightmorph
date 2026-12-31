@@ -13,6 +13,8 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <mutex>
 #include <optional>
 #include <random>
 
@@ -25,6 +27,27 @@ namespace lightmorph::vulkan {
 namespace {
 
 constexpr const char *kCategory = "VulkanDevice";
+
+struct OwnedInstance {
+    explicit OwnedInstance(VkInstance made) : instance(made) {}
+    ~OwnedInstance() { vkDestroyInstance(instance, nullptr); }
+    OwnedInstance(const OwnedInstance &) = delete;
+    OwnedInstance &operator=(const OwnedInstance &) = delete;
+
+    const VkInstance instance;
+};
+
+/// Devices with the same extensions have one instance, which goes with the last of them. NVIDIA's driver for Wayland
+/// (620.85) crashes in every other window of the process once any instance is destroyed.
+struct SharedInstances {
+    std::mutex mutex;
+    std::map<std::vector<std::string>, std::weak_ptr<const OwnedInstance>> made;
+};
+
+SharedInstances &sharedInstances() {
+    static SharedInstances shared;
+    return shared;
+}
 
 constexpr std::array<VkFormat, 12> kQueriedFormats = {
     VK_FORMAT_R8_UNORM,
@@ -331,13 +354,26 @@ bool Device::initialize(const Options &options) {
         instanceInfo.ppEnabledLayerNames = &validationLayer;
         instanceInfo.pNext = &validationFeatures;
     }
-    if (vkCreateInstance(&instanceInfo, nullptr, &instance_) != VK_SUCCESS) {
-        LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateInstance failed");
-        return false;
+    {
+        SharedInstances &shared = sharedInstances();
+        const std::scoped_lock lock(shared.mutex);
+        auto &made = shared.made[{instanceExtensions.begin(), instanceExtensions.end()}];
+        // With validation each has its own, which reports to its device until the end.
+        if (const auto other = enablesValidation_ ? nullptr : made.lock()) {
+            instance_ = other->instance;
+            instanceOwner_ = other;
+        } else {
+            if (vkCreateInstance(&instanceInfo, nullptr, &instance_) != VK_SUCCESS) {
+                LIGHTMORPH_REPORT_ERROR(kCategory, "vkCreateInstance failed");
+                return false;
+            }
+            const auto owner = std::make_shared<const OwnedInstance>(instance_);
+            instanceOwner_ = owner;
+            if (!enablesValidation_) {
+                made = owner;
+            }
+        }
     }
-    instanceOwner_ = std::shared_ptr<const void>(instance_, [instance = instance_](const void *) {
-        vkDestroyInstance(instance, nullptr);
-    });
 
     if (enablesValidation_) {
         const auto createMessenger = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
