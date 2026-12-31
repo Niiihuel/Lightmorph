@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <span>
 #include <vector>
 
 namespace lightmorph::rendering {
@@ -100,16 +101,16 @@ inline double minY(Rect rect) { return rect.size.height < 0 ? rect.origin.y + re
 inline double maxX(Rect rect) { return rect.size.width < 0 ? rect.origin.x : rect.origin.x + rect.size.width; }
 inline double maxY(Rect rect) { return rect.size.height < 0 ? rect.origin.y : rect.origin.y + rect.size.height; }
 
-inline std::vector<HomogeneousPoint> corners(Rect rect, const ProjectionMatrix &m) {
+inline std::array<HomogeneousPoint, 4> corners(Rect rect, const ProjectionMatrix &m) {
     auto transform = [&](double x, double y) {
         return HomogeneousPoint{m[0] * x + m[3] * y + m[6],
             m[1] * x + m[4] * y + m[7], m[2] * x + m[5] * y + m[8]};
     };
-    return {transform(minX(rect), minY(rect)), transform(maxX(rect), minY(rect)),
-        transform(maxX(rect), maxY(rect)), transform(minX(rect), maxY(rect))};
+    return {{transform(minX(rect), minY(rect)), transform(maxX(rect), minY(rect)),
+        transform(maxX(rect), maxY(rect)), transform(minX(rect), maxY(rect))}};
 }
 
-inline ProjectionBounds envelope(const std::vector<HomogeneousPoint> &points) {
+inline ProjectionBounds envelope(std::span<const HomogeneousPoint> points) {
     if (points.empty()) {
         return {};
     }
@@ -118,8 +119,9 @@ inline ProjectionBounds envelope(const std::vector<HomogeneousPoint> &points) {
     double x1 = -INFINITY;
     double y1 = -INFINITY;
     for (auto p : points) {
-        const double x = p.x / p.z;
-        const double y = p.y / p.z;
+        // Without a perspective there is nothing to divide by.
+        const double x = p.z == 1 ? p.x : p.x / p.z;
+        const double y = p.z == 1 ? p.y : p.y / p.z;
         x0 = std::min(x0, x);
         y0 = std::min(y0, y);
         x1 = std::max(x1, x);
@@ -135,7 +137,7 @@ inline ProjectionBounds projectedBounds(ProjectionBounds bounds, const Projectio
     if (bounds.kind == ProjectionBoundsKind::Unbounded) {
         return bounds;
     }
-    auto points = corners(bounds.rect, matrix);
+    const auto points = corners(bounds.rect, matrix);
     bool front = false;
     bool back = false;
     for (auto p : points) {
@@ -171,7 +173,8 @@ inline ProjectionBounds visibleBounds(ProjectionBounds bounds, const ProjectionM
     if (bounds.kind != ProjectionBoundsKind::Finite || determinant(matrix) == 0) {
         return {};
     }
-    auto points = corners(bounds.rect, matrix);
+    const auto whole = corners(bounds.rect, matrix);
+    std::vector<HomogeneousPoint> points(whole.begin(), whole.end());
     auto cut = [&](auto distance) {
         std::vector<HomogeneousPoint> output;
         if (points.empty()) {

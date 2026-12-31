@@ -176,6 +176,7 @@ private:
     ContentContext contentContext();
     void populateFrameMetrics(FrameMetrics &metrics, double frameStartSeconds);
     uint64_t ownedSurfaceBytes();
+    void countRasterizerTextures();
     void reportEffectFailure(const char *effect, const std::string &failure);
 
     std::shared_ptr<Device> device_;
@@ -224,6 +225,9 @@ private:
         std::shared_ptr<ContentRasterizer>,
         std::owner_less<std::weak_ptr<LayerContent>>
     > rasterizers_;
+    /// What their textures take, and whether this frame may have made one since it was counted.
+    uint64_t rasterizerTextureBytes_ = 0;
+    bool madeRasterizerTexture_ = false;
 
     RenderContext traversalRoot_;
     FrameMetrics *activeMetrics_ = nullptr;

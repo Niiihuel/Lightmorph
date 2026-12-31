@@ -7,6 +7,7 @@
 
 #include "Rendering/RectGeometry.h"
 #include "RTree/RTree.h"
+#include <algorithm>
 #include <deque>
 #include <optional>
 #include <utility>
@@ -29,8 +30,10 @@ class DrawBatcher {
 public:
     struct Batch {
         Key key;
-        /// Indices into `items` of the rects with extent.
-        RTree<size_t, double, 2> tree;
+        /// Indices into `items` of the rects with extent, of the first `indexed`: most batches are never asked
+        /// for, and a query adds the rest.
+        mutable RTree<size_t, double, 2> tree;
+        mutable size_t indexed = 0;
         /// Union of the rects with extent; a cheap reject before the tree query.
         std::optional<Rect> bounds;
         std::vector<Item> items;
@@ -97,13 +100,9 @@ private:
     }
 
     static void push(Batch &batch, const Item &item, const Rect &rect, bool extent) {
-        const size_t index = batch.items.size();
         batch.items.push_back(item);
         batch.rects.push_back(rect);
         if (extent) {
-            double minBounds[2], maxBounds[2];
-            bounds(rect, minBounds, maxBounds);
-            batch.tree.Insert(minBounds, maxBounds, index);
             batch.bounds = united(batch.bounds, rect);
         }
     }
@@ -112,7 +111,18 @@ private:
         if (!batch.bounds || !overlaps(rect, *batch.bounds)) {
             return false;
         }
+        // A few rects are compared sooner than a tree is made of them.
+        constexpr size_t few = 16;
+        if (batch.rects.size() <= few) {
+            return std::any_of(batch.rects.begin(), batch.rects.end(), [&](const Rect &held) { return overlaps(rect, held); });
+        }
         double minBounds[2], maxBounds[2];
+        for (; batch.indexed < batch.rects.size(); ++batch.indexed) {
+            if (const Rect &held = batch.rects[batch.indexed]; hasExtent(held)) {
+                bounds(held, minBounds, maxBounds);
+                batch.tree.Insert(minBounds, maxBounds, batch.indexed);
+            }
+        }
         bounds(rect, minBounds, maxBounds);
         bool found = false;
         const auto visit = [&](const size_t &index) {

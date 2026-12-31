@@ -217,9 +217,26 @@ void FrameBuilder::prepareVideoFrame(
     }
 }
 
+bool FrameBuilder::drawsStandaloneSurface(ContentBackend &backend) const {
+    if (!backend.providesStandaloneSurfaces()) {
+        return false;
+    }
+    for (size_t node = 0; node < scene_.layers().size(); ++node) {
+        if (!scene_.composition().nodes[node].live || (!culledNodes_.empty() && culledNodes_[node]) || solidFill(node)) {
+            continue;
+        }
+        const ContentHandle content = layerContent(node, backend);
+        if (content && (backend.isImageContent(content) ? scene_.layers()[node]->minificationFilter() == ContentFilter::Trilinear
+                                                        : backend.providesStandaloneSurface(content))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void FrameBuilder::prepareContentResources(const RenderContext &root, ContentBackend &backend) {
     encodedContents_.clear();
-    if (!scene_.layers().empty() && (hasEncodedContent_ || backend.providesStandaloneSurfaces())) {
+    if (!scene_.layers().empty() && (hasEncodedContent_ || drawsStandaloneSurface(backend))) {
         RenderContext context = root;
         prepareStandaloneResources(0, context, backend);
     }
@@ -281,6 +298,11 @@ void FrameBuilder::admitContents(ContentBackend &backend) {
         // An encoded content is drawn only from its task's surface.
         if (!layerContent(node, backend) || solidFill(node) ||
             (node < preparedContents_.size() && preparedContents_[node].encoded) || standalone.contains(layer)) {
+            continue;
+        }
+        // Only these are drawn from less than their whole raster at its full size.
+        if (const ContentHandle content = layerContent(node, backend); !backend.isImageContent(content) && !backend.rendersRegions(content)) {
+            contentAtlases_.atlasContents().insert(content.get());
             continue;
         }
         // The context `ownContentForLayer` draws with: a projected layer is drawn untransformed and

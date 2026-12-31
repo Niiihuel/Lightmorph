@@ -23,17 +23,6 @@ PixelBounds unitedPixelBounds(PixelBounds a, PixelBounds b) {
     return {int32_t(minX), int32_t(minY), int32_t(maxX - minX), int32_t(maxY - minY)};
 }
 
-PixelBounds intersectedPixelBounds(PixelBounds a, PixelBounds b) {
-    const int64_t minX = std::max<int64_t>(a.x, b.x);
-    const int64_t minY = std::max<int64_t>(a.y, b.y);
-    const int64_t maxX = std::min<int64_t>(int64_t(a.x) + a.width, int64_t(b.x) + b.width);
-    const int64_t maxY = std::min<int64_t>(int64_t(a.y) + a.height, int64_t(b.y) + b.height);
-    if (maxX <= minX || maxY <= minY) {
-        return {};
-    }
-    return {int32_t(minX), int32_t(minY), int32_t(maxX - minX), int32_t(maxY - minY)};
-}
-
 bool containsPixelBounds(PixelBounds outer, PixelBounds inner) {
     if (isEmptyPixelBounds(inner)) {
         return true;

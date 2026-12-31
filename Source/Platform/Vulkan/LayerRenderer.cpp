@@ -1711,12 +1711,17 @@ public:
         return rasterizer(content).rendersOpaque();
     }
 
+    bool providesStandaloneSurface(const ContentHandle &content) override {
+        return rasterizer(content).providesStandaloneSurface();
+    }
+
     SurfaceRef standaloneSurface(
         const ContentHandle &content,
         Size targetPixelSize,
         const RenderContext &
     ) override {
         ContentContext context = renderer_.contentContext();
+        renderer_.madeRasterizerTexture_ = true;
         return rasterizer(content).standaloneSurface(targetPixelSize, context);
     }
 
@@ -3096,12 +3101,18 @@ uint64_t LayerRenderer::ownedSurfaceBytes() {
     total += videoFrames_.bytes();
     total += frameBuilder_.rasterCache().bytes();
     total += frameBuilder_.sdfSurfaceCache().bytes();
+    countRasterizerTextures();
+    return total + rasterizerTextureBytes_;
+}
+
+void LayerRenderer::countRasterizerTextures() {
+    rasterizerTextureBytes_ = 0;
+    madeRasterizerTexture_ = false;
     for (const auto &[content, entry] : rasterizers_) {
         if (entry) {
-            total += entry->retainedTextureBytes();
+            rasterizerTextureBytes_ += entry->retainedTextureBytes();
         }
     }
-    return total;
 }
 
 void LayerRenderer::populateFrameMetrics(FrameMetrics &metrics, double frameStartSeconds) {
@@ -3180,12 +3191,10 @@ void LayerRenderer::populateFrameMetrics(FrameMetrics &metrics, double frameStar
 
     metrics.rasterCacheBytes = frameBuilder_.rasterCache().bytes();
     metrics.sdfCacheBytes = frameBuilder_.sdfSurfaceCache().bytes();
-    metrics.imageTextureBytes = 0;
-    for (const auto &[content, entry] : rasterizers_) {
-        if (entry) {
-            metrics.imageTextureBytes += entry->retainedTextureBytes();
-        }
+    if (madeRasterizerTexture_) {
+        countRasterizerTextures();
     }
+    metrics.imageTextureBytes = rasterizerTextureBytes_;
     metrics.totalMS = (monotonicSeconds() - frameStartSeconds) * 1000.0;
 }
 

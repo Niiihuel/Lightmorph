@@ -218,7 +218,7 @@ const VibrantColorMatrixFilter *vibrantCoverageFilter(const Layer &layer) {
 }
 
 bool hasUnbuiltVibrantFilter(const Layer &layer) {
-    if (layer.capturesBackdrop() || layer.filters().size() < 2) {
+    if (layer.filters().size() < 2 || layer.capturesBackdrop()) {
         return false;
     }
     return std::any_of(layer.filters().begin(), layer.filters().end(), [](const auto &filter) {

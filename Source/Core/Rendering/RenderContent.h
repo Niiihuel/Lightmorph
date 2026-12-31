@@ -116,7 +116,7 @@ struct DeferredGroup {
     uint8_t maskedCorners = 0;
     /// The rounded clips of the entry a backdrop stage composites in place, centered in its list's
     /// points; set by the list that draws it.
-    std::vector<RoundedClip> compositeClips;
+    RoundedClips compositeClips;
     /// The children with the container's rounded clip on each entry, drawn instead where the
     /// destination cannot be copied.
     std::vector<std::shared_ptr<RenderContent>> roundedChildren;

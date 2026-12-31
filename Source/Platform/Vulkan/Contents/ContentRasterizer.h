@@ -121,6 +121,11 @@ public:
         return false;
     }
 
+    /// Whether `standaloneSurface` may supply one. A frame whose contents never do does not ask them.
+    virtual bool providesStandaloneSurface() const {
+        return true;
+    }
+
     /// Optional standalone surface (for example a mipmapped image texture or external GPU texture).
     virtual rendering::SurfaceRef standaloneSurface(Size targetPixelSize, ContentContext &context) {
         (void)targetPixelSize;

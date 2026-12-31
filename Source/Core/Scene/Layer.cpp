@@ -467,13 +467,6 @@ bool Layer::setFlipsHorizontalAxis(bool flips) {
     return assign(flipsHorizontalAxis_, flips, LayerChange::Composition, LayerProperty::Transform);
 }
 
-Transform3D Layer::geometryTransform() const {
-    if (!flipsHorizontalAxis_) {
-        return transform_;
-    }
-    return horizontallyFlippedTransform(transform_, bounds_.size.width, anchorPoint_.x);
-}
-
 Transform3D
 Layer::horizontallyFlippedTransform(const Transform3D &transform, double boundsWidth, double anchorPointX) {
     const double shift = 2 * boundsWidth * (0.5 - anchorPointX);
@@ -655,13 +648,6 @@ Point Layer::anchor() const {
     return {
         bounds_.origin.x + bounds_.size.width * anchorPoint_.x,
         bounds_.origin.y + bounds_.size.height * anchorPoint_.y
-    };
-}
-
-Point Layer::layoutOrigin() const {
-    return {
-        position_.x - bounds_.size.width * anchorPoint_.x - bounds_.origin.x,
-        position_.y - bounds_.size.height * anchorPoint_.y - bounds_.origin.y
     };
 }
 

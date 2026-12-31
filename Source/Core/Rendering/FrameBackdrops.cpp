@@ -337,7 +337,7 @@ ContentList FrameBuilder::renderBackdropLayer(
         return failed ? ContentList{renderStateEntry(layer, RenderState::Failed, colorEncoding())} : ContentList{};
     }
     std::optional<Rect> directVibrantChildFrame;
-    std::vector<RoundedClip> directVibrantChildClips;
+    RoundedClips directVibrantChildClips;
     if (scene_.nodes()[node].drawsVibrantCoverage) {
         // The filter's input surface: the layer's content and sublayers, rendered as a group. The vibrant matrix scales the mapped backdrop by its alpha; a layer whose subtree draws
         // nothing draws nothing.

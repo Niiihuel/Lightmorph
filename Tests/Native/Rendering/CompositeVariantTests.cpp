@@ -43,7 +43,7 @@ void opaqueCompositeSources() {
     CHECK(!compositeSourceIsOpaque(content, true));
     content.sdfElement.reset();
     // Source opacity alone does not authorize unblended clipped or antialiased pieces.
-    std::vector<RoundedClip> clips(1);
+    RoundedClips clips(1);
     CHECK(compositeVariant(clips, UINT32_MAX, false) != CompositeVariant::Plain);
     CHECK(compositeVariant({}, 0, true) != CompositeVariant::Plain);
     CHECK(compositeVariant({}, 0, false) == CompositeVariant::Plain);
@@ -215,7 +215,7 @@ void rejectsCornersAndEdges() {
 }
 
 void selectsVariants() {
-    const std::vector<RoundedClip> clips = {makeClip({50, 50}, {50, 50}, 10, CornerCurve::Circular),
+    const RoundedClips clips = {makeClip({50, 50}, {50, 50}, 10, CornerCurve::Circular),
         makeClip({50, 50}, {40, 40}, 10, CornerCurve::Continuous)};
     CHECK(compositeVariant(clips, 0, false) == CompositeVariant::Plain);
     CHECK(compositeVariant(clips, 0, true) == CompositeVariant::EdgeAntialiased);
@@ -244,7 +244,7 @@ void omitsAndSplits() {
     CHECK(instances.size() == 1 && instances[0].variant == CompositeVariant::Plain);
     // A clip well outside the quad is omitted.
     instances.clear();
-    std::vector<RoundedClip> clips = {makeClip({50, 50}, {80, 80}, 10, CornerCurve::Continuous)};
+    RoundedClips clips = {makeClip({50, 50}, {80, 80}, 10, CornerCurve::Continuous)};
     appendCompositeInstances({{100, 100}, &clips, false, 2}, true, instances);
     CHECK(instances.size() == 1 && instances[0].clips == 0 && instances[0].variant == CompositeVariant::Plain);
     // The quad's own rounded corners: an unclipped interior and four bands sharing its edges.

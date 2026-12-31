@@ -213,7 +213,7 @@ std::optional<Rect> clipOpaqueInterior(const RoundedClip &clip, double scale) {
     return Rect{x0, y0, x1 - x0, y1 - y0};
 }
 
-CompositeVariant compositeVariant(const std::vector<RoundedClip> &allClips, uint32_t clips, bool edgeAntialiased) {
+CompositeVariant compositeVariant(const RoundedClips &allClips, uint32_t clips, bool edgeAntialiased) {
     size_t evaluated = 0;
     const RoundedClip *single = nullptr;
     for (size_t index = 0; index < allClips.size(); ++index) {
@@ -232,7 +232,7 @@ CompositeVariant compositeVariant(const std::vector<RoundedClip> &allClips, uint
 }
 
 void appendCompositeInstances(const CompositeCoverage &coverage, bool enabled, std::vector<CompositeInstance> &instances) {
-    static const std::vector<RoundedClip> noClips;
+    static const RoundedClips noClips;
     const auto &clips = coverage.clips ? *coverage.clips : noClips;
     const double width = coverage.localSize.width;
     const double height = coverage.localSize.height;

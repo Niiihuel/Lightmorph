@@ -4,8 +4,10 @@
 //
 
 #include "Rendering/DrawBatcher.h"
+#include <algorithm>
 #include <cmath>
 #include <memory>
+#include <vector>
 
 #include "Support/TestSupport.h"
 
@@ -97,6 +99,34 @@ void lookBackIsCapped() {
     CHECK_EQUAL(batcher.batches().size(), Batcher::kMaxLookBack + 2);
 }
 
+// A batch of many items, whose tree is made by the first query, tells the same as looking at each.
+void aCrowdedBatchFindsWhatItHolds() {
+    Batcher batcher;
+    std::vector<lightmorph::Rect> held;
+    uint32_t seed = 1;
+    const auto random = [&](double most) {
+        seed = seed * 1664525 + 1013904223;
+        return (seed >> 8) % 1000 * most / 1000;
+    };
+    const auto rect = [&] { return lightmorph::Rect{random(1000), random(1000), random(60), random(60)}; };
+    size_t found = 0;
+    for (int round = 0; round < 20; ++round) {
+        for (int item = 0; item < 10; ++item) {
+            held.push_back(rect());
+            append(batcher, 1, held.back());
+        }
+        for (int query = 0; query < 50; ++query) {
+            lightmorph::Rect read = rect();
+            read.size = {read.size.width + 1, read.size.height + 1};
+            const bool expected = std::any_of(held.begin(), held.end(), [&](const auto &other) { return overlaps(read, other); });
+            CHECK_EQUAL(batcher.requiresFlushForRead(read, 0, 1024), expected);
+            found += expected;
+        }
+    }
+    CHECK_EQUAL(batcher.batches().size(), 1u);
+    CHECK(found > 100 && found < 900);
+}
+
 void backdropReadsIncludeMarginsAndPixelAlignment() {
     Batcher batcher;
     append(batcher, 0, {0, 0, 10, 10});
@@ -126,5 +156,6 @@ int main() {
         {"keepsPaintersOrderAcrossKeys", keepsPaintersOrderAcrossKeys},
         {"rectWithoutExtentNeverBlocks", rectWithoutExtentNeverBlocks},
         {"lookBackIsCapped", lookBackIsCapped},
+        {"aCrowdedBatchFindsWhatItHolds", aCrowdedBatchFindsWhatItHolds},
     });
 }

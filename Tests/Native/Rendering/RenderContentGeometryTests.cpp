@@ -9,6 +9,7 @@
 #include "Scene/ColorMatrixFilter.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ImageContent.h"
+#include <array>
 #include <cmath>
 
 #include "Support/TestSupport.h"
@@ -157,7 +158,7 @@ void directCornerClipBounds() {
     CHECK(bounds.halfSize == lightmorph::Size(98, 67.5));
     CHECK(!bounds.radii.hasRoundedCorners());
     CHECK(bounds.maskRegionCount == 0);
-    const auto masked = withMaskRegions(bounds, {{210, 50, 40, 40}});
+    const auto masked = withMaskRegions(bounds, std::array{lightmorph::Rect{210, 50, 40, 40}});
     CHECK(masked.maskRegionCount == 1);
     CHECK(masked.maskRegions[0] == lightmorph::Rect(62, -74, 40, 40));
     CHECK(clip.radii.hasRoundedCorners());

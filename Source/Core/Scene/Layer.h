@@ -338,7 +338,9 @@ class Layer : public std::enable_shared_from_this<Layer> {
     /// `transform()` with the horizontal flip applied before it, relative to the anchor point, in
     /// the same row-vector form: the transform geometry and rendering place the layer with.
     /// Equal to `transform()` when the layer does not flip.
-    Transform3D geometryTransform() const;
+    Transform3D geometryTransform() const {
+        return flipsHorizontalAxis_ ? horizontallyFlippedTransform(transform_, bounds_.size.width, anchorPoint_.x) : transform_;
+    }
 
     /// `transform` with the horizontal flip of a layer of `boundsWidth` and `anchorPointX` applied
     /// before it, as `geometryTransform` forms it for a layer that flips.
@@ -527,7 +529,12 @@ class Layer : public std::enable_shared_from_this<Layer> {
     bool setMeshTransform(std::shared_ptr<const MeshTransform> meshTransform);
 
     Point anchor() const;
-    Point layoutOrigin() const;
+    Point layoutOrigin() const {
+        return {
+            position_.x - bounds_.size.width * anchorPoint_.x - bounds_.origin.x,
+            position_.y - bounds_.size.height * anchorPoint_.y - bounds_.origin.y
+        };
+    }
     Rect contentBounds(Size contentPixelSize, double renderScale) const;
 
     protected:

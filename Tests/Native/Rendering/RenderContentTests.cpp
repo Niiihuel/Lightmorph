@@ -5,6 +5,8 @@
 
 #include "Rendering/RenderContent.h"
 #include "Support/TestSupport.h"
+#include <thread>
+#include <vector>
 
 using namespace lightmorph::rendering;
 
@@ -60,6 +62,26 @@ void groupTargetMarginTakesTheLargerScale() {
     CHECK(group.captureLimit.kind == ProjectionBoundsKind::Empty);
 }
 
+// The memory of a dropped entry serves the next one, which starts as new; another thread may drop it, and end.
+void droppedEntriesLendTheirMemory() {
+    auto first = makeRecycled<RenderContent>();
+    first->opacity = 0.5;
+    first->roundedClips.emplace_back();
+    const void *memory = first.get();
+    first.reset();
+    auto second = makeRecycled<RenderContent>();
+    CHECK(second.get() == memory);
+    CHECK(second->opacity == 0 && second->roundedClips.empty());
+    auto third = makeRecycled<RenderContent>();
+    CHECK(third.get() != memory);
+    std::thread([entry = std::move(second)]() mutable { entry.reset(); }).join();
+    std::vector<std::shared_ptr<RenderContent>> many;
+    for (int index = 0; index < 3000; ++index) {
+        many.push_back(makeRecycled<RenderContent>());
+    }
+    many.clear();
+}
+
 } // namespace
 
 int main() {
@@ -67,5 +89,6 @@ int main() {
         {"opaqueSurfaceFollowsTheSurface", opaqueSurfaceFollowsTheSurface},
         {"captureIdentityAndTexelOrigin", captureIdentityAndTexelOrigin},
         {"groupTargetMarginTakesTheLargerScale", groupTargetMarginTakesTheLargerScale},
+        {"droppedEntriesLendTheirMemory", droppedEntriesLendTheirMemory},
     });
 }

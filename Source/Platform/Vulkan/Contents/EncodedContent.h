@@ -27,6 +27,10 @@ public:
         return content_;
     }
 
+    bool providesStandaloneSurface() const override {
+        return false;
+    }
+
     bool encode(
         const rendering::EncodedContentDraw &draw,
         FrameEncoder &encoder,

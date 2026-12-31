@@ -1231,7 +1231,7 @@ public:
 
     /// Layers this frame cannot draw (an SDF element placed through a projective transform).
     void markUnsupported(const std::shared_ptr<Layer> &layer) { unsupportedLayers_.insert(layer); }
-    bool isUnsupported(const std::shared_ptr<Layer> &layer) const { return unsupportedLayers_.count(layer) != 0; }
+    bool isUnsupported(const std::shared_ptr<Layer> &layer) const { return !unsupportedLayers_.empty() && unsupportedLayers_.contains(layer); }
 
     /// Each node's context: the root's for node 0, derived down the composition (projection reset, raster-cache
     /// cutoff, an offscreen layer's raster context with its fold pushed down, a direct layer's opacity, fold
@@ -1761,6 +1761,8 @@ private:
     std::vector<LayerFrameBounds> layerBounds_;
     std::vector<std::shared_ptr<RenderContext>> contexts_;
     std::vector<ContentList> results_;
+    /// What `clipEntriesToRoundedBounds` works with, kept for its storage.
+    std::vector<std::optional<size_t>> ownRoundedClips_;
     std::vector<std::shared_ptr<RenderContent>> cachedRasters_;
     std::vector<std::shared_ptr<RenderContent>> cachedProjectionBases_;
     /// What this frame reads of each filter source, in the drawable's points; nothing for a node that is none, and
@@ -2078,6 +2080,9 @@ private:
     /// Records the prepared contents once the scene's layer pass is complete: a rebuilt table drops
     /// the nodes past its end; solid fills and rastered contents are listed for the frame.
     void contentsPrepared(bool reused, size_t count);
+    /// Whether a node that this frame draws may take a standalone surface: most frames have none, and then nothing
+    /// looks for them.
+    bool drawsStandaloneSurface(ContentBackend &backend) const;
     /// `context` is the node's own, and is left as its sublayers take it.
     void prepareStandaloneResources(size_t node, RenderContext &context, ContentBackend &backend);
     /// Records the render task of `layer`'s encoded content (`EncodedContentDraw`) once per frame and

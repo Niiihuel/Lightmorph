@@ -93,10 +93,10 @@ void FrameBuilder::prepareSDFStates(const Size &drawablePixelSize, double render
     std::vector<NodeID> changedFields;
     size_t visibleSDFLayers = 0;
     for (const NodeID node : scene_.composition().executionOrder) {
-        const auto *field = dynamic_cast<const SDFLayer *>(scene_.layers()[node].get());
-        if (!field || !scene_.drawsVisibly(node)) {
+        if (!scene_.nodes()[node].drawsField || !scene_.drawsVisibly(node)) {
             continue;
         }
+        const auto *field = static_cast<const SDFLayer *>(scene_.layers()[node].get());
         ++visibleSDFLayers;
         if (field->gaussianRadius() > 0 || !sdfStates_.version(*field)) {
             continue;

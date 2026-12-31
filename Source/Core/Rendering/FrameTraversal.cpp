@@ -8,6 +8,7 @@
 #include "Rendering/ContentRegion.h"
 #include "Rendering/LayerGeometry.h"
 #include "Rendering/RectGeometry.h"
+#include "Rendering/Recycled.h"
 #include "Scene/LayerOutput.h"
 #include "Scene/PortalLayer.h"
 #include "Scene/SDFLayer.h"
@@ -98,7 +99,10 @@ void FrameBuilder::beginTraversal() {
 
 void FrameBuilder::clearTraversal() {
     contexts_.clear();
-    results_.clear();
+    // Each keeps its storage for the next frame.
+    for (auto &contents : results_) {
+        contents.clear();
+    }
     cachedRasters_.clear();
     cachedProjectionBases_.clear();
     sourceRegions_.clear();
@@ -188,7 +192,7 @@ std::shared_ptr<RenderContext> FrameBuilder::offscreenContextForLayer(size_t nod
     if (!raster.valid) {
         return nullptr;
     }
-    auto childContext = std::make_shared<RenderContext>(rasterSpace(context));
+    auto childContext = makeRecycled<RenderContext>(rasterSpace(context));
     childContext->configureOffscreen(*layer, raster);
     return childContext;
 }
@@ -568,7 +572,7 @@ void FrameBuilder::prepareCompositionContexts(const RenderContext &root, FrameTr
             if (!culledNodes_.empty() && culledNodes_[child]) {
                 continue;
             }
-            std::shared_ptr<RenderContext> childContext = std::make_shared<RenderContext>(*local);
+            auto childContext = makeRecycled<RenderContext>(*local);
             childContext->instance = child;
             childContext->mapping = sublayerMapping(local->mapping, child);
             contexts_[child] = childContext;
@@ -638,7 +642,9 @@ void FrameBuilder::pruneUnconsumedContexts() {
             return false;
         }
         const auto &childLayer = scene_.layers()[child];
-        if (const auto *field = dynamic_cast<const SDFLayer *>(childLayer.get())) {
+        const bool drawsField = scene_.nodes()[child].drawsField;
+        if (drawsField) {
+            const auto *field = static_cast<const SDFLayer *>(childLayer.get());
             if (childLayer->filters().empty() && std::holds_alternative<SDFOutputEffect>(field->effect()) &&
                 !scene_.failed(child) && namedFilterSources.contains(childLayer.get())) {
                 return false;
@@ -646,7 +652,7 @@ void FrameBuilder::pruneUnconsumedContexts() {
         }
         const auto &childComposition = compositionNodes[child];
         if (childComposition.route == RenderRoute::Backdrop && !childComposition.projected &&
-            !dynamic_cast<const SDFLayer *>(childLayer.get()) && !scene_.failed(child) &&
+            !drawsField && !scene_.failed(child) &&
             !hasUnbuiltVibrantFilter(*childLayer) && !needsTransparentSource(childLayer->compositingMode()) &&
             contexts_[child]) {
             bool childContainsBackdrop = false;
@@ -790,7 +796,8 @@ ContentList FrameBuilder::renderDirectLayer(size_t node, double effectiveOpacity
     const auto &draw = scene_.nodes()[node];
     if (!draw.hasContent && !draw.drawsOutput && !draw.hasGradient && !draw.hasShadow && !draw.clipsRoundedBounds) {
         // Child contexts already carry this container's clip, opacity and folded color.
-        ContentList children;
+        ContentList children = std::move(results_[node]);
+        children.clear();
         appendSublayerContents(node, children);
         return children;
     }
@@ -803,7 +810,8 @@ ContentList FrameBuilder::renderDirectLayer(size_t node, double effectiveOpacity
     }
     layerContext.clipToLayer(*layer, scene_.appliesRoundedClipAfterContents(context.instance));
 
-    ContentList contents;
+    ContentList contents = std::move(results_[node]);
+    contents.clear();
     appendShadowContents(node, layerContext, contents, false, backend);
     const size_t backgroundBegin = contents.size();
     appendBackgroundContents(layerContext.instance, contents);
@@ -1092,7 +1100,7 @@ std::shared_ptr<RenderContent> FrameBuilder::ownContentForLayer(size_t node, con
         };
     }
 
-    auto renderContent = std::make_shared<RenderContent>();
+    auto renderContent = makeRecycled<RenderContent>();
     renderContent->layer = layer;
     renderContent->surface = surface;
     renderContent->solidColor = source.solidColor;

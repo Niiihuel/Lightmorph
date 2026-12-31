@@ -82,10 +82,13 @@ public:
 
     // MARK: Execution
 
+    /// Whether some content may supply a standalone surface.
+    virtual bool providesStandaloneSurfaces() const { return true; }
+    /// Whether `content` may.
+    virtual bool providesStandaloneSurface(const ContentHandle &) { return providesStandaloneSurfaces(); }
+
     /// The content's standalone surface for a target of `targetPixelSize` in `context`; null when
     /// the content supplies none.
-    virtual bool providesStandaloneSurfaces() const { return true; }
-
     virtual SurfaceRef standaloneSurface(const ContentHandle &content, Size targetPixelSize, const RenderContext &context) = 0;
     /// A pooled surface of `width` × `height` texels of `format` that a render pass draws into and later
     /// passes sample: an encoded content's surface (`EncodedContentDraw`). Null when it cannot be

@@ -67,7 +67,7 @@ struct CompositeInstance {
 /// origin, the space `RoundedClip::center` is expressed in.
 struct CompositeCoverage {
     Size localSize;
-    const std::vector<RoundedClip> *clips = nullptr;
+    const RoundedClips *clips = nullptr;
     bool edgeAntialiased = false;
     /// Target pixels per local point on both axes. The composite draws an axis-aligned quad, so
     /// the content-to-target transform is this scale and a translation.
@@ -98,7 +98,7 @@ std::optional<Rect> clipOpaqueInterior(const RoundedClip &clip, double scale);
 
 /// The variant for an instance that evaluates `clips` (a mask over `allClips`) with or without
 /// edge antialiasing.
-CompositeVariant compositeVariant(const std::vector<RoundedClip> &allClips, uint32_t clips, bool edgeAntialiased);
+CompositeVariant compositeVariant(const RoundedClips &allClips, uint32_t clips, bool edgeAntialiased);
 
 /// Appends the instances that draw one entry. Clips proven opaque over the whole quad are
 /// omitted. When the remaining clips leave a large enough interior, the quad is split into that

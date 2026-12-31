@@ -77,7 +77,7 @@ struct RenderContext {
     std::array<int32_t, 2> groupSurfaceDestinationSize{0, 0};
     /// The rounded clips a backdrop stage composited in place applies, centered in the target's
     /// points, and the scale from those points to the target's texels.
-    std::vector<rendering::RoundedClip> compositeClips;
+    rendering::RoundedClips compositeClips;
     double compositeClipScale = 1;
 };
 

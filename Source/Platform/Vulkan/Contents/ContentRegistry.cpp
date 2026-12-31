@@ -60,6 +60,10 @@ public:
         return content_;
     }
 
+    bool providesStandaloneSurface() const override {
+        return false;
+    }
+
 private:
     LayerContent &content_;
 };
@@ -73,6 +77,10 @@ public:
 
     LayerContent &model() const override {
         return content_;
+    }
+
+    bool providesStandaloneSurface() const override {
+        return false;
     }
 
     bool overwritesFullAtlasSlot() const override {

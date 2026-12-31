@@ -12,6 +12,7 @@
 
 #include "Rendering/ContentEncoding.h"
 #include "Rendering/RectGeometry.h"
+#include "Rendering/Recycled.h"
 #include "Rendering/SDFField.h"
 #include "Rendering/RenderState.h"
 #include "Scene/ColorMatrix.h"
@@ -21,6 +22,7 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace lightmorph::rendering {
@@ -55,6 +57,9 @@ struct RoundedClip {
     uint8_t edgeAntialiasingMask = EdgeAntialiasingAllEdges;
 };
 
+/// Most entries that have a clip have one.
+using RoundedClips = std::vector<RoundedClip, RecyclingAllocator<RoundedClip>>;
+
 struct SDFEffectContent {
     SDFEffect effect;
     double offset = 0;
@@ -70,7 +75,7 @@ struct RenderContentGeometry {
     std::optional<std::array<HomogeneousPoint, 4>> projectedCorners;
     /// Local edge identities retained while the draw support crosses nested mappings.
     uint8_t projectedEdgeAntialiasingMask = 0;
-    std::vector<RoundedClip> roundedClips;
+    RoundedClips roundedClips;
     double opacity = 0;
     /// The draw color's red, green and blue over its alpha, `opacity`: the region is drawn with the
     /// premultiplied color (tint × opacity, opacity). One for a plain
@@ -181,7 +186,7 @@ inline Rect roundedClipCornerSquare(const RoundedClip &clip, size_t corner) {
 
 /// The clip, centered in target points, with a corner mask's `regions` (target points, at most
 /// four), where it covers everything (`RoundedClip::maskRegions`).
-inline RoundedClip withMaskRegions(RoundedClip clip, const std::vector<Rect> &regions) {
+inline RoundedClip withMaskRegions(RoundedClip clip, std::span<const Rect> regions) {
     for (const auto &region : regions) {
         if (clip.maskRegionCount == clip.maskRegions.size()) {
             break;
