@@ -10,6 +10,7 @@
 #include "Scene/ImageContent.h"
 #include "Scene/ShapeLayer.h"
 #include "Vulkan/LayerRenderer.h"
+#include <algorithm>
 #include <chrono>
 #include <dlfcn.h>
 
@@ -152,6 +153,34 @@ void testDevicesShareTheirInstance() {
     CHECK(first->instance() == second->instance());
 }
 
+// On a computer with both, each preference takes its own GPU; with one, both take that one.
+void testAPreferenceChoosesTheGPU() {
+    vulkan::Device::Options options;
+    options.enablesSurfaceExtensions = false;
+    const auto fastest = vulkan::Device::create(options);
+    options.prefersLowPower = true;
+    const auto thrifty = vulkan::Device::create(options);
+    require(fastest && thrifty, "no device was made");
+    const auto type = [](VkPhysicalDevice device) {
+        VkPhysicalDeviceProperties properties{};
+        vkGetPhysicalDeviceProperties(device, &properties);
+        return properties.deviceType;
+    };
+    uint32_t count = 0;
+    vkEnumeratePhysicalDevices(fastest->instance(), &count, nullptr);
+    std::vector<VkPhysicalDevice> devices(count);
+    vkEnumeratePhysicalDevices(fastest->instance(), &count, devices.data());
+    const auto holds = [&](VkPhysicalDeviceType wanted) {
+        return std::any_of(devices.begin(), devices.end(), [&](VkPhysicalDevice device) { return type(device) == wanted; });
+    };
+    if (holds(VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)) {
+        CHECK(type(fastest->physicalDevice()) == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+    }
+    if (holds(VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)) {
+        CHECK(type(thrifty->physicalDevice()) == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -160,5 +189,6 @@ int main() {
     return runTests({
         {"ANewDeviceDrawsTheSceneOfTheLostOne", testANewDeviceDrawsTheSceneOfTheLostOne},
         {"DevicesShareTheirInstance", testDevicesShareTheirInstance},
+        {"APreferenceChoosesTheGPU", testAPreferenceChoosesTheGPU},
     });
 }

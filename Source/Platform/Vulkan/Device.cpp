@@ -425,7 +425,7 @@ bool Device::initialize(const Options &options) {
         if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
             score = 4;
         } else if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
-            score = 3;
+            score = options.prefersLowPower ? 5 : 3;
         } else if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU) {
             score = 2;
         }

@@ -101,6 +101,9 @@ public:
         /// Whether a queue family of a physical device can present to the host's windows. Devices without one
         /// are not chosen; when empty, every graphics and compute queue family qualifies.
         std::function<bool(VkInstance, VkPhysicalDevice, uint32_t queueFamilyIndex)> supportsPresentation;
+        /// Of a computer's two GPUs, takes the integrated one: slower, but it takes less memory and power and starts
+        /// sooner. The discrete one otherwise.
+        bool prefersLowPower = false;
         /// Where compiled pipelines stay between launches, for every application that names the same folder.
         /// Some drivers keep them too, but for each application apart. Empty: they are not kept.
         std::filesystem::path pipelineCacheDirectory;
