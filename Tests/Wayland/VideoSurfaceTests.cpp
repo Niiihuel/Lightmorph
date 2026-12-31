@@ -215,16 +215,16 @@ void testTheCompositorTellsItsDriver() {
             continue;
         }
         const TestCompositor compositor({.device = file.st_rdev});
-        CHECK_EQUAL(wayland::compositorDrivers(compositor.client()), wayland::vulkanDrivers(file.st_rdev));
+        CHECK(wayland::compositorDrivers(compositor.client()) == vulkan::driversOfDevice(file.st_rdev));
         setenv("DRI_PRIME", "1", 1);
-        CHECK_EQUAL(wayland::compositorDrivers(compositor.client()), "");
+        CHECK(!wayland::compositorDrivers(compositor.client()));
         unsetenv("DRI_PRIME");
     }
     const TestCompositor silent;
-    CHECK_EQUAL(wayland::compositorDrivers(silent.client()), "");
+    CHECK(!wayland::compositorDrivers(silent.client()));
     struct stat none{};
     CHECK_EQUAL(stat("/dev/null", &none), 0);
-    CHECK_EQUAL(wayland::vulkanDrivers(none.st_rdev), "");
+    CHECK(!vulkan::driversOfDevice(none.st_rdev));
 }
 
 } // namespace

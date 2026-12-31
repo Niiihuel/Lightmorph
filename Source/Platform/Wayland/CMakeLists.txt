@@ -37,5 +37,5 @@ target_include_directories(LightmorphWayland
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/.." "${LIGHTMORPH_WAYLAND_INCLUDE}"
     PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
 )
-target_link_libraries(LightmorphWayland PUBLIC LightmorphCore "${LIGHTMORPH_WAYLAND_CLIENT}")
+target_link_libraries(LightmorphWayland PUBLIC LightmorphCore LightmorphVulkan "${LIGHTMORPH_WAYLAND_CLIENT}")
 set_target_properties(LightmorphWayland PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)

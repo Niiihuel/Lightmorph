@@ -5,9 +5,15 @@
 
 #include "Support/VulkanTestSupport.h"
 #include "Vulkan/PixelFormat.h"
+#include "Vulkan/SystemDrivers.h"
 #include "Vulkan/UploadArena.h"
 #include <cstdio>
+#include <cstdlib>
 #include <string>
+#if defined(__linux__)
+#include <filesystem>
+#include <sys/stat.h>
+#endif
 
 using namespace lightmorph;
 using namespace lightmorph::vulkan;
@@ -202,11 +208,45 @@ void testWhatAFrameUsesOutlivesTheWorkSentAheadOfIt() {
     CHECK(freed);
 }
 
+void testNoDriverThatMayBeNeededIsLeftOut() {
+    CHECK(!driversOfVendor(0x10DE));
+    for (const uint32_t other : {0x1002u, 0x8086u, 0x5143u}) {
+        CHECK(driversOfVendor(other) == (DriverFilter{"VK_LOADER_DRIVERS_DISABLE", "*nv-vk*"}));
+    }
+}
+
+#if defined(__linux__) && !defined(__ANDROID__)
+/// Of the X server of whoever runs the tests, if there is one.
+void testTheXServerTellsItsDriver() {
+    const char *files = std::getenv("VK_DRIVER_FILES");
+    const std::string chosen = files ? files : "";
+    setenv("VK_DRIVER_FILES", chosen.c_str(), 1);
+    CHECK(!systemDrivers());
+    unsetenv("VK_DRIVER_FILES");
+    if (const auto drivers = systemDrivers()) {
+        std::printf("X11: %s\n", drivers->drivers.c_str());
+        bool found = false;
+        for (const auto &entry : std::filesystem::directory_iterator("/dev/dri")) {
+            struct stat file{};
+            found = found || (stat(entry.path().c_str(), &file) == 0 && S_ISCHR(file.st_mode) && driversOfDevice(file.st_rdev) == drivers);
+        }
+        CHECK(found);
+    }
+    if (files) {
+        setenv("VK_DRIVER_FILES", chosen.c_str(), 1);
+    }
+}
+#endif
+
 } // namespace
 
 int main() {
     return lightmorphtest::runTests({
         {"DeviceReportsCapabilities", testDeviceReportsCapabilities},
+        {"NoDriverThatMayBeNeededIsLeftOut", testNoDriverThatMayBeNeededIsLeftOut},
+#if defined(__linux__) && !defined(__ANDROID__)
+        {"TheXServerTellsItsDriver", testTheXServerTellsItsDriver},
+#endif
         {"FormatsFollowCapabilities", testFormatsFollowCapabilities},
         {"DestinationPrecisionAndTexelBytes", testDestinationPrecisionAndTexelBytes},
         {"SingleChannelUploadAndReadback", testSingleChannelUploadAndReadback},

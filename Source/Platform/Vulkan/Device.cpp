@@ -358,8 +358,10 @@ bool Device::initialize(const Options &options) {
         SharedInstances &shared = sharedInstances();
         const std::scoped_lock lock(shared.mutex);
         std::vector<std::string> key(instanceExtensions.begin(), instanceExtensions.end());
-        const char *drivers = std::getenv("VK_LOADER_DRIVERS_SELECT");
-        key.emplace_back(drivers ? drivers : "");
+        for (const char *variable : {"VK_LOADER_DRIVERS_SELECT", "VK_LOADER_DRIVERS_DISABLE"}) {
+            const char *drivers = std::getenv(variable);
+            key.emplace_back(drivers ? drivers : "");
+        }
         auto &made = shared.made[std::move(key)];
         // With validation each has its own, which reports to its device until the end.
         if (const auto other = enablesValidation_ ? nullptr : made.lock()) {

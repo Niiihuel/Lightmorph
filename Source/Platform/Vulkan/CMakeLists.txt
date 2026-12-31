@@ -153,6 +153,7 @@ add_library(LightmorphVulkan STATIC
     "${CMAKE_CURRENT_LIST_DIR}/Contents/ContentRegistry.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/LayerRenderer.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/RenderThread.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/SystemDrivers.cpp"
     ${LIGHTMORPH_VULKAN_GENERATED_SHADERS}
 )
 target_include_directories(LightmorphVulkan
@@ -164,6 +165,18 @@ target_link_libraries(LightmorphVulkan PUBLIC LightmorphCore LightmorphVulkanRes
 if(ANDROID)
     target_link_libraries(LightmorphVulkan PRIVATE android)
     target_compile_definitions(LightmorphVulkan PRIVATE VK_USE_PLATFORM_ANDROID_KHR=1)
+elseif(WIN32)
+    target_link_libraries(LightmorphVulkan PRIVATE dxgi)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # Only the headers: the libraries are looked for as it runs.
+    find_path(LIGHTMORPH_XCB_INCLUDE xcb/dri3.h)
+    if(LIGHTMORPH_XCB_INCLUDE)
+        target_include_directories(LightmorphVulkan PRIVATE "${LIGHTMORPH_XCB_INCLUDE}")
+        target_compile_definitions(LightmorphVulkan PRIVATE LIGHTMORPH_XCB=1)
+        target_link_libraries(LightmorphVulkan PRIVATE ${CMAKE_DL_LIBS})
+    else()
+        message(STATUS "Lightmorph: no xcb/dri3.h, so on X11 every Vulkan driver is loaded")
+    endif()
 endif()
 target_compile_features(LightmorphVulkan PUBLIC cxx_std_20)
 target_compile_definitions(LightmorphVulkan PRIVATE $<$<CONFIG:Debug>:LIGHTMORPH_DEBUG=1>)

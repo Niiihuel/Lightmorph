@@ -5,12 +5,9 @@
 
 #include "Wayland/CompositorDrivers.h"
 #include "linux-dmabuf-v1-client-protocol.h"
-#include <cstdlib>
 #include <cstring>
-#include <filesystem>
 #include <optional>
 #include <string_view>
-#include <sys/sysmacros.h>
 #include <unistd.h>
 #include <wayland-client.h>
 
@@ -72,32 +69,12 @@ std::optional<dev_t> compositorDevice(wl_display *display) {
 
 } // namespace
 
-std::string vulkanDrivers(dev_t device) {
-    const std::string number = std::to_string(major(device)) + ":" + std::to_string(minor(device));
-    std::error_code error;
-    const auto module = std::filesystem::read_symlink("/sys/dev/char/" + number + "/device/driver", error).filename();
-    // By the names of their manifests. Other GPUs come alone, so there is no driver to leave out.
-    if (module == "amdgpu") {
-        return "*radeon*,*amd*";
-    }
-    if (module == "i915" || module == "xe") {
-        return "*intel*";
-    }
-    if (module == "nvidia") {
-        return "*nvidia*";
-    }
-    return {};
-}
-
-std::string compositorDrivers(wl_display *display) {
-    for (const char *choice : {"DRI_PRIME", "MESA_VK_DEVICE_SELECT", "__NV_PRIME_RENDER_OFFLOAD", "VK_DRIVER_FILES", "VK_ICD_FILENAMES",
-             "VK_ADD_DRIVER_FILES", "VK_LOADER_DRIVERS_SELECT", "VK_LOADER_DRIVERS_DISABLE"}) {
-        if (std::getenv(choice)) {
-            return {};
-        }
+std::optional<vulkan::DriverFilter> compositorDrivers(wl_display *display) {
+    if (vulkan::environmentChoosesDrivers()) {
+        return std::nullopt;
     }
     const auto device = compositorDevice(display);
-    return device ? vulkanDrivers(*device) : std::string();
+    return device ? vulkan::driversOfDevice(*device) : std::nullopt;
 }
 
 } // namespace lightmorph::wayland
