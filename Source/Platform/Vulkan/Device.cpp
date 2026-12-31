@@ -37,7 +37,7 @@ struct OwnedInstance {
     const VkInstance instance;
 };
 
-/// Devices with the same extensions have one instance, which goes with the last of them. NVIDIA's driver for Wayland
+/// Devices with the same extensions and drivers have one instance, which goes with the last of them. NVIDIA's driver for Wayland
 /// (620.85) crashes in every other window of the process once any instance is destroyed.
 struct SharedInstances {
     std::mutex mutex;
@@ -357,7 +357,10 @@ bool Device::initialize(const Options &options) {
     {
         SharedInstances &shared = sharedInstances();
         const std::scoped_lock lock(shared.mutex);
-        auto &made = shared.made[{instanceExtensions.begin(), instanceExtensions.end()}];
+        std::vector<std::string> key(instanceExtensions.begin(), instanceExtensions.end());
+        const char *drivers = std::getenv("VK_LOADER_DRIVERS_SELECT");
+        key.emplace_back(drivers ? drivers : "");
+        auto &made = shared.made[std::move(key)];
         // With validation each has its own, which reports to its device until the end.
         if (const auto other = enablesValidation_ ? nullptr : made.lock()) {
             instance_ = other->instance;

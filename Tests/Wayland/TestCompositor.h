@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <sys/types.h>
 
 struct wl_display;
 struct wl_surface;
@@ -24,6 +25,8 @@ public:
     struct Options {
         bool knowsColors = true;
         bool takesBuffers = true;
+        /// The GPU it says it draws with; 0 for none.
+        dev_t device = 0;
     };
     struct Video {
         uint64_t memory = 0;

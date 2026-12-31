@@ -2,7 +2,8 @@
 # Copyright (c) 2026 niihuel. All rights reserved.
 
 # What a host gives a Wayland compositor besides its frames: when to draw them (`FramePacer.h`, a header alone) and the
-# videos that need no drawing (`VideoSurface.h`). Without wayland-client and its scanner there is no target.
+# videos that need no drawing (`VideoSurface.h`). And what the compositor tells of its GPU (`CompositorDrivers.h`).
+# Without wayland-client and its scanner there is no target.
 find_library(LIGHTMORPH_WAYLAND_CLIENT wayland-client)
 find_path(LIGHTMORPH_WAYLAND_INCLUDE wayland-client.h)
 find_program(LIGHTMORPH_WAYLAND_SCANNER wayland-scanner)
@@ -31,7 +32,7 @@ foreach(protocol color-representation-v1 linux-dmabuf-v1 viewporter)
     endforeach()
 endforeach()
 
-add_library(LightmorphWayland STATIC VideoSurface.cpp ${protocol_sources})
+add_library(LightmorphWayland STATIC CompositorDrivers.cpp VideoSurface.cpp ${protocol_sources})
 target_include_directories(LightmorphWayland
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/.." "${LIGHTMORPH_WAYLAND_INCLUDE}"
     PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"

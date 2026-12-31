@@ -8,6 +8,7 @@
 #include "Scene/ImageContent.h"
 #include "Scene/VideoFrame.h"
 #include "Support/TestSupport.h"
+#include "Wayland/CompositorDrivers.h"
 #include "Wayland/FramePacer.h"
 #include "Wayland/TestCompositor.h"
 #include "Wayland/VideoSurface.h"
@@ -206,9 +207,33 @@ void testAFrameIsDueForEitherSurface() {
     }
 }
 
+// The driver to load is the one of the GPU that the compositor names, unless the environment chooses another.
+void testTheCompositorTellsItsDriver() {
+    for (const char *path : {"/dev/dri/renderD128", "/dev/dri/renderD129"}) {
+        struct stat file{};
+        if (stat(path, &file) != 0) {
+            continue;
+        }
+        const TestCompositor compositor({.device = file.st_rdev});
+        CHECK_EQUAL(wayland::compositorDrivers(compositor.client()), wayland::vulkanDrivers(file.st_rdev));
+        setenv("DRI_PRIME", "1", 1);
+        CHECK_EQUAL(wayland::compositorDrivers(compositor.client()), "");
+        unsetenv("DRI_PRIME");
+    }
+    const TestCompositor silent;
+    CHECK_EQUAL(wayland::compositorDrivers(silent.client()), "");
+    struct stat none{};
+    CHECK_EQUAL(stat("/dev/null", &none), 0);
+    CHECK_EQUAL(wayland::vulkanDrivers(none.st_rdev), "");
+}
+
 } // namespace
 
 int main() {
+    // Whoever runs the tests may have chosen a GPU for them.
+    for (const char *choice : {"DRI_PRIME", "MESA_VK_DEVICE_SELECT", "VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_LOADER_DRIVERS_SELECT"}) {
+        unsetenv(choice);
+    }
     unsetenv("SWAYSOCK");
     return runTests({
         {"AVideoShowsWithTheWindow", testAVideoShowsWithTheWindow},
@@ -218,5 +243,6 @@ int main() {
         {"SwayEnlargesNoVideo", testSwayEnlargesNoVideo},
         {"ACompositorThatCannotIsAskedOnce", testACompositorThatCannotIsAskedOnce},
         {"AFrameIsDueForEitherSurface", testAFrameIsDueForEitherSurface},
+        {"TheCompositorTellsItsDriver", testTheCompositorTellsItsDriver},
     });
 }

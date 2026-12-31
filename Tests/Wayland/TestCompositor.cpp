@@ -265,7 +265,7 @@ const struct zwp_linux_dmabuf_v1_interface kDmabuf{
         wl_resource_set_implementation(wl_resource_create(client, &zwp_linux_buffer_params_v1_interface, 4, id), &kParameters,
             new Parameters{&of<State>(dmabuf), {}}, [](wl_resource *resource) { delete &of<Parameters>(resource); });
     },
-    .get_default_feedback = [](wl_client *client, wl_resource *, uint32_t id) {
+    .get_default_feedback = [](wl_client *client, wl_resource *dmabuf, uint32_t id) {
         wl_resource *feedback = wl_resource_create(client, &zwp_linux_dmabuf_feedback_v1_interface, 4, id);
         wl_resource_set_implementation(feedback, &kFeedback, nullptr, nullptr);
         struct Entry {
@@ -278,6 +278,10 @@ const struct zwp_linux_dmabuf_v1_interface kDmabuf{
         require(write(file, table, sizeof(table)) == ssize_t(sizeof(table)), "no table of formats");
         zwp_linux_dmabuf_feedback_v1_send_format_table(feedback, file, sizeof(table));
         close(file);
+        if (dev_t device = of<State>(dmabuf).options.device) {
+            wl_array bytes{sizeof(device), sizeof(device), &device};
+            zwp_linux_dmabuf_feedback_v1_send_main_device(feedback, &bytes);
+        }
         uint16_t indices[]{0, 1};
         wl_array formats{sizeof(indices), sizeof(indices), indices};
         zwp_linux_dmabuf_feedback_v1_send_tranche_formats(feedback, &formats);
