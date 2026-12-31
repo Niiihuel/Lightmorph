@@ -11,6 +11,7 @@
 #include "Scene/ImageContent.h"
 #include "Vulkan/LayerRenderer.h"
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <dlfcn.h>
 #include <limits>
@@ -549,6 +550,37 @@ std::shared_ptr<Layer> blurredBars(const std::shared_ptr<Layer> &root, bool onTa
     return group;
 }
 
+void testABlurredGroupThatMovesIsBlurredOnce() {
+    const auto root = std::make_shared<Layer>();
+    const auto other = std::make_shared<Layer>();
+    const auto group = blurredBars(root, false);
+    const auto drawnAgain = blurredBars(other, true);
+    Host host(sharedDevicePtr(), root);
+    Host reference(sharedDevicePtr(), other);
+    const auto pictureAt = [](Host &shown, const std::shared_ptr<Layer> &layer, double y) {
+        layer->setTransform(Transform3D::translation(0, y, 0));
+        shown.renderer.renderIfNeeded();
+        return shown.picture();
+    };
+    // Between two whole pixels, what the group shows lies between what it shows at each: drawn on the target's grid
+    // there, its bars would lie on whole pixels again.
+    uint64_t reused = 0;
+    double most = 0;
+    for (int frame = 1; frame <= 12; ++frame) {
+        const double y = frame * 1.25, whole = std::floor(y);
+        const auto shown = pictureAt(host, group, y);
+        reused += host.renderer.frameMetrics().rasterCacheHits;
+        const auto above = pictureAt(reference, drawnAgain, whole), below = pictureAt(reference, drawnAgain, whole + 1);
+        double here = 0;
+        for (size_t index = 0; index < shown.size(); ++index) {
+            here = std::max(here, std::abs(shown[index] - std::lerp(double(above[index]), double(below[index]), y - whole)));
+        }
+        most = std::max(most, here);
+    }
+    CHECK_EQUAL(reused, uint64_t(10));
+    CHECK(most <= 2);
+}
+
 void testAGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn() {
     const auto root = std::make_shared<Layer>();
     const auto group = blurredBars(root, true);
@@ -658,6 +690,7 @@ int main() {
         {"APhotoTakesTheMemoryOfWhatShows", testAPhotoTakesTheMemoryOfWhatShows},
         {"APhotoIsAnnouncedBeforeItShows", testAPhotoIsAnnouncedBeforeItShows},
         {"APageThatShowsAgainIsNotRasterizedAgain", testAPageThatShowsAgainIsNotRasterizedAgain},
+        {"ABlurredGroupThatMovesIsBlurredOnce", testABlurredGroupThatMovesIsBlurredOnce},
         {"AGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn", testAGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn},
         {"TheBudgetDecidesWhatIsKept", testTheBudgetDecidesWhatIsKept},
         {"LargeImagesLeaveNoHoles", testLargeImagesLeaveNoHoles},

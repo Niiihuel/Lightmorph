@@ -1100,8 +1100,13 @@ public:
     /// Whether an offscreen layer in `context` rasters in its own layer space at the render scale,
     /// composited stretched through the context's mapping, rather than on the target's grid: under a
     /// mapping that is not a translation, unless the layer is or contains a backdrop or an SDF effect
-    /// drawn into the destination, which read the destination grid's texels.
+    /// drawn into the destination, which read the destination grid's texels. Also a group that is
+    /// blurred enough (`rastersOnOwnGrid`), under any translation.
     bool rastersInLayerSpace(const RenderContext &context) const;
+
+    /// Whether the offscreen group in `context`, moved by a translation, is blurred so much that reading its
+    /// raster between pixels shows no difference: it is drawn once, on a grid of its own, however it moves.
+    bool rastersOnOwnGrid(const RenderContext &context) const;
 
     /// The context an offscreen layer's raster is laid out in: the context itself, or for a raster
     /// in the layer's space (`rastersInLayerSpace`) that space at the render scale, with the clip and

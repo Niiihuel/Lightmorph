@@ -262,9 +262,25 @@ std::optional<Rect> outputPlacement(const Layer &layer, const RenderContent &res
 
 // MARK: - The frame builder
 
+bool FrameBuilder::rastersOnOwnGrid(const RenderContext &context) const {
+    const size_t node = context.instance;
+    if (!context.mapping.isTranslation() || !scene_.hasRasterCacheState(node) || !scene_.rasterCacheState(node).selfContained ||
+        scene_.composition().nodes[node].route != RenderRoute::Offscreen || scene_.nodes()[node].hasMask ||
+        scene_.nodes()[node].hasImageShadow) {
+        return false;
+    }
+    const auto &filters = scene_.layers()[node]->filters();
+    const auto *blur = filters.size() == 1 ? dynamic_cast<const BlurFilter *>(filters.front().get()) : nullptr;
+    // Reading between the pixels of an edge blurred by sigma is off by at most 0.242 / (8 sigma^2) of its contrast:
+    // from this sigma on, by less than one level of 255.
+    constexpr double leastSigma = 2.8;
+    return blur && blur->radius() * context.renderScale >= leastSigma && !blur->hardEdges() && !blur->normalizesEdges() &&
+        !blur->inputBounds();
+}
+
 bool FrameBuilder::rastersInLayerSpace(const RenderContext &context) const {
     if (context.mapping.isTranslation()) {
-        return false;
+        return rastersOnOwnGrid(context);
     }
     const auto &node = scene_.composition().nodes[context.instance];
     // Backdrops and SDF effects stay on the destination pixel grid rather than rasterizing in local space.
@@ -279,7 +295,9 @@ RenderContext FrameBuilder::rasterSpace(const RenderContext &context) const {
     if (!rastersInLayerSpace(context)) {
         return space;
     }
-    space.targetMapping = context.targetMapping.concatenating(context.mapping);
+    // On its own grid a group's blur does not follow the target's either: its raster is the same wherever it moves.
+    space.targetMapping =
+        rastersOnOwnGrid(context) ? ContextMapping{} : context.targetMapping.concatenating(context.mapping);
     space.mapping = {};
     if (context.clipRect) {
         space.clipRect = context.mapping.inverse(*context.clipRect);
@@ -537,7 +555,7 @@ RasterRect FrameBuilder::offscreenRaster(const std::shared_ptr<Layer> &layer, co
             // Nor does the margin serve a raster that follows the target's pixel grid: it is drawn again wherever the
             // group moves, and the window a still one holds does not change.
             if (scene_.hasRasterCacheState(context.instance) &&
-                scene_.rasterCacheState(context.instance).readsTargetPixelGrid) {
+                scene_.rasterCacheState(context.instance).readsTargetPixelGrid && !rastersOnOwnGrid(target)) {
                 return window(RasterWindow::stepped);
             }
             // The margin serves only a raster that the cache takes: a larger one is drawn again anyway.

@@ -3490,6 +3490,7 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
         // An SDF field is retained only by its element group, never as a standalone layer raster;
         // an enclosing raster that contains it may still be cached.
         state.eligible = entry.live && deterministic && readsInside && readersInside && entry.route != RenderRoute::Field;
+        state.selfContained = state.eligible;
         state.revision = layers_[node]->rasterRevision();
         state.routingSignature = signature;
     }

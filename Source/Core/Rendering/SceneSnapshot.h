@@ -61,6 +61,8 @@ public:
     struct RasterCacheState {
         uint64_t revision = 0;
         bool eligible = false;
+        /// `eligible` as the frame began: a failure while it draws leaves it, so it can place a raster.
+        bool selfContained = false;
         /// Deterministic subtree content, independent of whether its references are closed here.
         bool reusable = true;
         /// Non-monotonic hash of this execution instance and its descendants.
