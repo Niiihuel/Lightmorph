@@ -63,6 +63,8 @@ public:
         bool eligible = false;
         /// `eligible` as the frame began: a failure while it draws leaves it, so it can place a raster.
         bool selfContained = false;
+        /// Whether what the layer's subtree draws can be kept, apart from what the layer's own filters make of it.
+        bool contentsEligible = false;
         /// Deterministic subtree content, independent of whether its references are closed here.
         bool reusable = true;
         /// Non-monotonic hash of this execution instance and its descendants.
@@ -220,6 +222,7 @@ public:
         if (hasRasterCacheState(node)) {
             rasterCacheStates_[node].eligible = false;
             rasterCacheStates_[node].reusable = false;
+            rasterCacheStates_[node].contentsEligible = false;
         }
     }
 

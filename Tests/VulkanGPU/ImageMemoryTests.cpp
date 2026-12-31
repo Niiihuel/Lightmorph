@@ -9,6 +9,7 @@
 #include "Support/VulkanTestSupport.h"
 #include "Scene/BlurFilter.h"
 #include "Scene/ImageContent.h"
+#include "Scene/VibrantColorMatrixFilter.h"
 #include "Vulkan/LayerRenderer.h"
 #include <chrono>
 #include <cmath>
@@ -602,6 +603,42 @@ void testAGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn() {
     CHECK_EQUAL(reused, uint64_t(6));
 }
 
+void testTheCoverageOfGlassIsDrawnOnce() {
+    const auto root = std::make_shared<Layer>();
+    root->setFrame(Rect(0, 0, kSize, kSize));
+    const auto beneath = std::make_shared<Layer>();
+    beneath->setBackgroundColor(Color(0.2, 0.5, 0.8, 1));
+    root->addSublayer(beneath);
+    const auto lit = std::make_shared<Layer>();
+    lit->setFrame(Rect(20, 20, 100, 60));
+    const auto edge = std::make_shared<Layer>(), other = std::make_shared<Layer>();
+    edge->setBackgroundColor(Color(1, 1, 1, 0.5));
+    edge->setFrame(Rect(0, 0, 100, 4));
+    other->setBackgroundColor(Color(1, 1, 1, 0.8));
+    other->setFrame(Rect(0, 0, 4, 60));
+    lit->addSublayer(edge);
+    lit->addSublayer(other);
+    const auto vibrancy = std::make_shared<VibrantColorMatrixFilter>();
+    lit->setFilters({vibrancy});
+    root->addSublayer(lit);
+    Host host(sharedDevicePtr(), root);
+    uint64_t reused = 0;
+    for (int frame = 0; frame < 8; ++frame) {
+        beneath->setFrame(Rect(frame * 9, 10, 60, 90));
+        if (frame == 5) {
+            other->setFrame(Rect(50, 0, 4, 60));
+        }
+        require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+        const uint64_t hits = host.renderer.frameMetrics().rasterCacheHits;
+        CHECK(frame != 5 || hits == 0);
+        reused += hits;
+        Host fresh(sharedDevicePtr(), root);
+        fresh.renderer.renderIfNeeded();
+        CHECK(host.picture() == fresh.picture());
+    }
+    CHECK_EQUAL(reused, uint64_t(4));
+}
+
 void testAPageThatShowsAgainIsNotRasterizedAgain() {
     const auto root = std::make_shared<Layer>();
     root->setFrame(Rect(0, 0, kSize, kSize));
@@ -690,6 +727,7 @@ int main() {
         {"APhotoTakesTheMemoryOfWhatShows", testAPhotoTakesTheMemoryOfWhatShows},
         {"APhotoIsAnnouncedBeforeItShows", testAPhotoIsAnnouncedBeforeItShows},
         {"APageThatShowsAgainIsNotRasterizedAgain", testAPageThatShowsAgainIsNotRasterizedAgain},
+        {"TheCoverageOfGlassIsDrawnOnce", testTheCoverageOfGlassIsDrawnOnce},
         {"ABlurredGroupThatMovesIsBlurredOnce", testABlurredGroupThatMovesIsBlurredOnce},
         {"AGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn", testAGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn},
         {"TheBudgetDecidesWhatIsKept", testTheBudgetDecidesWhatIsKept},

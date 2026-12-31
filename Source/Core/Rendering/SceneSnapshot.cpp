@@ -3450,6 +3450,7 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
         mix(entry.projected || entry.hasConsumers || readAsOutput[node]);
         NodeID descendantReaderMin = noNode, descendantReaderMax = 0;
         bool deterministic = reusable[node] && !failed_[node] && !entry.containsBackdrop;
+        bool deterministicContents = reusable[node] && !failed_[node];
         for (const auto &filter : layers_[node]->filters()) {
             deterministic = deterministic && filter->allowsRasterCaching();
             state.readsTargetPixelGrid = state.readsTargetPixelGrid || filter->readsTargetPixelGrid();
@@ -3461,6 +3462,7 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
                 return;
             }
             deterministic = deterministic && rasterCacheStates_[child].reusable;
+            deterministicContents = deterministicContents && rasterCacheStates_[child].reusable;
             state.readsTargetPixelGrid =
                 state.readsTargetPixelGrid || rasterCacheStates_[child].readsTargetPixelGrid;
             if (sourceMin[child] != noNode) {
@@ -3491,6 +3493,7 @@ void SceneSnapshot::prepareRasterCaching(bool enabled, std::span<const NodeID> e
         // an enclosing raster that contains it may still be cached.
         state.eligible = entry.live && deterministic && readsInside && readersInside && entry.route != RenderRoute::Field;
         state.selfContained = state.eligible;
+        state.contentsEligible = entry.live && deterministicContents && readsInside && readersInside;
         state.revision = layers_[node]->rasterRevision();
         state.routingSignature = signature;
     }

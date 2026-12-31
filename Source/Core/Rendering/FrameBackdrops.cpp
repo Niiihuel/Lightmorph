@@ -369,42 +369,69 @@ ContentList FrameBuilder::renderBackdropLayer(
             directVibrantChildClips = soleChild.roundedClips;
             offscreen->children.clear();
         } else {
-            Rect childrenUnion = nullRect();
-            bool boundedChildren = true;
-            for (const auto &child : offscreen->children) {
-                if (!child || needsTransparentSource(child->compositingMode) || child->transparentSourceClip.has_value() ||
-                    (child->deferredGroup && (child->deferredGroup->masksCorners || child->deferredGroup->projection.has_value() ||
-                        child->deferredGroup->meshToList.has_value()))) {
-                    boundedChildren = false;
-                    break;
-                }
-                if (child->compositesInParent && (child->state == RenderState::Ready || child->state == RenderState::Failed) &&
-                    child->encoding.kind == RenderContentKind::Color) {
-                    childrenUnion = unionRects(childrenUnion, child->frame);
+            const RasterRect &raster = offscreen->raster;
+            const auto &childContext = *offscreen->childContext;
+            // The coverage of glass, its lit edge, stays the same while what lies beneath moves.
+            std::optional<RasterCacheKey> key;
+            if (rasterCacheEnabled_ && scene_.hasRasterCacheState(node)) {
+                if (const auto &state = scene_.rasterCacheState(node);
+                    state.contentsEligible && layer->rasterRevision() == state.revision) {
+                    key = {state.revision, raster, context.renderScale, state.routingSignature, childContext.targetMapping};
                 }
             }
-            const auto execution = backend.rasterExecution(*offscreen->childContext);
-            const SurfaceRef surface = execution->acquireRasterSurface();
-            if (!surface) {
-                return {renderStateEntry(layer, RenderState::Failed, colorEncoding())};
-            }
-            execution->drawList(offscreen->children, surface, nullptr);
-            auto coverageContent = chainContentForLayer(layer, surface, colorEncoding(), *offscreen->childContext, true);
-            if (coverageContent && boundedChildren && !isNullRect(childrenUnion) &&
-                childrenUnion.size.width > 0.0 && childrenUnion.size.height > 0.0) {
-                const double scale = std::max(offscreen->childContext->renderScale, 1.0 / 64.0);
-                const Rect standard = standardized(childrenUnion);
-                const double x0 = std::floor(rectMinX(standard) * scale - 1.0) / scale;
-                const double y0 = std::floor(rectMinY(standard) * scale - 1.0) / scale;
-                const double x1 = std::ceil(rectMaxX(standard) * scale + 1.0) / scale;
-                const double y1 = std::ceil(rectMaxY(standard) * scale + 1.0) / scale;
-                const Rect padded{x0, y0, x1 - x0, y1 - y0};
-                if (cropRenderContent(coverageContent->frame, coverageContent->atlasRect, cropBounds(padded))) {
-                    coverageContent->sampleRect = coverageContent->atlasRect;
+            if (const auto kept = key ? rasterCache_.find(layer, *key) : nullptr) {
+                if (context.frameMetrics) {
+                    context.frameMetrics->rasterCacheHits += 1;
                 }
+                vibrantCoverage_[node] = kept;
+                offscreen->children.clear();
+            } else {
+                Rect childrenUnion = nullRect();
+                bool boundedChildren = true;
+                for (const auto &child : offscreen->children) {
+                    if (!child || needsTransparentSource(child->compositingMode) || child->transparentSourceClip.has_value() ||
+                        (child->deferredGroup && (child->deferredGroup->masksCorners || child->deferredGroup->projection.has_value() ||
+                            child->deferredGroup->meshToList.has_value()))) {
+                        boundedChildren = false;
+                        break;
+                    }
+                    if (child->compositesInParent && (child->state == RenderState::Ready || child->state == RenderState::Failed) &&
+                        child->encoding.kind == RenderContentKind::Color) {
+                        childrenUnion = unionRects(childrenUnion, child->frame);
+                    }
+                }
+                const auto execution = backend.rasterExecution(*offscreen->childContext);
+                const SurfaceRef surface = execution->acquireRasterSurface();
+                if (!surface) {
+                    return {renderStateEntry(layer, RenderState::Failed, colorEncoding())};
+                }
+                execution->drawList(offscreen->children, surface, nullptr);
+                auto coverageContent = chainContentForLayer(layer, surface, colorEncoding(), *offscreen->childContext, true);
+                if (coverageContent && boundedChildren && !isNullRect(childrenUnion) &&
+                    childrenUnion.size.width > 0.0 && childrenUnion.size.height > 0.0) {
+                    const double scale = std::max(offscreen->childContext->renderScale, 1.0 / 64.0);
+                    const Rect standard = standardized(childrenUnion);
+                    const double x0 = std::floor(rectMinX(standard) * scale - 1.0) / scale;
+                    const double y0 = std::floor(rectMinY(standard) * scale - 1.0) / scale;
+                    const double x1 = std::ceil(rectMaxX(standard) * scale + 1.0) / scale;
+                    const double y1 = std::ceil(rectMaxY(standard) * scale + 1.0) / scale;
+                    const Rect padded{x0, y0, x1 - x0, y1 - y0};
+                    if (cropRenderContent(coverageContent->frame, coverageContent->atlasRect, cropBounds(padded))) {
+                        coverageContent->sampleRect = coverageContent->atlasRect;
+                    }
+                }
+                if (key && coverageContent && !(drawClip_ && culledIn(node))) {
+                    rasterCache_.store(layer, *key, backend.allocatedBytes(surface), [&]() -> std::shared_ptr<RenderContent> {
+                        if (!backend.retainSurfaceForCache(surface)) {
+                            return nullptr;
+                        }
+                        coverageContent->pooled = false;
+                        return std::make_shared<RenderContent>(*coverageContent);
+                    }, rasterRegenerationCost(raster, scene_.subtreeEnd(node) - node));
+                }
+                vibrantCoverage_[node] = std::move(coverageContent);
+                offscreen->children.clear();
             }
-            vibrantCoverage_[node] = std::move(coverageContent);
-            offscreen->children.clear();
         }
     }
     auto entry = barrierEntry(
