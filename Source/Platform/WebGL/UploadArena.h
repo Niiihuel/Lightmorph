@@ -51,6 +51,8 @@ public:
     void flush();
     /// Starts a frame: every chunk is free again.
     void reset();
+    /// Gives back every chunk, between frames. The next one makes what it needs.
+    void purge();
     uint64_t residentBytes() const;
 
 private:

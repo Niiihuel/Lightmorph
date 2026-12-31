@@ -1920,6 +1920,9 @@ void LayerRenderer::trimIdleResources() {
     device_->makeCurrent();
     discardExpiredResources();
     videoFrames_.purge();
+    uploads_.purge();
+    parameterUploads_.purge();
+    indices_.purge();
     pool_.purge();
 }
 

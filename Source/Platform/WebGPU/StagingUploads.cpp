@@ -81,6 +81,11 @@ void StagingUploads::endFrame() {
     dedicated_.clear();
 }
 
+void StagingUploads::purge() {
+    endFrame();
+    pages_.clear();
+}
+
 uint64_t StagingUploads::residentBytes() const {
     uint64_t bytes = 0;
     for (const Page &page : pages_) {

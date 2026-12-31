@@ -81,6 +81,11 @@ void UploadArena::reset() {
     current_ = 0;
 }
 
+void UploadArena::purge() {
+    chunks_.clear();
+    current_ = 0;
+}
+
 uint64_t UploadArena::residentBytes() const {
     uint64_t bytes = 0;
     for (const Chunk &chunk : chunks_) {

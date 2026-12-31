@@ -21,6 +21,10 @@ uint64_t alignUp(uint64_t value, uint64_t alignment) {
 UploadArena::UploadArena(Kind kind, uint64_t chunkSize) : kind_(kind), chunkSize_(chunkSize) {}
 
 UploadArena::~UploadArena() {
+    purge();
+}
+
+void UploadArena::purge() {
     StateCache *state = StateCache::current();
     for (Chunk &chunk : chunks_) {
         if (chunk.buffer) {
@@ -30,6 +34,8 @@ UploadArena::~UploadArena() {
             glDeleteBuffers(1, &chunk.buffer);
         }
     }
+    chunks_.clear();
+    current_ = 0;
 }
 
 UploadAllocation UploadArena::allocate(uint64_t size, uint64_t alignment) {

@@ -331,6 +331,37 @@ void testImageContentDrawsFromTheAtlas() {
     requireNoDeviceErrors(errors);
 }
 
+/// The next frame makes again what rendering with nothing moving gave back.
+void testARestingRendererDrawsTheSame() {
+    Fixture fixture;
+    const uint64_t errors = fixture.device->errorCount();
+    fixture.root->addSublayer(Fixture::layer(Rect(2, 2, 60, 60), Color{0.2f, 0.4f, 0.6f, 1}));
+    auto rounded = Fixture::layer(Rect(36, 4, 24, 24), Color{1, 1, 0, 1});
+    rounded->setCornerRadius(8);
+    fixture.root->addSublayer(rounded);
+    const auto image = [&](Rect frame) {
+        auto layer = Fixture::layer(frame);
+        layer->setContent(std::make_shared<ImageContent>(std::make_shared<QuadrantImage>(24)));
+        fixture.root->addSublayer(layer);
+    };
+    image(Rect(4, 4, 24, 24));
+    const TextureContents before = fixture.render();
+    fixture.renderer.trimIdleResources();
+    fixture.renderer.setNeedsRedraw();
+    CHECK(fixture.render().bytes == before.bytes);
+    // An image that is uploaded after the rest, where the first would be.
+    fixture.renderer.trimIdleResources();
+    image(Rect(4, 36, 24, 24));
+    const TextureContents after = fixture.render();
+    for (uint32_t y = 4; y < 28; ++y) {
+        for (uint32_t x = 4; x < 28; ++x) {
+            CHECK(std::equal(after.texel(x, y), after.texel(x, y) + 4, before.texel(x, y)));
+            CHECK(std::equal(after.texel(x, y), after.texel(x, y) + 4, after.texel(x, y + 32)));
+        }
+    }
+    requireNoDeviceErrors(errors);
+}
+
 std::shared_ptr<ShapeLayer> shape(Rect frame, const Path &path) {
     auto layer = std::make_shared<ShapeLayer>();
     layer->setFrame(frame);
@@ -2573,6 +2604,7 @@ int main() {
         {"SDFDiffuseKeyFillHighlight", testSDFDiffuseKeyFillHighlight},
         {"SDFBlurredField", testSDFBlurredField},
         {"ImageContentDrawsFromTheAtlas", testImageContentDrawsFromTheAtlas},
+        {"ARestingRendererDrawsTheSame", testARestingRendererDrawsTheSame},
         {"FilledPathIsRasterized", testFilledPathIsRasterized},
         {"StrokeIsDrawnOverFill", testStrokeIsDrawnOverFill},
         {"TranslucentPathUsesTheHighPrecisionAtlas", testTranslucentPathUsesTheHighPrecisionAtlas},

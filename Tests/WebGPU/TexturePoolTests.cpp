@@ -4,8 +4,11 @@
 //
 
 #include "Support/WebGPUTestSupport.h"
+#include "WebGPU/StagingUploads.h"
 #include "WebGPU/SurfaceTable.h"
 #include "WebGPU/TexturePool.h"
+#include "WebGPU/UploadArena.h"
+#include <vector>
 
 using namespace lightmorph;
 using namespace lightmorph::webgpu;
@@ -183,6 +186,32 @@ void testPersistentSurfaceReturnDoesNotChainSurfaces() {
     CHECK_EQUAL(table.registry().liveCount(), 0u);
 }
 
+void testUploadsGiveTheirMemoryBack() {
+    Device &device = sharedDevice();
+    const uint64_t errors = device.errorCount();
+    UploadArena arena(device.device(), WGPUBufferUsage_Uniform, 1024);
+    CHECK(arena.allocate(1024, 4) && arena.allocate(4096, 4));
+    arena.flush(device.queue());
+    arena.reset();
+    CHECK_EQUAL(arena.residentBytes(), 5120u);
+    arena.purge();
+    CHECK_EQUAL(arena.residentBytes(), 0u);
+    const auto next = arena.allocate(16, 4);
+    CHECK(next && next.offset == 0 && arena.residentBytes() == 1024);
+
+    SurfaceTable surfaces;
+    StagingUploads staging(device.device(), device.queue(), surfaces, 64);
+    const std::vector<uint8_t> pixels(64 * 64 * 4);
+    CHECK(staging.upload(pixels.data(), 64, 64) && staging.upload(pixels.data(), 32, 32));
+    staging.endFrame();
+    CHECK_EQUAL(staging.residentBytes(), 2u * 64 * 64 * 4);
+    staging.purge();
+    CHECK_EQUAL(staging.residentBytes(), 0u);
+    const auto placement = staging.upload(pixels.data(), 32, 32);
+    CHECK(placement && placement->x == 0 && placement->y == 0);
+    requireNoDeviceErrors(errors);
+}
+
 } // namespace
 
 int main() {
@@ -195,5 +224,6 @@ int main() {
         {"PersistentUseLeavesThePool", testPersistentUseLeavesThePool},
         {"SurfacesDescribeTheirTextures", testSurfacesDescribeTheirTextures},
         {"PersistentSurfaceReturnDoesNotChainSurfaces", testPersistentSurfaceReturnDoesNotChainSurfaces},
+        {"UploadsGiveTheirMemoryBack", testUploadsGiveTheirMemoryBack},
     });
 }

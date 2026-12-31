@@ -7,6 +7,7 @@
 #include "WebGL/SurfaceTable.h"
 #include "WebGL/Texture.h"
 #include "WebGL/TexturePool.h"
+#include "WebGL/UploadArena.h"
 #include <array>
 #include <vector>
 
@@ -190,6 +191,23 @@ void testPersistentSurfaceReturnDoesNotChainSurfaces() {
     requireNoDeviceErrors(baseline);
 }
 
+void testUploadsGiveTheirMemoryBack() {
+    const uint64_t errors = sharedDevice().errorCount();
+    for (const auto kind : {UploadArena::Kind::data, UploadArena::Kind::index}) {
+        UploadArena arena(kind, 1024);
+        CHECK(arena.allocate(1024, 4) && arena.allocate(4096, 4));
+        arena.flush();
+        arena.reset();
+        CHECK_EQUAL(arena.residentBytes(), 5120u);
+        arena.purge();
+        CHECK_EQUAL(arena.residentBytes(), 0u);
+        const auto next = arena.allocate(16, 4);
+        CHECK(next && next.offset == 0 && arena.residentBytes() == 1024);
+        arena.flush();
+    }
+    requireNoDeviceErrors(errors);
+}
+
 } // namespace
 
 namespace lightmorphtest {
@@ -199,6 +217,7 @@ void registerTextureAndPoolTests(std::vector<NamedSuiteCase> &cases) {
     cases.push_back({"TextureAndPool", "TexturePoolBucketingReusePersistenceAndEviction", testTexturePoolBucketingReusePersistenceAndEviction});
     cases.push_back({"TextureAndPool", "RepeatedTextureUploadAfterSwitchingActiveTextureUnit", testRepeatedTextureUploadAfterSwitchingActiveTextureUnit});
     cases.push_back({"TextureAndPool", "PersistentSurfaceReturnDoesNotChainSurfaces", testPersistentSurfaceReturnDoesNotChainSurfaces});
+    cases.push_back({"TextureAndPool", "UploadsGiveTheirMemoryBack", testUploadsGiveTheirMemoryBack});
 }
 
 } // namespace lightmorphtest

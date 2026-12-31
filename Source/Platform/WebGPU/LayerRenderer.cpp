@@ -1714,6 +1714,10 @@ void LayerRenderer::trimIdleResources() {
     sdfFields_.bindGroups().purge();
     encoder_.mipmaps().bindGroups().purge();
     videoFrames_.purge();
+    uploads_.purge();
+    parameterUploads_.purge();
+    scratch_.purge();
+    staging_.purge();
     pool_.purge();
 }
 

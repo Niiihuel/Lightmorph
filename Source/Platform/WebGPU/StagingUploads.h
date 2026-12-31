@@ -40,6 +40,8 @@ public:
     std::optional<Placement> upload(const uint8_t *pixels, uint32_t width, uint32_t height);
     /// Ends a frame: its pages serve the next one.
     void endFrame();
+    /// Gives back every page, between frames.
+    void purge();
     uint64_t residentBytes() const;
 
 private:
