@@ -192,6 +192,15 @@ void FrameBuilder::prepareFrameGeometry(const std::shared_ptr<Layer> &root, cons
                 preparedContents_[to + index] = std::move(lastContents[from + index]);
                 layerBounds_[to + index] = lastBounds[from + index];
             }
+        },
+        [&](const Layer &layer, NodeID from, NodeID count) {
+            auto &contents = omittedContents_[&layer];
+            contents.clear();
+            for (NodeID node = from; node < from + count; ++node) {
+                if (const auto &prepared = lastContents[node]; prepared.rastered) {
+                    contents.push_back(prepared.halved ? prepared.halved : prepared.content);
+                }
+            }
         }
     };
     const bool reused = scene_.prepareLayersIncrementally(root, [&](const std::shared_ptr<Layer> &current, NodeID node) {
@@ -215,6 +224,7 @@ void FrameBuilder::prepareFrameGeometry(const std::shared_ptr<Layer> &root, cons
         // A rebuilt table renumbers the nodes: nothing past its end survives.
         resizeLayerBounds(count);
         preparedLayerFilters_.clear();
+        std::erase_if(omittedContents_, [&](const auto &entry) { return !scene_.omittedLayers().contains(entry.first); });
     }
     contentsPrepared(reused, count);
 }

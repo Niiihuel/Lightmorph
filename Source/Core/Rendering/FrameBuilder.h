@@ -1825,6 +1825,8 @@ private:
     DiagnosticGate encodedContentGate_;
     ContentAtlases contentAtlases_;
     std::vector<PreparedContent> preparedContents_;
+    /// The contents in each layer that the scene leaves out, which keep the slots they had: it can show again.
+    std::unordered_map<const Layer *, std::vector<std::weak_ptr<void>>> omittedContents_;
     bool hasEncodedContent_ = false;
     bool solidFillsEnabled_ = true;
     bool keepsHiddenContents_ = true;

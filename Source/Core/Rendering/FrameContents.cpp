@@ -83,6 +83,13 @@ void FrameBuilder::contentsPrepared(bool reused, size_t count) {
             contentAtlases_.frameContents().push_back(prepared.halved ? prepared.halved : prepared.content);
         }
     }
+    for (const auto &[layer, contents] : omittedContents_) {
+        for (const auto &content : contents) {
+            if (auto held = content.lock()) {
+                contentAtlases_.frameContents().push_back(std::move(held));
+            }
+        }
+    }
 }
 
 void FrameBuilder::prepareStandaloneResources(size_t node, RenderContext &context, ContentBackend &backend) {

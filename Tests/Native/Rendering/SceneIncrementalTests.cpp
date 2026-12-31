@@ -94,6 +94,8 @@ struct Scene {
     std::vector<const Layer *> prepared;
     size_t kept = 0;
     std::vector<NodeID> finished;
+    size_t compared = 0;
+    size_t matched = 0;
 
     Scene() {
         root->addRenderingObserver(this, [this](Layer &changed, LayerChange change) {
@@ -139,6 +141,7 @@ struct Scene {
         whole.updateComposition();
         requireCompositionMatchesFullWalk();
         requireSameFrame();
+        requireOmissionDrawsTheSame();
         snapshot.releaseFrame();
         whole.releaseFrame();
         return reused;
@@ -166,11 +169,92 @@ struct Scene {
         }
     }
 
+    /// Nothing outside the layers left out reads one of them, and every other layer is drawn as with them in the table.
+    void requireOmissionDrawsTheSame() {
+        const auto prepare = [&](SceneSnapshot &scene, bool omits) {
+            setHiddenLayerOmissionEnabled(omits);
+            scene.beginFrame();
+            scene.prepareLayers(root, [](const auto &layer) { return prepareContent(layer, noNode); }, [](const auto &, const auto &) {}, 2);
+            scene.updateComposition(0);
+            setHiddenLayerOmissionEnabled(true);
+        };
+        SceneSnapshot all;
+        SceneSnapshot cut;
+        prepare(all, false);
+        prepare(cut, true);
+        require(all.omittedLayers().empty(), "nothing is left out when it is off");
+        const auto omittedAbove = [&](const Layer *layer) {
+            while (layer && !snapshot.omittedLayers().contains(layer)) {
+                layer = layer->superlayer();
+            }
+            return layer;
+        };
+        const auto isOmitted = [&](const Layer *layer) { return omittedAbove(layer) != nullptr; };
+        for (const Layer *layer : snapshot.omittedLayers()) {
+            require(!layer->compositesInParent() && snapshot.instances(*layer).empty(), "only what is hidden is left out");
+        }
+        for (const auto &layer : snapshot.layers()) {
+            require(!isOmitted(layer.get()), "nothing in a layer left out has a node");
+            const auto *portal = dynamic_cast<const PortalLayer *>(layer.get());
+            require(!portal || !isOmitted(portal->sourceLayer().get()), "no portal shows what is left out");
+            for (const auto &filter : layer->filters()) {
+                for (const auto &source : filter->sourceLayers()) {
+                    require(!isOmitted(source.get()), "no filter reads what is left out");
+                }
+            }
+        }
+        for (NodeID node = 0; node < all.layers().size(); ++node) {
+            const auto &layer = *all.layers()[node];
+            // A cycle through a hidden layer is not one without it, and what only a hidden layer reads is drawn as if
+            // nothing did.
+            bool readsOut = false;
+            if (const Layer *page = omittedAbove(&layer)) {
+                const auto *portal = dynamic_cast<const PortalLayer *>(&layer);
+                readsOut = portal && portal->sourceLayer() && omittedAbove(portal->sourceLayer().get()) != page;
+                for (const auto &filter : layer.filters()) {
+                    readsOut |= std::ranges::any_of(filter->sourceLayers(), [&](const auto &source) { return omittedAbove(source.get()) != page; });
+                }
+            }
+            if (all.failed(node) || readsOut) {
+                return;
+            }
+        }
+        // A field that holds a backdrop is composited later as soon as anything in the scene reads a layer.
+        const auto reads = [](const SceneSnapshot &scene) {
+            return !scene.filterSources().empty() || std::ranges::any_of(scene.nodes(), [](const auto &node) { return node.replaysSource; });
+        };
+        const bool sameReads = reads(all) == reads(cut);
+        NodeID other = 0;
+        for (NodeID node = 0; node < all.layers().size(); ++node) {
+            if (cut.omittedLayers().contains(all.layers()[node].get())) {
+                compared += all.subtreeEnd(node) - node;
+                node = all.subtreeEnd(node) - 1;
+                continue;
+            }
+            require(other < cut.layers().size() && cut.layers()[other] == all.layers()[node], "every other layer keeps its place");
+            const auto &expected = all.composition().nodes[node];
+            const auto &actual = cut.composition().nodes[other];
+            require((actual.live || !all.drawsVisibly(node)) && (expected.live || !actual.live) && !cut.failed(other), "and shows if it did");
+            require(!actual.live || (expected.route == actual.route && expected.projected == actual.projected &&
+                        expected.hasConsumers == actual.hasConsumers && expected.containsBackdrop == actual.containsBackdrop &&
+                        expected.groupsOpacity == actual.groupsOpacity &&
+                        (!sameReads || expected.deferredComposite == actual.deferredComposite)),
+                "and is drawn in the same way");
+            ++other;
+        }
+        require(other == cut.layers().size(), "and no other is left out");
+    }
+
     void requireCompositionMatchesFullWalk() {
         SceneSnapshot full;
         full.beginFrame();
         full.prepareLayers(root, [](const auto &layer) { return prepareContent(layer, noNode); }, [](const auto &, const auto &) {}, 2);
         full.updateComposition();
+        // A page that nothing reads any more, or that lost its rows, is decided again in the next rebuild.
+        if (full.omittedLayers() != snapshot.omittedLayers()) {
+            return;
+        }
+        ++matched;
         const auto &expected = full.composition().nodes;
         const auto &actual = snapshot.composition().nodes;
         require(expected.size() == actual.size(), "the composition has one entry per node");
@@ -248,6 +332,8 @@ void rebuildsKeepTheRowsOfWhatDidNotChange() {
 void randomRebuildsMatchTablesBuiltAgain(unsigned seeds) {
     size_t kept = 0;
     size_t rebuilds = 0;
+    size_t omitted = 0;
+    size_t matched = 0;
     for (unsigned seed = 0; seed < seeds; ++seed) {
         std::mt19937 random(seed);
         const auto below = [&](int count) { return static_cast<int>(random() % static_cast<unsigned>(count)); };
@@ -295,7 +381,7 @@ void randomRebuildsMatchTablesBuiltAgain(unsigned seeds) {
         };
         const auto change = [&] {
             const auto layer = any();
-            switch (below(16)) {
+            switch (below(20)) {
                 case 0:
                 case 1:
                 case 2:
@@ -356,6 +442,34 @@ void randomRebuildsMatchTablesBuiltAgain(unsigned seeds) {
                 case 14:
                     layer->setBackgroundColor({0.5, 0.5, 0.5, below(2) ? 1.0f : 0.0f});
                     break;
+                case 15:
+                case 16:
+                    if (layer != scene.root) {
+                        layer->setCompositesInParent(!layer->compositesInParent());
+                    }
+                    break;
+                case 17: {
+                    auto page = make();
+                    for (int count = 14 + below(6); count > 0; --count) {
+                        auto child = make();
+                        (count % 3 == 0 && !page->sublayers().empty() ? page->sublayers().front() : page)->addSublayer(child);
+                        layers.push_back(child);
+                    }
+                    page->setCompositesInParent(below(3) == 0);
+                    layer->addSublayer(page);
+                    layers.push_back(page);
+                    break;
+                }
+                case 18:
+                    if (const auto portal = std::dynamic_pointer_cast<PortalLayer>(layer)) {
+                        portal->setSourceLayer(any());
+                    } else {
+                        auto filter = std::make_shared<DisplacementMapFilter>();
+                        filter->setAmount(4);
+                        filter->setMap(any());
+                        layer->setFilters({filter});
+                    }
+                    break;
                 default:
                     layer->setPosition({static_cast<double>(below(200)), static_cast<double>(below(200))});
             }
@@ -379,9 +493,15 @@ void randomRebuildsMatchTablesBuiltAgain(unsigned seeds) {
             }
         }
         kept += scene.kept;
+        omitted += scene.compared;
+        matched += scene.matched;
+        // A filter may hold a layer that holds it.
+        for (const auto &layer : layers) {
+            layer->setFilters({});
+        }
     }
-    require(rebuilds > 100 && kept > 1000, "the random trees rebuild and keep rows");
-    std::cout << rebuilds << " rebuilds kept " << kept << " rows\n";
+    require(rebuilds > 100 && kept > 1000 && omitted > 500 && matched > 10 * seeds, "the random trees rebuild, keep rows and leave out hidden layers");
+    std::cout << rebuilds << " rebuilds kept " << kept << " rows and left out " << omitted << " in " << matched << " tables\n";
 }
 
 void portalInstancesFollowTheirModel() {
@@ -646,6 +766,87 @@ void hiddenConsumer() {
     require(scene.frame(), "and so does showing the consumer");
 }
 
+/// A page with `count` rows in it.
+std::shared_ptr<Layer> makePage(int count) {
+    auto page = makeLayer({0, 0, 200, 200}, {100, 100}, false);
+    for (int index = 0; index < count; ++index) {
+        page->addSublayer(makeLayer({0, 0, 100, 5}, {50, 5.0 * index}));
+    }
+    return page;
+}
+
+void hiddenPagesAreLeftOut() {
+    Scene scene;
+    auto page = makePage(20);
+    auto small = makePage(3);
+    auto player = makeLayer({0, 0, 200, 200}, {100, 100});
+    for (const auto &layer : {page, small, player}) {
+        scene.root->addSublayer(layer);
+    }
+    scene.frame();
+    require(scene.prepared.size() == 27, "what shows has nodes");
+    page->setCompositesInParent(false);
+    small->setCompositesInParent(false);
+    require(!scene.frame() && scene.prepared.size() == 6, "hiding a page leaves it out, and a few layers stay");
+    const auto row = page->sublayers()[4];
+    row->setPosition({70, 70});
+    page->addSublayer(makeLayer({0, 0, 5, 5}, {5, 5}));
+    require(scene.frame() && scene.snapshot.damage().rects().empty(), "what changes in it costs nothing");
+    small->setCompositesInParent(true);
+    require(scene.frame(), "a few layers show without building the table again");
+    page->setCompositesInParent(true);
+    require(!scene.frame() && scene.prepared.size() == 28, "showing it brings all of it back");
+    require(scene.snapshot.frameBounds(scene.node(row)).x == 39, "where it is now");
+    page->setCompositesInParent(false);
+    scene.frame();
+    row->removeFromSuperlayer();
+    scene.root->addSublayer(row);
+    require(!scene.frame() && scene.snapshot.instances(*row).size() == 1, "a row that leaves it shows");
+    page->removeFromSuperlayer();
+    page.reset();
+    small->setOpacity(0.5);
+    require(!scene.frame() && scene.snapshot.omittedLayers().empty(), "one that is gone is forgotten");
+}
+
+void hiddenPagesThatAreReadStay() {
+    Scene scene;
+    auto page = makePage(20);
+    page->setCompositesInParent(false);
+    auto consumer = makeLayer({0, 0, 60, 60}, {100, 100});
+    scene.root->addSublayer(page);
+    scene.root->addSublayer(consumer);
+    scene.frame();
+    require(scene.prepared.size() == 2, "a page hidden from the start is left out");
+    auto filter = std::make_shared<DisplacementMapFilter>();
+    filter->setAmount(4);
+    filter->setMap(page->sublayers()[3]);
+    consumer->setFilters({filter});
+    require(!scene.frame() && scene.prepared.size() == 23, "it comes back for a filter that reads one of its rows");
+    page->sublayers()[3]->setPosition({60, 60});
+    page->setOpacity(0.5);
+    require(scene.frame(), "and its changes do not build the table again");
+    consumer->setFilters({});
+    page->addSublayer(makeLayer({0, 0, 5, 5}, {5, 5}));
+    require(!scene.frame() && scene.prepared.size() == 2, "until nothing reads it");
+
+    auto portal = std::make_shared<PortalLayer>();
+    portal->setBounds({0, 0, 50, 50});
+    portal->setSourceLayer(page->sublayers()[2]);
+    auto inside = std::make_shared<PortalLayer>();
+    inside->setSourceLayer(page->sublayers()[1]);
+    page->addSublayer(inside);
+    require(scene.frame(), "a portal in it that shows another of its rows does not bring it back");
+    scene.root->addSublayer(portal);
+    require(!scene.frame() && scene.snapshot.instances(*page->sublayers()[2]).size() == 2, "and one outside does");
+
+    auto row = makeLayer({0, 0, 20, 20}, {10, 10});
+    portal->setSourceLayer(row);
+    page->addSublayer(makeLayer({0, 0, 5, 5}, {5, 5}));
+    scene.frame();
+    page->addSublayer(row);
+    require(!scene.frame() && scene.snapshot.instances(*row).size() == 2, "so does a row that enters it when it was read already");
+}
+
 void releasedLayersRebuild() {
     Scene scene;
     auto child = makeLayer({0, 0, 20, 20}, {10, 10});
@@ -779,6 +980,8 @@ int main(int argc, char **argv) {
         ancestorTransform();
         filterSupportGrowsTheAncestor();
         hiddenConsumer();
+        hiddenPagesAreLeftOut();
+        hiddenPagesThatAreReadStay();
         releasedLayersRebuild();
         glassRegionFollowsItsShapeField();
         glassBesideItsShapeIsBoundedByIt();

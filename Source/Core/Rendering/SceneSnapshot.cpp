@@ -647,6 +647,40 @@ bool sceneFullRebuildRequested() {
     return requested;
 }
 
+static std::atomic<bool> &hiddenLayerOmissionState() {
+    static std::atomic<bool> enabled = [] {
+        const char *value = std::getenv("LIGHTMORPH_OMIT_HIDDEN");
+        return !value || std::strcmp(value, "0") != 0;
+    }();
+    return enabled;
+}
+
+bool hiddenLayerOmissionEnabled() {
+    return hiddenLayerOmissionState().load(std::memory_order_relaxed);
+}
+
+void setHiddenLayerOmissionEnabled(bool enabled) {
+    hiddenLayerOmissionState().store(enabled, std::memory_order_relaxed);
+}
+
+/// Whether `layer` is hidden and has enough below it to be worth a rebuild of the table when it shows and hides.
+/// Not a field nor one that reads what is behind it: they decide how the layers above them are drawn while they are
+/// hidden too (`culledSubtrees`).
+static bool isLargeAndHidden(const Layer &layer) {
+    constexpr size_t least = 16;
+    if (layer.compositesInParent() || layer.compositingMode() != CompositingMode::SourceOver || layer.capturesBackdrop() ||
+        vibrantCoverageFilter(layer) || dynamic_cast<const SDFLayer *>(&layer)) {
+        return false;
+    }
+    size_t count = 0;
+    const auto reaches = [&](const auto &self, const Layer &above) -> bool {
+        return ++count >= least || std::ranges::any_of(above.sublayers(), [&](const auto &sublayer) {
+            return self(self, *sublayer);
+        });
+    };
+    return reaches(reaches, layer);
+}
+
 static bool sameBounds(const ProjectionBounds &a, const ProjectionBounds &b) {
     return a.kind == b.kind && (a.kind == ProjectionBoundsKind::Empty || a.rect == b.rect);
 }
@@ -722,7 +756,141 @@ void SceneSnapshot::releaseFrame() {
     layers_.clear();
 }
 
+template <typename Visit> void SceneSnapshot::forEachSource(const Layer &layer, const Visit &visit) const {
+    const auto visitResolved = [&](const std::shared_ptr<Layer> &source) {
+        if (source) {
+            visit(resolvedLayer(source, renderTree_));
+        }
+    };
+    for (const auto &filter : layer.filters()) {
+        std::ranges::for_each(filter->sourceLayers(), visitResolved);
+        std::ranges::for_each(filter->referencedLayers(), visitResolved);
+    }
+    std::ranges::for_each(layer.referencedLayers(), visitResolved);
+    if (const auto *content = dynamic_cast<const LayerOutputContent *>(layer.content().get()); content && content->output()) {
+        visitResolved(content->output()->sourceLayer());
+    }
+}
+
+const Layer *SceneSnapshot::omittedLayerAbove(const Layer &layer) const {
+    if (omittedLayers_.empty()) {
+        return nullptr;
+    }
+    const Layer *current = &layer;
+    while (current && !omittedLayers_.contains(current)) {
+        current = current->superlayer();
+    }
+    return current;
+}
+
+bool SceneSnapshot::readsOmittedLayer(const Layer &layer, bool inField) {
+    if (omittedLayers_.empty()) {
+        return false;
+    }
+    bool reads = false;
+    forEachSource(layer, [&](const std::shared_ptr<Layer> &source) {
+        reads = reads || omittedLayerAbove(*source) ||
+                (inField && std::ranges::any_of(omittedLayers_, [&](const Layer *omitted) { return omitted->isDescendantOfLayer(source.get()); }));
+        readsOutsideTree_ = readsOutsideTree_ || !source->isDescendantOfLayer(retainedRoot_);
+    });
+    return reads;
+}
+
+void SceneSnapshot::updateOmittedLayers(const Layer &root) {
+    const auto before = std::exchange(omittedLayers_, {});
+    readHiddenLayers_.clear();
+    readsOutsideTree_ = false;
+    fieldsReadSources_ = false;
+    if (!hiddenLayerOmissionEnabled()) {
+        return;
+    }
+    // Every layer that is drawn is visited, and the hidden ones wait until something visited reads a layer in them.
+    // A field reads all that is below it, hidden or not, and below the sources of the portals in it. What is read
+    // outside the tree is taken whole too: not all of its changes are told.
+    std::vector<const Layer *> candidates;
+    std::vector<std::shared_ptr<Layer>> sources;
+    const auto noteDecision = [&](const Layer &layer, bool omitted) {
+        if (before.contains(&layer) != omitted && layer.superlayer()) {
+            pendingChanges_[layer.superlayer()] |= changeBit(LayerChange::Hierarchy);
+        }
+    };
+    const auto visit = [&](const auto &self, const Layer &layer, bool whole) -> void {
+        whole = whole || dynamic_cast<const SDFLayer *>(&layer) != nullptr;
+        forEachSource(layer, [&](const std::shared_ptr<Layer> &source) {
+            const Layer *top = source.get();
+            for (const Layer *above = top; above; above = above->superlayer()) {
+                if (!above->compositesInParent()) {
+                    readHiddenLayers_.insert(above);
+                }
+                top = above;
+            }
+            readsOutsideTree_ = readsOutsideTree_ || top != &root;
+            fieldsReadSources_ = fieldsReadSources_ || whole;
+            // The tree's own layers are visited from its root, or with the hidden layer they are in.
+            if ((top != &root || whole) && std::ranges::find(sources, source) == sources.end()) {
+                sources.push_back(source);
+            }
+        });
+        if (const auto &background = layer.backgroundLayer()) {
+            self(self, *background, whole);
+        }
+        if (const auto &mask = layer.mask()) {
+            self(self, *mask, whole);
+        }
+        for (const auto &sublayer : layer.sublayers()) {
+            if (isLargeAndHidden(*sublayer)) {
+                if (!whole) {
+                    candidates.push_back(sublayer.get());
+                    continue;
+                }
+                readHiddenLayers_.insert(sublayer.get());
+            }
+            noteDecision(*sublayer, false);
+            self(self, *sublayer, whole);
+        }
+    };
+    visit(visit, root, false);
+    size_t visitedSources = 0;
+    for (bool found = true; found;) {
+        found = false;
+        for (; visitedSources < sources.size(); ++visitedSources) {
+            found = true;
+            const auto source = sources[visitedSources];
+            visit(visit, *source, true);
+        }
+        for (size_t index = 0; index < candidates.size();) {
+            const Layer *candidate = candidates[index];
+            if (!readHiddenLayers_.contains(candidate)) {
+                ++index;
+                continue;
+            }
+            found = true;
+            candidates.erase(candidates.begin() + static_cast<std::ptrdiff_t>(index));
+            noteDecision(*candidate, false);
+            visit(visit, *candidate, false);
+        }
+    }
+    for (const Layer *candidate : candidates) {
+        noteDecision(*candidate, true);
+        omittedLayers_.insert(candidate);
+    }
+}
+
 void SceneSnapshot::noteChange(const Layer &changed, LayerChange change) {
+    // One that enters an omitted layer in this frame still has its nodes, which its changes concern.
+    if (const Layer *omitted = omittedLayerAbove(changed); omitted && instances(changed).empty()) {
+        if (omitted == &changed && changed.compositesInParent()) {
+            rebuildPending_ = true;
+        } else if (readsOutsideTree_ && (change == LayerChange::Hierarchy || change == LayerChange::Attachment)) {
+            rebuildPending_ = true; // What entered may be what is read.
+        }
+        return;
+    }
+    // The table still holds a layer that has just been hidden.
+    if (change == LayerChange::Layout && !rebuildPending_ && hiddenLayerOmissionEnabled() && !readHiddenLayers_.contains(&changed) &&
+        !changed.compositesInParent() && !instances(changed).empty() && isLargeAndHidden(changed)) {
+        rebuildPending_ = true;
+    }
     if (change == LayerChange::Hierarchy || change == LayerChange::Attachment) {
         rebuildPending_ = true;
     }
@@ -771,6 +939,9 @@ void SceneSnapshot::prepareLayers(
     const FinishLayer &finishLayer,
     double renderScale
 ) {
+    if (root) {
+        updateOmittedLayers(*root);
+    }
     walkLayers(root, [&](const std::shared_ptr<Layer> &layer, NodeID) {
         return prepareContent(layer);
     }, finishLayer, renderScale);
@@ -945,6 +1116,20 @@ void SceneSnapshot::forgetRemovedLayers(const PreviousTable &previous) {
     }
 }
 
+void SceneSnapshot::omitLayer(const Layer &layer) {
+    if (!previousTable_ || !previousTable_->kept->omit) {
+        return;
+    }
+    const auto found = instances_.find(&layer);
+    if (found == instances_.end() || found->second.table != previousTable_->table) {
+        return;
+    }
+    const NodeID node = found->second.first;
+    if (previousTable_->layers[node].get() == &layer) {
+        previousTable_->kept->omit(layer, node, subtreeEnd(previousTable_->children, node) - node);
+    }
+}
+
 bool SceneSnapshot::sourceEntered(const Layer &source) const {
     if (openScopes_.empty() || layers_.empty()) {
         return true;
@@ -1040,6 +1225,10 @@ ProjectionBounds SceneSnapshot::prepareLayer(
         }
     }
     for (const auto child : layer->sublayers()) {
+        if (!omittedLayers_.empty() && omittedLayers_.contains(child.get())) {
+            omitLayer(*child);
+            continue;
+        }
         const NodeID childNode = nodes_.size();
         children_[node].sublayers.push_back(childNode);
         const auto childBounds = prepareLayer(child, node, prepareContent, finishLayer, renderScale);
@@ -1167,10 +1356,13 @@ bool SceneSnapshot::prepareLayersIncrementally(
             }
         }
         for (NodeID node = 0; node < count && reuse; ++node) {
-            reuse = !changes[node] || childrenMatch(node);
+            reuse = !changes[node] || (childrenMatch(node) && !readsOmittedLayer(*layers_[node], insideField[node] || fieldsReadSources_));
         }
     }
     if (!reuse) {
+        if (root) {
+            updateOmittedLayers(*root);
+        }
         const bool canPreserveDamage =
             root && tableRetained_ && root.get() == retainedRoot_ && renderScale == retainedScale_ &&
             !recursivePortal_ && !sceneFullRebuildRequested() && !wholeFrameInvalidated_ &&
@@ -2199,16 +2391,16 @@ bool SceneSnapshot::childrenMatch(NodeID node) const {
     if ((children.mask == noNode) != (mask == nullptr) || (mask && layers_[children.mask] != mask)) {
         return false;
     }
-    const auto &sublayers = layer.sublayers();
-    if (sublayers.size() != children.sublayers.size()) {
-        return false;
-    }
-    for (size_t index = 0; index < sublayers.size(); ++index) {
-        if (layers_[children.sublayers[index]] != sublayers[index]) {
+    size_t index = 0;
+    for (const auto &sublayer : layer.sublayers()) {
+        if (!omittedLayers_.empty() && omittedLayers_.contains(sublayer.get())) {
+            continue;
+        }
+        if (index == children.sublayers.size() || layers_[children.sublayers[index++]] != sublayer) {
             return false;
         }
     }
-    return true;
+    return index == children.sublayers.size();
 }
 
 SceneSnapshot::LayerGeometryResult SceneSnapshot::localGeometry(NodeID node, ProjectionBounds contentRect, double renderScale) const {
@@ -2263,6 +2455,7 @@ std::vector<std::string> SceneSnapshot::verifyAgainstFullWalk(
 ) const {
     SceneSnapshot full;
     full.setRenderTree(renderTree_);
+    full.omittedLayers_ = omittedLayers_;
     full.beginFrame();
     full.walkLayers(root, prepareContent, [](const auto &, const auto &) {}, renderScale);
     if (root) {

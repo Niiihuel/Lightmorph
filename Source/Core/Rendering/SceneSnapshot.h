@@ -15,6 +15,7 @@
 #include "Scene/Layer.h"
 #include "Scene/LayerOutput.h"
 #include <unordered_map>
+#include <functional>
 #include <span>
 #include <string>
 #include <vector>
@@ -111,7 +112,15 @@ public:
         std::function<void()> begin;
         /// The `count` nodes from `from` in the last table are those from `to` in this one.
         std::function<void(NodeID from, NodeID to, NodeID count)> keep;
+        /// `layer`, whose `count` nodes were those from `from` in the last table, is left out of this one
+        /// (`omittedLayers`). May be empty.
+        std::function<void(const Layer &layer, NodeID from, NodeID count)> omit = {};
     };
+
+    /// The hidden sublayers (`!compositesInParent`) that have no nodes, nor does anything below them: each holds many
+    /// layers and nothing outside it reads one, so no pixel depends on them, and a frame does not go through them.
+    /// Decided when the table is rebuilt; showing one, or reading a layer in it, rebuilds the table.
+    const std::unordered_set<const Layer *> &omittedLayers() const { return omittedLayers_; }
 
     /// Prepares the frame from the previous node table when no change since that frame altered
     /// which layers are instances or where they sit: hierarchy and attachment changes, a changed
@@ -586,6 +595,24 @@ struct NodeChildren {
         }
     };
     PreviousTable *previousTable_ = nullptr;
+
+    std::unordered_set<const Layer *> omittedLayers_;
+    /// Hidden layers with as many sublayers as the omitted ones, that something outside them reads.
+    std::unordered_set<const Layer *> readHiddenLayers_;
+    /// Something reads a layer that is not in the tree, and may enter it anywhere.
+    bool readsOutsideTree_ = false;
+    /// Decides `omittedLayers_` from the tree, and marks the parents of the layers that enter or leave it as changed.
+    void updateOmittedLayers(const Layer &root);
+    /// Tells who keeps results by node that an omitted layer leaves the table, if it was in the last one.
+    void omitLayer(const Layer &layer);
+    /// The omitted layer that `layer` is or is in, or null.
+    const Layer *omittedLayerAbove(const Layer &layer) const;
+    /// Whether a field reads other layers than its own.
+    bool fieldsReadSources_ = false;
+    /// Whether `layer` reads one in an omitted layer, or an omitted one below what it reads when a field reads it.
+    bool readsOmittedLayer(const Layer &layer, bool inField);
+    /// Calls `visit` with each layer that `layer` reads: its filters', its output's and its portal's sources.
+    template <typename Visit> void forEachSource(const Layer &layer, const Visit &visit) const;
     /// Nodes whose content is another layer's output: its size follows the source, whose changes
     /// are not delivered as changes of the consumer.
     std::vector<NodeID> outputContentNodes_;
@@ -676,6 +703,11 @@ struct NodeChildren {
 
 /// `LIGHTMORPH_SCENE_FULL_REBUILD=1` rebuilds the node table every frame.
 bool sceneFullRebuildRequested();
+
+/// Whether frames leave out the hidden layers that nothing reads (`SceneSnapshot::omittedLayers`). On unless
+/// `LIGHTMORPH_OMIT_HIDDEN=0`; tests compare both.
+bool hiddenLayerOmissionEnabled();
+void setHiddenLayerOmissionEnabled(bool enabled);
 
 /// `LIGHTMORPH_SCENE_VERIFY=1` compares every incremental preparation with a full walk.
 bool sceneVerificationEnabled();

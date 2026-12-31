@@ -524,6 +524,43 @@ void testAPhotoIsAnnouncedBeforeItShows() {
     CHECK((draw(kSize / 2.0) == Announced{2, 1}));
 }
 
+void testAPageThatShowsAgainIsNotRasterizedAgain() {
+    const auto root = std::make_shared<Layer>();
+    root->setFrame(Rect(0, 0, kSize, kSize));
+    const auto page = std::make_shared<Layer>();
+    page->setFrame(root->bounds());
+    root->addSublayer(page);
+    for (int index = 0; index < 20; ++index) {
+        const auto photo = std::make_shared<Layer>();
+        photo->setContent(std::make_shared<ImageContent>(std::make_shared<LargePhoto>(false, 3)));
+        photo->setContentGravity(ContentGravity::Resize);
+        photo->setFrame(Rect(index * 10, index * 10, 60, 60));
+        page->addSublayer(photo);
+    }
+    const auto mark = std::make_shared<Layer>();
+    mark->setBackgroundColor(Color(1, 0, 0, 1));
+    mark->setFrame(Rect(0, 0, 20, 20));
+    root->addSublayer(mark);
+    Host host(sharedDevicePtr(), root);
+    const auto draw = [&] {
+        require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+        return host.renderer.frameMetrics().atlasRasterPixels;
+    };
+    CHECK(draw() > 0);
+    const auto shown = host.picture();
+    page->setCompositesInParent(false);
+    draw();
+    CHECK(host.picture() != shown);
+    for (int frame = 1; frame < 4; ++frame) {
+        mark->setFrame(Rect(frame, 0, 20, 20));
+        draw();
+    }
+    mark->setFrame(Rect(0, 0, 20, 20));
+    page->setCompositesInParent(true);
+    CHECK_EQUAL(draw(), uint64_t(0));
+    CHECK(host.picture() == shown);
+}
+
 void testTheBudgetDecidesWhatIsKept() {
     Device &device = sharedDevice();
     const auto isShort = [&](unsigned percentage) {
@@ -574,6 +611,7 @@ int main() {
         {"AFrameThatLackedAnImageIsDrawnAgain", testAFrameThatLackedAnImageIsDrawnAgain},
         {"APhotoTakesTheMemoryOfWhatShows", testAPhotoTakesTheMemoryOfWhatShows},
         {"APhotoIsAnnouncedBeforeItShows", testAPhotoIsAnnouncedBeforeItShows},
+        {"APageThatShowsAgainIsNotRasterizedAgain", testAPageThatShowsAgainIsNotRasterizedAgain},
         {"TheBudgetDecidesWhatIsKept", testTheBudgetDecidesWhatIsKept},
         {"LargeImagesLeaveNoHoles", testLargeImagesLeaveNoHoles},
         {"EmptyMemoryMakesRoomForWhatItCannotHold", testEmptyMemoryMakesRoomForWhatItCannotHold},
