@@ -524,6 +524,52 @@ void testAPhotoIsAnnouncedBeforeItShows() {
     CHECK((draw(kSize / 2.0) == Announced{2, 1}));
 }
 
+/// Bars of white, blurred, over black. Another filter that does nothing leaves the group on the target's grid.
+std::shared_ptr<Layer> blurredBars(const std::shared_ptr<Layer> &root, bool onTargetGrid) {
+    root->setFrame(Rect(0, 0, kSize, kSize));
+    root->setBackgroundColor(Color(0, 0, 0, 1));
+    const auto group = std::make_shared<Layer>();
+    group->setFrame(Rect(40, 40, 120, 60));
+    for (int index = 0; index < 6; ++index) {
+        const auto bar = std::make_shared<Layer>();
+        bar->setBackgroundColor(Color(1, 1, 1, 1));
+        bar->setFrame(Rect(index * 20, index * 5, 7, 40));
+        group->addSublayer(bar);
+    }
+    const auto blur = std::make_shared<BlurFilter>();
+    blur->setRadius(3);
+    std::vector<std::shared_ptr<Filter>> filters{blur};
+    if (onTargetGrid) {
+        const auto nothing = std::make_shared<BlurFilter>();
+        nothing->setRadius(0);
+        filters.push_back(nothing);
+    }
+    group->setFilters(filters);
+    root->addSublayer(group);
+    return group;
+}
+
+void testAGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn() {
+    const auto root = std::make_shared<Layer>();
+    const auto group = blurredBars(root, true);
+    const auto hidden = std::make_shared<Layer>();
+    hidden->setBackgroundColor(Color(1, 0, 0, 1));
+    hidden->setFrame(Rect(10, 10, 20, 20));
+    hidden->setOpacity(0);
+    group->addSublayer(hidden);
+    const auto mark = std::make_shared<Layer>();
+    mark->setBackgroundColor(Color(1, 0, 0, 1));
+    root->addSublayer(mark);
+    Host host(sharedDevicePtr(), root);
+    uint64_t reused = 0;
+    for (int frame = 0; frame < 8; ++frame) {
+        mark->setFrame(Rect(50 + frame, 50, 20, 20));
+        require(host.renderer.renderIfNeeded(), "the frame was not drawn");
+        reused += host.renderer.frameMetrics().rasterCacheHits;
+    }
+    CHECK_EQUAL(reused, uint64_t(6));
+}
+
 void testAPageThatShowsAgainIsNotRasterizedAgain() {
     const auto root = std::make_shared<Layer>();
     root->setFrame(Rect(0, 0, kSize, kSize));
@@ -612,6 +658,7 @@ int main() {
         {"APhotoTakesTheMemoryOfWhatShows", testAPhotoTakesTheMemoryOfWhatShows},
         {"APhotoIsAnnouncedBeforeItShows", testAPhotoIsAnnouncedBeforeItShows},
         {"APageThatShowsAgainIsNotRasterizedAgain", testAPageThatShowsAgainIsNotRasterizedAgain},
+        {"AGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn", testAGroupWithAHiddenLayerIsKeptWhilePartOfTheFrameIsDrawn},
         {"TheBudgetDecidesWhatIsKept", testTheBudgetDecidesWhatIsKept},
         {"LargeImagesLeaveNoHoles", testLargeImagesLeaveNoHoles},
         {"EmptyMemoryMakesRoomForWhatItCannotHold", testEmptyMemoryMakesRoomForWhatItCannotHold},

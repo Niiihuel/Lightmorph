@@ -245,6 +245,7 @@ void FrameBuilder::cullNodesOutside(const DamageRegion &clip) {
             culledNodes_[parent] = false;
         }
     }
+    outsideClip_ = culledNodes_;
 }
 
 FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const SurfaceRef &drawable, FrameBuildBackend &backend) {
@@ -273,6 +274,7 @@ FrameBuildResult FrameBuilder::buildFrame(const RenderContext &root, const Surfa
     cornerMasksReadFrameTarget_ = false;
     drawClip_.reset();
     culledNodes_.clear();
+    outsideClip_.clear();
     result.start = backend.clock();
     // A request to redraw everything damages the whole frame and recaptures every backdrop.
     if (backend.takeWholeFrameRedraw()) {

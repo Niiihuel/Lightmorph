@@ -17,12 +17,12 @@ double rasterRegenerationCost(const RasterRect &raster, size_t layers) {
 }
 
 bool FrameBuilder::culledIn(size_t node) const {
-    if (culledNodes_.empty()) {
+    if (outsideClip_.empty()) {
         return false;
     }
     const NodeID end = scene_.subtreeEnd(node);
     for (NodeID inner = node; inner < end; ++inner) {
-        if (culledNodes_[inner] && scene_.reaches(inner, node)) {
+        if (outsideClip_[inner] && scene_.reaches(inner, node)) {
             return true;
         }
     }

@@ -1843,6 +1843,8 @@ private:
     std::optional<DamageRegion> drawClip_;
     /// Nodes the frame does not draw: outside the drawn region and read by nothing else.
     std::vector<bool> culledNodes_;
+    /// Those of them that the clip leaves out. The others would draw nothing in a whole frame either.
+    std::vector<bool> outsideClip_;
     /// The drawn region of a frame that redraws its damage: the damage and the visible regions of the
     /// backdrop groups that capture again this frame (which read the target beneath them as this frame
     /// draws it), within the frame. Nothing when the frame draws whole.
