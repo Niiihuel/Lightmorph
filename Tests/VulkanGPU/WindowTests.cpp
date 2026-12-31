@@ -12,10 +12,23 @@
 #include <chrono>
 #include <cstdio>
 #include <optional>
+#if !defined(_WIN32)
+#include <dlfcn.h>
+#endif
 
 using namespace lightmorph;
 using lightmorphtest::ReadbackContents;
 using lightmorphtest::require;
+
+#if !defined(_WIN32)
+static int destroyedSwapchains = 0;
+
+// Takes the place of the loader's for the backend, which is linked into the test.
+extern "C" VKAPI_ATTR void VKAPI_CALL vkDestroySwapchainKHR(VkDevice device, VkSwapchainKHR swapchain, const VkAllocationCallbacks *allocator) {
+    ++destroyedSwapchains;
+    reinterpret_cast<PFN_vkDestroySwapchainKHR>(dlsym(RTLD_NEXT, "vkDestroySwapchainKHR"))(device, swapchain, allocator);
+}
+#endif
 
 namespace {
 
@@ -406,6 +419,29 @@ void testAFrameOfAnotherSizeIsNotPresented() {
     window.requireNoIssues();
 }
 
+#if !defined(_WIN32)
+/// The images of the old size went only with a later frame, and a window that rests draws none.
+void testAWindowAtRestLetsGoOfItsOldSize() {
+    Window window;
+    Scene scene;
+    vulkan::LayerRenderer renderer(window.device);
+    renderer.setLayer(scene.root);
+    renderer.setOutput(window.output);
+    require(renderer.renderIfNeeded(), "the frame was not presented");
+    const int before = destroyedSwapchains;
+    window.output->resize(kWidth / 2, kHeight);
+    renderer.setNeedsRedraw();
+    require(renderer.renderIfNeeded(), "the frame of the new size was not presented");
+    window.device->waitUntilIdle();
+    renderer.trimIdleResources();
+    CHECK_EQUAL(destroyedSwapchains, before + 1);
+    renderer.setNeedsRedraw();
+    require(renderer.renderIfNeeded(), "the frame after the rest was not presented");
+    window.device->waitUntilIdle();
+    window.requireNoIssues();
+}
+#endif
+
 void testATransparentWindowKeepsItsAlpha() {
     Window window(false);
     Scene scene;
@@ -453,6 +489,9 @@ int main() {
         {"AnImageCanWaitForItsTime", testAnImageCanWaitForItsTime},
         {"AnUnusedImageIsKept", testAnUnusedImageIsKept},
         {"AFrameOfAnotherSizeIsNotPresented", testAFrameOfAnotherSizeIsNotPresented},
+#if !defined(_WIN32)
+        {"AWindowAtRestLetsGoOfItsOldSize", testAWindowAtRestLetsGoOfItsOldSize},
+#endif
         {"ATransparentWindowKeepsItsAlpha", testATransparentWindowKeepsItsAlpha},
     });
 }

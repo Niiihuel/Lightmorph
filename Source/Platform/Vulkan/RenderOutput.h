@@ -79,6 +79,8 @@ public:
     /// The refresh of the display that the next `present` is for, where the window can be told so.
     virtual void setPresentationTime(const PresentationTime &time) { (void)time; }
     virtual bool present() = 0;
+    /// Nothing has moved for a while, and no frame may come to let go of what the last ones left.
+    virtual void trimIdleResources() {}
 };
 
 /// Fixed-size offscreen `Image` output for GPU tests and captures.
@@ -162,6 +164,7 @@ public:
     void cancelAcquire() override;
     void setPresentationTime(const PresentationTime &time) override { presentationTime_ = time; }
     bool present() override;
+    void trimIdleResources() override { collectRetiredSwapchains(false); }
 
 private:
     struct RetiredSwapchain {

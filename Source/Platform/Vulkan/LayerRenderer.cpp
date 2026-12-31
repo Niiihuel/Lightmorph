@@ -2623,6 +2623,9 @@ void LayerRenderer::trimIdleResources() {
     videoFrames_.purge();
     uploads_.purge();
     scratch_.purge();
+    if (output_) {
+        output_->trimIdleResources();
+    }
     // The images are destroyed with the submissions that used them, and leave their memory empty.
     device_->pollCompletedSubmissions();
     device_->imageMemory().trimEmptySlabs();
