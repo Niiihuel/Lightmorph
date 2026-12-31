@@ -15,6 +15,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -101,9 +102,10 @@ public:
         /// Whether a queue family of a physical device can present to the host's windows. Devices without one
         /// are not chosen; when empty, every graphics and compute queue family qualifies.
         std::function<bool(VkInstance, VkPhysicalDevice, uint32_t queueFamilyIndex)> supportsPresentation;
-        /// Of a computer's two GPUs, takes the integrated one: slower, but it takes less memory and power and starts
-        /// sooner. The discrete one otherwise.
-        bool prefersLowPower = false;
+        /// Of a computer's two GPUs, whether to take the integrated one, which takes less memory and power and starts
+        /// sooner, or the discrete one, which is faster. The system's otherwise: the one that draws its desktop, so
+        /// that no window is copied from one to the other, or the one its user chose for the application.
+        std::optional<bool> prefersLowPower;
         /// Where compiled pipelines stay between launches, for every application that names the same folder.
         /// Some drivers keep them too, but for each application apart. Empty: they are not kept.
         std::filesystem::path pipelineCacheDirectory;

@@ -394,7 +394,8 @@ bool Device::initialize(const Options &options) {
         return false;
     }
 
-    // Prefer discrete or integrated GPUs over software devices when multiple exist.
+    // Prefer discrete or integrated GPUs over software devices when multiple exist. Between those two the first one:
+    // the loader of Windows and Mesa's layer on Linux list them in the system's order (`DRI_PRIME`, then the compositor's).
     int bestScore = -1;
     uint32_t chosenTimestampValidBits = 0;
     for (VkPhysicalDevice candidate : physicalDevices) {
@@ -422,10 +423,9 @@ bool Device::initialize(const Options &options) {
         VkPhysicalDeviceProperties properties{};
         vkGetPhysicalDeviceProperties(candidate, &properties);
         int score = 1;
-        if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
-            score = 4;
-        } else if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
-            score = options.prefersLowPower ? 5 : 3;
+        const bool isIntegrated = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+        if (isIntegrated || properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+            score = options.prefersLowPower == isIntegrated ? 4 : 3;
         } else if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU) {
             score = 2;
         }

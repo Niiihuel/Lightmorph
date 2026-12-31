@@ -153,14 +153,16 @@ void testDevicesShareTheirInstance() {
     CHECK(first->instance() == second->instance());
 }
 
-// On a computer with both, each preference takes its own GPU; with one, both take that one.
+// On a computer with both, each preference takes its own GPU, and none takes the system's first; with one, all take it.
 void testAPreferenceChoosesTheGPU() {
     vulkan::Device::Options options;
     options.enablesSurfaceExtensions = false;
+    const auto usual = vulkan::Device::create(options);
+    options.prefersLowPower = false;
     const auto fastest = vulkan::Device::create(options);
     options.prefersLowPower = true;
     const auto thrifty = vulkan::Device::create(options);
-    require(fastest && thrifty, "no device was made");
+    require(usual && fastest && thrifty, "no device was made");
     const auto type = [](VkPhysicalDevice device) {
         VkPhysicalDeviceProperties properties{};
         vkGetPhysicalDeviceProperties(device, &properties);
@@ -179,6 +181,10 @@ void testAPreferenceChoosesTheGPU() {
     if (holds(VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)) {
         CHECK(type(thrifty->physicalDevice()) == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);
     }
+    const auto first = std::find_if(devices.begin(), devices.end(), [&](VkPhysicalDevice device) {
+        return type(device) == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU || type(device) == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+    });
+    CHECK(first == devices.end() || usual->physicalDevice() == *first);
 }
 
 } // namespace
